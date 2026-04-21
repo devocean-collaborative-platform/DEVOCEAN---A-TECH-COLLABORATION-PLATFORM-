@@ -65,7 +65,8 @@ export default async function ProfessionDomainPage({ params }: Props) {
         avatar_url,
         primary_domain,
         is_verified,
-        collab_count
+        collab_count,
+        tagline
       )
     `)
     .eq('tech_domain', domain.id)

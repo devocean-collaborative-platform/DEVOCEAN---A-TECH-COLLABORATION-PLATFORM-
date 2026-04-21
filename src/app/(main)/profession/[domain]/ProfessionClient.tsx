@@ -98,9 +98,24 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
       return new Date(b.created_at || '').getTime() - new Date(a.created_at || '').getTime()
     })
 
-  // Filter users to only those who have uploaded a project in this domain
-  const contributorIds = new Set(projects.map(p => p.creator.id))
-  const activeContributors = users.filter(u => contributorIds.has(u.id))
+  // Derive contributors only from users who have uploaded projects in this domain
+  const activeContributors = React.useMemo(() => {
+    const seenIds = new Set()
+    const contributors: any[] = []
+    
+    // Use initialProjects to keep the list stable
+    initialProjects.forEach(p => {
+      if (!seenIds.has(p.creator.id)) {
+        seenIds.add(p.creator.id)
+        contributors.push({
+          ...p.creator,
+          tagline: (p.creator as any).tagline || 'Expert Contributor'
+        })
+      }
+    })
+
+    return contributors.sort((a, b) => (b.collab_count || 0) - (a.collab_count || 0))
+  }, [initialProjects])
 
   // We determine the left gradient title styling
   const titleWords = domain.name.split(' ')
@@ -185,19 +200,19 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
                 onClick={() => setIsSortOpen(!isSortOpen)}
                 className={cn(
                   "flex items-center justify-center w-[56px] h-[56px] rounded-2xl bg-white/5 border border-white/10 text-white transition-all shrink-0",
-                  isSortOpen ? "bg-white/10 border-[#00E5FF]/40 shadow-[0_0_15px_rgba(0,229,255,0.1)]" : "hover:bg-white/10"
+                  isSortOpen ? "bg-white/10 border-[#00E5FF]/40 shadow-[0_0_20px_rgba(0,229,255,0.1)]" : "hover:bg-white/10"
                 )}
               >
                 <Filter className={cn("w-5 h-5 transition-colors", isSortOpen ? "text-[#00E5FF]" : "text-gray-400 group-hover:text-white")} />
              </button>
              
-             {/* Dropdown Menu - Click Based for Mobile/Desktop */}
+             {/* Dropdown Menu - Pure White Background / Black Text */}
              {isSortOpen && (
                <>
                  <div className="fixed inset-0 z-40" onClick={() => setIsSortOpen(false)} />
-                 <div className="absolute right-0 top-[64px] z-50 w-52 bg-[#0a0a0c] border border-white/10 rounded-2xl p-2 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-                    <div className="px-3 py-2 mb-1 border-b border-white/5">
-                       <span className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Sort Projects By</span>
+                 <div className="absolute right-0 top-[64px] z-50 w-60 bg-white border border-black/10 rounded-2xl p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.3)] animate-in fade-in zoom-in-95 duration-200">
+                    <div className="px-3 py-2.5 mb-1.5 border-b border-black/5">
+                       <span className="text-[10px] font-black text-gray-400 uppercase tracking-[0.15em]">Sort Projects By</span>
                     </div>
                     {[
                       { id: 'recent', label: 'Recently Added' },
@@ -209,12 +224,16 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
                         key={opt.id}
                         onClick={() => { setSortBy(opt.id as any); setIsSortOpen(false); }}
                         className={cn(
-                          "w-full text-left px-4 py-2.5 rounded-xl text-[13px] font-bold transition-all flex items-center justify-between",
-                          sortBy === opt.id ? "bg-[#00E5FF]/10 text-[#00E5FF]" : "text-gray-400 hover:text-white hover:bg-white/5"
+                          "w-full text-left px-4 py-3 rounded-xl text-[14px] font-bold transition-all flex items-center justify-between group/opt",
+                          sortBy === opt.id ? "bg-black text-white" : "text-gray-600 hover:text-black hover:bg-black/5"
                         )}
                       >
                         {opt.label}
-                        {sortBy === opt.id && <div className="w-1.5 h-1.5 rounded-full bg-[#00E5FF] shadow-[0_0_8px_rgba(0,229,255,0.8)]" />}
+                        {sortBy === opt.id ? (
+                          <div className="w-1.5 h-1.5 rounded-full bg-[#00E5FF] shadow-[0_0_8px_rgba(0,229,255,0.8)]" />
+                        ) : (
+                          <div className="w-1 h-1 rounded-full bg-gray-200 group-hover/opt:bg-gray-400 transition-colors" />
+                        )}
                       </button>
                     ))}
                  </div>
