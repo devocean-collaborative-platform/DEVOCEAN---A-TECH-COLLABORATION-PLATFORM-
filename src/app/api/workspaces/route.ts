@@ -1,0 +1,364 @@
+import { auth } from '@clerk/nextjs/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
+import { checkRateLimit, ratelimit } from '@/lib/rate-limit'
+import { z } from 'zod'
+import type { NextRequest } from 'next/server'
+
+export const dynamic = 'force-dynamic'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Validation Schema
+// ─────────────────────────────────────────────────────────────────────────────
+
+const CreateWorkspaceSchema = z.object({
+  name: z.string().min(3).max(80),
+  description: z.string().max(300).optional(),
+  tech_domain: z.string().min(1, 'Tech domain is required'),
+  project_type: z.enum([
+    'personal',
+    'open_source',
+    'startup_equity',
+    'freelance',
+    'hackathon',
+  ]),
+  compensation_terms: z.string().max(300).optional(),
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /api/workspaces
+//
+// Returns ALL workspaces visible to the authenticated user:
+//   1. Workspaces they are an active member of
+//   2. Workspaces where they have a RECEIVED pending collaboration request
+//   3. Workspaces where they SENT a pending collaboration request (sender view)
+//
+// Uses adminClient for pending-workspace queries to bypass workspace RLS.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export async function GET() {
+  try {
+    // ── Auth ──────────────────────────────────────────────────────────────
+    const { userId: clerkId } = await auth()
+    if (!clerkId) return unauthorizedResponse()
+
+    // ── Resolve Supabase user ─────────────────────────────────────────────
+    const supabaseUserId = await getSupabaseUserId(clerkId)
+    if (!supabaseUserId) {
+      // New user — Clerk webhook hasn't synced yet. Return empty gracefully.
+      return Response.json({ workspaces: [] }, { status: 200 })
+    }
+
+    const supabase = await createClient()
+    const adminClient = await createAdminClient()
+
+    // ──────────────────────────────────────────────────────────────────────
+    // SOURCE 1: workspaces where user is an active member
+    // ──────────────────────────────────────────────────────────────────────
+    const { data: memberRows, error: memberError } = await adminClient
+      .from('workspace_members')
+      .select(
+        `
+        id,
+        role,
+        status,
+        joined_at,
+        last_read_at,
+        workspaces (
+          id, name, description, tech_domain, project_type,
+          compensation_terms, workspace_status, message_count,
+          thread_count, link_count, last_message_at, created_at,
+          owner_last_active, created_by, terms_locked
+        )
+        `
+      )
+      .eq('user_id', supabaseUserId)
+      .eq('status', 'active')
+      .order('joined_at', { ascending: false }) as any
+
+    if (memberError) {
+      console.error('[workspaces] GET memberRows error:', memberError)
+      return Response.json({ error: memberError.message }, { status: 500 })
+    }
+
+    // ──────────────────────────────────────────────────────────────────────
+    // SOURCE 2: workspaces where user has a RECEIVED pending request
+    // Uses adminClient — supabase client can't see workspaces it's not a member of
+    // ──────────────────────────────────────────────────────────────────────
+    const { data: receivedPendingRows } = await adminClient
+      .from('collaboration_requests')
+      .select(
+        `
+        id, workspace_id, sender_id, role_needed, sender_role,
+        message, project_description, rejection_reason, status,
+        workspaces (
+          id, name, description, tech_domain, project_type,
+          compensation_terms, workspace_status, message_count,
+          thread_count, link_count, last_message_at, created_at,
+          owner_last_active, created_by, terms_locked
+        )
+        `
+      )
+      .eq('receiver_id', supabaseUserId)
+      .eq('status', 'pending')
+
+    // ──────────────────────────────────────────────────────────────────────
+    // SOURCE 3: workspaces where user SENT a pending request (outgoing)
+    // CRITICAL FIX: also uses adminClient + fetches workspace details
+    // Previously this query used supabase client without workspace join,
+    // so the sender NEVER saw their pending workspace on Active Team.
+    // ──────────────────────────────────────────────────────────────────────
+    const { data: sentPendingRows } = await adminClient
+      .from('collaboration_requests')
+      .select(
+        `
+        id, workspace_id, receiver_id, role_needed, sender_role,
+        message, project_description, status,
+        workspaces (
+          id, name, description, tech_domain, project_type,
+          compensation_terms, workspace_status, message_count,
+          thread_count, link_count, last_message_at, created_at,
+          owner_last_active, created_by, terms_locked
+        )
+        `
+      )
+      .eq('sender_id', supabaseUserId)
+      .eq('status', 'pending')
+
+    // ──────────────────────────────────────────────────────────────────────
+    // Collect all unique workspace IDs across all three sources
+    // ──────────────────────────────────────────────────────────────────────
+    const memberWorkspaceIds = (memberRows as any[] ?? [])
+      .map((m) => m.workspaces?.id as string | undefined)
+      .filter(Boolean) as string[]
+
+    const receivedPendingWsIds = (receivedPendingRows as any[] ?? [])
+      .map((r) => r.workspaces?.id as string | undefined)
+      .filter(Boolean) as string[]
+
+    const sentPendingWsIds = (sentPendingRows as any[] ?? [])
+      .map((r) => r.workspaces?.id as string | undefined)
+      .filter(Boolean) as string[]
+
+    const allWorkspaceIds = Array.from(
+      new Set([...memberWorkspaceIds, ...receivedPendingWsIds, ...sentPendingWsIds])
+    )
+
+    // ──────────────────────────────────────────────────────────────────────
+    // Fetch members for ALL workspaces (adminClient bypasses RLS for pending)
+    // ──────────────────────────────────────────────────────────────────────
+    let allMemberRows: any[] = []
+    if (allWorkspaceIds.length > 0) {
+      const { data } = await adminClient
+        .from('workspace_members')
+        .select(
+          `
+          id, workspace_id, user_id, role, status, joined_at, project_role,
+          user:user_id ( id, full_name, avatar_url, username, overall_rating, collab_count )
+          `
+        )
+        .in('workspace_id', allWorkspaceIds)
+        .eq('status', 'active')
+      allMemberRows = data ?? []
+    }
+
+    // Build lookup: workspaceId → members[]
+    const membersByWorkspace: Record<string, any[]> = {}
+    const memberCountMap: Record<string, number> = {}
+    for (const row of allMemberRows) {
+      const wid = row.workspace_id as string
+      if (!membersByWorkspace[wid]) membersByWorkspace[wid] = []
+      membersByWorkspace[wid].push(row)
+      memberCountMap[wid] = (memberCountMap[wid] ?? 0) + 1
+    }
+
+    // ──────────────────────────────────────────────────────────────────────
+    // Build pendingByWorkspace lookup (received takes precedence over sent)
+    // ──────────────────────────────────────────────────────────────────────
+    const pendingByWorkspace: Record<string, any> = {}
+
+    for (const req of receivedPendingRows ?? []) {
+      const { workspaces: _ws, ...reqData } = req as any
+      pendingByWorkspace[req.workspace_id] = { ...reqData, isSender: false }
+    }
+
+    for (const req of sentPendingRows ?? []) {
+      const { workspaces: _ws, ...reqData } = req as any
+      if (!pendingByWorkspace[req.workspace_id]) {
+        pendingByWorkspace[req.workspace_id] = { ...reqData, isSender: true }
+      }
+    }
+
+    // ──────────────────────────────────────────────────────────────────────
+    // Shape the response — merge all three sources with deduplication
+    // ──────────────────────────────────────────────────────────────────────
+    const configuredWorkspaces: any[] = []
+    const addedIds = new Set<string>()
+
+    const pushWorkspace = (ws: any, overrides: Record<string, unknown>) => {
+      const wsId = ws.id as string
+      if (addedIds.has(wsId)) return
+      addedIds.add(wsId)
+      configuredWorkspaces.push({
+        ...ws,
+        member_count: memberCountMap[wsId] ?? 0,
+        members: membersByWorkspace[wsId] ?? [],
+        pending_request: pendingByWorkspace[wsId] ?? null,
+        ...overrides,
+      })
+    }
+
+    // 1. Active member workspaces
+    for (const m of memberRows ?? []) {
+      if (!m.workspaces) continue
+      
+      // Calculate message counts
+      const lastReadAt = m.last_read_at || m.joined_at;
+      const [unreadRes, totalRes] = await Promise.all([
+        adminClient
+          .from('messages')
+          .select('*', { count: 'exact', head: true })
+          .eq('workspace_id', (m.workspaces as any).id)
+          .gt('created_at', lastReadAt)
+          .neq('sender_id', supabaseUserId)
+          .eq('is_deleted', false),
+        adminClient
+          .from('messages')
+          .select('*', { count: 'exact', head: true })
+          .eq('workspace_id', (m.workspaces as any).id)
+          .eq('is_deleted', false)
+      ]);
+
+      pushWorkspace(m.workspaces, {
+        my_role: m.role,
+        my_status: m.status,
+        joined_at: m.joined_at,
+        unread_count: unreadRes.count || 0,
+        message_count: totalRes.count || 0,
+      })
+    }
+
+    // 2. Received pending request workspaces
+    for (const req of receivedPendingRows ?? []) {
+      if (!req.workspaces) continue
+      pushWorkspace(req.workspaces, {
+        my_role: req.role_needed,
+        my_status: 'pending',
+        joined_at: null,
+      })
+    }
+
+    // 3. Sent pending request workspaces
+    for (const req of sentPendingRows ?? []) {
+      if (!req.workspaces) continue
+      pushWorkspace(req.workspaces, {
+        my_role: (req as any).sender_role,
+        my_status: 'pending',
+        joined_at: null,
+      })
+    }
+
+    // Sort: most recently active first
+    const workspaces = configuredWorkspaces.sort((a, b) => {
+      const aTime = (a.last_message_at as string | null) ?? (a.created_at as string)
+      const bTime = (b.last_message_at as string | null) ?? (b.created_at as string)
+      return new Date(bTime).getTime() - new Date(aTime).getTime()
+    })
+
+    return Response.json({ workspaces }, { status: 200 })
+  } catch (err: any) {
+    console.error('[workspaces] Unexpected GET error:', err)
+    return Response.json(
+      { error: 'Internal server error', details: err?.message },
+      { status: 500 }
+    )
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/workspaces
+//
+// Creates a new workspace and automatically adds the creator as 'owner'.
+//
+// Body: CreateWorkspaceSchema
+// Returns: { workspace }
+// ─────────────────────────────────────────────────────────────────────────────
+
+export async function POST(request: NextRequest) {
+  try {
+    // ── Auth ──────────────────────────────────────────────────────────────
+    const { userId: clerkId } = await auth()
+    if (!clerkId) return unauthorizedResponse()
+
+    // ── Rate limit ────────────────────────────────────────────────────────
+    const rateLimitResp = await checkRateLimit(ratelimit, clerkId)
+    if (rateLimitResp) return rateLimitResp
+
+    // ── Parse & validate body ─────────────────────────────────────────────
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return Response.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
+
+    const parsed = CreateWorkspaceSchema.safeParse(body)
+    if (!parsed.success) {
+      return Response.json(
+        { error: 'Validation failed', issues: parsed.error.flatten() },
+        { status: 400 }
+      )
+    }
+
+    // ── Resolve Supabase user ─────────────────────────────────────────────
+    const supabaseUserId = await getSupabaseUserId(clerkId)
+    if (!supabaseUserId) {
+      return Response.json({ error: 'User not found' }, { status: 404 })
+    }
+
+    const adminClient = await createAdminClient()
+    const { name, description, tech_domain, project_type, compensation_terms } = parsed.data
+
+    // ── INSERT workspace ──────────────────────────────────────────────────
+    const { data: workspace, error: wsError } = await adminClient
+      .from('workspaces')
+      .insert({
+        name,
+        description: description ?? null,
+        tech_domain,
+        project_type,
+        compensation_terms: compensation_terms ?? null,
+        created_by: supabaseUserId,
+        workspace_status: 'pending',
+      })
+      .select('*')
+      .single()
+
+    if (wsError || !workspace) {
+      console.error('[workspaces] INSERT workspace error:', wsError)
+      return Response.json({ error: wsError?.message ?? 'Failed to create workspace' }, { status: 500 })
+    }
+
+    // ── Add creator as 'owner' member ─────────────────────────────────────
+    const { error: memberError } = await adminClient
+      .from('workspace_members')
+      .insert({
+        workspace_id: workspace.id,
+        user_id: supabaseUserId,
+        role: 'owner',
+        status: 'active',
+      })
+
+    if (memberError) {
+      console.error('[workspaces] INSERT owner member error:', memberError)
+      // Rollback the workspace to avoid orphaned workspaces
+      await adminClient.from('workspaces').delete().eq('id', workspace.id)
+      return Response.json({ error: 'Failed to initialise workspace membership' }, { status: 500 })
+    }
+
+    return Response.json({ workspace }, { status: 201 })
+  } catch (err) {
+    console.error('[workspaces] Unexpected POST error:', err)
+    return Response.json({ error: 'Internal server error' }, { status: 500 })
+  }
+}

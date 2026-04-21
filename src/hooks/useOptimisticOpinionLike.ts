@@ -1,0 +1,76 @@
+'use client'
+
+import { useState, useCallback, useRef } from 'react'
+import { toast } from 'sonner'
+import { useUser } from '@clerk/nextjs'
+
+interface UseOptimisticOpinionLikeOptions {
+  opinionId: string
+  initialIsLiked: boolean
+  initialLikeCount: number
+}
+
+interface UseOptimisticOpinionLikeReturn {
+  likeCount: number
+  isLiked: boolean
+  isPending: boolean
+  toggleLike: () => void
+}
+
+export function useOptimisticOpinionLike({
+  opinionId,
+  initialIsLiked,
+  initialLikeCount,
+}: UseOptimisticOpinionLikeOptions): UseOptimisticOpinionLikeReturn {
+  const { isSignedIn } = useUser()
+  const [isLiked, setIsLiked] = useState<boolean>(initialIsLiked)
+  const [likeCount, setLikeCount] = useState<number>(initialLikeCount)
+  const [isPending, setIsPending] = useState<boolean>(false)
+
+  const toggleLike = useCallback(async (): Promise<void> => {
+    if (!isSignedIn) {
+      toast.error('You must be signed in to like an opinion.')
+      return
+    }
+    if (isPending) return
+
+    const prevIsLiked = isLiked
+    const prevLikeCount = likeCount
+
+    const nextIsLiked = !isLiked
+    const nextLikeCount = nextIsLiked ? likeCount + 1 : Math.max(0, likeCount - 1)
+    
+    setIsLiked(nextIsLiked)
+    setLikeCount(nextLikeCount)
+    setIsPending(true)
+
+    try {
+      const response = await fetch(`/api/opinions/like`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ opinion_id: opinionId })
+      })
+
+      if (!response.ok) {
+        throw new Error(`Like request failed: ${response.status}`)
+      }
+
+      const data = await response.json()
+      setIsLiked(data.liked)
+      if (typeof data.like_count === 'number') {
+        setLikeCount(data.like_count)
+      }
+
+    } catch (err) {
+      setIsLiked(prevIsLiked)
+      setLikeCount(prevLikeCount)
+      toast.error('Could not update like', {
+        duration: 3000,
+      })
+    } finally {
+      setIsPending(false)
+    }
+  }, [opinionId, isLiked, likeCount, isPending, isSignedIn])
+
+  return { likeCount, isLiked, isPending, toggleLike }
+}

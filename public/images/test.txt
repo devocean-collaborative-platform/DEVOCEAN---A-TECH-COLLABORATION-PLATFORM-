@@ -1,0 +1,1 @@
+This is a dummy file to ensure its parent directory exists for images.

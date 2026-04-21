@@ -1,0 +1,349 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// lib/realtime/useTeamChat.ts  (v3 — stable deps, no infinite loops)
+//
+// Subscribes to three Realtime streams for a workspace:
+//
+//  1. postgres_changes INSERT on `messages`
+//     → Decrypts via AES-256-GCM (teamKey) then stores as DecryptedMessage
+//     → System messages bypass decryption
+//     → If teamKey is null: queues a pending decryption (re-runs when key lands)
+//
+//  2. postgres_changes INSERT | DELETE on `message_reactions`
+//     → syncs reactions keyed by message_id in useTeamStore
+//
+//  3. BROADCAST event 'typing'
+//     → Adds typing indicator; auto-removes after 2000ms via store
+//
+// Channel: team-chat:{workspaceId}
+//
+// FIX: All store actions accessed via useTeamStore.getState() inside the
+// effect/callbacks so they never appear in dependency arrays.  This eliminates
+// the infinite re-render loop caused by Zustand returning new function
+// references on every store update.
+// ─────────────────────────────────────────────────────────────────────────────
+
+'use client'
+
+import { useEffect, useRef, useCallback, useState } from 'react'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { createClient } from '@/lib/supabase/client'
+import { useTeamStore } from '@/store/useTeamStore'
+import { decryptMessage } from '@/lib/encryption/crypto'
+import type { DecryptedMessage, TypingUser } from '@/types/message.types'
+import type { Database } from '@/lib/supabase/types'
+
+// ─── DB Row types ─────────────────────────────────────────────────────────────
+
+type MessageRow = Database['public']['Tables']['messages']['Row'] & {
+  is_system_message?: boolean | null
+}
+
+interface ReactionRow {
+  id: string
+  message_id: string
+  user_id: string
+  emoji: string
+  created_at: string | null
+}
+
+// ─── Broadcast payload shape ──────────────────────────────────────────────────
+
+interface TypingPayload {
+  user_id: string
+  name: string
+}
+
+// ─── Map MessageRow → DecryptedMessage (pre-decryption stub) ──────────────────
+
+function toDecryptedMessage(row: MessageRow, decryptedContent: string | null): DecryptedMessage {
+  // Resolve sender info from the store if possible
+  const members = useTeamStore.getState().members[row.workspace_id] || []
+  const senderMember = members.find(m => m.user_id === row.sender_id)
+  
+  return {
+    id: row.id,
+    workspace_id: row.workspace_id,
+    sender_id: row.sender_id,
+    content: row.content,
+    is_encrypted: row.is_encrypted ?? false,
+    reply_to_id: row.reply_to_id ?? null,
+    link_url: row.link_url ?? null,
+    link_type: (row.link_type as DecryptedMessage['link_type']) ?? null,
+    message_type: (row as any).message_type || 'text',
+    attachment_url: (row as any).attachment_url ?? null,
+    attachment_name: (row as any).attachment_name ?? null,
+    attachment_size: (row as any).attachment_size ?? null,
+    attachment_mime_type: (row as any).attachment_mime_type ?? null,
+    is_pinned: row.is_pinned ?? false,
+    is_deleted: row.is_deleted ?? false,
+    created_at: row.created_at ?? new Date().toISOString(),
+    decryptedContent,
+    sender: {
+      id: row.sender_id,
+      full_name: senderMember?.user?.full_name || 'Loading…',
+      avatar_url: senderMember?.user?.avatar_url || null,
+    },
+  }
+}
+
+// ─── Hook Options ─────────────────────────────────────────────────────────────
+
+interface UseTeamChatOptions {
+  workspaceId: string | null | undefined
+  currentUserId: string | null | undefined
+  teamKey: CryptoKey | null
+}
+
+// ─── Hook Return ──────────────────────────────────────────────────────────────
+
+interface UseTeamChatReturn {
+  isConnected: boolean
+  sendTypingIndicator: (name: string) => void
+}
+
+// ─── Hook ─────────────────────────────────────────────────────────────────────
+
+export function useTeamChat({
+  workspaceId,
+  currentUserId,
+  teamKey,
+}: UseTeamChatOptions): UseTeamChatReturn {
+  const channelRef = useRef<RealtimeChannel | null>(null)
+  const [isConnected, setIsConnected] = useState(false)
+
+  // Keep teamKey in a ref so the subscription effect can read the latest
+  // key without being re-subscribed every time it changes (key arrives async).
+  const teamKeyRef = useRef(teamKey)
+  useEffect(() => {
+    teamKeyRef.current = teamKey
+  })
+
+  // Queue of messages waiting for a key to arrive
+  const pendingDecryptionQueue = useRef<
+    Array<{ row: MessageRow; messageId: string }>
+  >([])
+
+  // ── Process a single incoming message row ─────────────────────────────────
+  // Uses getState() so it can be called from inside event handlers without
+  // needing to close over hook-subscribed store actions.
+
+  const processMessage = useCallback(
+    async (row: MessageRow, key: CryptoKey | null): Promise<void> => {
+      const { appendMessage } = useTeamStore.getState()
+
+      if (row.is_system_message || !row.is_encrypted) {
+        appendMessage(row.workspace_id, toDecryptedMessage(row, row.content))
+        return
+      }
+
+      if (!key) {
+        appendMessage(row.workspace_id, toDecryptedMessage(row, null))
+        pendingDecryptionQueue.current.push({ row, messageId: row.id })
+        return
+      }
+
+      const plaintext = await decryptMessage(row.content, key)
+      appendMessage(row.workspace_id, toDecryptedMessage(row, plaintext))
+    },
+    // processMessage only uses getState() — no hook deps needed
+    [],
+  )
+
+  // ── When teamKey arrives: flush the pending queue ─────────────────────────
+
+  useEffect(() => {
+    if (!teamKey || !workspaceId || pendingDecryptionQueue.current.length === 0) return
+
+    const queue = [...pendingDecryptionQueue.current]
+    pendingDecryptionQueue.current = []
+
+    const decryptAll = async (): Promise<void> => {
+      const { updateMessage } = useTeamStore.getState()
+      for (const { row, messageId } of queue) {
+        const plaintext = await decryptMessage(row.content, teamKey)
+        updateMessage(workspaceId, messageId, { decryptedContent: plaintext })
+      }
+    }
+
+    void decryptAll()
+  }, [teamKey, workspaceId])
+
+  // ── Realtime subscription ─────────────────────────────────────────────────
+  // Re-subscribes only when workspaceId or currentUserId changes.
+  // teamKey is read from teamKeyRef to avoid unnecessary re-subscriptions.
+
+  useEffect(() => {
+    if (!workspaceId) return
+
+    const supabase = createClient()
+    const channelName = `team-chat:${workspaceId}`
+
+    if (channelRef.current) {
+      void supabase.removeChannel(channelRef.current)
+      channelRef.current = null
+    }
+
+    const channel = supabase
+      .channel(channelName)
+
+      // ── 1. New message ──────────────────────────────────────────────────────
+      .on<MessageRow>(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: `workspace_id=eq.${workspaceId}`,
+        },
+        (payload) => {
+          void processMessage(payload.new, teamKeyRef.current)
+        },
+      )
+
+      // ── 2. Message update (soft-delete, pin, edit) ──────────────────────────
+      .on<MessageRow>(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'messages',
+          filter: `workspace_id=eq.${workspaceId}`,
+        },
+        (payload) => {
+          const { id, is_deleted, is_pinned } = payload.new
+          useTeamStore.getState().updateMessage(workspaceId, id, {
+            is_deleted: is_deleted ?? false,
+            is_pinned: is_pinned ?? false,
+          })
+        },
+      )
+
+      // ── 3. Message hard-delete ──────────────────────────────────────────────
+      .on<MessageRow>(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'messages',
+          filter: `workspace_id=eq.${workspaceId}`,
+        },
+        (payload) => {
+          if (payload.old.id) {
+            useTeamStore.getState().deleteMessage(workspaceId, payload.old.id)
+          }
+        },
+      )
+
+      // ── 4. Reaction added ───────────────────────────────────────────────────
+      .on<ReactionRow>(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'message_reactions',
+        },
+        (payload) => {
+          const r = payload.new
+          useTeamStore.getState().addReaction(r.message_id, {
+            id: r.id,
+            message_id: r.message_id,
+            user_id: r.user_id,
+            emoji: r.emoji,
+            created_at: r.created_at ?? new Date().toISOString(),
+          })
+        },
+      )
+
+      // ── 5. Reaction removed ─────────────────────────────────────────────────
+      .on<ReactionRow>(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'message_reactions',
+        },
+        (payload) => {
+          if (payload.old.message_id && payload.old.id) {
+            useTeamStore.getState().removeReaction(payload.old.message_id, payload.old.id)
+          }
+        },
+      )
+
+      // ── 5b. Shared Links update ──────────────────────────────────────────────
+      .on<Database['public']['Tables']['shared_links']['Row']>(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'shared_links',
+          filter: `workspace_id=eq.${workspaceId}`,
+        },
+        (payload) => {
+          const l = payload.new
+          useTeamStore.getState().addSharedLink(workspaceId, {
+            id: l.id,
+            workspace_id: l.workspace_id,
+            shared_by: l.shared_by,
+            message_id: l.message_id ?? null,
+            url: l.url,
+            title: l.title ?? null,
+            link_type: (l.link_type as any) ?? null,
+            created_at: l.created_at ?? new Date().toISOString()
+          })
+        }
+      )
+
+      // ── 6. Typing broadcast ─────────────────────────────────────────────────
+      .on<TypingPayload>('broadcast', { event: 'typing' }, ({ payload }) => {
+        if (!payload || payload.user_id === currentUserId) return
+
+        const typingUser: TypingUser = { user_id: payload.user_id, name: payload.name }
+        useTeamStore.getState().addTypingUser(workspaceId, typingUser)
+      })
+
+      .subscribe((status, err) => {
+        setIsConnected(status === 'SUBSCRIBED')
+        if (status === 'SUBSCRIBED') {
+          console.log(`[useTeamChat] ✅ Subscribed to messages for workspace ${workspaceId}`)
+        }
+        if (status === 'CHANNEL_ERROR') {
+          console.error(
+            `[useTeamChat] ❌ Channel error for workspace ${workspaceId}:`, 
+            err || 'Unknown rejection (check RLS and Publication)'
+          )
+        }
+        if (status === 'TIMED_OUT') {
+          console.warn(`[useTeamChat] ⚠️ Connection timed out for workspace ${workspaceId}`)
+        }
+      })
+
+    channelRef.current = channel
+
+    return () => {
+      setIsConnected(false)
+      if (channelRef.current) {
+        void supabase.removeChannel(channelRef.current)
+        channelRef.current = null
+      }
+    }
+    // Store actions accessed via getState() — intentionally omitted from deps.
+    // teamKey accessed via teamKeyRef — intentionally omitted from deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId, currentUserId, processMessage])
+
+  // ── Expose typing indicator sender ────────────────────────────────────────
+
+  const sendTypingIndicator = useCallback(
+    (name: string) => {
+      if (!channelRef.current || !currentUserId) return
+      void channelRef.current.send({
+        type: 'broadcast',
+        event: 'typing',
+        payload: { user_id: currentUserId, name } satisfies TypingPayload,
+      })
+    },
+    [currentUserId],
+  )
+
+  return { isConnected, sendTypingIndicator }
+}

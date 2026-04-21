@@ -1,0 +1,185 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// store/useUserStore.ts
+// Current user profile + auth state
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { create } from 'zustand'
+import { devtools, persist } from 'zustand/middleware'
+import type {
+  FullUserProfile,
+  PlatformSettings,
+  UserSkill,
+  UserTechStack,
+  UserExperience,
+  UserEducation,
+  UserCertificate,
+  OpenSourceContribution,
+} from '@/types/user.types'
+
+// ─── Auth Status ──────────────────────────────────────────────────────────────
+
+export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated'
+
+// ─── Store State ──────────────────────────────────────────────────────────────
+
+interface UserState {
+  // Auth
+  authStatus: AuthStatus
+  clerkId: string | null
+
+  // Profile
+  profile: FullUserProfile | null
+
+  // Granular sub-sections (for partial updates without re-fetching everything)
+  skills: UserSkill[]
+  techStack: UserTechStack[]
+  experience: UserExperience[]
+  education: UserEducation[]
+  certificates: UserCertificate[]
+  openSource: OpenSourceContribution[]
+  settings: PlatformSettings | null
+
+  // UI
+  isProfileLoading: boolean
+  profileError: string | null
+}
+
+// ─── Store Actions ────────────────────────────────────────────────────────────
+
+interface UserActions {
+  // Auth
+  setAuthStatus: (status: AuthStatus) => void
+  setClerkId: (clerkId: string | null) => void
+
+  // Profile
+  setProfile: (profile: FullUserProfile) => void
+  updateProfile: (partial: Partial<FullUserProfile>) => void
+  clearProfile: () => void
+
+  // Granular setters
+  setSkills: (skills: UserSkill[]) => void
+  setTechStack: (techStack: UserTechStack[]) => void
+  setExperience: (experience: UserExperience[]) => void
+  setEducation: (education: UserEducation[]) => void
+  setCertificates: (certificates: UserCertificate[]) => void
+  setOpenSource: (openSource: OpenSourceContribution[]) => void
+  setSettings: (settings: PlatformSettings) => void
+  updateSettings: (partial: Partial<PlatformSettings>) => void
+
+  // UI
+  setProfileLoading: (loading: boolean) => void
+  setProfileError: (error: string | null) => void
+
+  // Computed helpers
+  isAuthenticated: () => boolean
+  isOnboarded: () => boolean
+}
+
+// ─── Store ────────────────────────────────────────────────────────────────────
+
+export const useUserStore = create<UserState & UserActions>()(
+  devtools(
+    persist(
+      (set, get) => ({
+        // ── Initial State ──────────────────────────────────────────────────────
+        authStatus: 'loading',
+        clerkId: null,
+        profile: null,
+        skills: [],
+        techStack: [],
+        experience: [],
+        education: [],
+        certificates: [],
+        openSource: [],
+        settings: null,
+        isProfileLoading: false,
+        profileError: null,
+
+        // ── Auth Actions ───────────────────────────────────────────────────────
+        setAuthStatus: (status) => set({ authStatus: status }, false, 'user/setAuthStatus'),
+        setClerkId: (clerkId) => set({ clerkId }, false, 'user/setClerkId'),
+
+        // ── Profile Actions ────────────────────────────────────────────────────
+        setProfile: (profile) =>
+          set(
+            {
+              profile,
+              skills: profile.skills ?? [],
+              techStack: profile.tech_stack ?? [],
+              experience: profile.experience ?? [],
+              education: profile.education ?? [],
+              certificates: profile.certificates ?? [],
+              openSource: profile.open_source ?? [],
+              settings: profile.settings ?? null,
+            },
+            false,
+            'user/setProfile',
+          ),
+
+        updateProfile: (partial) =>
+          set(
+            (state) => ({
+              profile: state.profile ? { ...state.profile, ...partial } : null,
+            }),
+            false,
+            'user/updateProfile',
+          ),
+
+        clearProfile: () =>
+          set(
+            {
+              profile: null,
+              clerkId: null,
+              authStatus: 'unauthenticated',
+              skills: [],
+              techStack: [],
+              experience: [],
+              education: [],
+              certificates: [],
+              openSource: [],
+              settings: null,
+            },
+            false,
+            'user/clearProfile',
+          ),
+
+        // ── Granular Setters ───────────────────────────────────────────────────
+        setSkills: (skills) => set({ skills }, false, 'user/setSkills'),
+        setTechStack: (techStack) => set({ techStack }, false, 'user/setTechStack'),
+        setExperience: (experience) => set({ experience }, false, 'user/setExperience'),
+        setEducation: (education) => set({ education }, false, 'user/setEducation'),
+        setCertificates: (certificates) => set({ certificates }, false, 'user/setCertificates'),
+        setOpenSource: (openSource) => set({ openSource }, false, 'user/setOpenSource'),
+        setSettings: (settings) => set({ settings }, false, 'user/setSettings'),
+        updateSettings: (partial) =>
+          set(
+            (state) => ({
+              settings: state.settings ? { ...state.settings, ...partial } : null,
+            }),
+            false,
+            'user/updateSettings',
+          ),
+
+        // ── UI Actions ─────────────────────────────────────────────────────────
+        setProfileLoading: (isProfileLoading) =>
+          set({ isProfileLoading }, false, 'user/setProfileLoading'),
+        setProfileError: (profileError) =>
+          set({ profileError }, false, 'user/setProfileError'),
+
+        // ── Computed ───────────────────────────────────────────────────────────
+        isAuthenticated: () => get().authStatus === 'authenticated',
+        isOnboarded: () => get().profile?.onboarding_done === true,
+      }),
+      {
+        name: 'nebula-user-store',
+        // Only persist auth state and profile; not loading/error UI state
+        partialize: (state) => ({
+          authStatus: state.authStatus,
+          clerkId: state.clerkId,
+          profile: state.profile,
+        }),
+      },
+    ),
+    { name: 'UserStore' },
+  ),
+)

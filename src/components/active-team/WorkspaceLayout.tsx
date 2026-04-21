@@ -1,0 +1,608 @@
+"use client"
+
+import React, { useState, useEffect } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import { 
+  ArrowLeft, LayoutDashboard, FolderKanban, 
+  Users, Folder, MessageSquare, ShieldCheck, Scale,
+  UserMinus, Crown, MessageCircle, Settings, Archive,
+  Save, FileText, ClipboardList, Search,
+  PanelLeftClose, PanelLeftOpen, X, Video, ExternalLink, ArrowUpRight
+} from 'lucide-react'
+import { toast } from 'sonner'
+import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { ShinyButton } from '@/components/ui/ShinyButton'
+import { createClient } from '@/lib/supabase/client'
+import { Avatar } from '@/components/ui/Avatar'
+import { Badge } from '@/components/ui/Badge'
+import type { Workspace, WorkspaceMember, MemberWithUser } from '@/types/workspace.types'
+import type { DiscussionThread } from '@/types/message.types'
+
+interface WorkspaceLayoutProps {
+  workspace: Workspace
+  members: MemberWithUser[]
+  threads: DiscussionThread[]
+  currentUserId: string
+  currentUserRole: string
+  children: React.ReactNode
+  activeTab?: 'dashboard' | 'projects' | 'team' | 'chat' | 'files' | 'legal' | string
+  onTabChange?: (tabId: string) => void
+  unreadCount?: number
+}
+
+export function WorkspaceLayout({
+  workspace,
+  members,
+  threads,
+  currentUserId,
+  currentUserRole,
+  children,
+  activeTab = 'chat',
+  onTabChange,
+  unreadCount = 0
+}: WorkspaceLayoutProps) {
+  const router = useRouter()
+  const isOwner = currentUserRole === 'owner'
+  const [isNotesOpen, setIsNotesOpen] = useState(false)
+  const [notes, setNotes] = useState('')
+  const [notesChannel, setNotesChannel] = useState<any>(null)
+  const [supabase] = useState(() => createClient())
+  const [sidebarWidth, setSidebarWidth] = useState(280)
+  const [isResizing, setIsResizing] = useState(false)
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const [windowWidth, setWindowWidth] = useState(1280)
+  const [isMounted, setIsMounted] = useState(false)
+
+  // Load state from local storage
+  useEffect(() => {
+    setIsMounted(true)
+    setWindowWidth(window.innerWidth)
+    const handleResize = () => setWindowWidth(window.innerWidth)
+    window.addEventListener('resize', handleResize)
+    const savedNotes = localStorage.getItem(`nebula-notes-${workspace.id}`)
+    if (savedNotes) setNotes(savedNotes)
+
+    // Realtime notes channel using Postgres Changes
+    const channel = supabase.channel(`workspace-notes-sync-${workspace.id}`)
+    channel
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'workspace_notes',
+          filter: `workspace_id=eq.${workspace.id}`
+        },
+        (payload) => {
+          if (payload.new && (payload.new as any).notes !== undefined) {
+            const newNotes = (payload.new as any).notes
+            setNotes(newNotes)
+            localStorage.setItem(`nebula-notes-${workspace.id}`, newNotes)
+          }
+        }
+      )
+      .on('broadcast', { event: 'notes-update' }, (payload) => {
+        if (payload.payload?.notes !== undefined) {
+          setNotes(payload.payload.notes)
+          localStorage.setItem(`nebula-notes-${workspace.id}`, payload.payload.notes)
+        }
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          setNotesChannel(channel)
+        }
+      })
+
+    const savedWidth = localStorage.getItem(`nebula-sidebar-width-${workspace.id}`)
+    if (savedWidth) {
+      setSidebarWidth(Math.max(240, Math.min(480, parseInt(savedWidth))))
+    }
+
+    if (window.innerWidth < 1024) {
+      setIsSidebarCollapsed(true)
+    } else {
+      const savedCollapsed = localStorage.getItem(`nebula-sidebar-collapsed-${workspace.id}`)
+      if (savedCollapsed === 'true') {
+        setIsSidebarCollapsed(true)
+      }
+    }
+
+    return () => {
+      window.removeEventListener('resize', handleResize)
+      supabase.removeChannel(channel)
+    }
+  }, [workspace.id, supabase])
+
+  // Persist notes with debounce
+  useEffect(() => {
+    if (!notes) return
+
+    const timer = setTimeout(async () => {
+      try {
+        await fetch(`/api/workspaces/${workspace.id}/notes`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ notes })
+        })
+      } catch (err) {
+        console.error('Failed to persist notes:', err)
+      }
+    }, 1500) // 1.5s debounce
+
+    return () => clearTimeout(timer)
+  }, [notes, workspace.id])
+
+  // Initial Notes Fetch
+  useEffect(() => {
+    async function fetchNotes() {
+      try {
+        const res = await fetch(`/api/workspaces/${workspace.id}/notes`)
+        if (res.ok) {
+          const { notes: dbNotes } = await res.json()
+          if (dbNotes) {
+            setNotes(dbNotes)
+            localStorage.setItem(`nebula-notes-${workspace.id}`, dbNotes)
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch notes:', err)
+        // Fallback to localStorage
+        const savedNotes = localStorage.getItem(`nebula-notes-${workspace.id}`)
+        if (savedNotes) setNotes(savedNotes)
+      }
+    }
+    fetchNotes()
+  }, [workspace.id])
+
+  const handleNotesChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const val = e.target.value
+    setNotes(val)
+    localStorage.setItem(`nebula-notes-${workspace.id}`, val)
+    if (notesChannel) {
+      notesChannel.send({
+        type: 'broadcast',
+        event: 'notes-update',
+        payload: { notes: val }
+      })
+    }
+  }
+
+  const isMobileOrTabletSmall = isMounted && windowWidth < 1024
+  const isTablet12 = isMounted && windowWidth >= 1024 && windowWidth < 1280
+  
+  let currentSidebarWidth = sidebarWidth
+  if (isMobileOrTabletSmall) {
+    currentSidebarWidth = windowWidth < 768 ? window.innerWidth : 280
+  } else if (isTablet12) {
+    currentSidebarWidth = 240
+  }
+
+  // Resizing logic
+  const startResizing = (e: React.MouseEvent) => {
+    setIsResizing(true)
+    e.preventDefault()
+  }
+
+  const stopResizing = () => {
+    setIsResizing(false)
+    localStorage.setItem(`nebula-sidebar-width-${workspace.id}`, sidebarWidth.toString())
+  }
+
+  const resize = (e: MouseEvent) => {
+    if (isResizing) {
+      const newWidth = e.clientX
+      if (newWidth >= 240 && newWidth <= 480) {
+        setSidebarWidth(newWidth)
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (isResizing) {
+      window.addEventListener('mousemove', resize)
+      window.addEventListener('mouseup', stopResizing)
+    } else {
+      window.removeEventListener('mousemove', resize)
+      window.removeEventListener('mouseup', stopResizing)
+    }
+    return () => {
+      window.removeEventListener('mousemove', resize)
+      window.removeEventListener('mouseup', stopResizing)
+    }
+  }, [isResizing, sidebarWidth])
+
+  return (
+    <div className="flex flex-col h-screen bg-[#050505]">
+
+
+      {/* ── WORKSPACE HEADER ── */}
+      <header className="fixed top-0 left-0 right-0 z-50 h-[52px] lg:h-[72px] shrink-0 border-b border-white/[0.04] bg-[#0A0A0A]/80 backdrop-blur-xl flex items-center justify-between px-3 lg:px-6">
+        <div className="flex items-center gap-3 lg:gap-6">
+          <Link 
+            href="/active-team"
+            className="group flex items-center gap-2 text-white/40 hover:text-white transition-colors"
+          >
+            <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center group-hover:bg-white/10 transition-colors">
+              <ArrowLeft className="w-4 h-4" />
+            </div>
+            <span className="font-mona text-[13px] hidden sm:inline">All Teams</span>
+          </Link>
+
+          {!isMobileOrTabletSmall && (
+            <button
+              onClick={() => {
+                const newState = !isSidebarCollapsed
+                setIsSidebarCollapsed(newState)
+                localStorage.setItem(`nebula-sidebar-collapsed-${workspace.id}`, newState.toString())
+              }}
+              className="p-2 text-[#FF4D4D] hover:text-[#FF1A1A] hover:bg-white/5 rounded-lg transition-all active:scale-90"
+              title={isSidebarCollapsed ? "Show Sidebar" : "Hide Sidebar"}
+            >
+              {isSidebarCollapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
+            </button>
+          )}
+
+          <div className="hidden lg:block h-8 w-px bg-white/10 mx-2" />
+
+          <div className="flex items-baseline gap-3 pr-2 lg:pr-4">
+            <h1 className="font-lexend font-bold text-[16px] lg:text-[18px] text-white tracking-tight truncate max-w-[150px] lg:max-w-[200px]">
+              {workspace.name}
+            </h1>
+          </div>
+
+          {/* Global Header Search Bar */}
+          <div className="hidden xl:flex items-center relative group min-w-[320px]">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20 group-focus-within:text-brand-purple transition-colors" />
+            <input 
+              type="text"
+              placeholder="Search project resources..."
+              className="w-full h-10 bg-white/[0.03] border border-white/[0.08] rounded-xl pl-11 pr-4 font-mona text-[13px] text-white focus:outline-none focus:border-brand-purple/40 focus:bg-white/[0.05] transition-all placeholder:text-white/10"
+              onKeyUp={(e) => {
+                if (e.key === 'Enter') {
+                  toast.info(`Searching for "${e.currentTarget.value}" in current view...`)
+                }
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Right Actions */}
+        <div className="flex items-center gap-3">
+          <div className="hidden sm:flex bg-white/[0.03] border border-white/[0.06] rounded-[20px] px-3 py-1 items-center gap-2 font-mona text-[11px] text-white/40">
+            <span>{workspace.tech_domain}</span>
+            <span className="text-white/10">·</span>
+            <span className="text-[#00D4FF]">
+              {currentUserRole === 'owner' ? 'Owner' : 'Member'}
+            </span>
+          </div>
+
+          <ShinyButton 
+            variant="ghost" 
+            className="h-8 px-3 text-[12px] border border-white/10 text-white/70 hover:text-white transition-all active:scale-95"
+            onClick={() => setIsNotesOpen(true)}
+          >
+            <ClipboardList className="w-3.5 h-3.5 mr-1.5" />
+            Notes
+          </ShinyButton>
+        </div>
+      </header>
+
+      {/* ── SPLIT LAYOUT ── */}
+      <div className={`flex flex-1 min-h-0 pt-[52px] lg:pt-[72px] relative ${isResizing ? 'cursor-col-resize select-none' : ''}`}>
+        
+        {/* Mobile Sidebar Toggle Button - Always visible on mobile */}
+        {isMobileOrTabletSmall && (
+          <button
+            onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+            style={{ 
+              left: !isSidebarCollapsed ? (windowWidth < 768 ? 'calc(100vw - 24px)' : `${currentSidebarWidth - 24}px`) : '0',
+            }}
+            className={`fixed top-[50%] -translate-y-1/2 w-[24px] h-[56px] bg-[#1A1A1A] hover:bg-[#222] backdrop-blur-md z-[210] flex items-center justify-center cursor-pointer transition-all ${!isSidebarCollapsed ? 'rounded-l-lg shadow-[-4px_0_12px_rgba(0,0,0,0.5)] border-l border-white/10' : 'rounded-r-lg shadow-[4px_0_12px_rgba(0,0,0,0.5)] border-r border-white/10'}`}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+              <path d={!isSidebarCollapsed ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"}/>
+            </svg>
+          </button>
+        )}
+
+        {/* Mobile Backdrop */}
+        {isMobileOrTabletSmall && !isSidebarCollapsed && (
+          <div 
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[190]" 
+            onClick={() => setIsSidebarCollapsed(true)} 
+          />
+        )}
+
+        {/* Left Panel */}
+        <AnimatePresence initial={false}>
+          {(!isSidebarCollapsed) && (
+            <motion.aside 
+              initial={{ x: isMobileOrTabletSmall ? -280 : 0, width: isMobileOrTabletSmall ? currentSidebarWidth : 0, opacity: isMobileOrTabletSmall ? 1 : 0 }}
+              animate={{ x: 0, width: currentSidebarWidth, opacity: 1 }}
+              exit={{ x: isMobileOrTabletSmall ? -280 : 0, width: isMobileOrTabletSmall ? currentSidebarWidth : 0, opacity: isMobileOrTabletSmall ? 1 : 0 }}
+              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              className={`shrink-0 flex flex-col border-r border-white/[0.06] overflow-y-auto overflow-x-hidden ${isMobileOrTabletSmall ? 'fixed left-0 top-[52px] h-[calc(100vh-52px)] z-[200]' : 'relative'}`} 
+              style={{ background: '#0D0D0D' }}
+            >
+              <div className="p-5 flex flex-col gap-6 min-w-[240px]">
+                
+                {/* Header / Type */}
+                <div className="flex flex-col items-start gap-1">
+                  <h2 className="font-lexend font-bold text-[22px] text-white leading-tight tracking-tight whitespace-nowrap">
+                    {workspace.name}
+                  </h2>
+                  <Badge variant="outline" className="bg-[#7B2FFF]/10 border-[#7B2FFF]/30 text-[#7B2FFF] font-lexend text-[9px] px-2 py-0.5 rounded uppercase tracking-wider">
+                    PRO MEMBER
+                  </Badge>
+                </div>
+
+                {/* Workspace Info */}
+                <div className="space-y-4">
+                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase tracking-wider">Workspace Info</h3>
+                  <div className="bg-[#111] border border-white/[0.04] rounded-xl overflow-hidden divide-y divide-white/[0.04] shadow-2xl">
+                    <div className="flex items-center justify-between px-3.5 py-3 transition-colors hover:bg-white/[0.02]">
+                      <span className="font-lexend text-[12px] text-white/40">Project Type</span>
+                      <div className="flex items-center gap-2 bg-[#0A0A0A] px-2.5 py-1.5 rounded-lg border border-white/[0.06] shadow-inner">
+                        <div className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shadow-[0_0_8px_#F59E0B80]" />
+                        <span className="font-lexend text-[10px] text-white uppercase tracking-tighter">
+                          {workspace.project_type.replace('_', ' ')}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between px-3.5 py-3 transition-colors hover:bg-white/[0.02]">
+                      <span className="font-lexend text-[12px] text-white/40">Total Members</span>
+                      <div className="bg-[#0A0A0A] px-2.5 py-1.5 rounded-lg border border-white/[0.06] shadow-inner">
+                        <span className="font-lexend text-[10px] text-white uppercase tracking-tighter">
+                          {members.length} Members
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick Meetings */}
+                <div className="space-y-4">
+                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase tracking-wider">Communication Hub</h3>
+                  <div className="flex flex-col gap-3">
+                    <a 
+                      href="https://meet.google.com/" 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="group relative flex items-center justify-between p-4 bg-gradient-to-br from-white/[0.05] via-transparent to-white/[0.02] border border-white/[0.08] rounded-2xl transition-all duration-300 hover:border-[#34A853]/40 hover:bg-[#34A853]/5 hover:translate-y-[-2px] hover:shadow-[0_8px_30px_rgb(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.05)] overflow-hidden active:scale-95 shadow-xl"
+                    >
+                      {/* Shiny Overlay */}
+                      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none bg-[linear-gradient(120deg,transparent_30%,rgba(52,168,83,0.1)_45%,transparent_60%)] -translate-x-full animate-[shimmer_2s_infinite]" />
+                      
+                      <div className="flex items-center gap-4 relative z-10">
+                        <div className="w-10 h-10 rounded-xl bg-[#34A853]/15 flex items-center justify-center text-[#34A853] border border-[#34A853]/20 shadow-inner group-hover:scale-110 transition-transform">
+                          <Video className="w-5 h-5" />
+                        </div>
+                        <span className="font-lexend text-[13px] font-bold text-white/80 group-hover:text-white transition-colors tracking-tight">Meet Workspace</span>
+                      </div>
+                      <ArrowUpRight className="w-4 h-4 text-white/20 group-hover:text-[#34A853] group-hover:translate-x-1 group-hover:-translate-y-1 transition-all relative z-10" />
+                    </a>
+
+                    <a 
+                      href="https://zoom.us/start/videomeeting" 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="group relative flex items-center justify-between p-4 bg-gradient-to-br from-white/[0.05] via-transparent to-white/[0.02] border border-white/[0.08] rounded-2xl transition-all duration-300 hover:border-[#2D8CFF]/40 hover:bg-[#2D8CFF]/5 hover:translate-y-[-2px] hover:shadow-[0_8px_30px_rgb(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.05)] overflow-hidden active:scale-95 shadow-xl"
+                    >
+                      {/* Shiny Overlay */}
+                      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none bg-[linear-gradient(120deg,transparent_30%,rgba(45,140,255,0.1)_45%,transparent_60%)] -translate-x-full animate-[shimmer_2s_infinite]" />
+
+                      <div className="flex items-center gap-4 relative z-10">
+                        <div className="w-10 h-10 rounded-xl bg-[#2D8CFF]/15 flex items-center justify-center text-[#2D8CFF] border border-[#2D8CFF]/20 shadow-inner group-hover:scale-110 transition-transform">
+                          <Video className="w-5 h-5" />
+                        </div>
+                        <span className="font-lexend text-[13px] font-bold text-white/80 group-hover:text-white transition-colors tracking-tight">Zoom Meeting</span>
+                      </div>
+                      <ArrowUpRight className="w-4 h-4 text-white/20 group-hover:text-[#2D8CFF] group-hover:translate-x-1 group-hover:-translate-y-1 transition-all relative z-10" />
+                    </a>
+                  </div>
+                </div>
+
+                {/* General Tabs */}
+                <div>
+                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3">General</h3>
+                  <nav className="space-y-1">
+                    {[
+                      { id: 'dashboard', icon: LayoutDashboard, label: 'Overview' },
+                      { id: 'files', icon: Folder, label: 'Team Files' },
+                      { id: 'team', icon: Users, label: 'Team' },
+                      { id: 'chat', icon: MessageSquare, label: 'Encrypted Chat' },
+                      { id: 'legal', icon: Scale, label: 'Resources & Legal' }
+                    ].map(item => (
+                      <button
+                        key={item.id}
+                        onClick={() => {
+                          onTabChange?.(item.id)
+                          if (isMobileOrTabletSmall) {
+                            setIsSidebarCollapsed(true)
+                          }
+                        }}
+                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
+                          activeTab === item.id 
+                            ? 'bg-white/[0.06] text-white' 
+                            : 'text-[#A0A0A0] hover:text-white hover:bg-white/[0.02]'
+                        }`}
+                      >
+                        <item.icon className="w-[18px] h-[18px]" />
+                        <span className="font-lexend text-[14px] flex-1">{item.label}</span>
+                        {item.id === 'chat' && unreadCount > 0 && (
+                          <span className="h-4 px-1.5 min-w-[16px] rounded-full bg-brand-cyan text-black text-[9px] font-bold font-jetbrains flex items-center justify-center animate-pulse">
+                            {unreadCount}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </nav>
+                </div>
+
+                {/* Active Team */}
+                <div>
+                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3">Active Team ({members.length})</h3>
+                  <div className="space-y-3">
+                    {members.map(member => (
+                      <div 
+                        key={member.id} 
+                        onClick={() => {
+                          if (isMobileOrTabletSmall) setIsSidebarCollapsed(true)
+                          // Future: could navigate to direct message or profile
+                        }}
+                        className="group relative flex items-center gap-3 p-1 -mx-1 rounded-md hover:bg-white/[0.02] transition-colors cursor-pointer"
+                      >
+                        <Avatar
+                          src={member.user.avatar_url}
+                          fallback={member.user.full_name[0]}
+                          className="w-10 h-10 border border-white/10"
+                        />
+                        <div className="absolute bottom-1 right-1 w-3 h-3 bg-status-success rounded-full border-2 border-[#0D0D0D] z-10" />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-lexend font-medium text-[14px] text-white truncate">
+                            {member.user.full_name}
+                          </p>
+                          <p className="font-lexend text-[11px] text-[#A0A0A0] leading-tight capitalize">
+                            {member.project_role || (member.role === 'owner' ? 'Workspace Owner' : 'Team Member')}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Pinned Threads */}
+                <div>
+                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3">Pinned Threads</h3>
+                  <div className="space-y-2">
+                    {threads.filter(t => !t.is_resolved).slice(0, 3).map(thread => (
+                      <div 
+                        key={thread.id} 
+                        onClick={() => {
+                          onTabChange?.('chat')
+                          if (isMobileOrTabletSmall) setIsSidebarCollapsed(true)
+                        }}
+                        className="flex items-start gap-3 p-2 -mx-2 rounded-md hover:bg-white/[0.02] transition-colors cursor-pointer"
+                      >
+                        <div className="w-6 h-6 rounded-full bg-brand-purple/20 text-brand-purple flex items-center justify-center shrink-0 mt-0.5">
+                          <span className="font-lexend text-[10px] font-bold">#</span>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-lexend text-[13px] text-white/90 leading-tight mb-1 line-clamp-2">
+                            {thread.title}
+                          </p>
+                          <p className="font-lexend text-[11px] text-[#A0A0A0]">
+                            {thread.reply_count} replies
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                    {threads.length === 0 && (
+                      <p className="font-lexend text-[13px] text-[#555] italic px-2">No pinned threads</p>
+                    )}
+                  </div>
+                </div>
+
+              </div>
+            </motion.aside>
+          )}
+        </AnimatePresence>
+
+        {/* Resize Handle */}
+        {!isSidebarCollapsed && !isMobileOrTabletSmall && !isTablet12 && (
+          <div
+            onMouseDown={startResizing}
+            className={`group flex items-center justify-center w-1 hover:w-1.5 transition-all cursor-col-resize relative z-20 ${
+              isResizing ? 'bg-brand-cyan/40 w-1.5' : 'bg-transparent hover:bg-brand-cyan/20'
+            }`}
+          >
+            <div className={`w-px h-full transition-colors ${
+              isResizing ? 'bg-brand-cyan' : 'bg-transparent group-hover:bg-brand-cyan/40'
+            }`} />
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-8 flex flex-col gap-1 items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="w-0.5 h-0.5 rounded-full bg-brand-cyan" />
+              <div className="w-0.5 h-0.5 rounded-full bg-brand-cyan" />
+              <div className="w-0.5 h-0.5 rounded-full bg-brand-cyan" />
+            </div>
+          </div>
+        )}
+
+        {/* Right Content Area */}
+        <main className="flex-1 flex flex-col min-w-0 p-[2px]" style={{ background: '#000000' }}>
+          <div className="flex-1 rounded-[12px] overflow-hidden border border-white/[0.04] bg-[#0A0A0A] relative flex flex-col">
+            {children}
+          </div>
+        </main>
+
+      </div>
+
+      {/* ── NOTES OVERLAY ── */}
+      <AnimatePresence>
+        {isNotesOpen && (
+          <>
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsNotesOpen(false)}
+              className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm"
+            />
+            <motion.div 
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              className="fixed top-0 right-0 z-[70] h-full w-full max-w-[400px] bg-[#0A0A0A] border-l border-white/[0.08] shadow-2xl flex flex-col pt-[52px] lg:pt-[72px]"
+            >
+              <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.04]">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-brand-purple/20 flex items-center justify-center text-brand-purple">
+                    <FileText className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="font-lexend font-bold text-[18px] text-white">Workspace Notes</h2>
+                    <p className="font-mona text-[11px] text-[#555] uppercase tracking-wider">Syncs Automatically</p>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setIsNotesOpen(false)}
+                  className="p-2 text-white/30 hover:text-white transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 p-6">
+                <textarea
+                  value={notes}
+                  onChange={handleNotesChange}
+                  placeholder="Draft your project ideas..."
+                  className="w-full h-full bg-transparent border-none outline-none text-white/80 font-mona text-[15px] resize-none leading-relaxed placeholder-white/10"
+                />
+              </div>
+
+              <div className="p-6 border-t border-white/[0.04] bg-white/[0.01] flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[#22C55E]">
+                  <Save className="w-3.5 h-3.5" />
+                  <span className="font-jetbrains text-[11px] uppercase">Auto-Saved</span>
+                </div>
+                <ShinyButton 
+                  className="h-9 px-4 text-[13px]"
+                  onClick={() => {
+                    localStorage.setItem(`nebula-notes-${workspace.id}`, notes)
+                    toast.success('Notes preserved successfully.')
+                    setIsNotesOpen(false)
+                  }}
+                >
+                  Finish Editing
+                </ShinyButton>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}

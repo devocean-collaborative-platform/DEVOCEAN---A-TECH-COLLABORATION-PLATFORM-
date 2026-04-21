@@ -1,0 +1,60 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// notification.types.ts
+// Must stay in sync with the CHECK constraint in nebula_collab_fix.sql
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type NotificationType =
+  // ── Collaboration ──────────────────────────────────────────────────────────
+  | 'collab_request'          // "X wants to collaborate with you"
+  | 'collab_accepted'         // "Y accepted your collaboration request"
+  | 'collab_rejected'         // "Y declined your collaboration request"
+  | 'collab_cancelled'        // "X cancelled their collaboration request"
+  // ── Workspace / Team ──────────────────────────────────────────────────────
+  | 'workspace_message'       // "New message in Workspace X"
+  | 'team_message'            // Alias used by legacy code
+  | 'team_member_joined'      // "A new member joined your team"
+  | 'team_member_removed'     // "A member was removed from your team"
+  | 'ownership_transferred'   // "Ownership of Workspace X transferred"
+  | 'removal_scheduled'       // "You are scheduled to be removed"
+  | 'workspace_completed'     // "Workspace X has been completed"
+  | 'owner_inactive_warning'  // "Owner hasn't been active in X days"
+  | 'legal_document_uploaded' // "A legal document was uploaded"
+  // ── Opinions ──────────────────────────────────────────────────────────────
+  | 'project_liked'           // "X liked your project"
+  | 'opinion_liked'           // "X liked your opinion"
+  | 'opinion_commented'       // "X commented on your opinion"
+  | 'comment_replied'         // "X replied to your comment"
+  // ── Misc ──────────────────────────────────────────────────────────────────
+  | 'review_received'         // "You have a new review"
+  | 'direct_message'          // "New private message"
+
+export interface Notification {
+  id: string
+  user_id: string
+  sender_id?: string
+
+  // Content
+  type: NotificationType
+  message: string
+
+  // Metadata stored as JSONB — added by nebula_collab_fix.sql
+  // Contains: sender_id, workspace_id, request_id, sender_name, etc.
+  action_data?: Record<string, any> | null
+
+  // Linkage (helps UI decide where to route the user on click)
+  reference_type: 'collaboration_requests' | 'workspaces' | 'projects' | 'opinions' | 'opinion_comments' | null
+  reference_id: string | null
+
+  // State
+  is_read: boolean
+  read_at: string | null
+
+  created_at: string
+}
+
+// Payload for the bell icon dropdown
+export interface NotificationsPayload {
+  notifications: Notification[]
+  unreadCount: number
+  userId?: string
+}

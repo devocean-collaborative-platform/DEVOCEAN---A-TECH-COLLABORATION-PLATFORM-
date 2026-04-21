@@ -1,0 +1,600 @@
+'use client'
+
+import React, { useEffect, useState } from 'react'
+import { useTeamStore } from '@/store/useTeamStore'
+import { deriveTeamKey } from '@/lib/encryption/keyDerive'
+import { decryptMessage } from '@/lib/encryption/crypto'
+import * as keyCache from '@/lib/encryption/keyCache'
+import { useTeamChat } from '@/lib/realtime/useTeamChat'
+import { useTeamMembers } from '@/lib/realtime/useTeamMembers'
+import { useLegalDocs } from '@/lib/realtime/useLegalDocs'
+
+import { WorkspaceLayout } from '@/components/active-team/WorkspaceLayout'
+import { TeamChat } from '@/components/active-team/TeamChat'
+import { LegalDocumentsPanel } from '@/components/active-team/LegalDocumentsPanel'
+import { FilesPanel } from '@/components/active-team/FilesPanel'
+import { ProjectUpdatePanel } from '@/components/active-team/ProjectUpdatePanel'
+import { Avatar } from '@/components/ui/Avatar'
+import { Badge } from '@/components/ui/Badge'
+import { ShinyButton } from '@/components/ui/ShinyButton'
+import { motion } from 'framer-motion'
+import { MoreHorizontal, Mail, ShieldCheck, UserMinus, UserPlus, ExternalLink, MessageCircle, ShieldAlert, X, CheckCircle, MessageSquare } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { toast } from 'sonner'
+
+import type { Workspace, WorkspaceMember, MemberWithUser } from '@/types/workspace.types'
+import type {
+  MessageWithSender,
+  DecryptedMessage,
+  DiscussionThread,
+  LegalDocument,
+  SharedLink,
+} from '@/types/message.types'
+import type {
+  Poll,
+  PollOption,
+  PollResponse,
+  MeetingEvent,
+} from '@/types/polls_events.types'
+
+
+
+interface WorkspaceClientProps {
+  workspace: Workspace
+  currentUserId: string
+  currentUserRole: WorkspaceMember['role']
+  members: MemberWithUser[]
+  initialMessages: MessageWithSender[]
+  threads: DiscussionThread[]
+  sharedLinks: SharedLink[]
+  legalDocuments: LegalDocument[]
+  initialPolls: Poll[]
+  initialPollOptions: Record<string, PollOption[]>
+  initialPollResponses: Record<string, PollResponse[]>
+  initialEvents: MeetingEvent[]
+  unreadCount?: number
+}
+
+export function WorkspaceClient({
+  workspace,
+  currentUserId,
+  currentUserRole,
+  members,
+  initialMessages,
+  threads,
+  sharedLinks,
+  legalDocuments,
+  initialPolls,
+  initialPollOptions,
+  initialPollResponses,
+  initialEvents,
+  unreadCount = 0,
+}: WorkspaceClientProps) {
+  const [currentTab, setCurrentTab] = useState('chat')
+  const [teamKey, setTeamKey] = useState<CryptoKey | null>(null)
+  const [isDecrypting, setIsDecrypting] = useState(true)
+  const [decryptionError, setDecryptionError] = useState<string | null>(null)
+  
+  // Member Removal State
+  const [memberToRemove, setMemberToRemove] = useState<MemberWithUser | null>(null)
+  const [removalReason, setRemovalReason] = useState('')
+  const [isSubmittingRemoval, setIsSubmittingRemoval] = useState(false)
+
+  const {
+    setActiveWorkspace,
+    setMembers,
+    setMessages,
+    setThreads,
+    setSharedLinks,
+    setLegalDocs,
+    setPolls,
+    setPollOptions,
+    setPollResponses,
+    setEvents,
+    messages: storeMessages,
+  } = useTeamStore()
+
+  const workspaceId = workspace.id
+  const router = useRouter()
+
+  // ── 1. Hydrate store with server-prefetched data ────────────────────────────
+
+  useEffect(() => {
+    setActiveWorkspace(workspaceId)
+    setMembers(workspaceId, members)
+    setThreads(workspaceId, threads)
+    setSharedLinks(workspaceId, sharedLinks)
+    setLegalDocs(workspaceId, legalDocuments)
+    setPolls(workspaceId, initialPolls)
+    setEvents(workspaceId, initialEvents)
+
+    // Hydrate poll options and responses
+    Object.entries(initialPollOptions).forEach(([pollId, options]) => {
+      setPollOptions(pollId, options)
+    })
+    Object.entries(initialPollResponses).forEach(([pollId, responses]) => {
+      setPollResponses(pollId, responses)
+    })
+
+    // Mark workspace as read
+    const markAsRead = async () => {
+      try {
+        await fetch(`/api/workspaces/${workspaceId}/read`, { method: 'PATCH' });
+      } catch (err) {
+        console.error('[Workspace] Mark as read failed:', err);
+      }
+    };
+    markAsRead();
+
+    return () => {
+      setActiveWorkspace(null)
+    }
+  }, [
+    workspaceId,
+    members,
+    threads,
+    sharedLinks,
+    legalDocuments,
+    initialPolls,
+    initialPollOptions,
+    initialPollResponses,
+    initialEvents,
+    setActiveWorkspace,
+    setMembers,
+    setThreads,
+    setSharedLinks,
+    setLegalDocs,
+    setPolls,
+    setPollOptions,
+    setPollResponses,
+    setEvents,
+  ])
+
+  // ── 2. Derive key + decrypt messages ────────────────────────────────────────
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function deriveAndDecrypt() {
+      try {
+        setIsDecrypting(true)
+        setDecryptionError(null)
+
+        let key = keyCache.getKey(workspaceId)
+
+        if (!key) {
+          key = await deriveTeamKey(workspaceId)
+          keyCache.setKey(workspaceId, key)
+        }
+
+        if (cancelled) return
+        setTeamKey(key)
+
+        const decrypted: DecryptedMessage[] = await Promise.all(
+          initialMessages.map(async (m): Promise<DecryptedMessage> => {
+            const isSystem = m.is_system_message === true
+            const needsDecryption = m.is_encrypted && !isSystem
+
+            let decryptedContent: string | null
+
+            if (needsDecryption) {
+              decryptedContent = await decryptMessage(m.content, key!)
+            } else {
+              decryptedContent = m.content
+            }
+
+            return {
+              ...m,
+              decryptedContent,
+              reply_to: m.reply_to,
+            }
+          })
+        )
+
+        if (cancelled) return
+        setMessages(workspaceId, decrypted)
+      } catch (err) {
+        console.error('[WorkspaceClient] Key derivation / decryption failed:', err)
+        if (!cancelled) {
+          setDecryptionError(
+            'Failed to derive encryption key. Check that NEXT_PUBLIC_ENCRYPTION_SALT is set.',
+          )
+        }
+      } finally {
+        if (!cancelled) setIsDecrypting(false)
+      }
+    }
+
+    void deriveAndDecrypt()
+
+    return () => {
+      cancelled = true
+    }
+  }, [workspaceId, initialMessages, setMessages])
+
+  // ── 3. Realtime subscriptions ───────────────────────────────────────────────
+
+  const { isConnected: chatConnected, sendTypingIndicator } = useTeamChat({
+    workspaceId,
+    currentUserId,
+    teamKey,
+  })
+
+  const { isConnected: membersConnected } = useTeamMembers({
+    workspaceId,
+  })
+
+  const { isConnected: legalConnected } = useLegalDocs({
+    workspaceId,
+    onDocumentFinalized: (doc) => {
+      console.log(`[WorkspaceClient] Document finalized: ${doc.document_name}`)
+    },
+  })
+
+  const currentMessages = storeMessages[workspaceId] ?? []
+  const storeLegalDocsArray = useTeamStore(s => s.legalDocs[workspaceId]) ?? []
+  
+  // Real-time members from store
+  const liveMembers = useTeamStore(s => s.members[workspaceId]) as MemberWithUser[] ?? members
+
+  // Real-time typing users for this workspace
+  const typingUsers = useTeamStore(s => s.typingUsers[workspaceId]) ?? []
+
+  // ── 4. Eviction Detection ──────────────────────────────────────────────────
+  
+  useEffect(() => {
+    const me = liveMembers.find(m => m.user_id === currentUserId)
+    if (me && me.status === 'removed') {
+      toast.error('You have been removed from this team.', {
+        description: 'The workspace owner has removed your access.',
+        duration: Infinity,
+      })
+      router.push('/dashboard')
+    }
+  }, [liveMembers, currentUserId, router])
+
+  // ── 5. Member Removal Handler ──────────────────────────────────────────────
+  
+  async function handleConfirmRemoval() {
+    if (!memberToRemove || !removalReason.trim()) return
+
+    try {
+      setIsSubmittingRemoval(true)
+      const response = await fetch(`/api/workspaces/${workspaceId}/members/${memberToRemove.user_id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: removalReason.trim() })
+      })
+
+      if (!response.ok) {
+        const err = await response.json()
+        throw new Error(err.message || 'Failed to remove member')
+      }
+
+      toast.success(`${memberToRemove.user?.full_name} has been removed.`)
+      setMemberToRemove(null)
+      setRemovalReason('')
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'An unknown error occurred'
+      toast.error(message)
+    } finally {
+      setIsSubmittingRemoval(false)
+    }
+  }
+  
+  // ── 6. Completion Blocking ───────────────────────────────────────────────
+  const isCompleted = workspace.workspace_status === 'completed'
+  const isOwner = currentUserRole === 'owner'
+
+  // ── Render ────────────────────────────────────────────────────────────────
+
+  if (isCompleted && !isOwner) {
+    return (
+      <div className="fixed inset-0 z-[1000] flex flex-col items-center justify-center p-6 bg-[#050505] overflow-hidden">
+        {/* Animated Background Elements */}
+        <div className="absolute top-[-10%] right-[-10%] w-[40vw] h-[40vw] rounded-full bg-brand-purple opacity-[0.05] blur-[120px] animate-pulse" />
+        <div className="absolute bottom-[-10%] left-[-10%] w-[40vw] h-[40vw] rounded-full bg-status-success opacity-[0.03] blur-[120px] animate-pulse" />
+
+        <div className="relative z-10 w-full max-w-2xl text-center space-y-8">
+           <div className="flex flex-col items-center">
+             <div className="w-24 h-24 rounded-3xl bg-status-success/10 border border-status-success/20 flex items-center justify-center mb-6 shadow-[0_0_40px_rgba(34,197,94,0.1)]">
+               {/* @ts-ignore */}
+               <CheckCircle className="w-12 h-12 text-status-success" />
+             </div>
+             {/* @ts-ignore */}
+             <motion.h1 
+               initial={{ opacity: 0, y: 10 }}
+               animate={{ opacity: 1, y: 0 }}
+               className="font-lexend font-bold text-4xl md:text-5xl text-white tracking-tight"
+             >
+               Project Completed
+             </motion.h1>
+             <p className="font-mona text-lg text-white/40 mt-3 max-w-lg mx-auto">
+               The workspace for <span className="text-white font-semibold">"{workspace.name}"</span> has been officially marked as complete by the owner.
+             </p>
+           </div>
+
+           <motion.div 
+             initial={{ opacity: 0, scale: 0.95 }}
+             animate={{ opacity: 1, scale: 1 }}
+             transition={{ delay: 0.2 }}
+             className="bg-white/[0.03] border border-white/10 rounded-[28px] p-8 md:p-10 relative overflow-hidden group shadow-2xl"
+           >
+             <div className="absolute top-0 right-0 p-4">
+                {/* @ts-ignore */}
+                <MessageSquare className="w-8 h-8 text-white/[0.05]" />
+             </div>
+             <p className="font-jetbrains text-[10px] text-white/30 uppercase tracking-[0.2em] mb-4">Message from Owner</p>
+             <div className="font-mona text-lg md:text-xl text-white leading-relaxed italic">
+               "{workspace.complete_message || workspace.completion_message || 'The project has internal goals reached and is now in archival mode. Thank you for your amazing contribution!'}"
+             </div>
+           </motion.div>
+
+           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+             <ShinyButton variant="primary" onClick={() => router.push('/active-team')} className="w-full sm:w-auto h-12 px-8">
+                View Other Teams
+             </ShinyButton>
+           </div>
+        </div>
+
+        <div className="absolute bottom-12 left-0 right-0 text-center">
+           <p className="font-jetbrains text-[10px] text-white/20 uppercase tracking-widest">Nebula Archive Protocol Activated</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <WorkspaceLayout
+        workspace={workspace}
+        members={liveMembers}
+        threads={threads}
+        currentUserId={currentUserId}
+        currentUserRole={currentUserRole}
+        activeTab={currentTab}
+        onTabChange={setCurrentTab}
+        unreadCount={unreadCount}
+      >
+        {isDecrypting && currentTab === 'chat' && (
+          <div className="flex-1 flex items-center justify-center bg-[#000000]">
+            <div className="text-center">
+              <div className="w-10 h-10 rounded-full border-t-2 border-[#7B2FFF] animate-spin mx-auto mb-4" />
+              <p className="font-lexend text-sm text-white/60">Deriving encryption key…</p>
+              <p className="font-mona text-[12px] text-white/30 mt-1">
+                Decrypting {initialMessages.length} messages with AES-256-GCM
+              </p>
+            </div>
+          </div>
+        )}
+
+        {decryptionError && currentTab === 'chat' && (
+          <div className="flex-1 flex items-center justify-center px-6 bg-[#000000]">
+            <div className="text-center max-w-md">
+              <div className="relative w-14 h-14 rounded-full bg-brand-red/10 border border-brand-red/30 flex items-center justify-center mx-auto mb-4">
+                <span className="text-brand-red text-2xl">⚠</span>
+              </div>
+              <p className="font-lexend font-bold text-lg text-white mb-2">Encryption Error</p>
+              <p className="font-mona text-sm text-[#A0A0A0]">{decryptionError}</p>
+            </div>
+          </div>
+        )}
+
+        {!isDecrypting && !decryptionError && currentTab === 'chat' && (
+           <TeamChat 
+             workspace={workspace}
+             currentUserId={currentUserId}
+             currentUserRole={currentUserRole}
+             messages={currentMessages}
+             threads={threads}
+             typingUsers={typingUsers}
+           />
+        )}
+
+        {currentTab === 'dashboard' && (
+          <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar">
+            <ProjectUpdatePanel
+              workspace={workspace}
+              isOwner={currentUserRole === 'owner'}
+            />
+          </div>
+        )}
+
+        {currentTab === 'files' && (
+          <FilesPanel 
+            messages={currentMessages}
+            members={liveMembers}
+          />
+        )}
+
+        {currentTab === 'team' && (
+          <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar p-8">
+            <div className="flex items-center justify-between mb-8">
+              <div>
+                <h2 className="font-lexend font-bold text-[28px] text-white tracking-tight">Team Management</h2>
+                <p className="font-mona text-[14px] text-[#A0A0A0]">Manage roles, permissions, and collaboration access.</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+              {liveMembers.map(member => (
+                <div key={member.id} className="group relative bg-[#0D0D0D] border border-white/[0.06] rounded-2xl p-6 hover:border-white/20 transition-all duration-300 shadow-xl overflow-hidden">
+                  {/* Subtle background glow on hover */}
+                  <div className="absolute inset-0 bg-gradient-to-br from-[#7B2FFF]/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                  
+                  <div className="relative flex flex-col sm:flex-row sm:items-center gap-6">
+                    <div className="relative shrink-0 group/avatar">
+                      {/* Perfect Thin Circle Border */}
+
+                      
+                      <div className="relative z-10 w-[64px] h-[64px] rounded-full bg-[#0D0D0D] overflow-hidden flex items-center justify-center p-[1px]">
+                        <Avatar 
+                          src={member.user?.avatar_url || ''} 
+                          fallback={member.user?.full_name?.[0] || '?'} 
+                          className="w-full h-full"
+                        />
+                      </div>
+                      <div className="absolute bottom-0 right-0 w-3 h-3 bg-status-success rounded-full border-2 border-[#0D0D0D] z-20 shadow-lg" />
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <h3 className="font-lexend font-bold text-[18px] text-white truncate">{member.user?.full_name || 'Loading member...'}</h3>
+                        {member.role === 'owner' && (
+                          <ShieldCheck className="w-4 h-4 text-brand-amber" />
+                        )}
+                      </div>
+                      
+                      <div className="space-y-2">
+                        {/* THE ROLE - Fetching the one filled during collaboration */}
+                        <div className="flex items-center gap-2">
+                          <p className="font-jetbrains text-[12px] text-brand-purple font-medium uppercase tracking-tight">
+                            {member.project_role || (member.role === 'owner' ? 'Workspace Owner' : 'Team Member')}
+                          </p>
+                        </div>
+                        
+                        <div className="flex items-center gap-3">
+                          <Badge variant="outline" className="bg-white/5 border-white/10 text-[11px] text-white/50 px-2 py-0.5">
+                            @{member.user.username}
+                          </Badge>
+                          <span className="text-white/10 text-xs text-[10px] font-mono">{member.role}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex sm:flex-col items-center gap-3 shrink-0">
+                      <Link href={member.user ? `/profile/${member.user.id}` : '#'} className="w-full sm:w-auto">
+                        <ShinyButton 
+                          variant="ghost" 
+                          className="w-full h-9 px-4 text-[13px] border border-white/10 text-white/90 hover:border-brand-purple/50 group/btn"
+                          disabled={!member.user}
+                        >
+                          <span className="flex items-center gap-2">
+                            View Profile
+                            <ExternalLink className="w-3.5 h-3.5 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 transition-transform" />
+                          </span>
+                        </ShinyButton>
+                      </Link>
+                      
+                      <div className="flex items-center gap-1.5 self-end sm:self-center">
+
+                        {currentUserRole === 'owner' && member.user?.id !== currentUserId && (
+                          <button 
+                            className="p-2.5 rounded-xl hover:bg-[#EF4444]/10 text-[#EF4444]/60 hover:text-[#EF4444] transition-colors"
+                            onClick={() => setMemberToRemove(member)}
+                            disabled={!member.user}
+                          >
+                            <UserMinus className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {currentTab === 'legal' && (
+          <LegalDocumentsPanel 
+            workspaceId={workspaceId}
+            currentUserRole={currentUserRole}
+            legalDocuments={storeLegalDocsArray}
+            termsLocked={workspace.terms_locked}
+            members={members}
+          />
+        )}
+      </WorkspaceLayout>
+
+      {/* ── Member Removal Modal ─────────────────────────────────────────── */}
+      {memberToRemove && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-300">
+          <div className="w-full max-w-md bg-[#0D0D0D] border border-white/10 rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300">
+            <div className="p-6 border-b border-white/5 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-[#EF4444]/10 border border-[#EF4444]/20 flex items-center justify-center">
+                  <UserMinus className="w-5 h-5 text-[#EF4444]" />
+                </div>
+                <div>
+                  <h3 className="font-lexend font-bold text-white text-lg">Remove Member</h3>
+                  <p className="font-mona text-xs text-[#A0A0A0]">Revoke access for this workspace.</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setMemberToRemove(null)}
+                className="p-2 rounded-xl hover:bg-white/5 text-white/40 hover:text-white transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-8">
+              <div className="flex items-center gap-4 mb-8 p-4 bg-white/[0.02] border border-white/[0.04] rounded-2xl">
+                <Avatar 
+                  src={memberToRemove.user?.avatar_url || ''} 
+                  fallback={memberToRemove.user?.full_name?.[0] || '?'} 
+                  className="w-12 h-12 rounded-full border border-white/10"
+                />
+                <div>
+                  <p className="font-lexend font-bold text-white">{memberToRemove.user?.full_name}</p>
+                  <p className="font-mona text-xs text-white/40">@{memberToRemove.user?.username}</p>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <label className="font-mona text-[11px] font-bold text-white/40 uppercase tracking-widest pl-1">
+                    Compulsory Removal Reason
+                  </label>
+                  <textarea
+                    value={removalReason}
+                    onChange={(e) => setRemovalReason(e.target.value)}
+                    placeholder="Provide a clear reason (minimum 5 chars)..."
+                    className="w-full bg-white/5 border border-white/10 rounded-2xl p-4 text-[14px] text-white focus:outline-none focus:ring-1 focus:ring-[#EF4444]/50 focus:border-[#EF4444]/30 min-h-[120px] transition-all resize-none"
+                    autoFocus
+                  />
+                  <p className="text-[10px] text-white/30 pl-1 font-mona italic">
+                    This message will be broadcasted to the chat and sent to the removed user.
+                  </p>
+                </div>
+
+                <div className="flex gap-3 pt-4">
+                  <ShinyButton
+                    variant="ghost"
+                    onClick={() => setMemberToRemove(null)}
+                    className="flex-1 h-12 border-white/10 text-white/70 hover:text-white font-mona"
+                  >
+                    Cancel
+                  </ShinyButton>
+                  <ShinyButton
+                    variant="primary"
+                    onClick={handleConfirmRemoval}
+                    disabled={isSubmittingRemoval || removalReason.trim().length < 5}
+                    className="flex-1 h-12 bg-red-600 hover:bg-red-500 text-white font-bold font-lexend shadow-lg shadow-red-900/20 disabled:bg-white/5 disabled:text-white/20 disabled:shadow-none"
+                  >
+                    {isSubmittingRemoval ? 'Removing...' : 'Confirm Removal'}
+                  </ShinyButton>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Debug bar (development only) ────────────────────────────────────── */}
+      {process.env.NODE_ENV === 'development' && (
+        <div className="fixed bottom-0 left-0 right-0 z-50 bg-black/80 border-t border-white/[0.06] px-4 py-1.5 flex items-center gap-4 font-jetbrains text-[10px] text-white/40">
+          <span>WS: {workspaceId.slice(0, 8)}…</span>
+          <span>Key: {teamKey ? '✓' : '✗'}</span>
+          <span>Chat: {chatConnected ? '🟢' : '🟡'}</span>
+          <span>Members: {membersConnected ? '🟢' : '🟡'}</span>
+          <span>Legal: {legalConnected ? '🟢' : '🟡'}</span>
+          <span>Msgs: {currentMessages.length}</span>
+          <span>Role: {currentUserRole}</span>
+        </div>
+      )}
+    </>
+  )
+}

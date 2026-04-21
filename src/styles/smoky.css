@@ -1,0 +1,120 @@
+/* CSS for the Smoky Blob Background Effect */
+
+.smoky-container {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  z-index: -1; /* Changed from -10 to -1 to be just behind content */
+  pointer-events: none;
+  background-color: var(--background); /* Use theme variable */
+}
+
+.smoky-blob {
+  position: absolute;
+  filter: blur(140px);
+  opacity: 0.12; /* Lowered from 0.2 to make it lighter */
+  border-radius: 50%;
+  mix-blend-mode: hard-light;
+}
+
+.smoky-blob-purple {
+  background: #7B2FFF;
+  width: 600px;
+  height: 600px;
+  top: -100px;
+  left: -100px;
+  animation: float-purple 18s ease-in-out infinite alternate;
+}
+
+.smoky-blob-cyan {
+  background: #00D4FF;
+  width: 500px;
+  height: 500px;
+  bottom: 10%;
+  right: -50px;
+  animation: float-cyan 22s ease-in-out infinite alternate-reverse;
+}
+
+.smoky-blob-blue {
+  background: #3B82F6;
+  width: 700px;
+  height: 500px;
+  top: 40%;
+  left: 30%;
+  animation: float-blue 25s ease-in-out infinite alternate;
+  opacity: 0.18; /* Lowered from 0.25 */
+}
+
+.smoky-blob-magenta {
+  background: #ff00ff;
+  width: 600px;
+  height: 600px;
+  top: 15%;
+  right: 15%;
+  animation: breathe 20s ease-in-out infinite alternate;
+  opacity: 0.25;
+}
+
+.smoky-blob-indigo {
+  background: #4f46e5;
+  width: 550px;
+  height: 550px;
+  bottom: 25%;
+  left: 10%;
+  animation: breathe 25s ease-in-out infinite alternate-reverse;
+  opacity: 0.3;
+}
+
+@keyframes float-purple {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    transform: translate(100px, 150px) scale(1.2);
+  }
+}
+
+@keyframes float-cyan {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    transform: translate(-150px, -100px) scale(1.1);
+  }
+}
+
+@keyframes float-blue {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    transform: translate(120px, -80px) scale(0.9);
+  }
+}
+
+@keyframes breathe {
+  0% {
+    transform: scale(1);
+    opacity: 0.12;
+    filter: blur(140px);
+  }
+  100% {
+    transform: scale(1.2);
+    opacity: 0.25; /* Lowered from 0.4 */
+    filter: blur(180px);
+  }
+}
+
+.noise-overlay {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: -9;
+}
+
+.bg-radial-vignette {
+  background: radial-gradient(circle at center, transparent 0%, rgba(0, 0, 0, 0.4) 100%);
+}

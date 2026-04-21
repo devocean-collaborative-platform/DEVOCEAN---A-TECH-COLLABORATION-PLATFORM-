@@ -1,0 +1,10 @@
+.next
+.git
+node_modules
+*.sql
+*.md
+public/images
+public/image copy*.png
+workspace_debug.log
+scratch
+.vercel

@@ -1,0 +1,777 @@
+'use client'
+
+import React, { useState, useEffect } from 'react'
+import Image from 'next/image'
+import Link from 'next/link'
+import { getDomainBySlug } from '@/constants/domains'
+import { ShinyButton } from '@/components/ui/ShinyButton'
+import {
+  Star, Shield, Users, Github, Linkedin, Globe, Twitter,
+  Edit3, Share2, Bookmark, Flag, MessageCircle, CheckCircle,
+  Activity, Zap, Rocket, Copy, Chrome, ChevronDown, Ban, ShieldAlert
+} from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { createClient } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils/cn'
+import { toast } from 'sonner'
+import { CollaborationButton } from '@/components/collaboration/CollaborationButton'
+import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
+import { DirectMessageModal } from './DirectMessageModal'
+import { useSearchParams } from 'next/navigation'
+
+interface SubRating {
+  label: string
+  value: number
+}
+
+interface ProfileHeaderProps {
+  profile: {
+    id: string
+    full_name: string
+    avatar_url: string | null
+    tagline: string | null
+    about: string | null
+    primary_domain: string | null
+    primary_profession: string | null
+    current_status: 'open' | 'in_team' | 'busy'
+    github_url: string | null
+    linkedin_url: string | null
+    portfolio_url: string | null
+    twitter_url: string | null
+    response_rate: number
+    collab_count: number
+    is_verified: boolean
+    is_admin: boolean
+    subscription_tier: string | null
+    is_active: boolean
+    is_banned: boolean
+    is_suspended: boolean
+    overall_rating: number
+    review_count: number
+  }
+  isOwner: boolean
+  currentUserId: string | undefined
+  activeWorkspaceCount: number
+  projectCount: number
+  opinionCount: number
+}
+
+const STATUS_CONFIG = {
+  open: { label: 'Open to Collaborate', color: '#22C55E', dot: 'bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.8)]' },
+  in_team: { label: 'In a Team', color: '#3B82F6', dot: 'bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.8)]' },
+  busy: { label: 'Startup', color: '#F97316', dot: 'bg-orange-500 shadow-[0_0_10px_rgba(249,115,22,0.8)]' },
+}
+
+const SUB_RATINGS: { label: string; key: string }[] = [
+  { label: 'Communication', key: 'communication' },
+  { label: 'Reliability', key: 'reliability' },
+  { label: 'Technical', key: 'technical_skill' },
+  { label: 'Teamwork', key: 'teamwork' },
+  { label: 'Transparency', key: 'transparency' },
+]
+
+const formatUrl = (url: string | null | undefined) => {
+  if (!url) return ''
+  const sUrl = String(url).trim()
+  if (sUrl.startsWith('http://') || sUrl.startsWith('https://')) return sUrl
+  return `https://${sUrl}`
+}
+
+function StatusDropdown({ 
+  currentStatus, 
+  onStatusChange 
+}: { 
+  currentStatus: keyof typeof STATUS_CONFIG;
+  onStatusChange: (status: string) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false)
+  const dropdownRef = React.useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  const config = STATUS_CONFIG[currentStatus] || STATUS_CONFIG.open
+
+  return (
+    <div className="relative" ref={dropdownRef}>
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="inline-flex items-center gap-3 text-[10px] uppercase tracking-[0.2em] font-black px-4 py-2 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.08] transition-all shadow-[0_4px_20px_rgba(0,0,0,0.3)] group relative overflow-hidden"
+      >
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.02] to-transparent -translate-x-full group-hover:animate-shimmer" />
+        <div className={cn("w-2 h-2 rounded-full relative z-10", config.dot)} />
+        <span className="relative z-10" style={{ color: config.color }}>{config.label}</span>
+        <ChevronDown className={cn("w-3.5 h-3.5 text-white/40 transition-transform duration-500 relative z-10", isOpen && "rotate-180")} />
+      </button>
+
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: 12, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 300, damping: 25 }}
+            className="absolute top-full left-0 mt-3 z-[100] min-w-[240px] bg-[#09090b]/95 backdrop-blur-2xl border border-white/[0.08] rounded-2xl shadow-[0_25px_60px_rgba(0,0,0,0.8),inset_0_1px_1px_rgba(255,255,255,0.05)] overflow-hidden p-2"
+          >
+            <div className="px-3 py-2 border-b border-white/[0.05] mb-1">
+              <span className="text-[9px] font-black text-white/20 uppercase tracking-[0.25em]">Set Availability</span>
+            </div>
+            {(Object.entries(STATUS_CONFIG) as [keyof typeof STATUS_CONFIG, typeof STATUS_CONFIG.open][]).map(([key, val]) => (
+              <button
+                key={key}
+                onClick={() => {
+                  onStatusChange(key)
+                  setIsOpen(false)
+                }}
+                className={cn(
+                  "w-full flex items-center justify-between px-3 py-3 rounded-xl transition-all duration-300 group/item",
+                  currentStatus === key 
+                    ? "bg-white/[0.05] shadow-[inset_0_0_1px_1px_rgba(255,255,255,0.05)]" 
+                    : "hover:bg-white/[0.03]"
+                )}
+              >
+                <div className="flex items-center gap-3">
+                  <div className={cn(
+                    "w-2 h-2 rounded-full transition-transform duration-300 group-hover/item:scale-125", 
+                    val.dot
+                  )} />
+                  <span className={cn(
+                    "text-[11px] font-bold tracking-wide transition-colors duration-300",
+                    currentStatus === key ? "text-white" : "text-white/40 group-hover/item:text-white"
+                  )}>
+                    {val.label}
+                  </span>
+                </div>
+                {key === 'open' && <Zap className={cn("w-3.5 h-3.5 transition-all duration-300", currentStatus === 'open' ? "text-green-400 opacity-100" : "text-white/10 group-hover/item:text-green-400 group-hover/item:opacity-60")} />}
+                {key === 'in_team' && <Users className={cn("w-3.5 h-3.5 transition-all duration-300", currentStatus === 'in_team' ? "text-blue-400 opacity-100" : "text-white/10 group-hover/item:text-blue-400 group-hover/item:opacity-60")} />}
+                {key === 'busy' && <Rocket className={cn("w-3.5 h-3.5 transition-all duration-300", currentStatus === 'busy' ? "text-orange-400 opacity-100" : "text-white/10 group-hover/item:text-orange-400 group-hover/item:opacity-60")} />}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+export default function ProfileHeader({ 
+  profile, 
+  isOwner, 
+  currentUserId, 
+  activeWorkspaceCount: initialWsCount, 
+  projectCount: initialProjCount, 
+  opinionCount: initialOpCount 
+}: ProfileHeaderProps) {
+  const domain = getDomainBySlug(profile.primary_domain || '')
+  const accentColor = domain?.accentColor || '#8B5CF6'
+  const status = STATUS_CONFIG[profile.current_status] || STATUS_CONFIG.open
+  const [isSaved, setIsSaved] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [mounted, setMounted] = useState(false)
+  
+  // Real-time states
+  const [activeWorkspaceCount, setActiveWorkspaceCount] = useState(initialWsCount)
+  const [projectCount, setProjectCount] = useState(initialProjCount)
+  const [opinionCount, setOpinionCount] = useState(initialOpCount)
+  const [localStatus, setLocalStatus] = useState(profile.current_status)
+  const [imgError, setImgError] = useState(false)
+  const defaultAvatar = "https://api.dicebear.com/7.x/avataaars/svg?seed=" + (profile.id || "default")
+
+  const supabase = createClient()
+
+  // Sync with props if they change (e.g. on navigation)
+  useEffect(() => {
+    setActiveWorkspaceCount(initialWsCount)
+    setProjectCount(initialProjCount)
+    setOpinionCount(initialOpCount)
+    setLocalStatus(profile.current_status)
+  }, [initialWsCount, initialProjCount, initialOpCount, profile.current_status])
+
+  useEffect(() => {
+    setMounted(true)
+
+    // Helper to refresh counts
+    const refreshStats = async () => {
+      const [
+        { count: wsCount },
+        { count: projCount },
+        { count: opCount }
+      ] = await Promise.all([
+        supabase
+          .from('workspace_members')
+          .select('workspace!inner(workspace_status)', { count: 'exact', head: true })
+          .eq('user_id', profile.id)
+          .eq('status', 'active')
+          .eq('workspace.workspace_status', 'active'),
+        supabase
+          .from('projects')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', profile.id),
+        supabase
+          .from('opinions')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', profile.id)
+      ])
+
+      if (wsCount !== null) setActiveWorkspaceCount(wsCount)
+      if (projCount !== null) setProjectCount(projCount)
+      if (opCount !== null) setOpinionCount(opCount)
+    }
+
+    // Subscribe to changes
+    const channel = supabase
+      .channel(`profile-stats-${profile.id}`)
+      .on('postgres_changes', { 
+        event: '*', 
+        schema: 'public', 
+        table: 'workspace_members',
+        filter: `user_id=eq.${profile.id}` 
+      }, () => refreshStats())
+      .on('postgres_changes', { 
+        event: '*', 
+        schema: 'public', 
+        table: 'projects',
+        filter: `user_id=eq.${profile.id}` 
+      }, () => refreshStats())
+      .on('postgres_changes', { 
+        event: '*', 
+        schema: 'public', 
+        table: 'opinions',
+        filter: `user_id=eq.${profile.id}` 
+      }, () => refreshStats())
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'workspaces'
+      }, () => refreshStats())
+      .subscribe()
+
+    // Fetch initial saved status
+    if (!isOwner && currentUserId) {
+      const fetchSavedStatus = async () => {
+        try {
+          const res = await fetch(`/api/users/${profile.id}/save`)
+          const data = await res.json()
+          if (data.isSaved) setIsSaved(true)
+        } catch (err) {
+          console.error("Failed to fetch saved status", err)
+        }
+      }
+      fetchSavedStatus()
+    }
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [profile.id, supabase])
+
+
+  const handleShare = async () => {
+    const shareData = {
+      title: `${profile.full_name} on NEBULA`,
+      text: `Check out ${profile.full_name}'s professional profile on NEBULA: ${profile.tagline || ''}`,
+      url: typeof window !== 'undefined' ? window.location.href : '',
+    }
+
+    // Try Native Share first (Includes WhatsApp/Telegram natively on mobile)
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData)
+        return
+      } catch (err) {
+        // If user cancelled, don't show the menu unless it was an absolute failure
+      }
+    }
+
+    // Fallback: Open our custom premium menu
+    setShowShareMenu(!showShareMenu)
+  }
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(window.location.href)
+    toast.success('Profile link copied to clipboard!')
+    setShowShareMenu(false)
+  }
+
+  const shareToPlatform = (platform: 'whatsapp' | 'linkedin' | 'twitter') => {
+    const url = encodeURIComponent(window.location.href)
+    const text = encodeURIComponent(`Check out ${profile.full_name}'s professional profile on NEBULA:`)
+    const baseUrls = {
+      whatsapp: `https://api.whatsapp.com/send?text=${text}%20${url}`,
+      linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${url}`,
+      twitter: `https://twitter.com/intent/tweet?text=${text}&url=${url}`
+    }
+    
+    window.open(baseUrls[platform], '_blank')
+    setShowShareMenu(false)
+  }
+
+  const [showShareMenu, setShowShareMenu] = useState(false)
+  const [isDMOpen, setIsDMOpen] = useState(false)
+
+  const receiverData = {
+    id: profile.id,
+    full_name: profile.full_name,
+    avatar_url: profile.avatar_url,
+    primary_profession: profile.primary_profession,
+    domainColorHex: accentColor,
+    isOnline: profile.is_active
+  }
+
+  const handleToggleSave = async () => {
+    if (!currentUserId || isSaving) {
+      if (!currentUserId) toast.info('Please sign in to save profiles')
+      return
+    }
+    
+    setIsSaving(true)
+    const originalState = isSaved
+    setIsSaved(!isSaved) // Optimistic update
+
+    try {
+      const res = await fetch(`/api/users/${profile.id}/save`, {
+        method: originalState ? 'DELETE' : 'POST'
+      })
+      
+      const data = await res.json()
+      if (!res.ok) {
+        // Trigger Upgrade Popup for free tier users
+        if (res.status === 403 && data.code === 'UPGRADE_REQUIRED') {
+          window.dispatchEvent(new CustomEvent('nebula-upgrade-trigger', { detail: 'save_profile_attempt' }))
+          setIsSaved(originalState)
+          setIsSaving(false)
+          return
+        }
+        throw new Error(data.error || 'Failed to update bookmark')
+      }
+      
+      toast.success(originalState ? 'Profile removed from bookmarks' : 'Profile saved to bookmarks')
+    } catch (err: any) {
+      setIsSaved(originalState) // Revert on error
+      if (err.message !== 'Pro Feature Required') {
+        toast.error(err.message || 'Failed to update bookmark status')
+      }
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <div className="rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] transform-gpu relative z-30">
+      <div className="w-full aspect-[2/1] sm:aspect-[3/1] md:aspect-[4/1] relative bg-[var(--card-bg)] overflow-hidden border-b border-[var(--card-border)] rounded-t-2xl">
+        <Image 
+          src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=2072&auto=format&fit=crop" 
+          alt="NEBULA Collaboration Banner" 
+          fill 
+          className="object-cover opacity-80 sm:opacity-100" 
+          priority
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[var(--background)] via-[var(--background)]/40 to-transparent"></div>
+      </div>
+
+      <div className="px-6 md:px-10 pb-8 relative">
+        <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start justify-between">
+          
+          <div className="flex flex-col sm:flex-row gap-6 items-start w-full">
+            {/* ── Avatar (Overlapping) ── */}
+            <div className="-mt-12 sm:-mt-20 mx-auto sm:mx-0 shrink-0 border-4 border-[#1b1b20] rounded-full w-20 h-20 sm:w-32 sm:h-32 bg-[#1b1b20] shadow-[0_4px_20px_rgba(0,0,0,0.6)] relative z-20 avatar-glow overflow-hidden">
+                <Image 
+                  src={imgError ? defaultAvatar : (profile.avatar_url || defaultAvatar)} 
+                  alt={profile.full_name} 
+                  fill
+                  sizes="(max-width: 640px) 80px, 128px"
+                  className="object-cover border-none relative z-10"
+                  onError={() => setImgError(true)}
+                />
+            </div>
+
+            {/* ── Main Info Column ── */}
+            <div className="flex-1 min-w-0 pt-3 sm:pt-4 relative z-20 text-center sm:text-left">
+              <div className="flex flex-wrap items-start justify-center sm:justify-start gap-3 mb-1">
+                <h1 className="text-[22px] sm:text-3xl font-black text-foreground flex flex-wrap items-center justify-center sm:justify-start gap-3">
+                  {profile.full_name}
+                  <VerifiedBadge 
+                    isAdmin={profile.is_admin} 
+                    tier={profile.subscription_tier} 
+                    isVerified={profile.is_verified}
+                    size="md" 
+                  />
+                  {!!profile.is_banned ? (
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/20 border-2 border-red-500/60 text-red-500 shadow-[0_0_20px_rgba(239,68,68,0.5)] animate-pulse" title="This account is permanently banned">
+                      <Ban className="w-4 h-4" strokeWidth={2.5} />
+                      <span className="text-[11px] font-mono font-black uppercase tracking-widest">Banned</span>
+                    </div>
+                  ) : !!profile.is_suspended ? (
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500/20 border-2 border-orange-500/60 text-orange-500 shadow-[0_0_20px_rgba(249,115,22,0.5)] animate-pulse" title="This account is temporarily suspended">
+                      <ShieldAlert className="w-4 h-4" strokeWidth={2.5} />
+                      <span className="text-[11px] font-mono font-black uppercase tracking-widest">Suspended</span>
+                    </div>
+                  ) : null}
+                  {domain?.name && (
+                    <span 
+                      className="text-[13px] sm:text-base font-lexend font-medium tracking-wide px-4 py-1.5 rounded-xl bg-white/[0.03] border border-[#00e5ff]/20 text-[#00e5ff] shadow-[inner_0_1px_0_rgba(255,255,255,0.05),6px_6px_12px_rgba(0,0,0,0.4)] mx-auto sm:mx-0"
+                    >
+                      {domain.name}
+                    </span>
+                  )}
+                </h1>
+              </div>
+
+              {profile.primary_profession && (
+                <div className="text-emerald-400 font-black text-sm md:text-base mt-2 tracking-tight uppercase flex items-center justify-center sm:justify-start gap-2">
+                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.6)]"></div>
+                  {profile.primary_profession}
+                </div>
+              )}
+
+              {/* Tagline / About */}
+              {profile.tagline && (
+                <p className="text-gray-400 text-[14px] sm:text-[15px] font-lexend font-medium leading-relaxed max-w-2xl opacity-80 mt-2 mx-auto sm:mx-0">
+                  {profile.tagline || profile.about || "Crafting the future of collaborative architectures on the NEBULA network."}
+                </p>
+              )}
+
+
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-4 mt-2">
+                {isOwner ? (
+                  <StatusDropdown 
+                    currentStatus={localStatus}
+                    onStatusChange={async (newStatus) => {
+                      setLocalStatus(newStatus as any) // Optimistic update
+                      try {
+                        await fetch('/api/users/me', { 
+                          method: 'PUT', 
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ current_status: newStatus }) 
+                        });
+                        toast.success('Availability status updated real-time');
+                      } catch (err) {
+                        setLocalStatus(profile.current_status) // Revert on error
+                        toast.error('Failed to update status')
+                      }
+                    }}
+                  />
+                ) : (
+                  <div
+                    className="inline-flex items-center gap-2 text-[11px] uppercase tracking-widest font-bold px-2.5 py-1 rounded"
+                    style={{ color: status.color, backgroundColor: `${status.color}15` }}
+                  >
+                    {status.label}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center text-gray-400 text-sm font-medium mb-6 bg-white/[0.02] rounded-2xl p-4 sm:bg-transparent sm:p-0">
+                <div className="text-center pr-4 flex-1 sm:flex-none">
+                  <span className="text-foreground font-black text-lg block">{activeWorkspaceCount}</span>
+                  <span className="text-muted-foreground/30 text-[8px] sm:text-[9px] font-black tracking-widest uppercase block whitespace-nowrap">WORKSPACES</span>
+                </div>
+                <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
+                  <span className="text-foreground font-black text-lg block">{projectCount}</span>
+                  <span className="text-muted-foreground/30 text-[8px] sm:text-[9px] font-black tracking-widest uppercase block whitespace-nowrap">PROJECTS</span>
+                </div>
+                <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
+                  <span className="text-foreground font-black text-lg block">{opinionCount}</span>
+                  <span className="text-muted-foreground/30 text-[8px] sm:text-[9px] font-black tracking-widest uppercase block whitespace-nowrap">OPINIONS</span>
+                </div>
+              </div>
+              
+              {/* Social Links — GitHub | LeetCode | Portfolio | Share */}
+              <div className="flex items-center justify-center sm:justify-start gap-3 flex-wrap relative z-30">
+                {profile.github_url && (
+                  <div className="group/tip relative">
+                    <a
+                      href={formatUrl(profile.github_url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-10 h-10 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] shadow-[4px_4px_8px_rgba(0,0,0,0.1),-4px_-4px_8px_rgba(255,255,255,0.8)] dark:shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-muted-foreground transition-all duration-200"
+                    >
+                      <Github className="w-5 h-5" />
+                    </a>
+                    <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-black/90 border border-white/10 text-white text-[10px] font-bold rounded-md opacity-0 group-hover/tip:opacity-100 transition-all duration-200 whitespace-nowrap pointer-events-none z-50 shadow-xl translate-y-1 group-hover/tip:translate-y-0">
+                      GitHub
+                    </div>
+                  </div>
+                )}
+                {/* LeetCode — stored in linkedin_url field */}
+                {profile.linkedin_url && (
+                  <div className="group/tip relative">
+                    <a
+                      href={formatUrl(profile.linkedin_url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-gray-400 transition-all duration-200"
+                    >
+                      <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor" className="w-[18px] h-[18px]">
+                        <path d="M13.483 0a1.374 1.374 0 0 0-.961.438L7.116 6.226l-3.854 4.126a5.266 5.266 0 0 0-1.209 2.104 5.35 5.35 0 0 0-.125.513 5.527 5.527 0 0 0 .062 2.362 5.83 5.83 0 0 0 .349 1.017 5.938 5.938 0 0 0 1.271 1.818l4.277 4.193.039.038c2.248 2.165 5.852 2.133 8.063-.074l2.396-2.392c.54-.54.54-1.414.003-1.955a1.378 1.378 0 0 0-1.951-.003l-2.396 2.392a3.021 3.021 0 0 1-4.205.038l-.02-.019-4.276-4.193c-.652-.64-.972-1.469-.948-2.263a2.68 2.68 0 0 1 .066-.523 2.545 2.545 0 0 1 .619-1.164L9.13 8.114c1.058-1.134 3.204-1.27 4.43-.278l3.501 2.831c.593.48 1.461.387 1.956-.207a1.384 1.384 0 0 0-.207-1.953l-3.5-2.831c-2.293-1.854-5.76-1.554-7.66.721l-1.026 1.099-2.093-2.24a1.373 1.373 0 0 0-1.951.018 1.383 1.383 0 0 0-.018 1.955l2.093 2.24L22.44 2.11C23.085 1.5 23.13 0.5 22.5.092c-.63-.408-1.55-.308-2.062.224l-3.235 3.364-1.28-1.109-2.09-1.814a1.365 1.365 0 0 0-.961-.438z"/>
+                      </svg>
+                    </a>
+                    <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-black/90 border border-white/10 text-white text-[10px] font-bold rounded-md opacity-0 group-hover/tip:opacity-100 transition-all duration-200 whitespace-nowrap pointer-events-none z-50 shadow-xl translate-y-1 group-hover/tip:translate-y-0">
+                      LeetCode
+                    </div>
+                  </div>
+                )}
+                {profile.twitter_url && (
+                  <div className="group/tip relative">
+                    <a
+                      href={formatUrl(profile.twitter_url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-10 h-10 rounded-xl bg-[#1b1b20] border border-white/5 shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-gray-400 transition-all duration-200"
+                    >
+                      <Twitter className="w-5 h-5" />
+                    </a>
+                    <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-black/90 border border-white/10 text-white text-[10px] font-bold rounded-md opacity-0 group-hover/tip:opacity-100 transition-all duration-200 whitespace-nowrap pointer-events-none z-50 shadow-xl translate-y-1 group-hover/tip:translate-y-0">
+                      Twitter
+                    </div>
+                  </div>
+                )}
+                {profile.portfolio_url && (
+                  <div className="group/tip relative">
+                    <a
+                      href={formatUrl(profile.portfolio_url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-10 h-10 rounded-xl bg-[#1b1b20] border border-white/5 shadow-[4px_4px_8_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-gray-400 transition-all duration-200"
+                    >
+                      <Globe className="w-5 h-5" />
+                    </a>
+                    <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-black/90 border border-white/10 text-white text-[10px] font-bold rounded-md opacity-0 group-hover/tip:opacity-100 transition-all duration-200 whitespace-nowrap pointer-events-none z-50 shadow-xl translate-y-1 group-hover/tip:translate-y-0">
+                      Portfolio
+                    </div>
+                  </div>
+                )}
+                <div className="relative">
+                  <div className="group/tip relative">
+                    <button
+                      type="button"
+                      onClick={handleShare}
+                      className={cn(
+                        "w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-gray-400 transition-all duration-300 relative z-30",
+                        showShareMenu ? "bg-white/10 text-white ring-2 ring-brand-purple/50" : "hover:bg-white/10 hover:text-white"
+                      )}
+                      suppressHydrationWarning
+                    >
+                      <Share2 className="w-5 h-5" />
+                    </button>
+                    {!showShareMenu && (
+                      <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-black/90 border border-white/10 text-white text-[10px] font-bold rounded-md opacity-0 group-hover/tip:opacity-100 transition-all duration-200 whitespace-nowrap pointer-events-none z-50 shadow-xl translate-y-1 group-hover/tip:translate-y-0">
+                        Share
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ── Premium Share Menu ── */}
+                  <AnimatePresence>
+                    {showShareMenu && (
+                      <>
+                        <motion.div 
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          onClick={() => setShowShareMenu(false)}
+                          className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[1px]"
+                        />
+                        <motion.div
+                          initial={{ opacity: 0, scale: 0.95, y: 10 }}
+                          animate={{ opacity: 1, scale: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.95, y: 10 }}
+                          className="absolute bottom-full mb-4 left-0 z-50 min-w-[200px] bg-[#0d0d0d]/90 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] overflow-hidden"
+                        >
+                          <div className="p-2 space-y-1">
+                            <button
+                              onClick={() => shareToPlatform('whatsapp')}
+                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-green-500/10 text-gray-300 hover:text-green-400 transition-colors group/item"
+                            >
+                              <div className="w-8 h-8 rounded-lg bg-green-500/10 flex items-center justify-center">
+                                <MessageCircle className="w-4.5 h-4.5 text-green-500" />
+                              </div>
+                              <span className="text-[13px] font-medium">WhatsApp</span>
+                            </button>
+                            
+                            <button
+                              onClick={() => shareToPlatform('linkedin')}
+                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-blue-500/10 text-gray-300 hover:text-blue-400 transition-colors group/item"
+                            >
+                              <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center">
+                                <Linkedin className="w-4.5 h-4.5 text-blue-500" />
+                              </div>
+                              <span className="text-[13px] font-medium">LinkedIn</span>
+                            </button>
+
+                            <button
+                              onClick={() => shareToPlatform('twitter')}
+                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 text-gray-300 hover:text-white transition-colors group/item"
+                            >
+                              <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center">
+                                <Twitter className="w-4.5 h-4.5" />
+                              </div>
+                              <span className="text-[13px] font-medium">Twitter (X)</span>
+                            </button>
+
+                            <div className="h-[1px] bg-white/5 my-1" />
+
+                            <button
+                              onClick={copyToClipboard}
+                              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 text-gray-300 hover:text-white transition-colors group/item"
+                            >
+                              <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
+                                <Copy className="w-4.5 h-4.5" />
+                              </div>
+                              <span className="text-[13px] font-medium">Copy Link</span>
+                            </button>
+                          </div>
+                        </motion.div>
+                      </>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+
+              </div>
+            </div>
+          </div>
+
+          {/* ── Action Buttons & Ratings ── */}
+          <div className="w-full md:w-auto pt-3 sm:pt-4 flex flex-col gap-4 justify-start min-w-[300px] relative z-40">
+            {/* Overall Rating Premium Badge */}
+            <div className="flex flex-col items-end w-full mb-2">
+               <div className="flex items-center gap-4 bg-white/[0.03] border border-white/10 p-2 px-5 rounded-2xl group/rating transition-all hover:bg-white/[0.05] min-h-[64px]">
+                 {profile.review_count === 0 ? (
+                    <div className="flex flex-col items-end justify-center py-1">
+                      <span className="text-[13px] font-lexend font-bold text-white/60 tracking-tight">No reviews yet by users</span>
+                      <span className="text-[9px] font-lexend font-black text-white/20 uppercase tracking-[0.2em] mt-1">First evaluation pending</span>
+                    </div>
+                 ) : (
+                    <div className="flex flex-col items-end">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[22px] font-black text-white font-lexend">
+                          {(profile.overall_rating || 5.0).toFixed(1)}
+                        </span>
+                        <div className="flex gap-0.5">
+                          {[1, 2, 3, 4, 5].map((i) => (
+                            <Star 
+                              key={i} 
+                              className={cn(
+                                "w-3.5 h-3.5",
+                                i <= Math.round(profile.overall_rating || 5) 
+                                  ? "text-amber-400 fill-amber-400 drop-shadow-[0_0_5px_rgba(251,191,36,0.5)]" 
+                                  : "text-white/10"
+                              )} 
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      <span className="text-[9px] font-lexend font-black text-white/30 uppercase tracking-[0.2em]">
+                        From {profile.review_count} Professional Peer Reviews
+                      </span>
+                    </div>
+                 )}
+                 <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-brand-purple to-brand-cyan flex items-center justify-center shadow-[0_0_20px_rgba(163,82,255,0.3)] group-hover/rating:scale-105 transition-transform shrink-0">
+                    <Zap className={cn("w-6 h-6 text-white transition-all", profile.review_count === 0 ? "fill-white/5 opacity-40" : "fill-white/20")} />
+                 </div>
+               </div>
+            </div>
+
+            {/* Active Workspaces Badge */}
+            <div className="w-full flex items-center justify-center px-4 py-2.5 rounded-full border border-[#00e5ff]/20 bg-[var(--card-bg)] shadow-[inset_2px_2px_5px_rgba(0,0,0,0.1),0_0_20px_rgba(0,229,255,0.05)] dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.4),0_0_20px_rgba(0,229,255,0.1)]">
+               <div className="flex items-center gap-2">
+                  <Activity className="w-3.5 h-3.5 text-[#00e5ff]" />
+                  <span className="text-[#00e5ff] text-[10px] font-bold tracking-widest uppercase text-center">CURRENTLY ACTIVE IN {activeWorkspaceCount} TEAM WORKSPACES</span>
+               </div>
+            </div>
+
+            {/* Main Action Button */}
+            {!isOwner && (
+              <div className="w-full relative overflow-hidden group rounded-lg mt-3">
+                <CollaborationButton
+                  receiver={receiverData}
+                  currentUserId={currentUserId}
+                  className="w-full justify-center !py-4 !text-[11px] uppercase tracking-widest relative overflow-hidden hover:!translate-y-0 hover:!scale-100 hover:!shadow-[8px_8px_16px_rgba(0,0,0,0.6),-4px_-4px_12px_rgba(255,255,255,0.02),inset_0_1px_2px_rgba(255,255,255,0.1),inset_0_-2px_4px_rgba(0,0,0,0.8)]"
+                >
+                  <div className="absolute inset-0 opacity-5 transition-colors"></div>
+                  REQUEST COLLABORATION
+                </CollaborationButton>
+              </div>
+            )}
+
+            {/* Secondary Action Buttons */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mt-4 pt-4 border-t border-white/5 relative z-40">
+              {mounted && (
+                isOwner ? (
+                  <div className="flex-1 flex gap-3">
+                    <Link href="/settings" className="flex-1">
+                      <ShinyButton 
+                        variant="default"
+                        className="w-full h-12 !text-[10px] whitespace-nowrap font-black uppercase tracking-[0.2em] relative overflow-hidden active:scale-[0.98] border border-white/10"
+                      >
+                        EDIT PROFILE
+                      </ShinyButton>
+                    </Link>
+                    <div className="group/tip relative flex-1">
+                      <ShinyButton 
+                        variant="default"
+                        onClick={() => toast.info('Availability status updated!')}
+                        className="w-full h-12 !text-[10px] whitespace-nowrap font-black uppercase tracking-[0.2em] relative overflow-hidden active:scale-[0.98] border border-white/10"
+                      >
+                        SET STATUS
+                      </ShinyButton>
+                      <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-black/90 border border-white/10 text-white text-[10px] font-bold rounded-md opacity-0 group-hover/tip:opacity-100 transition-all duration-200 whitespace-nowrap pointer-events-none z-50">
+                        Coming Soon
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex-1 flex gap-3">
+                    <ShinyButton 
+                      type="button"
+                      onClick={() => setIsDMOpen(true)}
+                      className="flex-[2] h-11 sm:h-12 !text-[10px] uppercase tracking-widest relative overflow-hidden active:scale-[0.98] hover:!translate-y-0 hover:!scale-100 hover:!shadow-[8px_8px_16px_rgba(0,0,0,0.6),-4px_-4px_12px_rgba(255,255,255,0.02),inset_0_1px_2px_rgba(255,255,255,0.1),inset_0_-2px_4px_rgba(0,0,0,0.8)]"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      MESSAGE
+                    </ShinyButton>
+                    <ShinyButton 
+                      type="button"
+                      onClick={handleToggleSave}
+                      disabled={isSaving}
+                      variant={isSaved ? "default" : "success"}
+                      className={cn(
+                        "flex-1 h-11 sm:h-12 !text-[10px] sm:text-[12px] font-black uppercase tracking-widest relative overflow-hidden active:scale-[0.98] hover:!translate-y-0 hover:!scale-100",
+                        isSaving && "opacity-50 cursor-not-allowed",
+                        isSaved 
+                          ? "shadow-[inset_4px_4px_8px_rgba(0,0,0,0.5)] border-green-500/30 text-green-400" 
+                          : "!text-black hover:!shadow-[8px_8px_16px_rgba(0,0,0,0.6),-4px_-4px_12px_rgba(255,255,255,0.02),inset_0_1px_2px_rgba(255,255,255,0.1),inset_0_-2px_4px_rgba(0,0,0,0.8)]"
+                      )}
+                      suppressHydrationWarning
+                    >
+                      {isSaving ? "..." : (isSaved ? "SAVED" : "SAVE")}
+                    </ShinyButton>
+                  </div>
+                )
+              )}
+            </div>
+            
+            <DirectMessageModal 
+              isOpen={isDMOpen} 
+              onClose={() => setIsDMOpen(false)} 
+              receiver={{
+                id: profile.id,
+                full_name: profile.full_name,
+                avatar_url: profile.avatar_url ?? undefined
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

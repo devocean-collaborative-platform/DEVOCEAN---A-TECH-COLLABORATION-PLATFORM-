@@ -1,0 +1,559 @@
+import { auth } from '@clerk/nextjs/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { unauthorizedResponse } from '@/lib/auth'
+import { checkRateLimit, ratelimit } from '@/lib/rate-limit'
+import { RespondSchema } from '@/lib/validations/collaboration.schema'
+import type { NextRequest } from 'next/server'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/collaboration/respond
+//
+// Receiver accepts or rejects a pending collaboration request.
+// Uses SERVICE ROLE for all mutations (notifications INSERT is blocked
+// for `authenticated` by RLS, workspace_members INSERT needs to bypass
+// RLS anti-enumeration policies, and system messages bypass encryption
+// constraint).
+//
+// Guard sequence:
+//   1. Clerk auth                  → 401
+//   2. Zod body validation         → 400
+//   3. Resolve caller UUID         → 404
+//   4. Fetch request with JOINs    → 404
+//   5. Ownership guard (receiver)  → 403
+//   6. Status guard (pending only) → 409
+//   7. Expiry guard                → 410
+//
+// Accept path:
+//   a. UPDATE collaboration_requests status='accepted'
+//   b. INSERT workspace_members (receiver as 'member')
+//      → triggers: fn_lock_compensation_terms, fn_update_collab_count
+//   c. INSERT system message in workspace chat
+//   d. INSERT notification type='collab_accepted' to sender
+//
+// Reject path:
+//   a. UPDATE collaboration_requests status='rejected' + reason
+//   b. INSERT notification type='collab_rejected' to sender
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ─── JOINed row shape from the raw SQL query ─────────────────────────────────
+// The generated Supabase types are stale (lack project_title, responded_at,
+// action_data, is_system_message). We define the exact shape we expect from
+// the query so TypeScript can verify downstream access.
+
+interface CollabRequestRow {
+  id: string
+  sender_id: string
+  receiver_id: string
+  workspace_id: string
+  status: string
+  expires_at: string | null
+  role_needed: string
+  message: string
+  project_description: string | null
+  // Added by team_collaboration_migration.sql:
+  project_title: string | null
+  workspace_name: string
+  sender_name: string
+  sender_avatar: string | null
+  receiver_name: string
+  receiver_avatar: string | null
+}
+
+export async function POST(request: NextRequest) {
+  const logErr = (label: string, errObj: any) => {
+    require('fs').appendFileSync('respond_debug.log', `[${label}] ` + JSON.stringify(errObj) + '\n');
+  };
+  try {
+    // ═══════════════════════════════════════════════════════════════════════
+    // STEP 1: Authentication
+    // ═══════════════════════════════════════════════════════════════════════
+
+    const { userId: clerkId } = await auth()
+    if (!clerkId) return unauthorizedResponse()
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // STEP 2: Rate limit + Parse & validate body
+    // ═══════════════════════════════════════════════════════════════════════
+
+    const rateLimitResp = await checkRateLimit(ratelimit, clerkId)
+    if (rateLimitResp) return rateLimitResp
+
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return Response.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
+
+    const result = RespondSchema.safeParse(body)
+    if (!result.success) {
+      logErr('Validation', result.error.flatten())
+      return Response.json(
+        { error: 'Validation failed', details: result.error.flatten() },
+        { status: 400 },
+      )
+    }
+
+    const { request_id, action, rejection_reason } = result.data
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // STEP 3: Resolve Supabase UUID for the caller
+    // ═══════════════════════════════════════════════════════════════════════
+
+    const supabase = await createClient()
+
+    const { data: currentUser, error: currentUserError } = await supabase
+      .from('users')
+      .select('id, full_name, avatar_url')
+      .eq('clerk_id', clerkId)
+      .single()
+
+    if (currentUserError || !currentUser) {
+      logErr('User', { currentUserError, clerkId })
+      return Response.json(
+        { error: 'User not found', message: 'Your profile could not be resolved.' },
+        { status: 404 },
+      )
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // STEP 3b: Fetch the collaboration request with full JOINed context
+    //
+    // Uses adminClient for the raw SQL query because:
+    //   1. RLS on collaboration_requests only allows receiver to SELECT
+    //   2. We need JOINed data from workspaces + users
+    //   3. The generated types lack project_title — raw query avoids type issues
+    // ═══════════════════════════════════════════════════════════════════════
+
+    const adminClient = await createAdminClient()
+
+    const { data: collabRows, error: fetchError } = await adminClient.rpc(
+      'get_collab_request_context' as never,
+      { p_request_id: request_id } as never,
+    )
+
+    // Fallback: if the RPC doesn't exist, use a direct query with JOINs
+    // via the Supabase PostgREST relationship syntax.
+    let collabRequest: CollabRequestRow | null = null
+
+    if (fetchError || !collabRows) {
+      // Use PostgREST foreign-key joins available in the generated schema.
+      // The base select gives us the core fields; we resolve names separately.
+      const { data: crRow, error: crError } = await adminClient
+        .from('collaboration_requests')
+        .select('*')
+        .eq('id', request_id)
+        .single()
+
+      if (crError || !crRow) {
+        return Response.json(
+          { error: 'Not found', message: 'Collaboration request not found.' },
+          { status: 404 },
+        )
+      }
+
+      // Resolve workspace name
+      const { data: wsRow } = await adminClient
+        .from('workspaces')
+        .select('name')
+        .eq('id', crRow.workspace_id)
+        .single()
+
+      // Resolve sender profile
+      const { data: senderRow } = await adminClient
+        .from('users')
+        .select('full_name, avatar_url')
+        .eq('id', crRow.sender_id)
+        .single()
+
+      // Resolve receiver profile
+      const { data: receiverRow } = await adminClient
+        .from('users')
+        .select('full_name, avatar_url')
+        .eq('id', crRow.receiver_id)
+        .single()
+
+      collabRequest = {
+        id: crRow.id,
+        sender_id: crRow.sender_id,
+        receiver_id: crRow.receiver_id,
+        workspace_id: crRow.workspace_id,
+        status: crRow.status ?? 'pending',
+        expires_at: crRow.expires_at,
+        role_needed: crRow.role_needed,
+        message: crRow.message,
+        project_description: crRow.project_description ?? null,
+        // project_title is added by migration — not in generated types
+        project_title: (crRow as Record<string, unknown>).project_title as string | null ?? null,
+        workspace_name: wsRow?.name ?? 'Workspace',
+        sender_name: senderRow?.full_name ?? 'Someone',
+        sender_avatar: senderRow?.avatar_url ?? null,
+        receiver_name: receiverRow?.full_name ?? currentUser.full_name,
+        receiver_avatar: receiverRow?.avatar_url ?? currentUser.avatar_url,
+      }
+    } else {
+      // RPC returned rows — use the first one
+      const row = Array.isArray(collabRows) ? collabRows[0] : collabRows
+      collabRequest = row as unknown as CollabRequestRow
+    }
+
+    if (!collabRequest) {
+      logErr('NotFound', { request_id })
+      return Response.json(
+        { error: 'Not found', message: 'Collaboration request not found.' },
+        { status: 404 },
+      )
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // STEP 4: Security checks
+    // ═══════════════════════════════════════════════════════════════════════
+
+    // 4a. Role-based access control:
+    //     - Sender can CANCEL their own pending request
+    //     - Receiver can ACCEPT or REJECT
+    const isSender   = collabRequest.sender_id === currentUser.id
+    const isReceiver = collabRequest.receiver_id === currentUser.id
+
+    if (action === 'cancelled' && !isSender) {
+      return Response.json(
+        { error: 'Forbidden', message: 'Only the sender can cancel their collaboration request.' },
+        { status: 403 },
+      )
+    }
+
+    if ((action === 'accepted' || action === 'rejected') && !isReceiver) {
+      logErr('Forbidden', { isReceiver, currentUser: currentUser.id, receiver: collabRequest.receiver_id })
+      return Response.json(
+        {
+          error: 'Forbidden',
+          message: 'Only the recipient of a collaboration request can accept or reject it.',
+        },
+        { status: 403 },
+      )
+    }
+
+    // 4b. Only pending requests can be acted on
+    if (collabRequest.status !== 'pending') {
+      return Response.json(
+        {
+          error: 'Conflict',
+          message: `This request has already been ${collabRequest.status} and cannot be changed.`,
+          current_status: collabRequest.status,
+        },
+        { status: 409 },
+      )
+    }
+
+    // 4c. Expiry guard
+    if (collabRequest.expires_at && new Date(collabRequest.expires_at) < new Date()) {
+      // Best-effort: mark as expired in DB
+      void adminClient
+        .from('collaboration_requests')
+        .update({ status: 'expired' } as never)
+        .eq('id', request_id)
+
+      return Response.json(
+        {
+          error: 'Gone',
+          message: 'This collaboration request has expired and can no longer be acted on.',
+          expired_at: collabRequest.expires_at,
+        },
+        { status: 410 },
+      )
+    }
+
+    // Extract common values for notification payloads
+    const {
+      workspace_id,
+      workspace_name,
+      sender_name,
+      sender_avatar,
+      receiver_name,
+      receiver_avatar,
+      project_title,
+    } = collabRequest
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // CANCEL PATH (sender cancels their pending request)
+    // ═══════════════════════════════════════════════════════════════════════
+
+    if (action === 'cancelled') {
+      // ── 1. Check member count ──────────────────────────────────────────
+      const { count: memberCount, error: countError } = await adminClient
+        .from('workspace_members')
+        .select('id', { count: 'exact', head: true })
+        .eq('workspace_id', workspace_id)
+
+      if (countError) {
+        console.error('[collab/respond] count member error:', countError)
+      }
+
+      const isOnlyOwner = memberCount === 1
+      let wasDeleted = false
+
+      if (isOnlyOwner) {
+        // ── 2. Delete workspace (cascades to members/requests) ──────────
+        const { error: deleteWsError } = await adminClient
+          .from('workspaces')
+          .delete()
+          .eq('id', workspace_id)
+
+        if (deleteWsError) {
+          console.error('[collab/respond] workspace DELETE error:', deleteWsError)
+          // Fallback to just cancelling the request if delete fails
+          await adminClient
+            .from('collaboration_requests')
+            .update({ status: 'cancelled' } as never)
+            .eq('id', request_id)
+        } else {
+          wasDeleted = true
+        }
+      } else {
+        // ── 3. Just cancel the request (other members exist) ─────────────
+        const { error: cancelError } = await adminClient
+          .from('collaboration_requests')
+          .update({ status: 'cancelled' } as never)
+          .eq('id', request_id)
+          .eq('status', 'pending')
+
+        if (cancelError) {
+          console.error('[collab/respond] cancel UPDATE error:', cancelError)
+          return Response.json(
+            { error: 'Failed to cancel request', details: cancelError.message },
+            { status: 500 },
+          )
+        }
+      }
+
+      // ── 4. Notify receiver ──────────────────────────────────────────────
+      const detailedMessage = wasDeleted
+        ? `${sender_name} cancelled the invitation and the team workspace has been permanently deleted.`
+        : `${sender_name} cancelled their collaboration request.`
+
+      await adminClient
+        .from('notifications')
+        .insert({
+          user_id: collabRequest.receiver_id,
+          type: 'collab_rejected',
+          reference_id: wasDeleted ? null : request_id,
+          reference_type: 'collaboration_request',
+          message: detailedMessage,
+          action_data: { 
+            sender_name, 
+            workspace_name, 
+            workspace_id,
+            was_deleted: wasDeleted 
+          },
+        } as never)
+
+      return Response.json(
+        { success: true, action: 'cancelled', request_id, was_deleted: wasDeleted },
+        { status: 200 },
+      )
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // REJECT PATH
+    // ═══════════════════════════════════════════════════════════════════════
+
+    if (action === 'rejected') {
+      // ── a. Mark rejected ────────────────────────────────────────────────
+      const { error: updateError } = await adminClient
+        .from('collaboration_requests')
+        .update({
+          status: 'rejected',
+          rejection_reason: rejection_reason ?? null,
+        } as never)
+        .eq('id', request_id)
+        .eq('status', 'pending') // optimistic concurrency guard
+
+      if (updateError) {
+        console.error('[collab/respond] reject UPDATE error:', updateError)
+        return Response.json(
+          { error: 'Failed to reject request', details: updateError.message },
+          { status: 500 },
+        )
+      }
+
+      // ── b. Notify sender ────────────────────────────────────────────────
+      const rejectActionData = {
+        receiver_name,
+        receiver_avatar,
+        workspace_name,
+        workspace_id,
+        project_title: project_title ?? null,
+        rejection_reason: rejection_reason ?? null,
+      }
+
+      const { error: notifError } = await adminClient
+        .from('notifications')
+        .insert({
+          user_id: collabRequest.sender_id,
+          type: 'collab_rejected',
+          reference_id: request_id,
+          reference_type: 'collaboration_request',
+          message: `${receiver_name} declined your collaboration request.`,
+          action_data: rejectActionData,
+        } as never)
+
+      if (notifError) {
+        console.warn('[collab/respond] reject notification INSERT warn:', notifError)
+      }
+
+      return Response.json(
+        {
+          success: true,
+          action: 'rejected',
+          request_id,
+          rejection_reason: rejection_reason ?? null,
+        },
+        { status: 200 },
+      )
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ACCEPT PATH
+    // ═══════════════════════════════════════════════════════════════════════
+
+    // ── 1. UPDATE collaboration_requests → 'accepted' ─────────────────────
+    // responded_at is auto-set by trigger fn_collab_responded_at
+
+    const { error: acceptUpdateError } = await adminClient
+      .from('collaboration_requests')
+      .update({ status: 'accepted' } as never)
+      .eq('id', request_id)
+      .eq('status', 'pending') // optimistic concurrency guard
+
+    if (acceptUpdateError) {
+      console.error('[collab/respond] accept UPDATE error:', acceptUpdateError)
+      return Response.json(
+        { error: 'Failed to accept request', details: acceptUpdateError.message },
+        { status: 500 },
+      )
+    }
+
+    // ── 2. UPSERT workspace_members ────────────────────────────────────────
+    // We use UPSERT instead of INSERT to handle users who were previously 
+    // removed or left the workspace. This ensures they are reactivated as 'active'.
+    // Triggers fire automatically:
+    //   fn_lock_compensation_terms → workspace.terms_locked = TRUE, workspace_status = 'active'
+    //   fn_update_collab_count     → both users' collab_count incremented
+
+    const { error: memberError } = await adminClient
+      .from('workspace_members')
+      .upsert({
+        workspace_id,
+        user_id: currentUser.id,
+        role: 'member',
+        status: 'active',
+        // project_role added by team migration — not in generated types
+        ...(collabRequest.role_needed
+          ? { project_role: collabRequest.role_needed }
+          : {}),
+      }, {
+        onConflict: 'workspace_id,user_id'
+      } as any)
+
+    if (memberError) {
+      console.error('[collab/respond] workspace_members UPSERT error:', memberError)
+      // Roll back the status change so request remains actionable
+      void adminClient
+        .from('collaboration_requests')
+        .update({ status: 'pending' } as never)
+        .eq('id', request_id)
+      return Response.json(
+        { error: 'Failed to add to workspace', details: memberError.message },
+        { status: 500 },
+      )
+    }
+
+    // ── 2b. Safety net: manually activate workspace ────────────────────────
+    // The fn_lock_compensation_terms trigger handles this automatically, but
+    // we also do it here as a fallback in case the trigger columns don't exist
+    // yet (before nebula_collab_fix.sql is applied in Supabase).
+    const { error: activateError } = await adminClient
+      .from('workspaces')
+      .update({
+        workspace_status: 'active',
+        terms_locked: true,
+        terms_locked_at: new Date().toISOString(),
+      } as never)
+      .eq('id', workspace_id)
+      .eq('workspace_status', 'pending') // only if still pending (idempotent)
+
+    if (activateError) {
+      // Non-fatal — the trigger may have already handled it
+      console.warn('[collab/respond] workspace activate UPDATE warn:', activateError)
+    }
+
+    // ── 3. INSERT system message in workspace chat ─────────────────────────
+    // is_system_message = TRUE bypasses the must_be_encrypted CHECK constraint.
+    // (Migration altered constraint to: is_encrypted = TRUE OR is_system_message = TRUE)
+
+    const { error: sysMsgError } = await adminClient
+      .from('messages')
+      .insert({
+        workspace_id,
+        sender_id: currentUser.id,
+        content: `${receiver_name} joined the workspace`,
+        is_encrypted: false,
+        // is_system_message added by team migration — not in generated types
+        is_system_message: true,
+      } as never)
+
+    if (sysMsgError) {
+      // Non-fatal — the join itself succeeded. Log and continue.
+      console.warn('[collab/respond] system message INSERT warn:', sysMsgError)
+    }
+
+    // ── 4. INSERT notification for sender (collab_accepted) ───────────────
+    // reference_id = workspace_id (not request_id) so the toast can link directly
+    // to /active-team/{workspace_id}.
+
+    const acceptActionData = {
+      receiver_name,
+      receiver_avatar,
+      workspace_id,
+      workspace_name,
+      project_title: project_title ?? null,
+    }
+
+    const { error: notifError } = await adminClient
+      .from('notifications')
+      .insert({
+        user_id: collabRequest.sender_id,
+        type: 'collab_accepted',
+        reference_id: workspace_id,
+        reference_type: 'workspace',
+        message: `${receiver_name} accepted your collaboration request!`,
+        action_data: acceptActionData,
+      } as never)
+
+    if (notifError) {
+      console.warn('[collab/respond] accept notification INSERT warn:', notifError)
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Return success
+    // ═══════════════════════════════════════════════════════════════════════
+
+    return Response.json(
+      {
+        success: true,
+        action: 'accepted',
+        request_id,
+        workspace_id,
+        workspace_name,
+      },
+      { status: 200 },
+    )
+  } catch (err) {
+    console.error('[collab/respond] Unexpected error:', err)
+    logErr('Exception', err)
+    return Response.json(
+      { error: 'Internal server error' },
+      { status: 500 },
+    )
+  }
+}

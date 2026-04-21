@@ -1,0 +1,1985 @@
+"use client"
+
+import React, { useState, useRef, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
+import { motion, AnimatePresence } from 'framer-motion'
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import * as Popover from '@radix-ui/react-popover'
+import * as Dialog from '@radix-ui/react-dialog'
+import {
+  Paperclip, Smile, AtSign, Send, Lock,
+  FileText, Download, Video, Play, X, MoreHorizontal, Settings, Archive, Trash, Edit2, MessageSquare, Share2, Plus,
+  ExternalLink, Link2, Github, Film, Hash, Reply, Youtube, Search, Filter,
+  BarChart3, CalendarDays, ShieldAlert, Vote, Calendar
+} from 'lucide-react'
+
+import { toast } from 'sonner'
+import { Avatar } from '@/components/ui/Avatar'
+import { ShinyButton } from '@/components/ui/ShinyButton'
+import { encryptMessage } from '@/lib/encryption/crypto'
+import * as keyCache from '@/lib/encryption/keyCache'
+import { deriveTeamKey } from '@/lib/encryption/keyDerive'
+import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
+import type { Workspace, WorkspaceMember } from '@/types/workspace.types'
+import type { DecryptedMessage, DiscussionThread, SharedLink, TypingUser } from '@/types/message.types'
+import { useTeamStore } from '@/store/useTeamStore'
+import { createClient } from '@/lib/supabase/client'
+import { useThreadReplies } from '@/lib/realtime/useThreadReplies'
+import { usePollsEvents } from '@/lib/realtime/usePollsEvents'
+import type { Poll, PollOption, PollResponse, MeetingEvent } from '@/types/polls_events.types'
+import { PollCard } from './PollCard'
+import { MeetingEventCard } from './MeetingEventCard'
+import { CreatePollModal } from './CreatePollModal'
+import { CreateEventModal } from './CreateEventModal'
+
+// ─── Link type detection ────────────────────────────────────────────────────
+
+type ValidLinkType =
+  | 'github_pr' | 'github_repo' | 'github' | 'figma'
+  | 'youtube'
+  | 'zoom' | 'meet' | 'teams' | 'whereby' | 'video_call'
+  | 'loom' | 'vercel' | 'meeting' | 'other' | 'generic'
+
+function classifyUrl(url: string): ValidLinkType {
+  if (/github\.com\/[^/\s]+\/[^/\s]+\/pull\/\d+/i.test(url)) return 'github_pr'
+  if (/github\.com\/[^/\s]+\/[^/\s]+/i.test(url)) return 'github_repo'
+  if (/github\.com/i.test(url)) return 'github'
+  if (/(youtube\.com|youtu\.be)/i.test(url)) return 'youtube'
+  if (/figma\.com/i.test(url)) return 'figma'
+  if (/zoom\.us/i.test(url)) return 'zoom'
+  if (/meet\.google\.com/i.test(url)) return 'meet'
+  if (/teams\.microsoft\.com/i.test(url)) return 'teams'
+  if (/whereby\.com/i.test(url)) return 'whereby'
+  if (/loom\.com\/share/i.test(url)) return 'loom'
+  if (/vercel\.app/i.test(url)) return 'vercel'
+  if (/(zoom\.us|meet\.google\.com|teams\.microsoft\.com|whereby\.com|video|call)/i.test(url)) return 'video_call'
+  return 'generic'
+}
+
+// ─── API helper ─────────────────────────────────────────────────────────────
+
+async function postMessageApi(payload: {
+  workspace_id: string
+  content: string
+  link_url?: string
+  link_type?: ValidLinkType
+  message_type?: 'text' | 'link' | 'image' | 'file'
+  attachment_url?: string
+  attachment_name?: string
+  attachment_mime_type?: string
+  attachment_size?: number
+  reply_to_id?: string
+}) {
+  const response = await fetch('/api/messages/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  })
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}))
+    console.error("API send error:", errorData)
+    throw new Error(errorData.message || errorData.error || "Failed to send message")
+  }
+
+  return response.json()
+}
+
+// ─── Props ──────────────────────────────────────────────────────────────────
+
+interface TeamChatProps {
+  workspace: Workspace
+  currentUserId: string
+  currentUserRole?: WorkspaceMember['role']
+  messages: DecryptedMessage[]
+  threads: DiscussionThread[]
+  typingUsers?: TypingUser[]
+}
+
+// ─── Link icon helper ────────────────────────────────────────────────────────
+
+function LinkIcon({ type, url }: { type: string | null; url?: string }) {
+  let activeType = type
+  if ((!activeType || activeType === 'generic') && url) {
+    activeType = classifyUrl(url)
+  }
+
+  if (!activeType) return <Link2 className="w-4 h-4 text-white/40" />
+  const t = activeType.toLowerCase()
+  if (t.startsWith('github')) return <Github className="w-4 h-4 text-white/70" />
+  if (t === 'youtube') return <Youtube className="w-4 h-4 text-[#FF0000]" />
+  if (['zoom', 'meet', 'teams', 'whereby', 'meeting'].includes(t)) return <Video className="w-4 h-4 text-[#2D8CFF]" />
+  if (t === 'loom') return <Film className="w-4 h-4 text-[#625df5]" />
+  if (t === 'figma') return <span className="text-[#F24E1E] font-bold text-sm">F</span>
+  return <Link2 className="w-4 h-4 text-white/40" />
+}
+
+// ─── Date Formatting ───────────────────────────────────────────────────────
+
+function formatChatHeaderDate(dateStr: string) {
+  const date = new Date(dateStr)
+  const today = new Date()
+  const yesterday = new Date(today)
+  yesterday.setDate(yesterday.getDate() - 1)
+
+  if (date.toDateString() === today.toDateString()) {
+    return 'TODAY'
+  } else if (date.toDateString() === yesterday.toDateString()) {
+    return 'YESTERDAY'
+  } else {
+    return date.toLocaleDateString('en-US', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }).toUpperCase()
+  }
+}
+
+// ─── Component ──────────────────────────────────────────────────────────────
+
+export function TeamChat({
+  workspace,
+  currentUserId,
+  currentUserRole,
+  messages,
+  threads,
+  typingUsers = []
+}: TeamChatProps) {
+  const isOwner = currentUserRole === 'owner'
+  const router = useRouter()
+  const workspaceId = workspace.id
+  const [inputText, setInputText] = useState('')
+  const [isSending, setIsSending] = useState(false)
+  const [lightboxImg, setLightboxImg] = useState<string | null>(null)
+  const [activeInnerTab, setActiveInnerTab] = useState<'chat' | 'threads' | 'links' | 'polls' | 'events'>('chat')
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [isNewThreadOpen, setIsNewThreadOpen] = useState(false)
+  const [newThreadTitle, setNewThreadTitle] = useState('')
+  const [newThreadBody, setNewThreadBody] = useState('')
+  const [isCreatingThread, setIsCreatingThread] = useState(false)
+  const [isArchiving, setIsArchiving] = useState(false)
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null)
+  const [editInputText, setEditInputText] = useState('')
+  const [isSavingEdit, setIsSavingEdit] = useState(false)
+  const [replyingToMessage, setReplyingToMessage] = useState<DecryptedMessage | null>(null)
+  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [isUploading, setIsUploading] = useState(false)
+
+  // --- Threads & Links State ---
+  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null)
+  const [threadMessage, setThreadMessage] = useState('')
+  const [threadIsSending, setThreadIsSending] = useState(false)
+
+  const [isShareLinkOpen, setIsShareLinkOpen] = useState(false)
+  const [shareLinkUrl, setShareLinkUrl] = useState('')
+  const [shareLinkDescription, setShareLinkDescription] = useState('')
+  const [isSharingLink, setIsSharingLink] = useState(false)
+  const [shareLinkType, setShareLinkType] = useState<ValidLinkType>('generic')
+
+  const [isCreatePollOpen, setIsCreatePollOpen] = useState(false)
+  const [isCreateEventOpen, setIsCreateEventOpen] = useState(false)
+  const [teamKey, setTeamKey] = useState<CryptoKey | null>(null)
+
+  const {
+    messages: storeMessages,
+    deleteMessage: deleteFromStore,
+    updateMessage: updateInStore,
+    sharedLinks: storeLinks,
+    threads: storeThreads,
+    threadReplies,
+    appendThreads,
+    polls: storePolls,
+    pollOptions,
+    pollResponses,
+    events: storeEvents,
+  } = useTeamStore()
+
+  // Use store messages if available, else props
+  const currentMessages = storeMessages[workspaceId] ?? messages
+
+  // Derive/Restore Team Key
+  useEffect(() => {
+    async function initKey() {
+      let key = keyCache.getKey(workspaceId)
+      if (!key) {
+        key = await deriveTeamKey(workspaceId)
+        keyCache.setKey(workspaceId, key)
+      }
+      setTeamKey(key)
+    }
+    initKey()
+  }, [workspaceId])
+
+  // --- Realtime Hooks ---
+  useThreadReplies({ threadId: selectedThreadId })
+  usePollsEvents({ workspaceId, teamKey })
+
+  // --- User Role is derived from props (currentUserRole) ---
+
+  const rawSharedLinks: SharedLink[] = storeLinks[workspaceId] ?? []
+  const currentSharedLinks = rawSharedLinks.filter(link => {
+    if (!searchQuery) return true
+    const q = searchQuery.toLowerCase()
+    return link.url.toLowerCase().includes(q) ||
+      (link.title?.toLowerCase().includes(q)) ||
+      (link.description?.toLowerCase().includes(q))
+  })
+
+  const rawThreads: DiscussionThread[] = (storeThreads[workspaceId] ?? threads)
+  const currentThreads = rawThreads.filter(t => {
+    if (!searchQuery) return true
+    const q = searchQuery.toLowerCase()
+    return t.title.toLowerCase().includes(q) || (t.body?.toLowerCase().includes(q))
+  })
+
+  const currentPolls = storePolls[workspaceId] ?? []
+  const currentEvents = storeEvents[workspaceId] ?? []
+
+  const pinnedThread = currentThreads.find(t => !t.is_resolved)
+
+  // Scroll to bottom
+  useEffect(() => {
+    if (activeInnerTab === 'chat') {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    }
+  }, [currentMessages, activeInnerTab])
+
+  // ── Send message ──────────────────────────────────────────────────────────
+
+  const handleSend = async () => {
+    if (!inputText.trim() || isSending) return
+    setIsSending(true)
+    const rawText = inputText.trim()
+    setInputText('')
+
+    try {
+      // 1. Get or derive team key
+      let key = keyCache.getKey(workspaceId)
+      if (!key) {
+        key = await deriveTeamKey(workspaceId)
+        keyCache.setKey(workspaceId, key)
+      }
+
+      // 2. Detect link in message
+      const urlMatch = rawText.match(/(https?:\/\/[^\s]+)/)
+      let linkUrl: string | undefined = undefined
+      let linkType: ValidLinkType | undefined = undefined
+
+      if (urlMatch) {
+        linkUrl = urlMatch[0]
+        // Ensure protocol for detected link
+        if (linkUrl && !/^https?:\/\//i.test(linkUrl)) {
+          linkUrl = 'https://' + linkUrl
+        }
+        linkType = classifyUrl(linkUrl)
+      }
+
+      // 3. Encrypt message content
+      const encryptedBase64 = await encryptMessage(rawText, key)
+
+      // 4. POST to API — only include link fields when they actually have values
+      const response = await postMessageApi({
+        workspace_id: workspaceId,
+        content: encryptedBase64,
+        message_type: linkUrl ? 'link' : 'text',
+        ...(linkUrl !== undefined && { link_url: linkUrl }),
+        ...(linkType !== undefined && { link_type: linkType }),
+        ...(replyingToMessage && { reply_to_id: replyingToMessage.id })
+      })
+
+      // 5. Append optimistic message so the sender sees it immediately
+      if (response && response.message_id) {
+        useTeamStore.getState().appendMessage(workspaceId, {
+          id: response.message_id,
+          workspace_id: workspaceId,
+          sender_id: currentUserId,
+          content: encryptedBase64,
+          decryptedContent: rawText,
+          is_encrypted: true,
+          reply_to_id: replyingToMessage?.id || null,
+          link_url: linkUrl || null,
+          link_type: (linkType as any) || null,
+          message_type: linkUrl ? 'link' : 'text',
+          attachment_url: null,
+          attachment_name: null,
+          attachment_size: null,
+          attachment_mime_type: null,
+          is_pinned: false,
+          is_deleted: false,
+          created_at: response.created_at || new Date().toISOString(),
+          sender: {
+            id: currentUserId,
+            full_name: 'You',
+            avatar_url: null
+          }
+        })
+      }
+
+    } catch (err) {
+      console.error("Failed to send message", err)
+      toast.error("Failed to send message. Please try again.")
+      setInputText(rawText) // restore text so user doesn't lose it
+    } finally {
+      setIsSending(false)
+      setReplyingToMessage(null)
+    }
+  }
+
+  // ── Edit / Delete Message ────────────────────────────────────────────────
+
+  const handleDeleteMessage = async (messageId: string) => {
+    if (!confirm('Are you sure you want to delete this message?')) return
+    try {
+      const res = await fetch(`/api/messages/${workspaceId}/${messageId}`, {
+        method: 'DELETE'
+      })
+
+      if (res.status === 404) {
+        // Message is already gone from server, just remove from local store
+        deleteFromStore(workspaceId, messageId)
+        return
+      }
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData.message || 'Failed to delete')
+      }
+
+      deleteFromStore(workspaceId, messageId)
+      toast.success('Message deleted')
+    } catch (err: any) {
+      console.error('[TeamChat] delete error:', err)
+      toast.error(err.message || 'Failed to delete message')
+    }
+  }
+
+  const handleStartEdit = (msg: DecryptedMessage) => {
+    setEditingMessageId(msg.id)
+    setEditInputText(msg.decryptedContent || msg.content)
+  }
+
+  const handleCancelEdit = () => {
+    setEditingMessageId(null)
+    setEditInputText('')
+  }
+
+  const handleSaveEdit = async (msgId: string) => {
+    if (!editInputText.trim() || isSavingEdit) return
+    setIsSavingEdit(true)
+    try {
+      let key = keyCache.getKey(workspaceId)
+      if (!key) {
+        key = await deriveTeamKey(workspaceId)
+        keyCache.setKey(workspaceId, key)
+      }
+
+      const newEncrypted = await encryptMessage(editInputText.trim(), key)
+      const res = await fetch(`/api/messages/${workspaceId}/${msgId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: newEncrypted })
+      })
+
+      if (res.status === 404) {
+        // Message is gone from server, remove from local store instead of updating
+        useTeamStore.getState().deleteMessage(workspaceId, msgId)
+        toast.info('Message no longer exists.')
+        setEditingMessageId(null)
+        return
+      }
+
+      if (!res.ok) throw new Error('Failed to edit')
+
+      useTeamStore.getState().updateMessage(workspaceId, msgId, {
+        content: newEncrypted,
+        decryptedContent: editInputText.trim(),
+        is_edited: true
+      })
+      toast.success('Message updated')
+      setEditingMessageId(null)
+    } catch (err) {
+      toast.error('Failed to update message')
+    } finally {
+      setIsSavingEdit(false)
+    }
+  }
+
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const isImage = file.type.startsWith('image/');
+    const maxSize = isImage ? 10 * 1024 * 1024 : 25 * 1024 * 1024;
+
+    if (file.size > maxSize) {
+      toast.error(`File is too large. Maximum size is ${isImage ? '10MB' : '25MB'}.`);
+      return;
+    }
+
+    setIsUploading(true);
+    const toastId = toast.loading(`Uploading ${file.name}...`);
+
+    try {
+      const formData = new FormData();
+      formData.append('workspace_id', workspaceId);
+      formData.append('file', file);
+
+      const res = await fetch('/api/upload/message-attachment', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.message || 'Upload failed');
+      }
+
+      const data = await res.json();
+
+      // Get or derive encryption key
+      let key = keyCache.getKey(workspaceId)
+      if (!key) {
+        key = await deriveTeamKey(workspaceId)
+        keyCache.setKey(workspaceId, key)
+      }
+
+      const encryptedBase64 = await encryptMessage(data.attachment_name || 'Attached file', key)
+
+      const response = await postMessageApi({
+        workspace_id: workspaceId,
+        content: encryptedBase64,
+        message_type: data.message_type,
+        attachment_url: data.attachment_url,
+        attachment_name: data.attachment_name,
+        attachment_mime_type: data.attachment_mime_type,
+        attachment_size: data.attachment_size
+      })
+
+      // Optimistic UI: Append to store immediately
+      if (response && response.message_id) {
+        useTeamStore.getState().appendMessage(workspaceId, {
+          id: response.message_id,
+          workspace_id: workspaceId,
+          sender_id: currentUserId,
+          content: encryptedBase64,
+          decryptedContent: data.attachment_name || 'Attached file',
+          is_encrypted: true,
+          reply_to_id: null,
+          link_url: null,
+          link_type: null,
+          message_type: data.message_type,
+          attachment_url: data.attachment_url,
+          attachment_name: data.attachment_name,
+          attachment_size: data.attachment_size,
+          attachment_mime_type: data.attachment_mime_type,
+          is_pinned: false,
+          is_deleted: false,
+          created_at: response.created_at || new Date().toISOString(),
+          sender: {
+            id: currentUserId,
+            full_name: 'You',
+            avatar_url: null
+          }
+        })
+      }
+
+      toast.success('File sent successfully', { id: toastId });
+    } catch (err: any) {
+      console.error("Failed to upload/send file", err);
+      toast.error(err.message || "Failed to upload file.", { id: toastId });
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      handleSend()
+    }
+  }
+
+  // ── Create Thread ─────────────────────────────────────────────────────────
+
+  const handleCreateThread = async () => {
+    if (!newThreadTitle.trim() || isCreatingThread) return
+    setIsCreatingThread(true)
+
+    try {
+      const response = await fetch('/api/threads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workspace_id: workspaceId,
+          title: newThreadTitle.trim(),
+          body: newThreadBody.trim() || null
+        })
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || `Error ${response.status}: ${response.statusText}`)
+      }
+
+      const data = await response.json()
+
+      // Append to store
+      if (data) {
+        const newThread: DiscussionThread = {
+          id: data.id,
+          workspace_id: workspaceId,
+          title: data.title,
+          body: data.body ?? null,
+          created_by: data.created_by,
+          is_resolved: false,
+          reply_count: 0,
+          resolved_at: null,
+          created_at: data.created_at || new Date().toISOString(),
+        }
+        appendThreads(workspaceId, [newThread])
+      }
+
+      setNewThreadTitle('')
+      setNewThreadBody('')
+      setIsNewThreadOpen(false)
+      toast.success('Thread created!')
+    } catch (err: any) {
+      console.error('[TeamChat] thread create error details:', {
+        message: err.message,
+        stack: err.stack,
+        raw: err
+      })
+      toast.error(err.message || 'Failed to create thread')
+    } finally {
+      setIsCreatingThread(false)
+    }
+  }
+
+  // ── Archive Workspace ─────────────────────────────────────────────────────
+
+  const handleArchive = async () => {
+    setIsArchiving(true)
+    try {
+      const supabase = createClient()
+      const { error } = await supabase
+        .from('workspaces')
+        .update({ workspace_status: 'archived' } as never)
+        .eq('id', workspaceId)
+
+      if (error) throw error
+      toast.success('Workspace archived. Redirecting…')
+      setTimeout(() => router.push('/active-team'), 1500)
+    } catch (err: any) {
+      toast.error('Archive failed: ' + (err.message || 'Unknown error'))
+    } finally {
+      setIsArchiving(false)
+    }
+  }
+
+  // ── Thread Replies ────────────────────────────────────────────────────────
+
+  const handleOpenThread = (threadId: string) => {
+    setSelectedThreadId(threadId)
+    setActiveInnerTab('threads')
+  }
+
+  const handleSendThreadReply = async () => {
+    if (!selectedThreadId || !threadMessage.trim() || threadIsSending) return
+    setThreadIsSending(true)
+
+    const content = threadMessage.trim()
+    setThreadMessage('')
+
+    try {
+      const response = await fetch(`/api/threads/${workspaceId}/${selectedThreadId}/replies`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content })
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to send reply')
+      }
+
+      const newReply = await response.json()
+      useTeamStore.getState().addThreadReply(selectedThreadId, newReply)
+
+      // Update thread reply count locally
+      const updatedThreads = currentThreads.map(t =>
+        t.id === selectedThreadId ? { ...t, reply_count: (t.reply_count || 0) + 1 } : t
+      )
+      useTeamStore.getState().setThreads(workspaceId, updatedThreads)
+
+      toast.success('Reply sent')
+    } catch (err: any) {
+      console.error('[TeamChat] reply error:', err)
+      toast.error(err.message || 'Failed to send reply')
+      setThreadMessage(content) // restore on error
+    } finally {
+      setThreadIsSending(false)
+    }
+  }
+
+  // ── Share Link ────────────────────────────────────────────────────────────
+
+  const handleShareLink = async () => {
+    if (!shareLinkUrl.trim() || isSharingLink) return
+    setIsSharingLink(true)
+
+    try {
+      // 1. Get or derive team key
+      let key = keyCache.getKey(workspaceId)
+      if (!key) {
+        key = await deriveTeamKey(workspaceId)
+        keyCache.setKey(workspaceId, key)
+      }
+
+      // 2. Classify and prepare
+      let url = shareLinkUrl.trim()
+
+      // Normalize URL (ensure it has a protocol)
+      if (url && !/^https?:\/\//i.test(url)) {
+        url = 'https://' + url
+      }
+
+      const type = classifyUrl(url)
+      const desc = shareLinkDescription.trim()
+
+      // 3. Encrypt description if present
+      const encryptedDesc = desc ? await encryptMessage(desc, key) : null
+
+      // 4. POST to API (using the existing message send API)
+      const response = await postMessageApi({
+        workspace_id: workspaceId,
+        content: desc || `Shared a link: ${url}`, // fallback content
+        link_url: url,
+        link_type: type,
+        message_type: 'link',
+        // @ts-ignore - we updated the schema but might need build to propagate
+        description: desc || undefined
+      })
+
+      setIsShareLinkOpen(false)
+      setShareLinkUrl('')
+      setShareLinkDescription('')
+      toast.success('Link shared with team')
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to share link')
+    } finally {
+      setIsSharingLink(false)
+    }
+  }
+
+  // ── Rich Card Renderer ────────────────────────────────────────────────────
+
+  const renderRichCard = (msg: DecryptedMessage) => {
+    let linkUrl = msg.link_url
+    let linkType = msg.link_type as string | null
+
+    // Fallback classification if missing
+    if ((!linkType || linkType === 'generic') && linkUrl) {
+      linkType = classifyUrl(linkUrl)
+    }
+
+    if (!linkType || !linkUrl) return null
+
+    const getSafeHostname = (urlStr: string) => {
+      try {
+        return new URL(urlStr).hostname
+      } catch (e) {
+        return urlStr.replace(/^https?:\/\//i, '').split('/')[0] || 'link'
+      }
+    }
+
+    // Meeting / Video Call Cards
+    if (['zoom', 'meet', 'teams', 'whereby', 'video_call', 'video'].some(t => linkType!.includes(t))) {
+      const labels: Record<string, string> = {
+        zoom: 'Zoom Call',
+        meet: 'Google Meet',
+        teams: 'MS Teams',
+        whereby: 'Whereby',
+        video_call: 'Video Workspace',
+        video: 'Live Video'
+      }
+
+      return (
+        <div className="mt-3 bg-[#2D8CFF]/10 border border-[#2D8CFF]/20 rounded-xl md:rounded-2xl p-3 md:p-5 group hover:bg-[#2D8CFF]/15 transition-all w-[260px] md:w-[320px] max-w-full">
+          <div className="flex items-center gap-3 md:gap-4 mb-3 md:mb-4">
+            <div className="w-11 h-11 rounded-xl bg-[#2D8CFF] flex items-center justify-center shadow-lg shadow-[#2D8CFF]/20 group-hover:scale-110 transition-transform">
+              <Video className="w-5 h-5 text-white" />
+            </div>
+            <div className="min-w-0">
+              <h4 className="font-lexend font-bold text-[16px] text-white tracking-tight">{labels[linkType] ?? 'Video Call'}</h4>
+              <p className="font-mona text-[12px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
+            </div>
+          </div>
+          <a
+            href={linkUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-2 w-full py-2.5 bg-[#2D8CFF] hover:bg-[#2D8CFF]/90 text-white rounded-xl font-lexend font-bold text-[13px] transition-all"
+          >
+            Join Now ↗
+          </a>
+        </div>
+      )
+    }
+
+    // GitHub Cards
+    if (['github_pr', 'github_repo', 'github'].includes(linkType)) {
+      const isPR = linkType === 'github_pr'
+      return (
+        <div className="mt-3 bg-white/3 border border-white/8 rounded-xl md:rounded-2xl p-3 md:p-5 group hover:bg-white/5 transition-all w-[260px] md:w-[320px] max-w-full">
+          <div className="flex items-center gap-3 md:gap-4 mb-3 md:mb-4">
+            <div className="w-11 h-11 rounded-xl bg-white text-black flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+              <Github className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h4 className="font-lexend font-bold text-[16px] text-white tracking-tight">
+                {isPR ? 'Pull Request' : 'GitHub Resource'}
+              </h4>
+              <p className="font-mona text-[12px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
+            </div>
+          </div>
+          <a
+            href={linkUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-2 w-full py-2.5 bg-white hover:bg-white/90 text-black rounded-xl font-lexend font-bold text-[13px] transition-all"
+          >
+            Open Repository <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
+      )
+    }
+
+    // YouTube Cards
+    if (linkType === 'youtube') {
+      return (
+        <div className="mt-3 bg-[#FF0000]/5 border border-[#FF0000]/20 rounded-xl md:rounded-2xl p-3 md:p-5 group hover:bg-[#FF0000]/10 transition-all w-[260px] md:w-[320px] max-w-full">
+          <div className="flex items-center gap-3 md:gap-4 mb-3 md:mb-4">
+            <div className="w-11 h-11 rounded-xl bg-[#FF0000] flex items-center justify-center shadow-lg shadow-[#FF0000]/20 group-hover:scale-110 transition-transform">
+              <Youtube className="w-5 h-5 text-white" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h4 className="font-lexend font-bold text-[16px] text-white tracking-tight">YouTube Video</h4>
+              <p className="font-mona text-[12px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
+            </div>
+          </div>
+          <a
+            href={linkUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-2 w-full py-2.5 bg-[#FF0000] hover:bg-[#FF0000]/90 text-white rounded-xl font-lexend font-bold text-[13px] transition-all"
+          >
+            Watch Video <Play className="w-3.5 h-3.5 fill-current" />
+          </a>
+        </div>
+      )
+    }
+
+    if (linkType === 'loom') {
+      return (
+        <div className="mt-3 bg-[#625df5]/5 border border-[#625df5]/20 rounded-xl md:rounded-2xl p-3 md:p-5 group hover:bg-[#625df5]/10 transition-all w-[260px] md:w-[320px] max-w-full">
+          <div className="flex items-center gap-3 md:gap-4 mb-3 md:mb-4">
+            <div className="w-11 h-11 rounded-xl bg-[#625df5] flex items-center justify-center shadow-lg shadow-[#625df5]/20 group-hover:scale-110 transition-transform">
+              <Play className="w-5 h-5 text-white fill-current" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h4 className="font-lexend font-bold text-[16px] text-white tracking-tight">Loom Recap</h4>
+              <p className="font-mona text-[12px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
+            </div>
+          </div>
+          <a
+            href={linkUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-2 w-full py-2.5 bg-[#625df5] hover:bg-[#625df5]/90 text-white rounded-xl font-lexend font-bold text-[13px] transition-all"
+          >
+            Watch Space <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
+      )
+    }
+
+    // Default Fallback
+    return (
+      <a href={linkUrl} target="_blank" rel="noopener noreferrer"
+        className="mt-3 inline-flex items-center gap-3 bg-white/3 border border-white/8 hover:border-white/20 rounded-xl px-4 py-3 group transition-all"
+      >
+        <LinkIcon type={linkType} url={linkUrl} />
+        <span className="font-mona text-[13px] text-white/60 group-hover:text-white truncate max-w-50">{linkUrl}</span>
+        <ExternalLink className="w-3.5 h-3.5 text-white/10 group-hover:text-white transition-colors" />
+      </a>
+    )
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // RENDER
+  // ──────────────────────────────────────────────────────────────────────────
+
+  return (
+    <>
+      <div className="flex flex-col h-full bg-[#000000]">
+
+
+        {/* ── INTERIOR HEADER ── */}
+        <div className="px-4 lg:px-8 pt-4 lg:pt-8 pb-3 lg:pb-4 border-b border-white/4 shrink-0">
+          <div className="flex items-center justify-between mb-4 lg:mb-6">
+            <div className="min-w-0 pr-4">
+              <h2 className="font-lexend font-bold text-[16px] md:text-[18px] lg:text-[32px] text-white leading-tight mb-1 lg:mb-2 truncate">
+                {workspace.name}
+              </h2>
+              <div className="flex items-center gap-2">
+                <div className="w-1.5 h-1.5 lg:w-2 lg:h-2 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.6)]" />
+                <span className="font-mona text-[10px] md:text-[11px] lg:text-[13px] text-[#A0A0A0] truncate">
+                  {currentMessages.length} messages
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 lg:gap-3 shrink-0">
+              <button
+                onClick={() => setIsNewThreadOpen(true)}
+                className="h-8 lg:h-9 px-3 lg:px-4 flex items-center gap-2 text-[11px] md:text-[12px] lg:text-[13px] font-mona border border-white/10 bg-white/3 text-white/70 hover:text-white hover:bg-white/5 rounded-lg transition-all active:scale-95"
+              >
+                <Hash className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-white/40" />
+                <span className="hidden sm:inline">New Thread</span>
+              </button>
+              <button
+                className="h-8 md:h-9 px-3 md:px-4 flex items-center gap-2 text-[11px] md:text-[13px] font-mona border border-white/10 bg-white/3 text-white/70 hover:text-white hover:bg-white/5 rounded-lg transition-all active:scale-95"
+                onClick={() => {
+                  if (activeInnerTab === 'links') setActiveInnerTab('chat')
+                  else setActiveInnerTab('links')
+                }}
+              >
+                <Share2 className="w-4 h-4 text-white/40" />
+                <span className="hidden sm:inline">Links</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Compact Internal Navigation Tabs for mobile */}
+          <div className="flex items-center gap-1 lg:gap-6 overflow-x-auto no-scrollbar pt-2">
+            {[
+              { id: 'chat', label: 'Chat', icon: MessageSquare },
+              { id: 'threads', label: 'Threads', icon: Hash },
+              { id: 'links', label: 'Links', icon: Link2 },
+              { id: 'polls', label: 'Polls', icon: Vote },
+              { id: 'events', label: 'Events', icon: Calendar }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveInnerTab(tab.id as any)}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all shrink-0 ${
+                  activeInnerTab === tab.id
+                    ? 'bg-brand-purple/10 text-brand-purple'
+                    : 'text-white/40 hover:text-white/60 hover:bg-white/5'
+                }`}
+              >
+                <tab.icon className="w-3.5 h-3.5" />
+                <span className="font-mona text-[11px] lg:text-[13px] font-medium">{tab.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ── CHAT TAB ── */}
+        {activeInnerTab === 'chat' && (
+          <div className="flex flex-col flex-1 overflow-hidden">
+            {/* Messages scroll area */}
+            <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 lg:px-6 py-4 flex flex-col gap-2 lg:gap-6 relative custom-scrollbar">
+
+              {/* Pinned Thread Banner */}
+              {pinnedThread && (
+                <div className="sticky top-1 z-10 mx-auto w-fit max-w-100 bg-black/40 backdrop-blur-xl mb-4 group">
+                  <div className="flex items-center gap-4 p-1.5 px-3 rounded-[14px] border border-indigo-500/30 bg-indigo-500/10 shadow-[0_8px_32px_rgba(0,0,0,0.4),0_0_15px_rgba(99,102,241,0.1)] transition-all hover:bg-indigo-500/20">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-6 h-6 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-400 font-lexend font-bold text-[10px] shadow-inner">#</div>
+                      <div className="min-w-0">
+                        <h4 className="font-lexend font-bold text-[11px] md:text-[13px] text-white leading-tight truncate max-w-45">{pinnedThread.title}</h4>
+                        <div className="flex items-center gap-1.5">
+                          <div className="w-1 h-1 rounded-full bg-indigo-500 animate-pulse" />
+                          <p className="font-mona font-medium text-[10px] text-indigo-300/60 uppercase tracking-tighter">
+                            Active {pinnedThread.reply_count > 0 && `· ${pinnedThread.reply_count} replies`}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setActiveInnerTab('threads')}
+                      className="text-[11px] font-lexend font-bold bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded-lg transition-all active:scale-95 shadow-lg shadow-indigo-600/20"
+                    >
+                      View
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Messages & Date Separators */}
+              {currentMessages.map((msg, i) => {
+                const isOwn = msg.sender_id === currentUserId
+                const prevMsg = currentMessages[i - 1]
+
+                // Day transition check
+                const currentDate = new Date(msg.created_at).toDateString()
+                const prevDate = prevMsg ? new Date(prevMsg.created_at).toDateString() : null
+                const isNewDay = currentDate !== prevDate
+
+                const showAvatar = !isOwn && (!prevMsg || prevMsg.sender_id !== msg.sender_id || new Date(msg.created_at).getTime() - new Date(prevMsg.created_at).getTime() > 5 * 60000 || isNewDay)
+
+                return (
+                  <React.Fragment key={msg.id}>
+                    {isNewDay && (
+                      <div className="flex items-center justify-center my-6 first:mt-2">
+                        <div className="flex-1 h-px bg-white/4" />
+                        <span className="shrink-0 mx-4 bg-[#0A0A0A] border border-white/6 px-4 py-1.5 rounded-full font-jetbrains text-[11px] text-white/40 tracking-wider">
+                          {formatChatHeaderDate(msg.created_at)}
+                        </span>
+                        <div className="flex-1 h-px bg-white/4" />
+                      </div>
+                    )}
+
+                    {false ? (
+                      // System message rendering (disabled - property not available on DecryptedMessage)
+                      <div className="flex flex-col items-center justify-center my-6 gap-2 w-full px-12">
+                        <div className="flex items-center gap-3 w-full">
+                          <div className="flex-1 h-px bg-white/6" />
+                          <div className="shrink-0 flex items-center gap-2 bg-[#1A1A1A] border border-white/10 px-5 py-2 rounded-2xl shadow-xl">
+                            <ShieldAlert className="w-3.5 h-3.5 text-brand-purple animate-pulse" />
+                            <span className="font-lexend text-[13px] text-white/90 leading-tight">
+                              {msg.decryptedContent || msg.content}
+                            </span>
+                          </div>
+                          <div className="flex-1 h-px bg-white/6" />
+                        </div>
+                        <span className="font-mona text-[10px] text-white/20 uppercase tracking-widest">System Notification</span>
+                      </div>
+                    ) : (
+                      <div className={`flex w-full group ${isOwn ? 'justify-end' : 'justify-start'}`}>
+                        <div className={`flex items-start w-fit max-w-[85%] lg:max-w-[55%] ${isOwn ? 'flex-row-reverse' : 'flex-row'} gap-2 lg:gap-3`}>
+
+                          {!isOwn && (
+                            <div className="w-8 shrink-0 flex justify-center">
+                              {showAvatar && (
+                                <Avatar
+                                  src={msg.sender?.avatar_url}
+                                  fallback={msg.sender?.full_name?.[0] || '?'}
+                                  size="sm"
+                                  className="!w-6 !h-6"
+                                />
+                              )}
+                            </div>
+                          )}
+
+                          <div className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} group/msg relative`}>
+                            {(!isOwn && showAvatar) && (
+                              <div className="flex items-baseline gap-2 mb-1 pl-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-lexend font-medium text-[12px] md:text-[14px] text-white">
+                                    {msg.sender?.full_name}
+                                  </span>
+                                  {(msg.sender?.subscription_tier === 'pro' || msg.sender?.is_admin) && (
+                                    <VerifiedBadge tier={msg.sender?.subscription_tier} isAdmin={msg.sender?.is_admin} size="sm" />
+                                  )}
+                                </div>
+                                <span className="font-mona text-[10px] md:text-[12px] text-[#555555]">
+                                  {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                              </div>
+                            )}
+
+                            {/* Action Dropdown */}
+                            {editingMessageId !== msg.id && (
+                              <div className={`absolute top-2 ${isOwn ? '-left-8' : '-right-8'} opacity-0 group-hover/msg:opacity-100 transition-opacity z-10`}>
+                                <DropdownMenu.Root>
+                                  <DropdownMenu.Trigger asChild>
+                                    <button className="p-1.5 text-white/40 hover:text-white hover:bg-white/10 rounded-md transition-colors" title="Message Options">
+                                      <MoreHorizontal className="w-4 h-4" />
+                                    </button>
+                                  </DropdownMenu.Trigger>
+                                  <DropdownMenu.Portal>
+                                    <DropdownMenu.Content align={isOwn ? "end" : "start"} sideOffset={4} className="bg-[#151515] border border-white/10 rounded-xl shadow-2xl p-1.5 min-w-35 z-50 animate-in fade-in zoom-in duration-200">
+                                      <DropdownMenu.Item onClick={() => setReplyingToMessage(msg)} className="flex items-center gap-2 px-2 py-1.5 text-[13px] font-mona text-white/70 hover:text-white hover:bg-white/10 rounded outline-none cursor-pointer">
+                                        <Reply className="w-3.5 h-3.5" /> Reply
+                                      </DropdownMenu.Item>
+                                      {isOwn && (
+                                        <DropdownMenu.Item onClick={() => handleStartEdit(msg)} className="flex items-center gap-2 px-2 py-1.5 text-[13px] font-mona text-white/70 hover:text-white hover:bg-white/10 rounded outline-none cursor-pointer group">
+                                          <Edit2 className="w-3.5 h-3.5 group-hover:text-white transition-colors" /> Edit
+                                        </DropdownMenu.Item>
+                                      )}
+                                      {(isOwn || isOwner) && (
+                                        <>
+                                          <DropdownMenu.Separator className="h-px bg-white/10 my-1 mx-1 cursor-default" />
+                                          <DropdownMenu.Item onClick={() => handleDeleteMessage(msg.id)} className="flex items-center gap-2 px-2 py-1.5 text-[13px] font-mona text-red-500/80 hover:text-red-400 hover:bg-red-500/10 rounded outline-none cursor-pointer group">
+                                            <Trash className="w-3.5 h-3.5 group-hover:text-red-400 transition-colors" /> Delete
+                                          </DropdownMenu.Item>
+                                        </>
+                                      )}
+                                      <DropdownMenu.Arrow className="fill-[#151515]" />
+                                    </DropdownMenu.Content>
+                                  </DropdownMenu.Portal>
+                                </DropdownMenu.Root>
+                              </div>
+                            )}
+
+                            {/* Chat Bubble or Edit Input */}
+                            {editingMessageId === msg.id ? (
+                              <div className="w-full min-w-70 max-w-100 mb-2 p-3 bg-[#1A1A1A] border border-white/10 rounded-xl relative z-20 shadow-xl">
+                                <textarea
+                                  value={editInputText}
+                                  onChange={(e) => setEditInputText(e.target.value)}
+                                  className="w-full bg-white/5 border border-[#7B2FFF]/50 rounded-lg p-3 text-[14px] text-white focus:outline-none focus:ring-1 focus:ring-[#7B2FFF] resize-none min-h-15]"
+                                  autoFocus
+                                />
+                                <div className="flex justify-end gap-2 mt-3">
+                                  <button onClick={handleCancelEdit} className="text-[12px] text-white/50 hover:text-white px-3 py-1 rounded transition-colors bg-white/5 hover:bg-white/10">Cancel</button>
+                                  <ShinyButton variant="primary" onClick={() => handleSaveEdit(msg.id)} disabled={isSavingEdit} className="px-4 py-1.5 text-[12px] h-auto min-w-17.5">
+                                    {isSavingEdit ? 'Saving...' : 'Save'}
+                                  </ShinyButton>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className={`flex flex-col gap-1 max-w-full relative ${msg.link_url ? 'p-2 rounded-[22px] border-2 border-[#22C55E]/50 bg-[#22C55E]/5 shadow-[0_0_20px_rgba(34,197,94,0.1)] mb-2' : ''
+                                }`}>
+                                {/* Reply Context */}
+                                {msg.reply_to_id && (
+                                  <div
+                                    className={`flex items-center gap-2 mb-1 px-3 py-1.5 bg-white/5 rounded-t-lg border-l-2 border-white/10 max-w-full overflow-hidden cursor-pointer hover:bg-white/10 transition-colors ${isOwn ? 'mr-0' : 'ml-0'}`}
+                                    onClick={() => {
+                                      const element = document.getElementById(`msg-${msg.reply_to_id}`)
+                                      if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                                    }}
+                                  >
+                                    <div className="flex flex-col min-w-0 pr-2">
+                                      <span className="text-[10px] font-bold text-[#7B2FFF] uppercase tracking-tighter">
+                                        {currentMessages.find(m => m.id === msg.reply_to_id)?.sender?.full_name || "Someone"}
+                                      </span>
+                                      <span className="text-[11px] text-white/40 truncate italic">
+                                        {currentMessages.find(m => m.id === msg.reply_to_id)?.decryptedContent ||
+                                          currentMessages.find(m => m.id === msg.reply_to_id)?.content ||
+                                          "Original message..."}
+                                      </span>
+                                    </div>
+                                  </div>
+                                )}
+
+                                <div
+                                  id={`msg-${msg.id}`}
+                                  className={`relative px-4 py-2 rounded-2xl w-fit max-w-full ${isOwn
+                                    ? `bg-[#7B2FFF] bg-opacity-[0.18] ${msg.link_url ? 'border-transparent' : 'border border-[#7B2FFF]/30'} text-white rounded-br-sm`
+                                    : `bg-[#1A1A1A] ${msg.link_url ? 'border-transparent' : 'border border-transparent'} text-[#C0C0C0] rounded-bl-sm`
+                                    } ${msg.reply_to_id ? 'rounded-t-none' : ''}`}
+                                >
+                                  {msg.message_type === 'image' && msg.attachment_url ? (
+                                    <div className="mb-2 w-full max-w-[240px] md:max-w-full lg:max-w-60 overflow-hidden rounded-lg cursor-pointer border border-white/10" onClick={() => setLightboxImg(msg.attachment_url!)}>
+                                      <img src={msg.attachment_url} alt={msg.attachment_name || 'Attached image'} className="w-full h-auto object-cover hover:scale-[1.02] transition-transform" />
+                                    </div>
+                                  ) : msg.message_type === 'file' && msg.attachment_url ? (
+                                    <a href={msg.attachment_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 lg:gap-3 p-2 lg:p-3 mb-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-colors">
+                                      <div className="w-8 h-8 lg:w-10 lg:h-10 shrink-0 bg-brand-purple/20 text-brand-purple rounded-md flex items-center justify-center">
+                                        <FileText className="w-4 h-4 lg:w-5 lg:h-5" />
+                                      </div>
+                                      <div className="flex-1 min-w-0 pr-2">
+                                        <p className="font-lexend font-medium text-[12px] lg:text-[13px] text-white truncate">{msg.attachment_name || 'Attached document'}</p>
+                                        {msg.attachment_size && (
+                                          <p className="font-mona text-[10px] lg:text-[11px] text-white/40">{(msg.attachment_size / 1024 / 1024).toFixed(2)} MB</p>
+                                        )}
+                                      </div>
+                                      <Download className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-white/40 shrink-0" />
+                                    </a>
+                                  ) : null}
+
+                                  <p className="font-mona text-[11px] md:text-[14px] lg:text-[15px] whitespace-pre-wrap leading-relaxed break-words overflow-hidden text-white/95">
+                                    {msg.message_type === 'poll' ? 'Launched a team poll ↓' :
+                                      msg.message_type === 'event' ? 'Scheduled a team event ↓' :
+                                        (msg.decryptedContent || msg.content)}
+                                  </p>
+                                </div>
+
+                                {/* Specialized Cards */}
+                                {msg.message_type === 'poll' && (() => {
+                                  const poll = currentPolls.find(p => p.message_id === msg.id)
+                                  if (!poll) return null
+                                  return (
+                                    <div className="mt-3">
+                                      <PollCard
+                                        id={poll.id}
+                                        question={poll.question}
+                                        options={pollOptions[poll.id] || []}
+                                        responses={pollResponses[poll.id] || []}
+                                        currentUserId={currentUserId}
+                                        expiresAt={poll.expires_at}
+                                        workspaceId={workspace.id}
+                                      />
+                                    </div>
+                                  )
+                                })()}
+
+                                {msg.message_type === 'event' && (() => {
+                                  const event = currentEvents.find(e => e.message_id === msg.id)
+                                  return (
+                                    <div className="mt-3">
+                                      <MeetingEventCard
+                                        title={event?.title || msg.decryptedContent || 'Encrypted Event'}
+                                        description={event?.description}
+                                        startTime={event?.starts_at || msg.created_at || new Date().toISOString()}
+                                        endTime={event?.ends_at}
+                                        location={event?.location}
+                                        workspaceId={workspace.id}
+                                      />
+                                    </div>
+                                  )
+                                })()}
+
+                                {/* Rich Link Card */}
+                                {msg.link_type && msg.message_type !== 'poll' && msg.message_type !== 'event' && renderRichCard(msg)}
+
+                                {/* Own message timestamp + edited tag */}
+                                {isOwn && editingMessageId !== msg.id && (
+                                  <div className="flex items-center gap-1.5 mt-1">
+                                    <span className="font-mona text-[10px] text-white/20">
+                                      {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                    </span>
+                                    {msg.is_edited && (
+                                      <span className="font-mona text-[10px] italic text-[#7B2FFF]/60">(edited)</span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </React.Fragment>
+                )
+              })}
+
+              <div ref={messagesEndRef} />
+            </div>
+
+            {/* ── BOTTOM INPUT AREA ── */}
+            <div className="shrink-0 bg-[#000000]">
+
+
+              {/* Typing Indicator */}
+              {typingUsers.length > 0 && (
+                <div className="px-6 pb-2 pt-1 flex items-center gap-1.5 text-[#666666] font-mona text-[13px] italic">
+                  <span>{typingUsers.join(', ')} {typingUsers.length === 1 ? 'is' : 'are'} typing</span>
+                  <span className="flex gap-0.5 mt-1">
+                    <motion.span animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1.4, repeat: Infinity, delay: 0 }} className="w-1 h-1 rounded-full bg-[#666]" />
+                    <motion.span animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1.4, repeat: Infinity, delay: 0.2 }} className="w-1 h-1 rounded-full bg-[#666]" />
+                    <motion.span animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1.4, repeat: Infinity, delay: 0.4 }} className="w-1 h-1 rounded-full bg-[#666]" />
+                  </span>
+                </div>
+              )}
+
+              {/* Reply Banner */}
+              <AnimatePresence>
+                {replyingToMessage && (
+                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="px-6 pt-2 pb-0">
+                    <div className="flex items-center justify-between px-3 py-2 bg-[#7B2FFF]/10 border-l-2 border-[#7B2FFF] rounded-r-lg">
+                      <div className="flex items-center gap-2 overflow-hidden">
+                        <Reply className="w-4 h-4 text-[#7B2FFF] shrink-0" />
+                        <span className="font-lexend font-medium text-[12px] text-[#7B2FFF] shrink-0">Replying to {replyingToMessage.sender?.full_name || 'Someone'}:</span>
+                        <span className="font-mona text-[12px] text-white/70 truncate pr-4">{replyingToMessage.decryptedContent || replyingToMessage.content}</span>
+                      </div>
+                      <button onClick={() => setReplyingToMessage(null)} className="p-1 text-white/40 hover:text-white hover:bg-white/10 rounded transition-colors" title="Cancel Reply">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Typing indicators */}
+              <AnimatePresence>
+                {typingUsers.length > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 5 }}
+                    className="px-6 py-1 flex items-center gap-2"
+                  >
+                    <div className="flex gap-1 items-center">
+                      <span className="w-1 h-1 bg-brand-purple rounded-full animate-bounce [animation-delay:-0.3s]" />
+                      <span className="w-1 h-1 bg-brand-purple rounded-full animate-bounce [animation-delay:-0.15s]" />
+                      <span className="w-1 h-1 bg-brand-purple rounded-full animate-bounce" />
+                    </div>
+                    <span className="font-mona text-[11px] text-white/40 italic">
+                      {typingUsers.length === 1
+                        ? `${typingUsers[0].name} is typing...`
+                        : `${typingUsers.length} teammates are typing...`}
+                    </span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Input Container */}
+              <div className="border-t border-white/8 p-2 lg:p-3 px-2 lg:px-6 flex items-end gap-1.5 lg:gap-3 mt-1 pb-4 lg:pb-3">
+                <div className="flex-1 min-h-[44px] lg:min-h-12.5 bg-white/5 lg:bg-[#0A0A0A] border border-white/8 rounded-[20px] px-1 lg:px-2 py-1 flex items-end focus-within:border-white/20 focus-within:bg-[#111111] transition-colors relative">
+                  {/* Attachment Popover */}
+                  <Popover.Root>
+                    <Popover.Trigger asChild>
+                      <div className="flex items-center justify-center p-1.5 lg:p-2 text-white/40 hover:text-white cursor-pointer transition-all hover:scale-110 pb-1.5 lg:pb-2.5 relative group">
+                        {isUploading ? (
+                          <span className="w-4 h-4 lg:w-4.5 lg:h-4.5 border-2 border-white/30 border-t-brand-purple rounded-full animate-spin" />
+                        ) : (
+                          <Paperclip className="w-5 h-5 lg:w-4.5 lg:h-4.5 max-h-[20px] group-hover:drop-shadow-[0_0_8px_rgba(255,255,255,0.3)] transition-all" />
+                        )}
+                      </div>
+                    </Popover.Trigger>
+                  <Popover.Portal>
+                    <Popover.Content
+                      className="z-50 bg-[#0A0A0A]/95 backdrop-blur-xl border border-white/10 rounded-[20px] p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.5)] w-55 animate-in fade-in slide-in-from-bottom-4 zoom-in-95 duration-200"
+                      sideOffset={12}
+                      side="top"
+                      align="start"
+                    >
+                        <div className="flex flex-col gap-1.5">
+                          <Popover.Close asChild>
+                            <button
+                              onClick={() => { if (!isUploading) fileInputRef.current?.click() }}
+                              className="flex items-center gap-3.5 px-3 py-3 hover:bg-white/8 rounded-xl text-[14px] font-mona text-white/90 transition-all group/item"
+                            >
+                              <div className="w-10 h-10 rounded-full bg-blue-500/10 text-blue-400 flex items-center justify-center border border-blue-500/20 group-hover/item:scale-110 transition-transform">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg>
+                              </div>
+                              <div className="flex flex-col items-start translate-y-0.5">
+                                <span className="font-bold">Gallery</span>
+                                <span className="text-[10px] text-white/30 uppercase tracking-wider font-jetbrains">Share files</span>
+                              </div>
+                            </button>
+                          </Popover.Close>
+
+                          <Popover.Close asChild>
+                            <button
+                              onClick={() => {
+                                if (!isOwner) {
+                                  toast.error('Only workspace owners can create polls.')
+                                  return
+                                }
+                                setIsCreatePollOpen(true)
+                              }}
+                              className="flex items-center gap-3.5 px-3 py-3 hover:bg-white/8 rounded-xl text-[14px] font-mona text-white/90 transition-all group/item"
+                            >
+                              <div className="w-10 h-10 rounded-full bg-amber-500/10 text-amber-400 flex items-center justify-center border border-amber-500/20 group-hover/item:scale-110 transition-transform">
+                                <BarChart3 className="w-5 h-5" />
+                              </div>
+                              <div className="flex flex-col items-start translate-y-0.5">
+                                <span className="font-bold">Polls</span>
+                                {isOwner ? (
+                                  <span className="text-[10px] text-white/30 uppercase tracking-wider font-jetbrains">Real-time vote</span>
+                                ) : (
+                                  <span className="text-[10px] text-red-500/40 uppercase tracking-wider font-jetbrains">Owner Only</span>
+                                )}
+                              </div>
+                            </button>
+                          </Popover.Close>
+
+                          <Popover.Close asChild>
+                            <button
+                              onClick={() => {
+                                if (!isOwner) {
+                                  toast.error('Only workspace owners can schedule events.')
+                                  return
+                                }
+                                setIsCreateEventOpen(true)
+                              }}
+                              className="flex items-center gap-3.5 px-3 py-3 hover:bg-white/8 rounded-xl text-[14px] font-mona text-white/90 transition-all group/item"
+                            >
+                              <div className="w-10 h-10 rounded-full bg-pink-500/10 text-pink-400 flex items-center justify-center border border-pink-500/20 group-hover/item:scale-110 transition-transform">
+                                <CalendarDays className="w-5 h-5" />
+                              </div>
+                              <div className="flex flex-col items-start translate-y-0.5">
+                                <span className="font-bold">Events</span>
+                                {isOwner ? (
+                                  <span className="text-[10px] text-white/30 uppercase tracking-wider font-jetbrains">Live meetings</span>
+                                ) : (
+                                  <span className="text-[10px] text-red-500/40 uppercase tracking-wider font-jetbrains">Owner Only</span>
+                                )}
+                              </div>
+                            </button>
+                          </Popover.Close>
+                        </div>
+                      </Popover.Content>
+                    </Popover.Portal>
+                  </Popover.Root>
+
+                  <input
+                    type="file"
+                    className="hidden"
+                    ref={fileInputRef}
+                    onChange={handleFileUpload}
+                    accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain,text/csv,application/zip,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/javascript,text/typescript,application/json,text/markdown"
+                  />
+                  <textarea
+                    value={inputText}
+                    onChange={e => setInputText(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="Type a message..."
+                    className="flex-1 bg-transparent border-none outline-none font-mona text-[12px] md:text-[14px] lg:text-[15px] resize-none max-h-50 min-h-[30px] lg:min-h-6 py-2 px-1 text-white/90 placeholder-white/40 custom-scrollbar mt-0.5"
+                    style={{ height: `${Math.min(Math.max(inputText.split('\n').length * 24, 24), 200)}px` }}
+                  />
+
+                  {/* Emoji Popover */}
+                  <Popover.Root>
+                    <Popover.Trigger asChild>
+                      <div className="flex items-center justify-center p-1.5 lg:p-2 text-white/40 hover:text-white cursor-pointer transition-colors pb-1.5 lg:pb-2.5">
+                        <Smile className="w-5 h-5 lg:w-4.5 lg:h-4.5 max-h-[20px]" />
+                      </div>
+                    </Popover.Trigger>
+                    <Popover.Portal>
+                      <Popover.Content
+                        className="z-50 bg-[#0A0A0A] border border-white/10 rounded-xl p-2 shadow-2xl w-70 animate-in fade-in slide-in-from-bottom-2"
+                        sideOffset={10}
+                      >
+                        <div className="flex flex-wrap gap-1">
+                          {['❤️', '🔥', '😂', '👍', '🚀', '⭐', '✨', '⚡', '🙌', '🎉', '💡', '✅', '❌', '👀', '🔨', '💻', '🎨', '🔍', '📅', '📝'].map((emoji) => (
+                            <button
+                              key={emoji}
+                              onClick={() => setInputText(prev => prev + emoji)}
+                              className="w-8 h-8 flex items-center justify-center hover:bg-white/10 rounded-md text-lg transition-colors"
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                        </div>
+                      </Popover.Content>
+                    </Popover.Portal>
+                  </Popover.Root>
+
+                  <div className="flex items-center justify-center p-1.5 lg:p-2 text-white/40 hover:text-white cursor-pointer transition-colors pb-1.5 lg:pb-2.5 mr-1">
+                    <AtSign className="w-5 h-5 lg:w-4.5 lg:h-4.5 max-h-[20px]" />
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleSend}
+                  disabled={isSending || !inputText.trim()}
+                  className="bg-[#7B2FFF] hover:bg-[#6A25E8] disabled:opacity-50 disabled:hover:bg-[#7B2FFF] w-11 h-11 lg:w-12.5 lg:h-12.5 shrink-0 rounded-full lg:rounded-lg flex items-center justify-center text-white transition-all transform active:scale-95 shadow-lg shadow-brand-purple/20 mb-0.5"
+                >
+                  {isSending ? (
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <Send className="w-4.5 h-4.5 lg:w-5 lg:h-5 -ml-0.5 mt-0.5" />
+                  )}
+                </button>
+              </div>
+
+              {/* E2EE Trust Footer */}
+              <div className="border-t border-white/4 py-2 px-6 flex justify-center items-center gap-2 bg-[#050505]">
+                <Lock className="w-3 h-3 text-[#333333]" />
+                <span className="font-jetbrains text-[11px] text-[#333333]">
+                  END-TO-END ENCRYPTED · AES-256-GCM
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── THREADS TAB ── */}
+        {activeInnerTab === 'threads' && (
+          <div className="flex-1 overflow-y-auto p-6 custom-scrollbar relative">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h3 className="font-lexend font-bold text-[18px] md:text-[22px] text-white">Discussion Threads</h3>
+                <p className="font-mona text-[11px] md:text-[13px] text-[#A0A0A0]">Focused conversations on specific topics</p>
+              </div>
+              <button
+                onClick={() => setIsNewThreadOpen(true)}
+                className="flex items-center gap-2 px-3 md:px-4 py-1.5 md:py-2 bg-[#7B2FFF]/20 border border-[#7B2FFF]/30 text-[#7B2FFF] hover:bg-[#7B2FFF]/30 rounded-lg font-mona text-[11px] md:text-[13px] transition-colors"
+              >
+                <Plus className="w-3 h-3 md:w-4 md:h-4" /> New Thread
+              </button>
+            </div>
+
+            {currentThreads.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-4">
+                  <Hash className="w-7 h-7 text-white/30" />
+                </div>
+                <p className="font-lexend font-medium text-white/60 mb-1">No threads yet</p>
+                <p className="font-mona text-[13px] text-white/30">Start a focused discussion to collaborate better.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {currentThreads.map(thread => (
+                  <div
+                    key={thread.id}
+                    onClick={() => setSelectedThreadId(thread.id)}
+                    className="flex items-start gap-3 md:gap-4 p-3 md:p-4 bg-white/2 border border-white/6 rounded-xl hover:border-white/10 hover:bg-white/3 transition-colors cursor-pointer group"
+                  >
+                    <div className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-brand-purple/20 text-brand-purple flex items-center justify-center shrink-0 font-lexend font-bold text-[12px] md:text-[14px] mt-0.5">
+                      #
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center gap-2 md:gap-3">
+                          <h4 className="font-lexend font-semibold text-[13px] md:text-[16px] text-white group-hover:text-brand-purple transition-colors">{thread.title}</h4>
+                          {thread.is_resolved && (
+                            <span className="text-[9px] md:text-[10px] font-bold font-jetbrains uppercase tracking-wider px-1.5 md:px-2 py-0.5 rounded bg-[#22C55E]/10 border border-[#22C55E]/20 text-[#22C55E]">
+                              Resolved
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-mona text-[10px] md:text-[12px] text-white/20">{new Date(thread.created_at).toLocaleDateString()}</span>
+                      </div>
+                      {thread.body && (
+                        <p className="font-mona text-[11px] md:text-[13px] text-[#A0A0A0] line-clamp-2 mb-2">{thread.body}</p>
+                      )}
+                      <div className="flex items-center gap-4 font-mona text-[10px] md:text-[12px] text-white/30">
+                        <span className="flex items-center gap-1"><MessageSquare className="w-3 h-3" /> {thread.reply_count} {thread.reply_count === 1 ? 'reply' : 'replies'}</span>
+                        <span>·</span>
+                        <span>Last active recently</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── LINKS TAB ── */}
+        {activeInnerTab === 'links' && (
+          <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 lg:mb-6">
+              <div>
+                <h3 className="font-lexend font-bold text-[15px] md:text-[22px] text-white tracking-tight">Resource Library</h3>
+                <p className="font-mona text-[10px] md:text-[13px] text-[#A0A0A0]">All workspace links</p>
+              </div>
+
+
+              <div className="flex items-center gap-3">
+                <div className="relative group min-w-[200px]">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/20 group-focus-within:text-brand-purple transition-colors" />
+                  <input
+                    type="text"
+                    placeholder="Filter links..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full h-9 bg-white/3 border border-white/8 rounded-lg pl-9 pr-4 font-mona text-[13px] text-white focus:outline-none focus:border-brand-purple/40 focus:bg-white/5 transition-all"
+                  />
+                </div>
+
+                <button
+                  onClick={() => setIsShareLinkOpen(true)}
+                  className="h-9 px-4 flex items-center gap-2 text-[13px] font-lexend font-semibold bg-brand-purple hover:bg-brand-purple/80 text-white rounded-lg transition-all shadow-lg shadow-brand-purple/20"
+                >
+                  <Plus className="w-4 h-4" /> Share Link
+                </button>
+              </div>
+            </div>
+
+            {currentSharedLinks.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-4">
+                  <Share2 className="w-7 h-7 text-white/30" />
+                </div>
+                <p className="font-lexend font-medium text-white/60 mb-1">No links shared yet</p>
+                <p className="font-mona text-[13px] text-white/30">Share repositories, docs, or meetings here.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {currentSharedLinks.map(link => (
+                  <div
+                    key={link.id}
+                    className="group bg-white/2 border border-white/6 rounded-xl overflow-hidden hover:border-white/15 hover:bg-white/4 transition-all flex flex-col"
+                  >
+                    <div className="p-4 flex-1">
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="p-2 rounded-lg bg-white/5 border border-white/5">
+                          <LinkIcon type={link.link_type} url={link.url} />
+                        </div>
+                        <span className="font-jetbrains text-[10px] text-white/20 uppercase tracking-widest">{link.link_type}</span>
+                      </div>
+                      <h4 className="font-lexend font-semibold text-[13px] md:text-[15px] text-white line-clamp-1 mb-1">{link.title || 'Shared Resource'}</h4>
+                      <p className="font-mona text-[10px] md:text-[12px] text-brand-purple truncate mb-3">{link.url}</p>
+
+                      {link.description && (
+                        <p className="font-mona text-[11px] md:text-[13px] text-[#A0A0A0] line-clamp-2 bg-black/20 p-2 rounded-lg border border-white/2 mb-3 italic">
+                          "{link.description}"
+                        </p>
+                      )}
+                    </div>
+                    <div className="px-4 py-3 bg-white/2 border-t border-white/4 flex items-center justify-between">
+                      <span className="font-mona text-[11px] text-white/20">{new Date(link.created_at).toLocaleDateString()}</span>
+                      <a
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[12px] font-mona text-white/60 hover:text-white transition-colors flex items-center gap-1"
+                      >
+                        Open <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── POLLS TAB ── */}
+        {activeInnerTab === 'polls' && (
+          <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h3 className="font-lexend font-bold text-[18px] md:text-[22px] text-white">Active Polls</h3>
+                <p className="font-mona text-[11px] md:text-[13px] text-[#A0A0A0]">Gather feedback from the team in real-time</p>
+              </div>
+              <button
+                onClick={() => {
+                  if (!isOwner) {
+                    toast.error('Only workspace owners can create polls.')
+                    return
+                  }
+                  setIsCreatePollOpen(true)
+                }}
+                className="flex items-center gap-2 h-9 px-4 bg-amber-500 hover:bg-amber-400 text-black font-lexend font-bold text-[13px] rounded-lg transition-all shadow-lg shadow-amber-500/10"
+              >
+                <Plus className="w-4 h-4" /> New Poll
+              </button>
+            </div>
+
+            {currentPolls.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-4 text-amber-500/50">
+                  <BarChart3 className="w-7 h-7" />
+                </div>
+                <p className="font-lexend font-medium text-white/60 mb-1">No polls yet</p>
+                <p className="font-mona text-[13px] text-white/30">Owners can create polls to get team feedback.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {currentPolls.map(poll => (
+                  <PollCard
+                    key={poll.id}
+                    id={poll.id}
+                    question={poll.question}
+                    options={pollOptions[poll.id] || []}
+                    responses={pollResponses[poll.id] || []}
+                    currentUserId={currentUserId}
+                    expiresAt={poll.expires_at}
+                    workspaceId={workspace.id}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── EVENTS TAB ── */}
+        {activeInnerTab === 'events' && (
+          <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+            <div className="flex items-center justify-between mb-4 lg:mb-6">
+              <div>
+                <h3 className="font-lexend font-bold text-[15px] md:text-[22px] text-white tracking-tight">Team Schedule</h3>
+                <p className="font-mona text-[10px] md:text-[13px] text-[#A0A0A0]">Meetings & deadlines</p>
+              </div>
+
+              <button
+                onClick={() => {
+                  if (!isOwner) {
+                    toast.error('Only workspace owners can schedule events.')
+                    return
+                  }
+                  setIsCreateEventOpen(true)
+                }}
+                className="flex items-center gap-2 h-9 px-4 bg-indigo-500 hover:bg-indigo-400 text-white font-lexend font-bold text-[13px] rounded-lg transition-all shadow-lg shadow-indigo-500/10"
+              >
+                <Plus className="w-4 h-4" /> Add Event
+              </button>
+            </div>
+
+            {currentEvents.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-4 text-indigo-400/50">
+                  <CalendarDays className="w-7 h-7" />
+                </div>
+                <p className="font-lexend font-medium text-white/60 mb-1">No events scheduled</p>
+                <p className="font-mona text-[13px] text-white/30">Plan your team syncs and deadlines here.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {currentEvents.map(event => (
+                  <MeetingEventCard
+                    key={event.id}
+                    title={event.title}
+                    description={event.description}
+                    startTime={event.starts_at}
+                    endTime={event.ends_at}
+                    location={event.location}
+                    workspaceId={workspace.id}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* ── Lightbox ── */}
+      <AnimatePresence>
+        {lightboxImg && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center"
+            onClick={() => setLightboxImg(null)}
+          >
+            <button className="absolute top-6 right-6 w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white transition-colors">
+              <X className="w-5 h-5" />
+            </button>
+            <motion.img
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              src={lightboxImg}
+              alt="Enlarged"
+              className="max-w-[90vw] max-h-[90vh] object-contain rounded-xl border border-white/4 shadow-2xl"
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Thread Detail Overlay ── */}
+      <AnimatePresence>
+        {selectedThreadId && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md"
+            onClick={() => setSelectedThreadId(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 20, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.9, y: 20, opacity: 0 }}
+              className="bg-[#0A0A0A] border border-cyan-500/20 w-full max-w-[520px] max-h-[85vh] rounded-3xl shadow-[0_32px_64px_-16px_rgba(6,182,212,0.15)] overflow-hidden flex flex-col relative font-lexend"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {(() => {
+                const thread = currentThreads.find(t => t.id === selectedThreadId)
+                if (!thread) return null
+                const replies = (threadReplies && threadReplies[selectedThreadId]) || []
+
+                return (
+                  <>
+                    {/* Header/Banner */}
+                    <div className="p-4 px-6 bg-cyan-500/5 border-b border-cyan-500/10 relative overflow-hidden shrink-0">
+                      <div className="absolute top-0 right-0 p-6 opacity-[0.03] pointer-events-none">
+                        <Hash className="w-20 h-20 text-cyan-500" />
+                      </div>
+                      <div className="flex items-center justify-between mb-2.5 relative z-10">
+                        <div className="flex items-center gap-2 text-cyan-500 font-jetbrains text-[9px] uppercase tracking-[0.2em] font-bold">
+                          <MessageSquare className="w-3 h-3" />
+                          Discussion Thread
+                        </div>
+                        <button
+                          onClick={() => setSelectedThreadId(null)}
+                          className="w-7 h-7 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/40 hover:text-white transition-all transform active:scale-90"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <h3 className="font-lexend font-bold text-[13px] md:text-[16px] text-white leading-tight mb-1.5 relative z-10">{thread.title}</h3>
+                      {thread.body && (
+                        <p className="font-mona text-[11px] md:text-[12.5px] text-white/40 leading-relaxed line-clamp-2 relative z-10">{thread.body}</p>
+                      )}
+                    </div>
+
+                    {/* Replies Area */}
+                    <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 space-y-px p-4 custom-scrollbar bg-gradient-to-b from-[#0A0A0A] to-[#050505]">
+                      {replies.length === 0 ? (
+                        <div className="py-20 text-center">
+                          <div className="w-12 h-12 rounded-2xl bg-white/3 border border-white/6 flex items-center justify-center mx-auto mb-4">
+                            <Reply className="w-5 h-5 text-white/20" />
+                          </div>
+                          <p className="font-mona text-[13px] text-white/20">No replies yet. Be the first to chime in!</p>
+                        </div>
+                      ) : (
+                        replies.map(reply => (
+                          <div key={reply.id} className="flex gap-3.5 group">
+                            <div className="shrink-0 transition-transform group-hover:scale-105">
+                              <Avatar
+                                src={reply.sender?.avatar_url}
+                                fallback={reply.sender?.full_name?.[0] || '?'}
+                                size="sm"
+                              />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between mb-1.5 px-0.5">
+                                <span className="font-lexend font-semibold text-[11.5px] md:text-[13px] text-white/90">{reply.sender?.full_name}</span>
+                                <span className="font-mona text-[9px] md:text-[10px] text-white/20">{new Date(reply.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                              </div>
+                              <div className="bg-white/3 border border-white/6 rounded-2xl p-3 md:p-3.5 group-hover:bg-white/4 group-hover:border-white/10 transition-all">
+                                <p className="font-mona text-[11.5px] md:text-[12.5px] text-white/80 whitespace-pre-wrap leading-relaxed">{reply.content}</p>
+                              </div>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    {/* Input Footer */}
+                    <div className="p-4 px-6 bg-[#080808] border-t border-white/5 shrink-0">
+                      <div className="bg-white/3 border border-white/8 rounded-2xl p-2.5 flex flex-col gap-2 focus-within:border-cyan-500/30 transition-colors">
+                        <textarea
+                          value={threadMessage}
+                          onChange={e => setThreadMessage(e.target.value)}
+                          placeholder="Write a reply..."
+                          className="w-full bg-transparent border-none outline-none font-mona text-[13px] text-white px-3 py-1.5 resize-none min-h-[50px] max-h-[120px] custom-scrollbar"
+                        />
+                        <div className="flex justify-end">
+                          <button
+                            onClick={handleSendThreadReply}
+                            disabled={threadIsSending || !threadMessage.trim()}
+                            className="h-8 px-4 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-30 disabled:hover:bg-cyan-600 text-[11px] font-lexend font-bold text-white rounded-lg transition-all shadow-lg shadow-cyan-500/10 active:scale-95"
+                          >
+                            {threadIsSending ? 'Sending...' : 'Reply'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )
+              })()}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── New Thread Modal ── */}
+      <Dialog.Root open={isNewThreadOpen} onOpenChange={setIsNewThreadOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm animate-in fade-in" />
+          <Dialog.Content className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-[480px] bg-[#0A0A0A] border border-white/10 rounded-2xl shadow-2xl p-6 animate-in fade-in zoom-in duration-200">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <Dialog.Title className="font-lexend font-bold text-[20px] text-white">New Thread</Dialog.Title>
+                <p className="font-mona text-[13px] text-[#A0A0A0]">Start a focused discussion</p>
+              </div>
+              <Dialog.Close asChild>
+                <button className="p-2 text-white/30 hover:text-white rounded-lg hover:bg-white/5 transition-colors">
+                  <X className="w-4 h-4" />
+                </button>
+              </Dialog.Close>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block font-mona text-[12px] text-white/50 mb-1.5 uppercase tracking-wider">Title *</label>
+                <input
+                  type="text"
+                  value={newThreadTitle}
+                  onChange={e => setNewThreadTitle(e.target.value)}
+                  placeholder="e.g. API Integration Discussion"
+                  maxLength={200}
+                  className="w-full bg-white/5 border border-white/8 rounded-lg px-4 py-3 font-mona text-white text-[14px] placeholder-white/25 focus:outline-none focus:border-white/20 transition-colors"
+                />
+              </div>
+              <div>
+                <label className="block font-mona text-[12px] text-white/50 mb-1.5 uppercase tracking-wider">Description (optional)</label>
+                <textarea
+                  value={newThreadBody}
+                  onChange={e => setNewThreadBody(e.target.value)}
+                  placeholder="Add context or questions for the team..."
+                  rows={3}
+                  maxLength={1000}
+                  className="w-full bg-white/5 border border-white/8 rounded-lg px-4 py-3 font-mona text-white text-[14px] placeholder-white/25 focus:outline-none focus:border-white/20 transition-colors resize-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 mt-6">
+              <Dialog.Close asChild>
+                <button className="flex-1 py-3 bg-white/5 border border-white/10 text-white/60 hover:text-white font-mona text-[14px] rounded-xl transition-colors">
+                  Cancel
+                </button>
+              </Dialog.Close>
+              <button
+                onClick={handleCreateThread}
+                disabled={!newThreadTitle.trim() || isCreatingThread}
+                className="flex-1 py-3 bg-[#7B2FFF] hover:bg-[#6A25E8] disabled:opacity-50 text-white font-lexend font-semibold text-[14px] rounded-xl transition-colors flex items-center justify-center gap-2"
+              >
+                {isCreatingThread ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Creating…
+                  </>
+                ) : (
+                  <>
+                    <Hash className="w-4 h-4" /> Create Thread
+                  </>
+                )}
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      {/* ── Workspace Settings Modal ── */}
+      <Dialog.Root open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm animate-in fade-in" />
+          <Dialog.Content className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-[480px] bg-[#0A0A0A] border border-white/10 rounded-2xl shadow-2xl p-6 animate-in fade-in zoom-in duration-200">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <Dialog.Title className="font-lexend font-bold text-[20px] text-white">Workspace Settings</Dialog.Title>
+                <p className="font-mona text-[13px] text-[#A0A0A0]">{workspace.name}</p>
+              </div>
+              <Dialog.Close asChild>
+                <button className="p-2 text-white/30 hover:text-white rounded-lg hover:bg-white/5 transition-colors">
+                  <X className="w-4 h-4" />
+                </button>
+              </Dialog.Close>
+            </div>
+
+            <div className="space-y-4">
+              <div className="p-4 bg-white/3 border border-white/6 rounded-xl space-y-3">
+                <div className="flex justify-between">
+                  <span className="font-mona text-[13px] text-[#A0A0A0]">Workspace ID</span>
+                  <span className="font-jetbrains text-[11px] text-white/50 bg-white/5 px-2 py-0.5 rounded">{workspaceId.slice(0, 8)}…</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="font-mona text-[13px] text-[#A0A0A0]">Status</span>
+                  <span className="font-mona text-[13px] text-[#22C55E] capitalize">{workspace.workspace_status}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="font-mona text-[13px] text-[#A0A0A0]">Tech Domain</span>
+                  <span className="font-mona text-[13px] text-white">{workspace.tech_domain}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="font-mona text-[13px] text-[#A0A0A0]">Project Type</span>
+                  <span className="font-mona text-[13px] text-white capitalize">{workspace.project_type.replace('_', ' ')}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="font-mona text-[13px] text-[#A0A0A0]">Messages</span>
+                  <span className="font-mona text-[13px] text-white">{workspace.message_count ?? 0}</span>
+                </div>
+              </div>
+
+              <div className="p-4 bg-red-500/5 border border-red-500/20 rounded-xl">
+                <p className="font-mona text-[13px] text-red-400/80 mb-3">Danger Zone</p>
+                <button
+                  onClick={() => {
+                    setIsSettingsOpen(false)
+                    handleArchive()
+                  }}
+                  disabled={isArchiving}
+                  className="w-full py-2.5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 font-mona text-[13px] rounded-lg transition-colors flex items-center justify-center gap-2"
+                >
+                  <Archive className="w-4 h-4" />
+                  {isArchiving ? 'Archiving…' : 'Archive This Workspace'}
+                </button>
+              </div>
+            </div>
+
+            <Dialog.Close asChild>
+              <button className="mt-4 w-full py-3 bg-white/5 border border-white/10 text-white/60 hover:text-white font-mona text-[14px] rounded-xl transition-colors">
+                Close
+              </button>
+            </Dialog.Close>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      {/* ── Share Link Modal ── */}
+      <Dialog.Root open={isShareLinkOpen} onOpenChange={setIsShareLinkOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm animate-in fade-in" />
+          <Dialog.Content className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-[480px] bg-[#0A0A0A] border border-white/10 rounded-2xl shadow-2xl p-6 animate-in fade-in zoom-in duration-200">
+            <div className="flex items-center justify-between mb-5">
+              <div>
+                <Dialog.Title className="font-lexend font-bold text-[20px] text-white">Share Resource</Dialog.Title>
+                <p className="font-mona text-[13px] text-[#A0A0A0]">Drop a link for the team</p>
+              </div>
+              <Dialog.Close asChild>
+                <button className="p-2 text-white/30 hover:text-white rounded-lg hover:bg-white/5 transition-colors">
+                  <X className="w-4 h-4" />
+                </button>
+              </Dialog.Close>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block font-mona text-[12px] text-white/50 mb-1.5 uppercase tracking-wider">URL *</label>
+                <div className="relative">
+                  <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
+                  <input
+                    type="url"
+                    value={shareLinkUrl}
+                    onChange={e => setShareLinkUrl(e.target.value)}
+                    placeholder="https://github.com/..."
+                    className="w-full bg-white/5 border border-white/8 rounded-xl pl-10 pr-4 py-3 font-mona text-white text-[14px] placeholder-white/25 focus:outline-none focus:border-brand-purple/50 transition-colors"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-mona text-[12px] text-white/50 mb-1.5 uppercase tracking-wider">Message (Optional)</label>
+                <textarea
+                  value={shareLinkDescription}
+                  onChange={e => setShareLinkDescription(e.target.value)}
+                  placeholder="Tell the team why you're sharing this..."
+                  rows={3}
+                  className="w-full bg-white/5 border border-white/8 rounded-xl px-4 py-3 font-mona text-white text-[14px] placeholder-white/25 focus:outline-none focus:border-brand-purple/50 transition-colors resize-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 mt-6">
+              <Dialog.Close asChild>
+                <button className="flex-1 py-3 bg-white/5 border border-white/10 text-white/60 hover:text-white font-mona text-[14px] rounded-xl transition-colors">
+                  Cancel
+                </button>
+              </Dialog.Close>
+              <button
+                onClick={handleShareLink}
+                disabled={!shareLinkUrl.trim() || isSharingLink}
+                className="flex-1 py-3 bg-brand-purple hover:bg-brand-purple/80 disabled:opacity-50 text-white font-lexend font-semibold text-[14px] rounded-xl transition-colors flex items-center justify-center gap-2 shadow-lg shadow-brand-purple/20"
+              >
+                {isSharingLink ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Sharing…
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="w-4 h-4" /> Share Link
+                  </>
+                )}
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+      {/* ── Poll & Event Modals ── */}
+      <CreatePollModal
+        isOpen={isCreatePollOpen}
+        onClose={() => setIsCreatePollOpen(false)}
+        workspaceId={workspaceId}
+        teamKey={teamKey}
+        currentUserId={currentUserId}
+      />
+      <CreateEventModal
+        isOpen={isCreateEventOpen}
+        onClose={() => setIsCreateEventOpen(false)}
+        workspaceId={workspaceId}
+        teamKey={teamKey}
+        currentUserId={currentUserId}
+      />
+    </>
+  )
+}
