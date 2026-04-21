@@ -1,4 +1,4 @@
-import { auth } from '@clerk/nextjs/server'
+import { auth, currentUser } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { unauthorizedResponse } from '@/lib/auth'
 import { razorpay, PRO_PRICE_PAISE } from '@/lib/razorpay/client'
@@ -92,17 +92,40 @@ export async function POST() {
 
   // ── STEP 5: Create or reuse Razorpay customer ─────────────────────────────
   let customerId: string = sub.razorpay_customer_id as string
-
+  let customerEmail = (user.email as string) || ''
+  
   if (!customerId) {
     try {
+      // If email is missing in our DB, try to fetch it from the latest Clerk session
+      if (!customerEmail) {
+        console.log('[POST /api/payments/subscribe] Email missing in DB, fetching from Clerk...')
+        const clerkUser = await currentUser()
+        customerEmail = clerkUser?.emailAddresses?.find(e => e.id === clerkUser.primaryEmailAddressId)?.emailAddress 
+                        || clerkUser?.emailAddresses?.[0]?.emailAddress 
+                        || ''
+        
+        // Sync it to our DB for future use
+        if (customerEmail) {
+          await supabaseRaw
+            .from('users')
+            .update({ email: customerEmail })
+            .eq('id', user.id)
+        }
+      }
+
+      // If STILL no email from Clerk, use a safer formatted fallback
+      if (!customerEmail) {
+        customerEmail = `user.${user.id.replace(/-/g, '')}@nebula.platform`
+      }
+
       const customerName = (user.full_name as string) || 'NEBULA User'
-      const customerEmail = (user.email as string) || `user_${user.id.slice(0, 8)}@nebula.platform`
 
       console.log(`[POST /api/payments/subscribe] Creating Razorpay customer: ${customerEmail}`)
 
       const customer = await razorpay.customers.create({
         name: customerName,
         email: customerEmail,
+        fail_existing: 0, // Don't fail if they already exist in Razorpay
       })
       customerId = customer.id
 
@@ -118,13 +141,20 @@ export async function POST() {
       console.error(
         '[POST /api/payments/subscribe] Razorpay Customer create error:',
         '\n  Error:', err.message || err,
+        '\n  Description:', (err as any).description || 'No description',
         '\n  Code:', err.code,
         '\n  User ID:', user.id
       )
+      
+      // If it's a specific validation error from Razorpay, give a better hint
+      const isEmailError = err.message?.toLowerCase().includes('email') || (err as any).description?.toLowerCase().includes('email')
+
       return Response.json(
         { 
           error: 'CUSTOMER_CREATE_FAILED', 
-          message: 'Could not create Razorpay customer. Please ensure your email is set in your profile.' 
+          message: isEmailError
+            ? 'Your email address is invalid or missing. Please update your profile in Settings.'
+            : 'We encountered an error setting up your payment profile. Please try again or contact support.'
         },
         { status: 500 }
       )
