@@ -20,7 +20,10 @@ export function getRazorpayClient(): Razorpay {
 }
 
 // Keep backward-compatible named export for existing imports
+// NOTE: Every Razorpay resource you use MUST be listed here.
+// If a resource is missing it will be `undefined` at runtime → crash.
 export const razorpay = {
+  get customers()     { return getRazorpayClient().customers },
   get subscriptions() { return getRazorpayClient().subscriptions },
   get orders()        { return getRazorpayClient().orders },
   get payments()      { return getRazorpayClient().payments },
