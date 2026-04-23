@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { 
   MoreVertical, ShieldCheck, Check, X, Clock, Users, ArrowRight,
   ExternalLink, Pencil, CheckCircle, Archive, LogOut, AlertTriangle,
-  Star, MessageSquare, Save
+  Star, MessageSquare, Save, MoreHorizontal
 } from 'lucide-react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -95,11 +95,14 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
   const [rejectReason, setRejectReason] = useState('')
 
   // Modals state
-  const [activeModal, setActiveModal] = useState<'rename' | 'complete' | 'archive' | 'rate' | 'leave' | 'cancel_delete' | null>(null)
+  const [activeModal, setActiveModal] = useState<'rename' | 'complete' | 'archive' | 'rate' | 'leave' | 'cancel_delete' | 'track' | null>(null)
   const [modalInput, setModalInput] = useState('')
   const [rating, setRating] = useState({ communication: 5, reliability: 5, technical_skill: 5, teamwork: 5, transparency: 5 })
 
-  const isOwner = team.role === 'owner' || workspace.created_by === currentUserId
+  // Enhanced owner check: Either explicitly role='owner', or they created it, or they are the sender of the first request
+  const isOwner = team.role?.toLowerCase() === 'owner' || 
+                  workspace.created_by === currentUserId || 
+                  team.isSender
 
   const handleManagementAction = async (action: 'rename' | 'complete' | 'archive') => {
     setIsLoading(true)
@@ -410,7 +413,7 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                     </span>
                  </div>
                )}
-               <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className={cn(
                     "w-2 h-2 rounded-full", 
@@ -421,6 +424,19 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                   <span className="font-lexend text-[11px] sm:text-[13px] text-white/70 font-medium capitalize">
                     {workspace.workspace_status === 'completed' ? 'Completed' : status}
                   </span>
+                  {isOwner && (
+                    <button 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveModal('track');
+                      }}
+                      className="p-1 px-2 rounded-md bg-brand-cyan/10 hover:bg-brand-cyan/20 text-brand-cyan border border-brand-cyan/20 transition-all flex items-center gap-1 group/track ml-2 shrink-0 shadow-[0_0_10px_rgba(33,197,219,0.1)]"
+                      title="Track Invitations"
+                    >
+                      <MoreHorizontal className="w-3.5 h-3.5 group-hover/track:scale-110 transition-transform" />
+                      <span className="text-[9px] font-jetbrains font-bold uppercase tracking-tight hidden sm:inline">Track</span>
+                    </button>
+                  )}
                 </div>
                 <span className="font-mona text-[11px] text-white/30">
                   Created {formatDistanceToNow(new Date(workspace.created_at))} ago
@@ -456,10 +472,22 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                )}
                {status === 'pending' && !isSender && pendingRequest && (
                  <div className="flex gap-2 sm:gap-3">
-                   <ShinyButton className="flex-1 h-11 bg-white text-black hover:bg-white/90" onClick={() => pendingRequest?.id && onAccept?.(pendingRequest.id)}>
-                     <span className="text-[13px] sm:text-[14px]">Accept</span>
+                   <ShinyButton className="flex-1 h-11 bg-[#00D4FF]/10 text-[#00D4FF] hover:bg-[#00D4FF]/20 border border-[#00D4FF]/30" onClick={() => pendingRequest?.id && onAccept?.(pendingRequest.id)}>
+                     <span className="text-[13px] sm:text-[14px] font-bold">Accept</span>
                    </ShinyButton>
-                   <button onClick={() => pendingRequest?.id && onReject?.(pendingRequest.id, '')} className="w-11 sm:w-11 shrink-0 h-11 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center hover:bg-[#F43F5E]/10 hover:border-[#F43F5E]/30 text-[#F43F5E] transition-all group/close"><X className="w-5 h-5 group-hover:scale-110 transition-transform" /></button>
+                   <button 
+                     onClick={() => {
+                       if (pendingRequest?.id) {
+                         const reason = window.prompt('Rejection reason (optional):');
+                         if (reason !== null) {
+                           onReject?.(pendingRequest.id, reason.trim());
+                         }
+                       }
+                     }} 
+                     className="w-11 sm:w-11 shrink-0 h-11 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center hover:bg-[#F43F5E]/10 hover:border-[#F43F5E]/30 text-[#F43F5E] transition-all group/close"
+                   >
+                     <X className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                   </button>
                  </div>
                )}
                {status === 'pending' && isSender && (
@@ -632,6 +660,84 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                 </div>
                 <textarea autoFocus value={modalInput} onChange={e => setModalInput(e.target.value)} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-red h-32 resize-none text-[14px]" placeholder="Reason..." />
                 <div className="grid grid-cols-2 gap-3 pt-2"><button onClick={() => setActiveModal(null)} className="h-11 rounded-xl bg-white/5 text-white/70 hover:bg-white/10 transition-colors">Cancel</button><ShinyButton variant="danger" onClick={handleLeaveRequest} disabled={isLoading || modalInput.trim().length < 10} className="h-11">Send Request</ShinyButton></div>
+              </div>
+            )}
+            {activeModal === 'track' && (
+              <div className="space-y-6">
+                <div>
+                  <Dialog.Title className="text-xl font-bold text-white mb-2 flex items-center gap-2">
+                    <Users className="w-5 h-5 text-brand-cyan" />
+                    Team Tracker
+                  </Dialog.Title>
+                  <Dialog.Description className="text-sm text-white/40 leading-relaxed font-mona">
+                    Monitor who has accepted and who is still pending.
+                  </Dialog.Description>
+                </div>
+
+                <div className="space-y-6 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                  {/* Section: Accepted Members */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest font-bold">Currently in Team ({workspace.members?.length || 0})</h4>
+                      <Badge variant="outline" className="bg-success/10 text-success border-success/20 text-[9px] px-1.5 py-0">ACTIVE</Badge>
+                    </div>
+                    <div className="space-y-2">
+                      {workspace.members?.map((m) => (
+                        <div key={m.id} className="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.03] border border-white/5">
+                          <div className="flex items-center gap-3">
+                            <Avatar src={m.user?.avatar_url} size="sm" className="w-8 h-8 rounded-full" />
+                            <div>
+                              <p className="text-[13px] font-bold text-white leading-tight">
+                                {m.user?.full_name} {m.user_id === currentUserId && "(You)"}
+                              </p>
+                              <p className="text-[10px] text-white/40 font-mona capitalize">{m.role}</p>
+                            </div>
+                          </div>
+                          <Check className="w-4 h-4 text-success" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Section: Pending Invitations */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest font-bold">Awaiting Response ({workspace.pending_requests?.length || 0})</h4>
+                      <Badge variant="outline" className="bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/20 text-[9px] px-1.5 py-0">PENDING</Badge>
+                    </div>
+                    <div className="space-y-2">
+                      {workspace.pending_requests && workspace.pending_requests.length > 0 ? (
+                        workspace.pending_requests.map((req) => (
+                          <div key={req.id} className="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.02] border border-white/5 group">
+                            <div className="flex items-center gap-3">
+                              <Avatar src={req.receiver?.avatar_url} size="sm" className="w-8 h-8 rounded-full opacity-60" />
+                              <div>
+                                <p className="text-[13px] font-bold text-white/80 leading-tight">
+                                  {req.receiver?.full_name || 'Invited User'}
+                                </p>
+                                <p className="text-[10px] text-white/30 font-mona uppercase tracking-tight">@{req.receiver?.username || 'unknown'}</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-jetbrains text-white/20 italic">
+                                Sent {formatDistanceToNow(new Date(req.created_at))} ago
+                              </span>
+                              <Clock className="w-4 h-4 text-[#F59E0B]/40 animate-pulse" />
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="text-center p-6 rounded-xl border border-dashed border-white/5 bg-white/[0.01]">
+                          <p className="text-xs text-white/20 font-mona italic">No pending invitations found.</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <ShinyButton onClick={() => setActiveModal(null)} className="w-full">
+                  Close Tracker
+                </ShinyButton>
               </div>
             )}
           </Dialog.Content>
