@@ -70,8 +70,19 @@ export async function PATCH(request: Request) {
     .single()
 
   if (error) {
-    console.error('[PATCH /api/users/me] Supabase error:', error)
-    return Response.json({ error: error.message }, { status: 500 })
+    console.error('[PATCH /api/users/me] Supabase update failure:', {
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+      code: error.code,
+      userId: userId,
+      updates: updates
+    })
+    return Response.json({ 
+      error: error.message,
+      details: error.details,
+      code: error.code
+    }, { status: 500 })
   }
 
   return Response.json({ user: data }, { status: 200 })

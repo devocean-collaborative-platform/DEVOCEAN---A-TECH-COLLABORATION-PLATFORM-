@@ -98,10 +98,10 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
 
     const { project_id, reason } = parsed.data
 
-    // Fetch project title for the audit log
+    // Fetch project title and image_url for the audit log and cleanup
     const { data: project, error: fetchError } = await supabase
       .from('projects')
-      .select('id, title, user_id')
+      .select('id, title, user_id, image_url')
       .eq('id', project_id)
       .single()
 
@@ -138,6 +138,18 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
     if (deleteError) {
       console.error('[admin/projects DELETE] Delete error:', deleteError)
       return NextResponse.json({ error: 'Failed to delete project' }, { status: 500 })
+    }
+
+    // Delete image from UploadThing
+    if (project.image_url) {
+      const fileKey = project.image_url.split('/').pop();
+      if (fileKey) {
+        import('@/lib/uploadthing-server').then(({ utapi }) => {
+          utapi.deleteFiles(fileKey).catch(err => {
+            console.error('[admin/projects DELETE] Failed to delete image from UploadThing:', err);
+          });
+        });
+      }
     }
 
     return NextResponse.json({ success: true, project_id })

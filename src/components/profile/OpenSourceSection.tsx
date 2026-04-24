@@ -40,12 +40,12 @@ export default function OpenSourceSection({ contributions, isOwner, userId }: Op
       <div className="relative z-10">
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center border border-white/10 transition-colors">
-              <Github className="w-5 h-5 text-white" />
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white/5 flex items-center justify-center border border-white/10 transition-colors">
+              <Github className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
             </div>
             <div>
-              <h2 className="text-lg font-black text-white tracking-tight">Open Source</h2>
-              <p className="text-[11px] font-bold text-gray-500 uppercase tracking-widest">Public Contributions</p>
+              <h2 className="text-sm sm:text-lg font-black text-white tracking-tight">Open Source</h2>
+              <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Public Contributions</p>
             </div>
           </div>
           
@@ -85,34 +85,34 @@ export default function OpenSourceSection({ contributions, isOwner, userId }: Op
                   <div className="relative z-10">
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white/5 border border-white/5">
-                        <GitBranch className="w-3.5 h-3.5 text-purple-400" />
-                        <span className="text-[10px] font-bold text-gray-400 group-hover/card:text-white transition-colors">
+                        <GitBranch className="w-2 h-2 sm:w-3.5 sm:h-3.5 text-purple-400" />
+                        <span className="text-[8.5px] sm:text-[10px] font-bold text-gray-400 group-hover/card:text-white transition-colors">
                           Pull Request
                         </span>
                       </div>
-                      <ExternalLink className="w-4 h-4 text-gray-700 group-hover/card:text-white transition-colors" />
+                      <ExternalLink className="w-3 h-3 sm:w-4 sm:h-4 text-gray-700 group-hover/card:text-white transition-colors" />
                     </div>
 
-                    <h3 className="text-[15px] sm:text-lg font-black text-white mb-2 leading-tight group-hover/card:text-purple-300 transition-colors truncate">
+                    <h3 className="text-[13px] sm:text-lg font-black text-white mb-2 leading-tight group-hover/card:text-purple-300 transition-colors truncate">
                       {contrib.repo_name}
                     </h3>
 
                     {contrib.description && (
-                      <p className="text-[13px] text-gray-400 leading-[1.6] mb-4 line-clamp-2 italic group-hover/card:text-gray-300 transition-colors">
+                      <p className="text-[11px] sm:text-[13px] text-gray-400 leading-[1.6] mb-4 line-clamp-2 italic group-hover/card:text-gray-300 transition-colors">
                         "{contrib.description}"
                       </p>
                     )}
 
                     <div className="flex items-center justify-between pt-4 border-t border-white/5">
                       <span
-                        className="text-[9px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border shadow-sm"
+                        className="text-[8.5px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border shadow-sm"
                         style={{ color: typeConfig.color, borderColor: `${typeConfig.color}30`, backgroundColor: `${typeConfig.color}10` }}
                       >
                         {typeConfig.label}
                       </span>
                       {contrib.contributed_at && (
-                        <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold text-gray-600">
-                          <Globe className="w-3 h-3" />
+                        <div className="flex items-center gap-1.5 text-[9px] sm:text-[11px] font-bold text-gray-600">
+                          <Globe className="w-2.5 h-2.5" />
                           {new Date(contrib.contributed_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
                         </div>
                       )}

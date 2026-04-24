@@ -251,6 +251,9 @@ export type Database = {
           expires_at: string | null
           id: string
           message: string
+          payout_amount: string | null
+          payout_terms: string | null
+          payout_type: string | null
           project_description: string | null
           receiver_id: string
           rejection_reason: string | null
@@ -1528,6 +1531,10 @@ export type Database = {
           email: string
           full_name: string
           github_url: string | null
+          github_username: string | null
+          github_stars: number | null
+          github_contributions: number | null
+          github_verified: boolean | null
           id: string
           is_active: boolean | null
           is_suspended: boolean | null
@@ -1559,6 +1566,10 @@ export type Database = {
           email: string
           full_name: string
           github_url?: string | null
+          github_username?: string | null
+          github_stars?: number | null
+          github_contributions?: number | null
+          github_verified?: boolean | null
           id?: string
           is_active?: boolean | null
           is_suspended?: boolean | null
@@ -1590,6 +1601,10 @@ export type Database = {
           email?: string
           full_name?: string
           github_url?: string | null
+          github_username?: string | null
+          github_stars?: number | null
+          github_contributions?: number | null
+          github_verified?: boolean | null
           id?: string
           is_active?: boolean | null
           is_suspended?: boolean | null
@@ -1617,6 +1632,9 @@ export type Database = {
         Row: {
           id: string
           joined_at: string | null
+          payout_amount: string | null
+          payout_terms: string | null
+          payout_type: string | null
           removal_reason: string | null
           removal_scheduled_at: string | null
           removed_by: string | null
@@ -1671,18 +1689,79 @@ export type Database = {
           },
         ]
       }
+      workspace_milestones: {
+        Row: {
+          created_at: string | null
+          created_by: string
+          description: string | null
+          id: string
+          signed_off_by: string | null
+          status: string
+          title: string
+          updated_at: string | null
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          created_by: string
+          description?: string | null
+          id?: string
+          signed_off_by?: string | null
+          status?: string
+          title: string
+          updated_at?: string | null
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string
+          description?: string | null
+          id?: string
+          signed_off_by?: string | null
+          status?: string
+          title?: string
+          updated_at?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_milestones_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workspace_milestones_signed_off_by_fkey"
+            columns: ["signed_off_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workspace_milestones_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       workspaces: {
         Row: {
           compensation_terms: string | null
           created_at: string | null
           created_by: string
           description: string | null
+          github_repo_url: string | null
           id: string
           last_message_at: string | null
           link_count: number | null
           message_count: number | null
           name: string
           owner_last_active: string | null
+          poll_count: number | null
+          event_count: number | null
           project_type: string
           tech_domain: string
           terms_locked: boolean | null
@@ -1695,12 +1774,15 @@ export type Database = {
           created_at?: string | null
           created_by: string
           description?: string | null
+          github_repo_url?: string | null
           id?: string
           last_message_at?: string | null
           link_count?: number | null
           message_count?: number | null
           name: string
           owner_last_active?: string | null
+          poll_count?: number | null
+          event_count?: number | null
           project_type: string
           tech_domain: string
           terms_locked?: boolean | null
@@ -1713,12 +1795,15 @@ export type Database = {
           created_at?: string | null
           created_by?: string
           description?: string | null
+          github_repo_url?: string | null
           id?: string
           last_message_at?: string | null
           link_count?: number | null
           message_count?: number | null
           name?: string
           owner_last_active?: string | null
+          poll_count?: number | null
+          event_count?: number | null
           project_type?: string
           tech_domain?: string
           terms_locked?: boolean | null
@@ -1971,6 +2056,44 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      workspace_activity: {
+        Row: {
+          created_at: string | null
+          id: string
+          metadata: Json | null
+          type: string
+          user_avatar: string | null
+          user_name: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          metadata?: Json | null
+          type: string
+          user_avatar?: string | null
+          user_name: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          metadata?: Json | null
+          type?: string
+          user_avatar?: string | null
+          user_name?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_activity_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

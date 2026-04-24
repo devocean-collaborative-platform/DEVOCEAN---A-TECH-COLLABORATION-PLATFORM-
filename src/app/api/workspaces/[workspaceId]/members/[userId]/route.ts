@@ -60,8 +60,15 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     // 3. Fetch target user's name for the system message
     const { data: targetUser } = await adminClient
       .from('users')
-      .select('full_name')
+      .select('full_name, avatar_url')
       .eq('id', targetUserId)
+      .single()
+
+    // 3.1 Fetch current user (owner) info for metadata
+    const { data: currentUser } = await adminClient
+      .from('users')
+      .select('full_name')
+      .eq('id', supabaseUserId)
       .single()
 
     // 4. Perform the removal (Soft delete by status update)
@@ -85,7 +92,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       .from('collaboration_requests')
       .delete()
       .eq('workspace_id', workspaceId)
-      .eq('receiver_id', targetUserId)
+      .or(`receiver_id.eq.${targetUserId},sender_id.eq.${targetUserId}`)
 
     // 5. Inject System Message to the chat
     await adminClient
@@ -98,6 +105,16 @@ export async function DELETE(req: NextRequest, { params }: Params) {
         is_system_message: true,
         message_type: 'system'
       })
+
+    // 6. Log activity
+    await adminClient.rpc('fn_log_workspace_activity' as any, {
+      p_workspace_id: workspaceId,
+      p_user_id:      targetUserId,
+      p_type:         'removed',
+      p_user_name:    targetUser?.full_name || 'A member',
+      p_user_avatar:  targetUser?.avatar_url,
+      p_metadata:     { by_name: (currentUser as any)?.full_name || 'Owner' }
+    })
 
     // 6. Fetch workspace detail and Notify the removed member
     const { data: workspace } = await adminClient

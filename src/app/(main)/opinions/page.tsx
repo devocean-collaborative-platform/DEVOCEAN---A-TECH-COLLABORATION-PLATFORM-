@@ -86,6 +86,43 @@ export default function OpinionsPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const debouncedSearchQuery = useDebounce(searchQuery, 300)
 
+  const [lastSeen, setLastSeen] = useState<Record<string, string>>({})
+  const [isClient, setIsClient] = useState(false)
+
+  React.useEffect(() => {
+    setIsClient(true)
+    const stored = localStorage.getItem('nebula_opinions_last_seen')
+    if (stored) {
+      try { setLastSeen(JSON.parse(stored)) } catch (e) {}
+    }
+  }, [])
+
+  const { data: unreadCounts } = useQuery({
+    queryKey: ['unreadOpinions', lastSeen],
+    queryFn: async () => {
+      const res = await fetch('/api/opinions/unread-counts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lastSeenByCategory: lastSeen })
+      })
+      if (!res.ok) return {}
+      const json = await res.json()
+      return json.counts || {}
+    },
+    enabled: isClient,
+    refetchInterval: 30000 // Poll every 30s
+  })
+
+  const handleCategoryClick = (cat: string) => {
+    setCategory(cat)
+    if(window.innerWidth < 1280) setIsSidebarOpen(false)
+    if (cat !== 'All') {
+      const updated = { ...lastSeen, [cat]: new Date().toISOString() }
+      setLastSeen(updated)
+      localStorage.setItem('nebula_opinions_last_seen', JSON.stringify(updated))
+    }
+  }
+
   const { data: myProfile, isLoading: isProfileLoading } = useQuery({
     queryKey: ['myProfile'],
     queryFn: async () => {
@@ -167,7 +204,7 @@ export default function OpinionsPage() {
         <h3 className="text-[10px] font-bold tracking-widest uppercase text-white/20 mb-6 px-1">Categories</h3>
         <div className="flex flex-col gap-1.5">
           <button
-            onClick={() => { setCategory('All'); if(window.innerWidth < 1280) setIsSidebarOpen(false) }}
+            onClick={() => handleCategoryClick('All')}
             className={cn(
               "flex items-center gap-3 px-4 py-3 rounded-xl text-[12px] transition-all w-full text-left",
               category === 'All' ? "bg-white/5 text-purple-400 font-bold" : "text-white/40 hover:text-white/60 hover:bg-white/[0.02]"
@@ -177,16 +214,24 @@ export default function OpinionsPage() {
           </button>
           {CATEGORIES.map(cat => {
              const Icon = CATEGORY_ICONS[cat] || Hash;
+             const count = unreadCounts?.[cat] || 0;
              return (
               <button 
                 key={cat} 
-                onClick={() => { setCategory(cat); if(window.innerWidth < 1280) setIsSidebarOpen(false) }}
+                onClick={() => handleCategoryClick(cat)}
                 className={cn(
-                  "flex items-center gap-3 px-4 py-3 rounded-xl text-[12px] transition-all w-full text-left truncate",
-                  category === cat ? "bg-white/5 text-purple-400 font-bold" : "text-white/40 hover:text-white/60 hover:bg-white/[0.02]"
+                  "flex items-center gap-3 px-4 py-3 rounded-xl text-[12px] transition-all w-full text-left truncate justify-between group",
+                  category === cat ? "bg-white/5 text-[#00D4FF] font-bold" : "text-white hover:bg-white/[0.02]"
                 )}
               >
-                <Icon className="w-4 h-4" /> {cat}
+                <div className="flex items-center gap-3 truncate">
+                  <Icon className="w-4 h-4 shrink-0" /> <span className="truncate">{cat}</span>
+                </div>
+                {count > 0 && category !== cat && (
+                  <span className="shrink-0 bg-[#00D4FF]/20 text-[#00D4FF] text-[9px] font-bold px-2 py-0.5 rounded-full border border-[#00D4FF]/30 shadow-[0_0_10px_rgba(0,212,255,0.2)]">
+                    {count}
+                  </span>
+                )}
               </button>
              )
           })}
@@ -196,7 +241,7 @@ export default function OpinionsPage() {
   )
 
   return (
-    <div className="min-h-screen pt-24 pb-20 font-lexend relative dark overflow-x-hidden">
+    <div className="min-h-screen pt-0 font-lexend relative dark overflow-x-hidden">
       
       <CreateOpinionModal 
         isOpen={isModalOpen} 
@@ -220,7 +265,7 @@ export default function OpinionsPage() {
         </button>
       </div>
 
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 relative flex gap-6 lg:gap-8 items-start">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 relative flex gap-8 lg:gap-10 items-start pt-[72px]">
         
         {/* ── Overlay for Mobile Sidebar ── */}
         <AnimatePresence>
@@ -249,21 +294,21 @@ export default function OpinionsPage() {
           )}
         </AnimatePresence>
 
-        {/* ── Fixed Sidebar (Desktop only - 1280px+) ── */}
-        <aside className="hidden 2xl:flex flex-col w-[200px] shrink-0 sticky top-24 max-h-[85vh] overflow-y-auto scroll-hide">
+        {/* ── Fixed Sidebar (Desktop only - 1536px+) ── */}
+        <aside className="hidden 2xl:flex flex-col w-[350px] shrink-0 sticky top-[72px] h-[calc(100vh-72px)] overflow-y-auto scroll-hide pb-8 pt-4">
           {renderSidebarContent()}
         </aside>
 
         {/* ── Main Feed ── */}
         <main 
           className={cn(
-            "flex-1 min-w-0 transition-all duration-500 relative pt-[130px] xl:pt-0",
+            "flex-1 min-w-0 transition-all duration-500 relative pt-[130px] xl:pt-4",
             isSidebarOpen && "blur-sm pointer-events-none 2xl:blur-0 2xl:pointer-events-auto"
           )}
         >
           {/* Feed Header / Controls - Fixed on Mobile, Sticky on Desktop */}
-          <div className="fixed top-[60px] md:top-[72px] inset-x-0 z-[10] px-4 pt-3 pb-3 bg-[#050505]/80 backdrop-blur-3xl border-b border-white/[0.05] shadow-[0_10px_30px_rgba(0,0,0,0.9)] xl:static xl:sticky xl:top-24 xl:z-[10] xl:-mx-4 xl:px-4 xl:py-4 xl:bg-[#050505]/75 xl:mb-24">
-            <div className="flex flex-col gap-3 xl:gap-5 max-w-[640px] mx-auto 2xl:mx-0">
+          <div className="fixed top-[60px] md:top-[72px] inset-x-0 z-[10] px-4 pt-3 pb-3 bg-[#050505]/80 backdrop-blur-3xl border-b border-white/[0.05] shadow-[0_10px_30px_rgba(0,0,0,0.9)] xl:sticky xl:left-auto xl:right-auto xl:top-[72px] xl:z-[20] xl:-mx-4 xl:px-4 xl:py-4 xl:bg-[#050505]/95 xl:mb-6">
+            <div className="flex flex-col gap-3 xl:gap-5 max-w-[800px] 2xl:max-w-none mx-auto 2xl:mx-0">
               <div className="flex items-center gap-3">
                <div className="flex-1 relative group h-10">
                   <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
@@ -304,7 +349,7 @@ export default function OpinionsPage() {
             </div>
           </div>
 
-          <div className="w-full max-w-[640px] mx-auto 2xl:ml-0">
+          <div className="w-full max-w-[800px] 2xl:max-w-none mx-auto 2xl:ml-0">
             <OpinionsFeed 
               sortOption={sortOption} 
               category={category} 
@@ -313,40 +358,6 @@ export default function OpinionsPage() {
             />
           </div>
         </main>
-
-        {/* ── Right Panel (Hidden below desktop) ── */}
-        <aside className="hidden xl:flex flex-col w-[280px] shrink-0 sticky top-24 gap-6">
-          <div className={cn(neumorphicClass)}>
-             <h3 className="text-[10px] font-black tracking-widest uppercase text-white/20 mb-6 flex items-center gap-2">
-               <TrendingUp className="w-3 h-3 text-purple-400" /> Trending Now
-             </h3>
-             <div className="flex flex-col gap-4">
-               {['#WEB3', '#AIGovernance', '#RemoteOps', '#React19'].map(tag => (
-                 <div key={tag} className="group cursor-pointer">
-                    <p className="text-[12px] text-white/80 font-bold group-hover:text-purple-400 transition-colors uppercase tracking-wide">{tag}</p>
-                    <p className="text-[9px] text-white/20 mt-1 uppercase font-mono tracking-tighter">Trending sharing today</p>
-                 </div>
-               ))}
-             </div>
-          </div>
-
-          <div className={cn(neumorphicClass)}>
-             <h3 className="text-[10px] font-black tracking-widest uppercase text-white/20 mb-6 font-lexend">Recent Activity</h3>
-             <div className="flex flex-col gap-4 text-white">
-               <div className="flex items-center gap-3">
-                 <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center shrink-0 border border-white/5"><Clock className="w-3.5 h-3.5 text-blue-400" /></div>
-                 <p className="text-[11px] text-white/50 leading-snug">New discussion in <span className="text-white">#Startup</span></p>
-               </div>
-               <div className="flex items-center gap-3">
-                 <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center shrink-0 border border-white/5"><Flame className="w-3.5 h-3.5 text-amber-500" /></div>
-                 <p className="text-[11px] text-white/50 leading-snug">Alex shared an insight</p>
-               </div>
-             </div>
-          </div>
-          
-          <p className="text-[8px] text-white/10 uppercase tracking-[0.4em] font-black mt-4 text-center">Nebula Opinions Protocol v1.0</p>
-        </aside>
-
       </div>
     </div>
   )

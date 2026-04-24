@@ -28,6 +28,7 @@ const mona = Inter({
 import SplashWrapper from '@/components/layout/SplashWrapper'
 import SmokyBackground from '@/components/layout/SmokyBackground'
 import { ThemeProvider } from '@/providers/ThemeProvider'
+import { PostHogProvider } from '@/components/providers/PostHogProvider'
 
 export const metadata: Metadata = {
   title: 'NEBULA | Find Your Perfect Tech Co-Builder',
@@ -70,9 +71,11 @@ export default function RootLayout({
             disableTransitionOnChange
           >
             <QueryProvider>
-              <SplashWrapper>
-                {children}
-              </SplashWrapper>
+              <PostHogProvider>
+                <SplashWrapper>
+                  {children}
+                </SplashWrapper>
+              </PostHogProvider>
               <Toaster 
                 position="bottom-right" 
                 toastOptions={{

@@ -18,6 +18,7 @@ import { CollaborationButton } from '@/components/collaboration/CollaborationBut
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 import { DirectMessageModal } from './DirectMessageModal'
 import { useSearchParams } from 'next/navigation'
+import { ProfileImageOverlay } from './ProfileImageOverlay'
 
 interface SubRating {
   label: string
@@ -48,6 +49,9 @@ interface ProfileHeaderProps {
     is_suspended: boolean
     overall_rating: number
     review_count: number
+    github_verified?: boolean
+    github_stars?: number
+    github_contributions?: number
   }
   isOwner: boolean
   currentUserId: string | undefined
@@ -316,6 +320,7 @@ export default function ProfileHeader({
 
   const [showShareMenu, setShowShareMenu] = useState(false)
   const [isDMOpen, setIsDMOpen] = useState(false)
+  const [isZoomed, setIsZoomed] = useState(false)
 
   const receiverData = {
     id: profile.id,
@@ -382,13 +387,21 @@ export default function ProfileHeader({
           
           <div className="flex flex-col sm:flex-row gap-6 items-start w-full">
             {/* ── Avatar (Overlapping) ── */}
-            <div className="-mt-12 sm:-mt-20 mx-auto sm:mx-0 shrink-0 border-4 border-[#1b1b20] rounded-full w-20 h-20 sm:w-32 sm:h-32 bg-[#1b1b20] shadow-[0_4px_20px_rgba(0,0,0,0.6)] relative z-20 avatar-glow overflow-hidden">
+            <div 
+              onClick={() => setIsZoomed(true)}
+              className="-mt-12 sm:-mt-20 mx-auto sm:mx-0 shrink-0 border-4 border-[#1b1b20] rounded-full w-20 h-20 sm:w-32 sm:h-32 bg-[#1b1b20] shadow-[0_4px_20px_rgba(0,0,0,0.6)] relative z-20 avatar-glow overflow-hidden cursor-pointer group"
+            >
+                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors z-20 flex items-center justify-center">
+                  <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                    <span className="text-[10px] font-black text-white uppercase tracking-tighter bg-black/40 px-2 py-1 rounded-full backdrop-blur-sm border border-white/10">VIEW</span>
+                  </div>
+                </div>
                 <Image 
                   src={imgError ? defaultAvatar : (profile.avatar_url || defaultAvatar)} 
                   alt={profile.full_name} 
                   fill
                   sizes="(max-width: 640px) 80px, 128px"
-                  className="object-cover border-none relative z-10"
+                  className="object-cover border-none relative z-10 transition-transform duration-500 group-hover:scale-110"
                   onError={() => setImgError(true)}
                 />
             </div>
@@ -402,6 +415,8 @@ export default function ProfileHeader({
                     isAdmin={profile.is_admin} 
                     tier={profile.subscription_tier} 
                     isVerified={profile.is_verified}
+                    isGithubVerified={profile.github_verified}
+                    githubStars={profile.github_stars}
                     size="md" 
                   />
                   {!!profile.is_banned ? (
@@ -434,7 +449,7 @@ export default function ProfileHeader({
 
               {/* Tagline / About */}
               {profile.tagline && (
-                <p className="text-gray-400 text-[14px] sm:text-[15px] font-lexend font-medium leading-relaxed max-w-2xl opacity-80 mt-2 mx-auto sm:mx-0">
+                <p className="text-gray-400 text-[12px] sm:text-[15px] font-lexend font-medium leading-relaxed max-w-2xl opacity-80 mt-2 mx-auto sm:mx-0">
                   {profile.tagline || profile.about || "Crafting the future of collaborative architectures on the NEBULA network."}
                 </p>
               )}
@@ -471,17 +486,23 @@ export default function ProfileHeader({
 
               <div className="flex items-center text-gray-400 text-sm font-medium mb-6 bg-white/[0.02] rounded-2xl p-4 sm:bg-transparent sm:p-0">
                 <div className="text-center pr-4 flex-1 sm:flex-none">
-                  <span className="text-foreground font-black text-lg block">{activeWorkspaceCount}</span>
+                  <span className="text-foreground font-black text-base sm:text-lg block">{activeWorkspaceCount}</span>
                   <span className="text-muted-foreground/30 text-[8px] sm:text-[9px] font-black tracking-widest uppercase block whitespace-nowrap">WORKSPACES</span>
                 </div>
                 <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
-                  <span className="text-foreground font-black text-lg block">{projectCount}</span>
+                  <span className="text-foreground font-black text-base sm:text-lg block">{projectCount}</span>
                   <span className="text-muted-foreground/30 text-[8px] sm:text-[9px] font-black tracking-widest uppercase block whitespace-nowrap">PROJECTS</span>
                 </div>
                 <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
-                  <span className="text-foreground font-black text-lg block">{opinionCount}</span>
+                  <span className="text-foreground font-black text-base sm:text-lg block">{opinionCount}</span>
                   <span className="text-muted-foreground/30 text-[8px] sm:text-[9px] font-black tracking-widest uppercase block whitespace-nowrap">OPINIONS</span>
                 </div>
+                {profile.github_verified && profile.github_contributions !== null && profile.github_contributions !== undefined && (
+                  <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
+                    <span className="text-foreground font-black text-base sm:text-lg block text-[#2ea44f]">{profile.github_contributions}</span>
+                    <span className="text-muted-foreground/30 text-[8px] sm:text-[9px] font-black tracking-widest uppercase block whitespace-nowrap text-[#2ea44f]/60">CONTRIBS</span>
+                  </div>
+                )}
               </div>
               
               {/* Social Links — GitHub | LeetCode | Portfolio | Share */}
@@ -772,6 +793,13 @@ export default function ProfileHeader({
           </div>
         </div>
       </div>
+
+      <ProfileImageOverlay 
+        isOpen={isZoomed}
+        onClose={() => setIsZoomed(false)}
+        imageUrl={imgError ? defaultAvatar : (profile.avatar_url || defaultAvatar)}
+        userName={profile.full_name}
+      />
     </div>
   )
 }

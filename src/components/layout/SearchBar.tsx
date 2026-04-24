@@ -6,12 +6,15 @@ import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { useDebounce } from '@/hooks/useDebounce'
 import { cn } from '@/lib/utils/cn'
+import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 
 interface SearchUser {
   id: string
   full_name: string
   username: string
   avatar_url: string | null
+  is_verified?: boolean
+  github_verified?: boolean
 }
 
 interface SearchOpinion {
@@ -25,9 +28,10 @@ interface SearchOpinion {
 interface SearchBarProps {
   isMobile?: boolean
   onResultClick?: () => void
+  onFocusChange?: (isFocused: boolean) => void
 }
 
-export function SearchBar({ isMobile, onResultClick }: SearchBarProps) {
+export function SearchBar({ isMobile, onResultClick, onFocusChange }: SearchBarProps) {
   const router = useRouter()
   const [query, setQuery] = useState('')
   const debouncedQuery = useDebounce(query, 300)
@@ -120,6 +124,10 @@ export function SearchBar({ isMobile, onResultClick }: SearchBarProps) {
         onKeyDown={handleKeyDown}
         onFocus={() => {
            if (query.trim().length >= 2) setIsOpen(true)
+           onFocusChange?.(true)
+        }}
+        onBlur={() => {
+           onFocusChange?.(false)
         }}
         placeholder={isMobile ? "Find users or opinions..." : "Search users..."}
         className={cn(
@@ -178,7 +186,10 @@ export function SearchBar({ isMobile, onResultClick }: SearchBarProps) {
                       )}
                     </div>
                     <div className="flex flex-col overflow-hidden">
-                      <span className="text-sm font-lexend text-white/90 group-hover:text-brand-cyan truncate">{user.full_name}</span>
+                      <span className="text-sm font-lexend text-white/90 group-hover:text-brand-cyan truncate flex items-center gap-1.5">
+                        {user.full_name}
+                        <VerifiedBadge isVerified={user.is_verified} isGithubVerified={user.github_verified} size="sm" showTooltip={false} />
+                      </span>
                       <span className="text-xs font-mona text-white/40 truncate">@{user.username}</span>
                     </div>
                   </button>

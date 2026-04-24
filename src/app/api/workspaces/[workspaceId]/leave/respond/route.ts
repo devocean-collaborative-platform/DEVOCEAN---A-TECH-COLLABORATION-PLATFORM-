@@ -58,6 +58,29 @@ export async function POST(request: NextRequest, { params }: Params) {
         .eq('user_id', requester_id)
 
       if (updateError) return Response.json({ error: updateError.message }, { status: 500 })
+
+      // 3.5 Clean up collaboration requests for this user/workspace to allow future re-invitation
+      await adminSupabase
+        .from('collaboration_requests')
+        .delete()
+        .eq('workspace_id', workspaceId)
+        .eq('receiver_id', requester_id)
+
+      // 3.6 Log activity
+      const { data: requester } = await adminSupabase
+        .from('users')
+        .select('full_name, avatar_url')
+        .eq('id', requester_id)
+        .single()
+
+      await adminSupabase.rpc('fn_log_workspace_activity' as any, {
+        p_workspace_id: workspaceId,
+        p_user_id:      requester_id,
+        p_type:         'left',
+        p_user_name:    requester?.full_name || 'A member',
+        p_user_avatar:  requester?.avatar_url,
+        p_metadata:     {}
+      })
     } else {
       // DENIED
       const { error: updateError } = await adminSupabase
@@ -78,14 +101,31 @@ export async function POST(request: NextRequest, { params }: Params) {
       .eq('id', workspaceId)
       .single()
 
+    const messageText = action === 'APPROVED' 
+      ? `THE OWNER OF TEAM '${workspace?.name || 'the team'}' ACCEPT YOUR LEAVE REQUEST`
+      : `YOUR LEAVE REQUEST HAS REJECT AND YOU ARE STILL BE A MEMEBROF TEAM '${workspace?.name || 'the team'}'`
+
     await adminSupabase.from('notifications').insert({
       user_id: requester_id,
       sender_id: supabaseUserId, // [STABILITY] Explicit sender ID
       type: 'team_leave_response',
-      message: `Your request to leave "${workspace?.name || 'the team'}" has been ${action.toLowerCase()}.`,
+      message: messageText,
       reference_id: workspaceId,
       reference_type: 'workspace'
     })
+
+    // 5. Mark owner's notification as handled
+    await adminSupabase
+      .from('notifications')
+      .update({
+        handled: true,
+        status: action === 'APPROVED' ? 'accepted' : 'rejected'
+      } as any)
+      .eq('user_id', supabaseUserId)
+      .eq('type', 'team_leave_request')
+      .eq('reference_id', workspaceId)
+      .eq('sender_id', requester_id)
+      .eq('handled', false)
 
     return Response.json({ success: true, action }, { status: 200 })
 

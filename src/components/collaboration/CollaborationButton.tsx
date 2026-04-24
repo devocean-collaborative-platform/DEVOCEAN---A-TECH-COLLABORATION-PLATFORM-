@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useCallback } from 'react'
 import { CollaborationModal, ReceiverUser } from './CollaborationModal'
 import { ShinyButton } from '@/components/ui/ShinyButton'
 import { Loader2, Zap } from 'lucide-react'
@@ -27,15 +27,15 @@ export function CollaborationButton({
   
   const [existingWorkspaces, setExistingWorkspaces] = useState<any[]>([])
   const [userProjects, setUserProjects] = useState<any[]>([])
+  const [userFullName, setUserFullName] = useState<string>('')
 
   // Hide button entirely if trying to collaborate with oneself
   if (currentUserId === receiver.id) {
     return null
   }
 
-  // If there's no current user, we can either redirect to login or show an error
-  // We'll let the user click and prompt them
-  const handleOpen = async (e: React.MouseEvent) => {
+  const handleOpen = useCallback(async (e: React.MouseEvent) => {
+    // CRITICAL: Always prevent default to stop any parent link/form navigation
     e.preventDefault()
     e.stopPropagation()
 
@@ -46,20 +46,44 @@ export function CollaborationButton({
 
     setIsLoading(true)
     try {
-      const res = await fetch('/api/collaboration/context')
+      const res = await fetch('/api/collaboration/context', {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' },
+        // No caching — always get fresh context data
+        cache: 'no-store',
+      })
+
       if (!res.ok) {
-        throw new Error('Failed to load collaboration context')
+        // API error — still open the modal with empty workspaces 
+        // so user can create a new one. Don't block the flow.
+        console.warn('[CollaborationButton] Context API returned', res.status, '— opening with defaults')
+        setExistingWorkspaces([])
+        setUserProjects([])
+        setIsOpen(true)
+        return
       }
+
       const data = await res.json()
       setExistingWorkspaces(data.existingWorkspaces || [])
       setUserProjects(data.userProjects || [])
+      setUserFullName(data.userFullName || '')
       setIsOpen(true)
     } catch (err: any) {
-      toast.error(err.message || 'Something went wrong')
+      // Network failure — still open the modal in "new workspace" mode
+      // rather than blocking the user entirely
+      console.warn('[CollaborationButton] Context fetch failed, opening with defaults:', err?.message)
+      setExistingWorkspaces([])
+      setUserProjects([])
+      setUserFullName('')
+      setIsOpen(true)
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [currentUserId])
+
+  const handleClose = useCallback(() => {
+    setIsOpen(false)
+  }, [])
 
   const renderButtonContent = () => {
     if (isLoading) {
@@ -99,10 +123,11 @@ export function CollaborationButton({
       {isOpen && (
         <CollaborationModal
           isOpen={isOpen}
-          onClose={() => setIsOpen(false)}
+          onClose={handleClose}
           receiver={receiver}
           existingWorkspaces={existingWorkspaces}
           userProjects={userProjects}
+          userFullName={userFullName}
         />
       )}
     </>

@@ -8,8 +8,12 @@ import {
   Users, Folder, MessageSquare, ShieldCheck, Scale,
   UserMinus, Crown, MessageCircle, Settings, Archive,
   Save, FileText, ClipboardList, Search,
-  PanelLeftClose, PanelLeftOpen, X, Video, ExternalLink, ArrowUpRight
+  PanelLeftClose, PanelLeftOpen, X, Video, ExternalLink, ArrowUpRight,
+  Target, Settings2
 } from 'lucide-react'
+import { MilestonesModal } from '../workspace/MilestonesModal'
+import { WorkspaceSettingsModal } from '../workspace/WorkspaceSettingsModal'
+import { useTeamStore } from '@/store/useTeamStore'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -24,6 +28,9 @@ interface WorkspaceLayoutProps {
   workspace: Workspace
   members: MemberWithUser[]
   threads: DiscussionThread[]
+  polls: any[]
+  events: any[]
+  sharedLinks: any[]
   currentUserId: string
   currentUserRole: string
   children: React.ReactNode
@@ -36,6 +43,9 @@ export function WorkspaceLayout({
   workspace,
   members,
   threads,
+  polls,
+  events,
+  sharedLinks,
   currentUserId,
   currentUserRole,
   children,
@@ -54,6 +64,9 @@ export function WorkspaceLayout({
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [windowWidth, setWindowWidth] = useState(1280)
   const [isMounted, setIsMounted] = useState(false)
+  const [isMilestonesOpen, setIsMilestonesOpen] = useState(false)
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const { milestones } = useTeamStore()
 
   // Load state from local storage
   useEffect(() => {
@@ -286,6 +299,15 @@ export function WorkspaceLayout({
             <ClipboardList className="w-3.5 h-3.5 mr-1.5" />
             Notes
           </ShinyButton>
+
+          <ShinyButton 
+            variant="ghost" 
+            className="h-8 px-3 text-[12px] border border-white/10 text-white/70 hover:text-white transition-all active:scale-95"
+            onClick={() => setIsSettingsOpen(true)}
+          >
+            <Settings2 className="w-3.5 h-3.5 mr-1.5" />
+            Settings
+          </ShinyButton>
         </div>
       </header>
 
@@ -339,8 +361,8 @@ export function WorkspaceLayout({
                 </div>
 
                 {/* Workspace Info */}
-                <div className="space-y-4">
-                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase tracking-wider">Workspace Info</h3>
+                <div className="space-y-4 text-left">
+                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase tracking-wider text-left pl-1">Workspace Info</h3>
                   <div className="bg-[#111] border border-white/[0.04] rounded-xl overflow-hidden divide-y divide-white/[0.04] shadow-2xl">
                     <div className="flex items-center justify-between px-3.5 py-3 transition-colors hover:bg-white/[0.02]">
                       <span className="font-lexend text-[12px] text-white/40">Project Type</span>
@@ -363,8 +385,8 @@ export function WorkspaceLayout({
                 </div>
 
                 {/* Quick Meetings */}
-                <div className="space-y-4">
-                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase tracking-wider">Communication Hub</h3>
+                <div className="space-y-4 text-left">
+                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase tracking-wider text-left pl-1">Communication Hub</h3>
                   <div className="flex flex-col gap-3">
                     <a 
                       href="https://meet.google.com/" 
@@ -405,8 +427,8 @@ export function WorkspaceLayout({
                 </div>
 
                 {/* General Tabs */}
-                <div>
-                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3">General</h3>
+                <div className="text-left">
+                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3 text-left pl-1">General</h3>
                   <nav className="space-y-1">
                     {[
                       { id: 'dashboard', icon: LayoutDashboard, label: 'Overview' },
@@ -418,7 +440,7 @@ export function WorkspaceLayout({
                       <button
                         key={item.id}
                         onClick={() => {
-                          onTabChange?.(item.id)
+                          onTabChange?.(item.id as any)
                           if (isMobileOrTabletSmall) {
                             setIsSidebarCollapsed(true)
                           }
@@ -426,24 +448,67 @@ export function WorkspaceLayout({
                         className={`w-full flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
                           activeTab === item.id 
                             ? 'bg-white/[0.06] text-white' 
-                            : 'text-[#A0A0A0] hover:text-white hover:bg-white/[0.02]'
+                            : 'text-white hover:bg-white/[0.02]'
                         }`}
                       >
                         <item.icon className="w-[18px] h-[18px]" />
-                        <span className="font-lexend text-[14px] flex-1">{item.label}</span>
+                        <span className="font-lexend text-[14px] flex-1 text-left">{item.label}</span>
                         {item.id === 'chat' && unreadCount > 0 && (
                           <span className="h-4 px-1.5 min-w-[16px] rounded-full bg-brand-cyan text-black text-[9px] font-bold font-jetbrains flex items-center justify-center animate-pulse">
                             {unreadCount}
                           </span>
                         )}
+                        {(item as any).count !== undefined && (item as any).count > 0 && (
+                          <span className="h-4 px-1.5 min-w-[16px] rounded-full bg-white/10 text-white/60 text-[9px] font-bold font-jetbrains flex items-center justify-center">
+                            {(item as any).count}
+                          </span>
+                        )}
                       </button>
                     ))}
+
+                    {/* Milestones Button */}
+                    <button
+                      onClick={() => setIsMilestonesOpen(true)}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.02] border border-white/5 hover:bg-white/[0.05] hover:border-white/10 transition-all duration-300 group mt-4"
+                    >
+                      <div className="w-6 h-6 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <Target className="w-3.5 h-3.5 text-emerald-400" />
+                      </div>
+                      <span className="font-lexend text-[13px] font-semibold text-white/60 group-hover:text-white transition-colors flex-1 text-left">
+                        Milestones
+                      </span>
+                      {(milestones[workspace.id] || []).length > 0 && (
+                        <span className="h-4 px-1.5 min-w-[16px] rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[9px] font-bold font-jetbrains flex items-center justify-center">
+                          {(milestones[workspace.id] || []).length}
+                        </span>
+                      )}
+                    </button>
                   </nav>
                 </div>
 
+                {/* Workspace Owner Section (Left Aligned) */}
+                <div className="text-left">
+                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3 text-left pl-1">Workspace Owner</h3>
+                  {members.find(m => m.role === 'owner') && (
+                    <div className="flex items-center gap-3 p-3 bg-white/[0.03] border border-white/[0.06] rounded-xl">
+                      <Avatar
+                        src={members.find(m => m.role === 'owner')?.user.avatar_url}
+                        fallback={members.find(m => m.role === 'owner')?.user.full_name[0] || 'O'}
+                        className="w-8 h-8 border border-white/10"
+                      />
+                      <div className="min-w-0">
+                        <p className="font-lexend font-bold text-[13px] text-white truncate">
+                          {members.find(m => m.role === 'owner')?.user.full_name}
+                        </p>
+                        <p className="font-mona text-[10px] text-[#A0A0A0] uppercase tracking-widest">OWNER</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 {/* Active Team */}
-                <div>
-                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3">Active Team ({members.length})</h3>
+                <div className="text-left">
+                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3 text-left pl-1">Active Team ({members.length})</h3>
                   <div className="space-y-3">
                     {members.map(member => (
                       <div 
@@ -474,8 +539,8 @@ export function WorkspaceLayout({
                 </div>
 
                 {/* Pinned Threads */}
-                <div>
-                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3">Pinned Threads</h3>
+                <div className="text-left">
+                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3 text-left pl-1">Pinned Threads</h3>
                   <div className="space-y-2">
                     {threads.filter(t => !t.is_resolved).slice(0, 3).map(thread => (
                       <div 
@@ -603,6 +668,22 @@ export function WorkspaceLayout({
           </>
         )}
       </AnimatePresence>
+
+      {/* ── MODALS ── */}
+      <MilestonesModal 
+        isOpen={isMilestonesOpen}
+        onClose={() => setIsMilestonesOpen(false)}
+        workspaceId={workspace.id}
+        workspaceName={workspace.name}
+        myRole={currentUserRole as any}
+      />
+
+      <WorkspaceSettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        workspace={workspace}
+        myRole={currentUserRole as any}
+      />
     </div>
   )
 }

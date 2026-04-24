@@ -22,6 +22,7 @@
 import { useEffect, useRef, useCallback, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { formatDistanceToNow } from 'date-fns'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
 import { useNotificationStore } from '@/store/useNotificationStore'
@@ -103,16 +104,18 @@ function toNotification(row: NotificationRow): any {
     created_at: row.created_at ?? new Date().toISOString(),
 
     // ── UI-enriched fields ───────────────────────────────────────────────────
-    timestampStr: new Date(row.created_at ?? new Date().toISOString()).toLocaleDateString(),
+    timestampStr: formatDistanceToNow(new Date(row.created_at ?? new Date().toISOString())) + ' ago',
 
     sender: {
       id: (row as any).sender?.id || row.sender_id || a.sender_id || a.request_id || '',
       name: (row as any).sender?.full_name || a.sender_name || a.receiver_name || 'System',
       avatar: (row as any).sender?.avatar_url || a.sender_avatar || a.receiver_avatar || '',
       role: (row as any).sender?.primary_domain || a.sender_role || a.sender_domain || 'Member',
+      subscription_tier: (row as any).sender?.subscription_tier,
+      is_admin: (row as any).sender?.is_admin,
     },
 
-    title: a.project_title || a.workspace_name || a.opinion_title || (row.type === 'direct_message' ? 'Direct Message' : 'Unknown'),
+    title: a.project_title || a.workspace_name || a.opinion_title || (row.type === 'direct_message' ? 'Direct Message' : 'Notification'),
     content: a.direct_message || a.sender_message || a.comment_body || row.message,
 
     receiver_role: a.receiver_role,
@@ -132,6 +135,8 @@ function toNotification(row: NotificationRow): any {
       (row.reference_type === 'collaboration_requests' ? row.reference_id : null),
 
     comment_id: a.comment_id,
+    handled: (row as any).handled,
+    status: (row as any).status,
   }
 }
 
@@ -152,6 +157,10 @@ const MAX_RETRIES = 4
 const BASE_RETRY_DELAY_MS = 2000
 // If Supabase hasn't confirmed SUBSCRIBED within this time, start retry cycle
 const SUBSCRIBE_TIMEOUT_MS = 8000
+// Polling interval — 60s base + random jitter (0-30s) to spread load at scale
+const POLL_INTERVAL_MS = 60_000 + Math.floor(Math.random() * 30_000)
+// Max size of the seen-IDs set to prevent unbounded memory growth
+const MAX_SEEN_IDS = 1_000
 
 export function useNotifications({
   userId,
@@ -168,6 +177,10 @@ export function useNotifications({
   const seenIdsRef = useRef<Set<string>>(new Set())
   // Abort flag — set to true when the effect is tearing down
   const isTornDownRef = useRef(false)
+  // Hydration flag — ensures we only seed existing notification IDs once per mount
+  const hasHydratedRef = useRef(false)
+  // Track last used ID to detect user switches
+  const lastUserIdRef = useRef<string | null | undefined>(null)
 
   const { addNotification, markRead, setOpen } = useNotificationStore()
 
@@ -190,25 +203,36 @@ export function useNotifications({
           break
 
         case 'collab_accepted':
-          toast.success(`🎉 ${message}`, {
-            duration: 10000,
-            action: a.workspace_id
-              ? {
-                label: 'Open Workspace',
-                onClick: () => router.push(`/active-team/${a.workspace_id}`),
-              }
-              : undefined,
-          })
-          window.dispatchEvent(new CustomEvent('nebula:workspace:refresh'))
+          {
+            const accepterName = a.sender_name || 'Someone'
+            toast.success(`🎉 ${accepterName} accepted your collaboration request!`, {
+              duration: 10000,
+              description: a.workspace_name ? `Workspace: ${a.workspace_name}` : undefined,
+              action: a.workspace_id
+                ? {
+                  label: 'Open Workspace',
+                  onClick: () => router.push(`/active-team/${a.workspace_id}`),
+                }
+                : undefined,
+            })
+            window.dispatchEvent(new CustomEvent('nebula:workspace:refresh'))
+            // Re-fetch notifications so the panel shows the enriched version with JOIN data
+            window.dispatchEvent(new CustomEvent('nebula:notifications:refresh'))
+          }
           break
 
         case 'collab_rejected':
-          toast.error(
-            a.reason
-              ? `❌ ${message} · ${a.reason}`
-              : `❌ ${message}`,
-            { duration: 6000 },
-          )
+          {
+            const rReason = a.rejection_reason || a.reason
+            const rejectorName = a.sender_name || 'Someone'
+            const wsName = a.workspace_name ? ` for ${a.workspace_name}` : ''
+            toast.error(
+              `❌ ${rejectorName} declined your request${wsName}${rReason ? ` · "${rReason}"` : ''}`,
+              { duration: 8000, description: rReason ? `Message: ${rReason}` : undefined },
+            )
+            // Re-fetch so panel has enriched data from DB with JOIN
+            window.dispatchEvent(new CustomEvent('nebula:notifications:refresh'))
+          }
           break
 
         case 'workspace_message':
@@ -258,26 +282,34 @@ export function useNotifications({
   const pollNotifications = useCallback(async () => {
     if (!userId) return
     try {
-      const res = await fetch('/api/notifications?limit=50')
+      // Only fetch recent unread notifications for polling.
+      // We NEVER show toasts in the polling path — toasts are ONLY for
+      // real-time INSERT events. Polling is purely a sync/catch-up mechanism.
+      // This prevents "ghost toasts" for old notifications when the store is cleared.
+      const res = await fetch('/api/notifications?limit=50&unread=true')
       if (!res.ok) return
       const data = await res.json()
       const fresh: any[] = data.notifications || []
 
       for (const n of fresh) {
-        if (!seenIdsRef.current.has(n.id)) {
-          seenIdsRef.current.add(n.id)
-          const mapped = toNotification(n as NotificationRow)
-          addNotification(mapped)
+        if (seenIdsRef.current.has(n.id)) continue
 
-          if (!n.is_read && showToasts) {
-            showToast(n as NotificationRow)
-          }
+        // Trim seen-IDs set if it grows too large (prevents memory leak)
+        if (seenIdsRef.current.size >= MAX_SEEN_IDS) {
+          const arr = Array.from(seenIdsRef.current)
+          // Remove the oldest half
+          arr.slice(0, MAX_SEEN_IDS / 2).forEach(id => seenIdsRef.current.delete(id))
         }
+
+        seenIdsRef.current.add(n.id)
+        const mapped = toNotification(n as NotificationRow)
+        addNotification(mapped)
+        // ⚠️ NO toast here — toasts are only for realtime INSERTs below
       }
     } catch {
       // Silently ignore — polling is best-effort
     }
-  }, [userId, addNotification, showToasts, showToast])
+  }, [userId, addNotification])
 
   // ── Channel lifecycle ─────────────────────────────────────────────────────────
   // This is the core fix: we use a recursive function that ALWAYS tears down
@@ -285,15 +317,43 @@ export function useNotifications({
   // .subscribe() on a dead channel.
 
   useEffect(() => {
+    // Reset state if user changes to prevent cross-account ghost notifications
+    if (userId !== lastUserIdRef.current) {
+      hasHydratedRef.current = false
+      seenIdsRef.current.clear()
+      lastUserIdRef.current = userId
+    }
+
     if (!userId) return
 
     const supabase = createClient()
     isTornDownRef.current = false
     retryCountRef.current = 0
 
-    // Seed seenIds so we don't re-toast already-loaded notifications
+    // ── Pre-seed seenIds ─────────────────────────────────────────────────────
+    const seedSeenIds = async () => {
+      try {
+        const res = await fetch('/api/notifications?limit=50')
+        if (res.ok) {
+          const data = await res.json()
+          const notifications = data.notifications || []
+          notifications.forEach((n: any) => seenIdsRef.current.add(n.id))
+          console.log('[useNotifications] Seeded seenIds with', seenIdsRef.current.size, 'existing notifications')
+        }
+      } catch (err) {
+        console.error('[useNotifications] Failed to seed seenIds:', err)
+      } finally {
+        hasHydratedRef.current = true
+      }
+    }
+
+    if (!hasHydratedRef.current) {
+      seedSeenIds()
+    }
+
+    // 2. Also pre-seed from memory for instant protection
     const currentNotifs = useNotificationStore.getState().notifications
-    seenIdsRef.current = new Set((currentNotifs || []).map((n: any) => n.id))
+    currentNotifs.forEach((n: any) => seenIdsRef.current.add(n.id))
 
     function clearTimers() {
       if (retryTimeoutRef.current) {
@@ -417,9 +477,10 @@ export function useNotifications({
 
     createAndSubscribe()
 
-    // Start polling fallback (15s interval) — always runs as a backstop
+    // Start polling fallback — always runs as a backstop
+    // Interval is 60s + jitter to spread the load across 10k+ users
     if (pollingRef.current) clearInterval(pollingRef.current)
-    pollingRef.current = setInterval(pollNotifications, 15000)
+    pollingRef.current = setInterval(pollNotifications, POLL_INTERVAL_MS)
 
     // Immediate poll on mount
     void pollNotifications()

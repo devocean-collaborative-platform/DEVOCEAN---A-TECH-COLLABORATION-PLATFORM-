@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     // Search Users by full_name or username
     const { data: users, error: usersError } = await supabase
       .from('users')
-      .select('id, full_name, username, avatar_url, primary_profession, subscription_tier')
+      .select('id, full_name, username, avatar_url, primary_profession, subscription_tier, is_verified, github_verified')
       .or(`full_name.ilike.${searchTerm},username.ilike.${searchTerm}`)
       .limit(10) // Fetch slightly more to allow sorting and re-clipping
 
@@ -46,9 +46,9 @@ export async function GET(request: NextRequest) {
     }
 
     // Sort Users: Pro/Enterprise first
-    const sortedUsers = (users || []).map(u => ({
+    const sortedUsers = (users || []).map((u: any) => ({
       ...u,
-      search_priority: (u.subscription_tier === 'pro' || u.subscription_tier === 'enterprise') ? 1 : 2
+      search_priority: (u.subscription_tier === 'pro' || u.subscription_tier === 'enterprise') ? 1 : (u.is_verified || u.github_verified) ? 2 : 3
     })).sort((a, b) => a.search_priority - b.search_priority).slice(0, 5)
 
     // PostgREST return mapped types handling for joined relations

@@ -84,16 +84,20 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     .maybeSingle()
 
   const isAdmin = !!adminCheck.data
-  // Use the synced column from the users table directly — it's kept up to date by the payment trigger.
-  // Fall back to 'free' only if null.
   const subscriptionTier = (profile as any).subscription_tier || 'free'
 
   // Log a profile view (non-blocking, fire and forget)
   // We track via search_index hits / could add a separate view table later
-  // For now we update last_active_at for the profile owner when they view their own
-  // page — skip if it's a self-view to avoid spam
   if (currentUserId && currentUserId !== userId) {
     // Fire and forget — don't await
+    const currentViews = (profile as any).profile_views ? Number((profile as any).profile_views) : 0;
+    supabase
+      .from('users')
+      .update({ profile_views: currentViews + 1 } as any)
+      .eq('id', userId)
+      .then(() => {})
+  } else if (currentUserId === userId) {
+    // Update last active for self
     supabase
       .from('users')
       .update({ last_active_at: new Date().toISOString() })
@@ -283,12 +287,25 @@ export default async function ProfilePage({ params, searchParams }: Props) {
                         <div className="w-4 h-4 rounded-full bg-[#a352ff] shadow-[0_0_12px_rgba(163,82,255,0.6)] border border-white/20"></div>
                         About
                       </h2>
-                      <p className="text-gray-300/90 leading-[1.7] whitespace-pre-line text-[14px] md:text-[16px] font-medium">{profile.about}</p>
+                      <p className="text-gray-300/90 leading-[1.7] whitespace-pre-line text-[13px] md:text-[16px] font-medium">{profile.about}</p>
                     </div>
                   </section>
                 )}
 
-                <CollaborationVision />
+                <CollaborationVision 
+                  projectCount={totalProjectsCount || 0}
+                  opinionCount={totalOpinionsCount || 0}
+                  reviews={reviews || []}
+                  projects={projects || []}
+                  activeWorkspacesCount={activeWorkspaces?.length || 0}
+                  profileViews={(profile as any).profile_views ? Number((profile as any).profile_views) : 0}
+                  searchAppearances={(profile as any).search_appearances ? Number((profile as any).search_appearances) : 0}
+                  isVerified={profile.is_verified || false}
+                  createdAt={profile.created_at || new Date().toISOString()}
+                  githubStars={(profile as any).github_stars}
+                  githubContributions={(profile as any).github_contributions}
+                  isGithubVerified={(profile as any).github_verified}
+                />
 
                 <QualificationsSection education={education as any || []} certificates={certificates as any || []} isOwner={isOwner} />
                 <ExperienceSection experience={experience as any || []} isOwner={isOwner} />

@@ -9,6 +9,8 @@ import { Search, Rocket, Filter } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useSearchParams } from 'next/navigation'
 import { cn } from '@/lib/utils/cn'
+import { useSearch } from '@/hooks/useSearch'
+import { Loader2 } from 'lucide-react'
 
 interface ProfessionClientProps {
   domain: Domain
@@ -32,6 +34,17 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
   const [projectCount, setProjectCount] = useState(stats.projectsCount)
 
   const supabase = createClient()
+
+  const { 
+    setQuery, 
+    projects: searchResults, 
+    isLoading: isSearchLoading, 
+    isEmpty: isSearchEmpty 
+  } = useSearch({ type: 'projects', limit: 20 })
+
+  useEffect(() => {
+    setQuery(searchQuery)
+  }, [searchQuery, setQuery])
 
 
   // Realtime subscription for projects
@@ -97,6 +110,8 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
       if (sortBy === 'collaboration') return (b.creator.collab_count || 0) - (a.creator.collab_count || 0)
       return new Date(b.created_at || '').getTime() - new Date(a.created_at || '').getTime()
     })
+
+  const displayProjects = isSearchEmpty ? filteredAndSortedProjects : searchResults as any[]
 
   // Derive contributors only from users who have uploaded projects in this domain
   const activeContributors = React.useMemo(() => {
@@ -298,7 +313,11 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
            "w-full lg:w-[60%] xl:w-[65%]",
            activeTab === 'projects' ? 'block' : 'hidden lg:block'
         )}>
-          {filteredAndSortedProjects.length === 0 ? (
+          {isSearchLoading ? (
+            <div className="py-20 flex items-center justify-center">
+              <Loader2 className="w-10 h-10 text-[#00E5FF] animate-spin" />
+            </div>
+          ) : displayProjects.length === 0 ? (
             <div className="py-20 flex flex-col items-center justify-center text-center border border-white/5 rounded-2xl bg-[#0a0a0c]">
               <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-4">
                 <Search className="w-8 h-8 text-gray-600" />
@@ -307,13 +326,15 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
               <p className="text-gray-400 max-w-md">Try adjusting your filters or search terms.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
-              {filteredAndSortedProjects.map((project) => (
-                <ProjectCard 
-                  key={project.id} 
-                  project={project} 
-                  currentUserId={currentUserId}
-                />
+            <div className="flex flex-wrap gap-4 md:gap-6 justify-center lg:justify-start">
+              {displayProjects.map((project) => (
+                <div key={project.id} className="w-full max-w-[307px] shrink-0 flex">
+                  <ProjectCard 
+                    project={project} 
+                    currentUserId={currentUserId}
+                    className="w-full"
+                  />
+                </div>
               ))}
             </div>
           )}

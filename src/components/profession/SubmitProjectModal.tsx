@@ -80,9 +80,8 @@ export default function SubmitProjectModal({ isOpen, onClose, onSuccess, userId,
 
   if (!isOpen) return null
 
-  const handleAddTech = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && techInput.trim()) {
-      e.preventDefault()
+  const handleAddTechAction = () => {
+    if (techInput.trim()) {
       if (!techStack.includes(techInput.trim()) && techStack.length < 8) {
         setTechStack([...techStack, techInput.trim()])
         setTechInput('')
@@ -260,16 +259,24 @@ export default function SubmitProjectModal({ isOpen, onClose, onSuccess, userId,
                       </button>
                     </span>
                   ))}
-                  <div className="relative flex-1 min-w-[120px]">
+                  <div className="relative flex-1 min-w-[150px] flex items-center gap-2">
                      <input 
                       type="text"
-                      placeholder={techStack.length < 8 ? "+ Add Tech" : "Max reached"}
+                      placeholder={techStack.length < 8 ? "Tech name..." : "Max reached"}
                       disabled={techStack.length >= 8}
                       value={techInput}
                       onChange={e => setTechInput(e.target.value)}
-                      onKeyDown={handleAddTech}
-                      className="w-full bg-transparent border-none outline-none focus:ring-0 text-white text-sm px-2 py-1 placeholder:text-gray-600 border border-dashed border-white/10 rounded-lg placeholder:px-2"
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddTechAction(); } }}
+                      className="flex-1 bg-transparent border-none outline-none focus:ring-0 text-white text-sm px-2 py-1 placeholder:text-gray-600 border border-dashed border-white/10 rounded-lg"
                     />
+                    <button 
+                      type="button"
+                      onClick={handleAddTechAction}
+                      disabled={techStack.length >= 8 || !techInput.trim()}
+                      className="px-3 py-1.5 rounded-lg bg-[#b490ff] text-black text-[11px] font-black uppercase tracking-wider hover:bg-white transition-all disabled:opacity-50 shrink-0"
+                    >
+                      + Add
+                    </button>
                   </div>
                 </div>
               </div>

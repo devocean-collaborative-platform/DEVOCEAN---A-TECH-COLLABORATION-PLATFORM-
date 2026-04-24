@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, Trash2, GitBranch, ExternalLink } from 'lucide-react'
+import { Plus, Trash2, GitBranch, ExternalLink, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ShinyButton } from '@/components/ui/ShinyButton'
 
@@ -18,6 +18,10 @@ interface Contribution {
 interface Props {
   contributions: Contribution[]
   userId: string
+  github_username?: string | null
+  github_stars?: number
+  github_contributions?: number
+  github_verified?: boolean
 }
 
 const TYPES = [
@@ -32,12 +36,56 @@ const TYPES = [
 
 const BLANK = { repo_name: '', repo_url: 'https://github.com/', contribution_type: 'feature', description: '', contributed_at: '' }
 
-export default function SettingsOpenSourceForm({ contributions: init, userId }: Props) {
+export default function SettingsOpenSourceForm({ 
+  contributions: init, 
+  userId,
+  github_username,
+  github_stars = 0,
+  github_contributions = 0,
+  github_verified = false
+}: Props) {
   const [items, setItems] = useState(init)
   const [adding, setAdding] = useState(false)
   const [form, setForm] = useState(BLANK)
   const [saving, setSaving] = useState(false)
+  
+  // GitHub Sync State
+  const [ghUsername, setGhUsername] = useState(github_username || '')
+  const [syncing, setSyncing] = useState(false)
+  const [ghMetrics, setGhMetrics] = useState({ 
+    stars: github_stars, 
+    contributions: github_contributions, 
+    verified: github_verified 
+  })
+
   const router = useRouter()
+
+  const handleGitHubSync = async () => {
+    if (!ghUsername) {
+      toast.error('Enter your GitHub username first.')
+      return
+    }
+    setSyncing(true)
+    try {
+      const res = await fetch('/api/sync/github', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ githubUsername: ghUsername }),
+      })
+      if (!res.ok) {
+        const b = await res.json().catch(() => ({}))
+        throw new Error(b?.error || `Sync failed: ${res.status}`)
+      }
+      const { data } = await res.json()
+      setGhMetrics({ stars: data.stars, contributions: data.contributions, verified: true })
+      toast.success('GitHub metrics synchronized!')
+      router.refresh()
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to sync GitHub data')
+    } finally {
+      setSyncing(false)
+    }
+  }
 
   const handleAdd = async () => {
     if (!form.repo_name || !form.repo_url) {
@@ -95,6 +143,68 @@ export default function SettingsOpenSourceForm({ contributions: init, userId }: 
 
   return (
     <div className="space-y-8">
+      {/* GitHub Technical Verification - NEW SECTION */}
+      <div className="bg-[#1b1b20] border border-white/5 rounded-3xl p-6 shadow-[8px_8px_20px_rgba(0,0,0,0.4)] overflow-hidden relative group">
+        {/* Animated Background Glow */}
+        <div className="absolute -top-20 -right-20 w-64 h-64 bg-purple-600/10 rounded-full blur-[80px] group-hover:bg-purple-600/20 transition-colors duration-700"></div>
+        
+        <div className="relative z-10">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-1">
+              <h3 className="text-lg font-black text-white flex items-center gap-2">
+                <GitBranch className="w-5 h-5 text-purple-500" />
+                Technical Proof of Work
+              </h3>
+              <p className="text-xs text-gray-500 font-mona">Sync your GitHub profile to surface verified technical metrics.</p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <input
+                value={ghUsername}
+                onChange={e => setGhUsername(e.target.value)}
+                placeholder="GitHub Username"
+                className="bg-[#121215] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-gray-700 focus:outline-none focus:border-purple-500/50 transition-all w-full md:w-48"
+              />
+              <button
+                onClick={handleGitHubSync}
+                disabled={syncing}
+                className="bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all active:scale-95 flex items-center gap-2 shrink-0"
+              >
+                {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Sync'}
+              </button>
+            </div>
+          </div>
+
+          {/* Metrics Display */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-8">
+            <div className="p-4 rounded-2xl bg-[#121215] border border-white/5 shadow-inner flex flex-col items-center justify-center text-center group/metric transition-all hover:border-purple-500/30">
+              <span className="text-[10px] font-black text-gray-500 uppercase tracking-tighter mb-1">Total Stars</span>
+              <span className="text-2xl font-black text-white font-lexend group-hover:text-purple-400 transition-colors">{ghMetrics.stars}</span>
+            </div>
+            <div className="p-4 rounded-2xl bg-[#121215] border border-white/5 shadow-inner flex flex-col items-center justify-center text-center group/metric transition-all hover:border-purple-500/30">
+              <span className="text-[10px] font-black text-gray-500 uppercase tracking-tighter mb-1">Public Repos</span>
+              <span className="text-2xl font-black text-white font-lexend group-hover:text-purple-400 transition-colors">{ghMetrics.contributions}</span>
+            </div>
+            <div className="p-4 rounded-2xl bg-[#121215] border border-white/5 shadow-inner flex flex-col items-center justify-center text-center group/metric transition-all hover:border-purple-500/30">
+              <span className="text-[10px] font-black text-gray-500 uppercase tracking-tighter mb-1">Verification</span>
+              <div className="flex items-center gap-1.5">
+                {ghMetrics.verified ? (
+                  <>
+                    <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                    <span className="text-sm font-black text-green-500 uppercase">Verified</span>
+                  </>
+                ) : (
+                  <>
+                    <div className="w-2 h-2 rounded-full bg-gray-700"></div>
+                    <span className="text-sm font-black text-gray-700 uppercase">Not Linked</span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div className="flex items-center justify-between px-2">
         <div>
           <h2 className="text-xl font-black text-white tracking-tight flex items-center gap-3">

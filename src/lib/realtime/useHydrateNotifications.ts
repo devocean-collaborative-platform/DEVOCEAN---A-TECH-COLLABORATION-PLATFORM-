@@ -1,17 +1,20 @@
 'use client'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// useHydrateNotifications.ts
+// useHydrateNotifications.ts (v4 — hardened + auto-refresh)
 //
 // Fetches the initial notification list from /api/notifications and
 // seeds the Zustand notification store. Also resolves + returns the
 // Supabase user UUID so the realtime hook can subscribe.
 //
-// IMPORTANT: Uses a retry loop so a slow API response doesn't leave the
-// realtime subscription permanently unsubscribed.
+// Key fixes vs v3:
+// - Listens to 'nebula:notifications:refresh' custom event to re-fetch
+//   when realtime notifications arrive (ensures panel is always in sync).
+// - hasFetched is only set to true AFTER a successful fetch (not before)
+//   so transient errors can self-heal on next render cycle.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { useNotificationStore } from '@/store/useNotificationStore'
 
 // Shared mapping function — same logic used in useNotifications.ts
@@ -31,14 +34,19 @@ function mapNotificationRow(n: any) {
     is_read: n.is_read,
     created_at: n.created_at,
     timestampStr: new Date(n.created_at).toLocaleDateString(),
+    message: n.message,
+    reference_id: n.reference_id,
+    reference_type: n.reference_type,
+    action_data: n.action_data,
     sender: {
       id:     n.sender?.id     || n.sender_id || actionData.sender_id || actionData.requester_id || '',
       name:   n.sender?.full_name || actionData.sender_name   || actionData.receiver_name || 'System',
       avatar: n.sender?.avatar_url || actionData.sender_avatar || actionData.receiver_avatar || '',
       role:   n.sender?.primary_domain || actionData.sender_role   || actionData.sender_domain || 'Member',
+      subscription_tier: n.sender?.subscription_tier,
+      is_admin: n.sender?.is_admin,
     },
-    // For collab_request: title = project name / workspace name
-    title:           actionData.project_title   || actionData.workspace_name  || actionData.opinion_title || (n.type === 'direct_message' ? 'Direct Message' : 'Unknown'),
+    title:           actionData.project_title   || actionData.workspace_name  || actionData.opinion_title || (n.type === 'direct_message' ? 'Direct Message' : 'Notification'),
     content:         actionData.direct_message  || actionData.sender_message  || actionData.comment_body    || n.message,
     receiver_role:   actionData.receiver_role,
     rejection_reason: actionData.rejection_reason || actionData.reason,
@@ -47,11 +55,10 @@ function mapNotificationRow(n: any) {
     workspace_id:    actionData.workspace_id    || (n.reference_type === 'workspace' ? n.reference_id : null),
     workspace_role:  actionData.workspace_role,
     meta_count:      actionData.meta_count,
-    // For collab_request: request_id should be the collaboration request id
     request_id:      actionData.request_id      || (n.reference_type === 'collaboration_requests' ? n.reference_id : null),
     comment_id:      actionData.comment_id,
-    reference_id:    n.reference_id,
-    reference_type:  n.reference_type,
+    handled:         n.handled,
+    status:          n.status,
   }
 }
 
@@ -62,8 +69,43 @@ export function useHydrateNotifications(clerkUserId: string | null | undefined):
   const lastClerkId = useRef<string | null>(null)
   const retryCount = useRef(0)
 
+  const fetchNotifications = useCallback(async (force = false) => {
+    // Allow forced re-fetch (e.g. after realtime event) even if already hydrated
+    if (!force && hasFetched.current) return
+    try {
+      const res = await fetch('/api/notifications?limit=50', {
+        cache: 'no-store',
+      })
+
+      if (!res.ok) {
+        console.warn('[useHydrateNotifications] fetch failed:', res.status)
+        if (retryCount.current < 3) {
+          retryCount.current++
+          setTimeout(() => fetchNotifications(force), 3000 * retryCount.current)
+        }
+        return
+      }
+
+      const data = await res.json()
+
+      if (data.userId) {
+        setSupabaseId(data.userId)
+      }
+
+      const mapped = (data.notifications || []).map(mapNotificationRow)
+      setNotifications(mapped as any)
+      retryCount.current = 0
+      hasFetched.current = true
+    } catch (err) {
+      console.error('[useHydrateNotifications] unexpected error:', err)
+      if (retryCount.current < 3) {
+        retryCount.current++
+        setTimeout(() => fetchNotifications(force), 5000)
+      }
+    }
+  }, [setNotifications])
+
   useEffect(() => {
-    // Reset when user changes
     if (!clerkUserId) {
       hasFetched.current = false
       retryCount.current = 0
@@ -72,52 +114,23 @@ export function useHydrateNotifications(clerkUserId: string | null | undefined):
       return
     }
 
-    // Reset if switching users directly
     if (clerkUserId !== lastClerkId.current) {
       hasFetched.current = false
       retryCount.current = 0
       lastClerkId.current = clerkUserId
-      setSupabaseId(null) // reset so realtime hook drops old subscription
+      setSupabaseId(null)
     }
 
-    // Already hydrated for this session — don't re-fetch
-    if (hasFetched.current) return
-    hasFetched.current = true
-
-    async function fetchNotifications() {
-      try {
-        const res = await fetch('/api/notifications?limit=50')
-        if (!res.ok) {
-          console.warn('[useHydrateNotifications] fetch failed:', res.status)
-          // retry up to 3 times with increasing backoff
-          if (retryCount.current < 3) {
-            retryCount.current++
-            setTimeout(fetchNotifications, 3000 * retryCount.current)
-          }
-          return
-        }
-
-        const data = await res.json()
-
-        if (data.userId) {
-          setSupabaseId(data.userId)
-        }
-
-        const mapped = (data.notifications || []).map(mapNotificationRow)
-        setNotifications(mapped as any)
-        retryCount.current = 0
-      } catch (err) {
-        console.error('[useHydrateNotifications] unexpected error:', err)
-        // retry after 5s on unexpected error
-        if (retryCount.current < 3) {
-          retryCount.current++
-          setTimeout(fetchNotifications, 5000)
-        }
-      }
-    }
-
+    // Initial fetch
     fetchNotifications()
-  }, [clerkUserId, setNotifications])
+
+    // Listen for forced refresh events triggered by realtime INSERT handler
+    // This ensures the panel re-fetches with the joined sender data after
+    // a new notification arrives via websocket (which lacks JOIN data)
+    const handleRefresh = () => fetchNotifications(true)
+    window.addEventListener('nebula:notifications:refresh', handleRefresh)
+    return () => window.removeEventListener('nebula:notifications:refresh', handleRefresh)
+  }, [clerkUserId, fetchNotifications])
 
   return supabaseId
 }

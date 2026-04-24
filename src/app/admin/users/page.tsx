@@ -7,6 +7,7 @@ import { format } from 'date-fns'
 interface User {
   id: string
   full_name: string
+  email: string
   avatar_url: string
   primary_domain: string
   subscription_tier: string
@@ -147,7 +148,10 @@ export default function AdminUsersPage() {
                         <img src={user.avatar_url || 'https://www.gravatar.com/avatar/000?d=mp&f=y'} className="w-10 h-10 rounded-full border border-white/10" />
                         <div className="flex flex-col">
                           <span className="text-[14px] font-lexend font-medium text-white">{user.full_name || 'Anonymous User'}</span>
-                          <span className="text-[12px] font-mona text-[#A0A0A0]">{user.primary_domain || 'No Domain Set'}</span>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-[11px] font-mono text-[#7B2FFF] lowercase tracking-tight">{user.email}</span>
+                            <span className="text-[11px] font-mona text-[#888] uppercase tracking-wider">{user.primary_domain || 'No Domain Set'}</span>
+                          </div>
                         </div>
                       </div>
                     </td>

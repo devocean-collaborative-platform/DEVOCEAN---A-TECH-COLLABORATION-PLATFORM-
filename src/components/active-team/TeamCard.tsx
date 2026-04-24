@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { 
   MoreVertical, ShieldCheck, Check, X, Clock, Users, ArrowRight,
   ExternalLink, Pencil, CheckCircle, Archive, LogOut, AlertTriangle,
-  Star, MessageSquare, Save, MoreHorizontal
+  Star, MessageSquare, Save, MoreHorizontal, UserPlus
 } from 'lucide-react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -95,7 +95,7 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
   const [rejectReason, setRejectReason] = useState('')
 
   // Modals state
-  const [activeModal, setActiveModal] = useState<'rename' | 'complete' | 'archive' | 'rate' | 'leave' | 'cancel_delete' | 'track' | null>(null)
+  const [activeModal, setActiveModal] = useState<'rename' | 'complete' | 'archive' | 'rate' | 'leave' | 'cancel_delete' | 'track' | 'reject' | null>(null)
   const [modalInput, setModalInput] = useState('')
   const [rating, setRating] = useState({ communication: 5, reliability: 5, technical_skill: 5, teamwork: 5, transparency: 5 })
 
@@ -198,6 +198,21 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
       setActiveModal(null)
     } catch (err: any) {
       toast.error(err.message)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleRejectAction = async () => {
+    if (!pendingRequest?.id) return
+    setIsLoading(true)
+    try {
+      await onReject?.(pendingRequest.id, modalInput.trim())
+      toast.success('Request rejected successfully')
+      setActiveModal(null)
+      setModalInput('')
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to reject request')
     } finally {
       setIsLoading(false)
     }
@@ -316,6 +331,11 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                               icon={Pencil} 
                               label="Rename Team" 
                               onClick={() => { setModalInput(workspace.name); setActiveModal('rename') }}
+                            />
+                            <MenuItem 
+                              icon={UserPlus} 
+                              label="Invite Member" 
+                              onClick={() => router.push('/profession')}
                             />
                             <MenuItem 
                               icon={CheckCircle} 
@@ -478,10 +498,8 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                    <button 
                      onClick={() => {
                        if (pendingRequest?.id) {
-                         const reason = window.prompt('Rejection reason (optional):');
-                         if (reason !== null) {
-                           onReject?.(pendingRequest.id, reason.trim());
-                         }
+                         setModalInput('');
+                         setActiveModal('reject');
                        }
                      }} 
                      className="w-11 sm:w-11 shrink-0 h-11 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center hover:bg-[#F43F5E]/10 hover:border-[#F43F5E]/30 text-[#F43F5E] transition-all group/close"
@@ -660,6 +678,35 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                 </div>
                 <textarea autoFocus value={modalInput} onChange={e => setModalInput(e.target.value)} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-red h-32 resize-none text-[14px]" placeholder="Reason..." />
                 <div className="grid grid-cols-2 gap-3 pt-2"><button onClick={() => setActiveModal(null)} className="h-11 rounded-xl bg-white/5 text-white/70 hover:bg-white/10 transition-colors">Cancel</button><ShinyButton variant="danger" onClick={handleLeaveRequest} disabled={isLoading || modalInput.trim().length < 10} className="h-11">Send Request</ShinyButton></div>
+              </div>
+            )}
+            {activeModal === 'reject' && (
+              <div className="space-y-6">
+                <div className="flex gap-4">
+                  <div className="w-12 h-12 bg-[#F43F5E]/10 rounded-2xl flex items-center justify-center shrink-0"><X className="w-6 h-6 text-[#F43F5E]" /></div>
+                  <div>
+                    <Dialog.Title className="text-xl font-bold text-white">Reject Request</Dialog.Title>
+                    <Dialog.Description className="text-sm text-white/40 leading-relaxed font-mona">
+                      Tell the owner why you're declining this collaboration.
+                    </Dialog.Description>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <span className="text-[11px] font-jetbrains text-white/20 uppercase">Message (Optional)</span>
+                  <textarea 
+                    autoFocus
+                    value={modalInput} 
+                    onChange={e => setModalInput(e.target.value)} 
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#F43F5E] h-32 resize-none text-[14px]" 
+                    placeholder="Reason for declining..." 
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <button onClick={() => setActiveModal(null)} className="h-11 rounded-xl bg-white/5 text-white/70 hover:bg-white/10 transition-colors">Cancel</button>
+                  <ShinyButton variant="danger" onClick={handleRejectAction} disabled={isLoading} className="h-11">
+                    {isLoading ? 'Processing...' : 'Reject Now'}
+                  </ShinyButton>
+                </div>
               </div>
             )}
             {activeModal === 'track' && (

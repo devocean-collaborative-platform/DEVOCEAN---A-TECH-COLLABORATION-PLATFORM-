@@ -14,7 +14,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ work
   // Verify membership
   const { data: membership } = await supabase
     .from('workspace_members')
-    .select('id, role')
+    .select('id, role, payout_amount, payout_type, payout_terms')
     .eq('workspace_id', workspaceId)
     .eq('user_id', user.id)
     .eq('status', 'active')
@@ -45,9 +45,28 @@ export default async function WorkspacePage({ params }: { params: Promise<{ work
 
   const members = (membersObj as unknown as WorkspaceMemberInfo[]) || []
 
+  // Fetch Milestones
+  const { data: milestonesRaw } = await supabase
+    .from('workspace_milestones')
+    .select(`
+      *,
+      created_by_user:users!workspace_milestones_created_by_fkey (id, full_name, avatar_url),
+      signed_off_by_user:users!workspace_milestones_signed_off_by_fkey (id, full_name, avatar_url)
+    `)
+    .eq('workspace_id', workspaceId)
+    .order('created_at', { ascending: true })
+
+  const milestones = milestonesRaw ?? []
+
   return (
     <div className="flex h-[calc(100vh-64px)] overflow-hidden bg-[#060606]">
-      <WorkspaceSidebar workspace={workspace as any} members={members} myRole={membership.role ?? 'member'} />
+      <WorkspaceSidebar 
+        workspace={workspace as any} 
+        members={members} 
+        myRole={membership.role ?? 'member'} 
+        myMembership={membership as any}
+        initialMilestones={milestones}
+      />
       
       <div className="flex-1 flex flex-col min-w-0 border-l border-white/5 relative z-0">
         <WorkspaceHeader workspace={workspace as any} members={members} myRole={membership.role ?? 'member'} />

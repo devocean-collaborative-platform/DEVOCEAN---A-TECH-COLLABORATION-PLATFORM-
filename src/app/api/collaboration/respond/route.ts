@@ -57,6 +57,9 @@ interface CollabRequestRow {
   sender_avatar: string | null
   receiver_name: string
   receiver_avatar: string | null
+  payout_amount?: string | null
+  payout_type?: string | null
+  payout_terms?: string | null
 }
 
 export async function POST(request: NextRequest) {
@@ -190,6 +193,9 @@ export async function POST(request: NextRequest) {
         sender_avatar: senderRow?.avatar_url ?? null,
         receiver_name: receiverRow?.full_name ?? currentUser.full_name,
         receiver_avatar: receiverRow?.avatar_url ?? currentUser.avatar_url,
+        payout_amount: (crRow as Record<string, unknown>).payout_amount as string | null ?? null,
+        payout_type: (crRow as Record<string, unknown>).payout_type as string | null ?? null,
+        payout_terms: (crRow as Record<string, unknown>).payout_terms as string | null ?? null,
       }
     } else {
       // RPC returned rows — use the first one
@@ -378,8 +384,9 @@ export async function POST(request: NextRequest) {
 
       // ── b. Notify sender ────────────────────────────────────────────────
       const rejectActionData = {
-        receiver_name,
-        receiver_avatar,
+        sender_id: currentUser.id,
+        sender_name: receiver_name,
+        sender_avatar: receiver_avatar,
         workspace_name,
         workspace_id,
         project_title: project_title ?? null,
@@ -390,9 +397,10 @@ export async function POST(request: NextRequest) {
         .from('notifications')
         .insert({
           user_id: collabRequest.sender_id,
+          sender_id: currentUser.id, // Explicitly set the sender_id for RLS/JOINs
           type: 'collab_rejected',
           reference_id: request_id,
-          reference_type: 'collaboration_request',
+          reference_type: 'collaboration_requests', // Fixed plural mismatch
           message: `${receiver_name} declined your collaboration request.`,
           action_data: rejectActionData,
         } as never)
@@ -400,6 +408,18 @@ export async function POST(request: NextRequest) {
       if (notifError) {
         console.warn('[collab/respond] reject notification INSERT warn:', notifError)
       }
+
+      // ── c. Mark receiver's notification as handled ──────────────────────
+      await adminClient
+        .from('notifications')
+        .update({
+          handled: true,
+          status: 'rejected'
+        } as any)
+        .eq('user_id', currentUser.id)
+        .eq('type', 'collab_request')
+        .eq('reference_id', request_id)
+        .eq('handled', false)
 
       return Response.json(
         {
@@ -451,6 +471,9 @@ export async function POST(request: NextRequest) {
         ...(collabRequest.role_needed
           ? { project_role: collabRequest.role_needed }
           : {}),
+        ...((collabRequest as any).payout_amount ? { payout_amount: (collabRequest as any).payout_amount } : {}),
+        ...((collabRequest as any).payout_type ? { payout_type: (collabRequest as any).payout_type } : {}),
+        ...((collabRequest as any).payout_terms ? { payout_terms: (collabRequest as any).payout_terms } : {}),
       }, {
         onConflict: 'workspace_id,user_id'
       } as any)
@@ -467,6 +490,16 @@ export async function POST(request: NextRequest) {
         { status: 500 },
       )
     }
+
+    // 4.6 Log activity
+    await adminClient.rpc('fn_log_workspace_activity' as any, {
+      p_workspace_id: workspace_id,
+      p_user_id:      currentUser.id,
+      p_type:         'joined',
+      p_user_name:    currentUser.full_name || 'A user',
+      p_user_avatar:  currentUser.avatar_url,
+      p_metadata:     {}
+    })
 
     // ── 2b. Safety net: manually activate workspace ────────────────────────
     // The fn_lock_compensation_terms trigger handles this automatically, but
@@ -512,8 +545,9 @@ export async function POST(request: NextRequest) {
     // to /active-team/{workspace_id}.
 
     const acceptActionData = {
-      receiver_name,
-      receiver_avatar,
+      sender_id: currentUser.id,
+      sender_name: receiver_name,
+      sender_avatar: receiver_avatar,
       workspace_id,
       workspace_name,
       project_title: project_title ?? null,
@@ -523,6 +557,7 @@ export async function POST(request: NextRequest) {
       .from('notifications')
       .insert({
         user_id: collabRequest.sender_id,
+        sender_id: currentUser.id, // Explicitly set the sender_id for RLS/JOINs
         type: 'collab_accepted',
         reference_id: workspace_id,
         reference_type: 'workspace',
@@ -533,6 +568,18 @@ export async function POST(request: NextRequest) {
     if (notifError) {
       console.warn('[collab/respond] accept notification INSERT warn:', notifError)
     }
+
+    // ── 5. Mark receiver's notification as handled ──────────────────────
+    await adminClient
+      .from('notifications')
+      .update({
+        handled: true,
+        status: 'accepted'
+      } as any)
+      .eq('user_id', currentUser.id)
+      .eq('type', 'collab_request')
+      .eq('reference_id', request_id)
+      .eq('handled', false)
 
     // ═══════════════════════════════════════════════════════════════════════
     // Return success

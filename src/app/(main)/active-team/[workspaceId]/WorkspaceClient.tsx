@@ -53,6 +53,7 @@ interface WorkspaceClientProps {
   initialPollOptions: Record<string, PollOption[]>
   initialPollResponses: Record<string, PollResponse[]>
   initialEvents: MeetingEvent[]
+  initialMilestones?: any[]
   unreadCount?: number
 }
 
@@ -69,6 +70,7 @@ export function WorkspaceClient({
   initialPollOptions,
   initialPollResponses,
   initialEvents,
+  initialMilestones = [],
   unreadCount = 0,
 }: WorkspaceClientProps) {
   const [currentTab, setCurrentTab] = useState('chat')
@@ -92,6 +94,7 @@ export function WorkspaceClient({
     setPollOptions,
     setPollResponses,
     setEvents,
+    setMilestones,
     messages: storeMessages,
   } = useTeamStore()
 
@@ -108,6 +111,7 @@ export function WorkspaceClient({
     setLegalDocs(workspaceId, legalDocuments)
     setPolls(workspaceId, initialPolls)
     setEvents(workspaceId, initialEvents)
+    setMilestones(workspaceId, initialMilestones)
 
     // Hydrate poll options and responses
     Object.entries(initialPollOptions).forEach(([pollId, options]) => {
@@ -140,6 +144,7 @@ export function WorkspaceClient({
     initialPollOptions,
     initialPollResponses,
     initialEvents,
+    initialMilestones,
     setActiveWorkspace,
     setMembers,
     setThreads,
@@ -351,6 +356,9 @@ export function WorkspaceClient({
         workspace={workspace}
         members={liveMembers}
         threads={threads}
+        polls={initialPolls}
+        events={initialEvents}
+        sharedLinks={sharedLinks}
         currentUserId={currentUserId}
         currentUserRole={currentUserRole}
         activeTab={currentTab}

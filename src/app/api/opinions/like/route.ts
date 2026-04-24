@@ -114,23 +114,36 @@ export async function POST(request: NextRequest) {
       } else {
         liked = true
         
-        // ── Send Notification ──────────────────────────────────────────────
+        // ── Send Notification (Prevent Duplicates) ───────────────────────────
         if (opinion.user_id !== supabaseUserId) {
-          const { data: fetchUser } = await supabase.from('users').select('full_name, avatar_url').eq('id', supabaseUserId).single()
-          await supabase.from('notifications').insert({
-            user_id: opinion.user_id,
-            sender_id: supabaseUserId, // [STABILITY] Explicit sender ID
-            type: 'opinion_liked',
-            reference_id: opinion_id,
-            reference_type: 'opinion',
-            message: `${fetchUser?.full_name || 'Someone'} liked your opinion`,
-            action_data: fetchUser ? {
+          // Check for existing unread notification to prevent spam
+          const { data: existingNotif } = await supabase
+            .from('notifications')
+            .select('id')
+            .eq('user_id', opinion.user_id)
+            .eq('sender_id', supabaseUserId)
+            .eq('type', 'opinion_liked')
+            .eq('reference_id', opinion_id)
+            .eq('is_read', false)
+            .maybeSingle()
+
+          if (!existingNotif) {
+            const { data: fetchUser } = await supabase.from('users').select('full_name, avatar_url').eq('id', supabaseUserId).single()
+            await supabase.from('notifications').insert({
+              user_id: opinion.user_id,
               sender_id: supabaseUserId,
-              sender_name: fetchUser.full_name,
-              sender_avatar: fetchUser.avatar_url,
-              opinion_title: opinion.title || 'post'
-            } : null
-          })
+              type: 'opinion_liked',
+              reference_id: opinion_id,
+              reference_type: 'opinion',
+              message: `${fetchUser?.full_name || 'Someone'} liked your opinion`,
+              action_data: fetchUser ? {
+                sender_id: supabaseUserId,
+                sender_name: fetchUser.full_name,
+                sender_avatar: fetchUser.avatar_url,
+                opinion_title: opinion.title || 'post'
+              } : null
+            })
+          }
         }
       }
     }

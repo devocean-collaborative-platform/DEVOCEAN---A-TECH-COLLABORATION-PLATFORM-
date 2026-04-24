@@ -28,6 +28,8 @@ export interface UserSearchResult {
   primary_domain: string | null
   tagline: string | null
   is_verified: boolean
+  is_active: boolean
+  collab_count: number
 }
 
 export interface ProjectSearchResult {
@@ -36,9 +38,23 @@ export interface ProjectSearchResult {
   title: string
   description: string
   tech_domain: string
+  project_type: string
   image_url: string | null
+  live_url: string | null
+  github_url: string | null
+  view_count: number
+  likes_count: number
+  created_at: string
+  project_tech_stack: { tech: string }[]
   user_id: string
-  user_name: string
+  creator: {
+    id: string
+    full_name: string
+    avatar_url: string | null
+    primary_domain: string
+    is_verified: boolean
+    collab_count: number
+  }
 }
 
 export interface OpinionSearchResult {

@@ -170,18 +170,20 @@ export function HeroSection({
   }, [])
 
   return (
-    <section ref={containerRef} className="relative min-h-[100vh] w-full flex items-center overflow-hidden pt-40 md:pt-48">
+    <section ref={containerRef} className="relative min-h-[65vh] sm:min-h-[80vh] lg:min-h-[110vh] w-full flex items-center overflow-hidden pt-20 sm:pt-28 md:pt-36 lg:pt-48">
       <SmokyBackground />
       
-      {/* LaserFlow Background - Focused Center Beam */}
-      <div className="absolute inset-0 z-0 pointer-events-none opacity-60">
+      {/* LaserFlow Background - Focused Center Beam (Searchlight Style) */}
+      <div className="absolute inset-0 z-0 pointer-events-none opacity-80">
         <LaserFlow 
           color="#00c8ffff"
-          fogIntensity={2}
-          horizontalSizing={1.4} 
-          verticalSizing={1.5}
-          wispDensity={2}
+          fogIntensity={2.5}
+          horizontalSizing={0.8} 
+          verticalSizing={2.5}
+          wispDensity={1.5}
           horizontalBeamOffset={0} 
+          verticalBeamOffset={-0.05}
+          flowSpeed={0.2}
         />
       </div>
       
@@ -203,123 +205,82 @@ export function HeroSection({
         <div className="absolute bottom-[10%] left-[20%] w-[600px] h-[600px] bg-brand-cyan/10 blur-[100px] rounded-full opacity-30 animate-pulse" />
       </div>
 
-      <div className="max-w-[1600px] mx-auto px-6 w-full relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-8 items-center text-center lg:text-left">
-          
-          {/* LEFT: Text Section - NOW FIRST ON ALL DEVICES */}
-          <div className="flex flex-col items-center lg:items-start order-1">
-            {/* Domain Badge - NOW VISIBLE EVERYWHERE AT TOP */}
-            <motion.div 
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              className="flex mb-6 lg:mb-8 font-lexend text-[11px] sm:text-[13px] font-bold tracking-widest text-brand-cyan uppercase bg-brand-cyan/5 border border-brand-cyan/20 rounded-full px-4 sm:px-5 py-1.5 sm:py-2 items-center gap-2"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-brand-cyan animate-pulse" />
-              The Web's Premier Tech Collaboration Network
-            </motion.div>
+      <div className="max-w-[1600px] mx-auto px-6 w-full relative z-10 flex flex-col items-center">
+        {/* Domain Badge - Centered */}
+        <motion.div 
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="flex mb-8 sm:mb-10 lg:mb-12 font-lexend text-[11px] sm:text-[13px] font-bold tracking-[0.2em] text-brand-cyan uppercase bg-brand-cyan/5 border border-brand-cyan/20 rounded-full px-5 sm:px-6 py-2 sm:py-2.5 items-center gap-2 order-1"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-brand-cyan animate-pulse" />
+          The Web's Premier Tech Collaboration Network
+        </motion.div>
 
-            {/* Headline - REVISED HIERARCHY & SIZES ENHANCED FOR TABLET */}
-            <div ref={headlineRef} className="max-w-4xl text-[21px] xs:text-[28px] sm:text-[48px] md:text-[56px] lg:text-[42px] xl:text-[52px] 2xl:text-[72px] font-lexend font-bold leading-[1.1] mb-6 lg:mb-8 tracking-tight">
-              <div className="flex flex-wrap justify-center lg:justify-start text-white uppercase whitespace-nowrap overflow-visible">
-                {splitText('COLLABORATION . INNOVATE')}
-              </div>
-              <div className="flex flex-wrap justify-center lg:justify-start text-white uppercase sm:whitespace-nowrap mt-1">
-                {splitText('BUILD FUTURE')}
-              </div>
-              <div className="flex flex-wrap justify-center lg:justify-start text-[#0694f3] text-[12px] xs:text-[14px] sm:text-[18px] md:text-[22px] lg:text-[24px] xl:text-[28px] mt-2 tracking-widest whitespace-nowrap">
-                {splitText('FIND THE BEST TECH PARTNER')}
-              </div>
-            </div>
-
-            {/* MOBILE/TABLET MOCKUP IMAGE - Centered & Cleaned */}
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.4, duration: 1 }}
-              className="lg:hidden w-full max-w-[550px] mx-auto mb-10 relative perspective-1000 flex justify-center"
-            >
-              <div className="relative group p-[1px] rounded-[16px] overflow-hidden bg-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.8)] transition-all duration-700 w-full">
-                 <div className="relative bg-[#050505] rounded-[15px] overflow-hidden aspect-[1500/758] border border-white/10">
-                    <div className="absolute inset-0 z-10 transform scale-[1.01]">
-                       <Image 
-                         src="/Screenshot 2026-04-16 031819.png" 
-                         alt="NEBULA Core Dashboard" 
-                         fill 
-                         priority
-                         className="object-cover opacity-90 group-hover:opacity-100 transition-opacity duration-700"
-                       />
-                    </div>
-                    <div className="absolute inset-0 z-20 pointer-events-none bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                 </div>
-              </div>
-            </motion.div>
-
-            {/* Subhead / Tagline - RESPONSIVE SIZES */}
-            <p ref={subheadRef} className="text-white/60 font-lexend text-[14px] sm:text-[16px] xl:text-[20px] max-w-xl mb-8 lg:mb-10 leading-relaxed">
-              The all-in-one ecosystem for developers, AI engineers, and designers to find verified partners and ship real-world tech products.
-            </p>
-
-            {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 lg:gap-5 w-full sm:w-auto">
-              <Link href="#domains-showcase" className="w-full sm:w-auto">
-                <ShinyButton variant="primary" size="xl" className="w-full sm:w-auto font-lexend text-sm sm:text-base px-8 sm:px-10 h-12 sm:h-14 rounded-full shadow-[0_0_30px_rgba(45,212,191,0.2)]">
-                  Start Building Now &rarr;
-                </ShinyButton>
-              </Link>
-              <Link href="#how-it-works" className="w-full sm:w-auto">
-                <button className="w-full sm:w-auto h-12 sm:h-14 px-6 sm:px-8 rounded-full font-lexend text-sm sm:text-base font-bold text-white/80 hover:text-white border border-white/10 hover:border-white/20 transition-all hover:bg-white/5 whitespace-nowrap">
-                  Explore 27 Domains
-                </button>
-              </Link>
-            </div>
-
-            {/* Trusted By Strip - HIDDEN ON LG BELOW */}
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 1, duration: 1 }}
-              className="mt-6 w-full hidden lg:block"
-            >
-              <div className="flex flex-wrap justify-start items-center gap-x-8 opacity-40 grayscale hover:grayscale-0 transition-all duration-700">
-                <span className="font-lexend font-bold text-sm xl:text-lg text-white">COLLABORATION .</span>
-                <span className="font-lexend font-bold text-sm xl:text-lg text-black">INNOVATION .</span>
-                <span className="font-lexend font-bold text-sm xl:text-lg text-white">BUILD THE FUTURE </span>
-              </div>
-            </motion.div>
+        {/* Headline - Centered & Color Coded */}
+        <div ref={headlineRef} className="max-w-[95vw] sm:max-w-6xl text-center flex flex-col items-center mb-6 lg:mb-10 order-2">
+          <div className="text-[16px] xs:text-[20px] sm:text-[32px] md:text-[40px] lg:text-[42px] xl:text-[48px] 2xl:text-[56px] font-lexend font-extrabold leading-[1.05] tracking-tight uppercase text-white whitespace-nowrap overflow-visible">
+            {splitText('Collaborate. Innovate. Build Future.')}
           </div>
-
-          {/* RIGHT: Mockup Section - DESKTOP ONLY */}
-          <motion.div 
-            ref={mockupRef}
-            initial={{ opacity: 0, scale: 0.9, y: 100 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ delay: 0.5, duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-            className="hidden lg:block w-full relative perspective-1000 lg:translate-x-12 xl:translate-x-0"
-          >
-            <div className="relative group p-[1px] rounded-[16px] sm:rounded-[24px] overflow-hidden bg-gradient-to-b from-white/20 to-transparent shadow-[0_20px_60px_rgba(0,0,0,0.8)] lg:shadow-[0_40px_120px_rgba(0,0,0,0.8)] transition-all duration-700 hover:shadow-brand-cyan/20">
-               <div className="relative bg-[#050505] rounded-[15px] sm:rounded-[23px] overflow-hidden aspect-[1500/758] border border-white/5 max-h-[240px] sm:max-h-[320px] md:max-h-[380px] lg:max-h-none">
-                  {/* Final Dashboard Image */}
-                  <div className="absolute inset-0 z-10 transform scale-[1.01]">
-                     <Image 
-                       src="/Screenshot 2026-04-16 031819.png" 
-                       alt="NEBULA Core Dashboard" 
-                       fill 
-                       priority
-                       className="object-cover opacity-90 group-hover:opacity-100 transition-opacity duration-700"
-                     />
-                  </div>
-                  <div className="absolute inset-0 z-20 pointer-events-none bg-gradient-to-t from-black/40 via-transparent to-white/5" />
-                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-brand-cyan/5 blur-3xl rounded-full opacity-40 animate-pulse pointer-events-none" />
-               </div>
-            </div>
-            
-            {/* Mockup Under-glow */}
-            <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 w-[70%] h-32 bg-brand-cyan/20 blur-[100px] rounded-full hidden sm:block" />
-          </motion.div>
+          <div className="text-[#00FFFF] text-[16px] xs:text-[18px] sm:text-[22px] md:text-[28px] lg:text-[28px] xl:text-[32px] mt-4 tracking-tight font-lexend font-medium uppercase glow-cyan">
+             {splitText('Find the right tech partner.')}
+          </div>
         </div>
+
+        {/* Subhead / Tagline - Centered */}
+        <p ref={subheadRef} className="text-white/60 font-lexend text-[15px] sm:text-[18px] xl:text-[22px] max-w-2xl mb-10 lg:mb-14 leading-relaxed text-center font-medium order-3">
+          The all-in-one ecosystem for developers, AI engineers, and designers to find verified partners and ship real-world tech products.
+        </p>
+
+        {/* CTA Buttons - Centered */}
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-5 w-full sm:w-auto mb-16 lg:mb-20 order-5 sm:order-4">
+          <Link href="#domains-showcase" className="w-full sm:w-auto">
+            <ShinyButton variant="primary" size="xl" className="w-full sm:w-auto font-lexend text-sm sm:text-base px-10 sm:px-12 h-14 sm:h-16 rounded-full shadow-[0_0_50px_rgba(0,200,255,0.3)] border-white/20">
+              Start Building Now &rarr;
+            </ShinyButton>
+          </Link>
+          <Link href="#how-it-works" className="w-full sm:w-auto">
+            <button className="w-full sm:w-auto h-14 sm:h-16 px-8 sm:px-10 rounded-full font-lexend text-sm sm:text-base font-bold text-white/80 hover:text-white border border-white/10 hover:border-white/20 transition-all hover:bg-white/5 backdrop-blur-md whitespace-nowrap">
+              Explore 27 Domains
+            </button>
+          </Link>
+        </div>
+
+        {/* Product Mockup Image */}
+        <motion.div
+          initial={{ opacity: 0, y: 40 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.8, duration: 1 }}
+          className="relative w-full max-w-[1400px] mt-1 sm:mt-2 md:mt-4 lg:mt-24 aspect-video rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_80px_rgba(0,200,255,0.15)] mb-12 lg:mb-32 flex items-center justify-center bg-black/40 order-4 sm:order-5"
+        >
+          <Image 
+            src="/Screenshot 2026-04-16 031819.png"
+            alt="Nebula Platform Interface"
+            fill
+            className="object-contain opacity-95 hover:opacity-100 transition-opacity duration-700 p-1 md:p-2"
+            priority
+          />
+          {/* Subtle gradient overlay to merge with laser flow */}
+          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
+        </motion.div>
+
+        {/* BOTTOM STRIP: Identity Stripe */}
+        <motion.div 
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 1, duration: 1 }}
+          className="w-full max-w-4xl border-t border-white/5 pt-12 order-6"
+        >
+          <div className="flex flex-wrap justify-center items-center gap-x-12 sm:gap-x-16 opacity-30 tracking-[0.3em] font-lexend font-black text-xs sm:text-sm uppercase text-white pointer-events-none">
+            <span>Collaboration .</span>
+            <span>Innovation .</span>
+            <span>Build the future</span>
+          </div>
+        </motion.div>
       </div>
 
+      {/* Under-glow for Section transition */}
+      <div className="absolute -bottom-[10%] left-1/2 -translate-x-1/2 w-[80%] h-32 bg-brand-cyan/20 blur-[100px] rounded-full pointer-events-none z-0" />
 
       {/* Scroll Down Indicator */}
       <motion.div 

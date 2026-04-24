@@ -90,41 +90,67 @@ export async function POST(req: Request, { params }: { params: Promise<{ opinion
     if (!parent_id) {
        const { data: opinionOwner } = await supabase.from('opinions').select('user_id, title').eq('id', opinionId).single()
        if (opinionOwner && opinionOwner.user_id !== dbUser.id) {
-         await supabase.from('notifications').insert({
-            user_id: opinionOwner.user_id,
-            sender_id: dbUser.id, // [STABILITY] Explicit sender ID
-            type: 'opinion_commented',
-            reference_id: opinionId,
-            reference_type: 'opinion',
-            message: `${dbUser.full_name || 'Someone'} commented on your opinion`,
-            action_data: {
-              comment_id: comment.id,
-              sender_id: dbUser.id,
-              sender_name: dbUser.full_name,
-              sender_avatar: dbUser.avatar_url,
-              comment_body: body,
-              opinion_title: opinionOwner.title || 'post'
-            }
-         })
+         // Check for existing unread notification to prevent spam
+         const { data: existingNotif } = await supabase
+           .from('notifications')
+           .select('id')
+           .eq('user_id', opinionOwner.user_id)
+           .eq('sender_id', dbUser.id)
+           .eq('type', 'opinion_commented')
+           .eq('reference_id', opinionId)
+           .eq('is_read', false)
+           .maybeSingle()
+           
+         if (!existingNotif) {
+           await supabase.from('notifications').insert({
+              user_id: opinionOwner.user_id,
+              sender_id: dbUser.id, // [STABILITY] Explicit sender ID
+              type: 'opinion_commented',
+              reference_id: opinionId,
+              reference_type: 'opinion',
+              message: `${dbUser.full_name || 'Someone'} commented on your opinion`,
+              action_data: {
+                comment_id: comment.id,
+                sender_id: dbUser.id,
+                sender_name: dbUser.full_name,
+                sender_avatar: dbUser.avatar_url,
+                comment_body: body,
+                opinion_title: opinionOwner.title || 'post'
+              }
+           })
+         }
        }
     } else {
        const { data: parentCommentOwner } = await supabase.from('opinion_comments').select('user_id').eq('id', parent_id).single()
        if (parentCommentOwner && parentCommentOwner.user_id !== dbUser.id) {
-         await supabase.from('notifications').insert({
-            user_id: parentCommentOwner.user_id,
-            sender_id: dbUser.id, // [STABILITY] Explicit sender ID
-            type: 'comment_replied',
-            reference_id: opinionId,
-            reference_type: 'opinion',
-            message: `${dbUser.full_name || 'Someone'} replied to your comment`,
-            action_data: {
-              comment_id: comment.id,
-              sender_id: dbUser.id,
-              sender_name: dbUser.full_name,
-              sender_avatar: dbUser.avatar_url,
-              comment_body: body
-            }
-         })
+         // Check for existing unread notification to prevent spam
+         const { data: existingNotif } = await supabase
+           .from('notifications')
+           .select('id')
+           .eq('user_id', parentCommentOwner.user_id)
+           .eq('sender_id', dbUser.id)
+           .eq('type', 'comment_replied')
+           .eq('reference_id', opinionId)
+           .eq('is_read', false)
+           .maybeSingle()
+
+         if (!existingNotif) {
+           await supabase.from('notifications').insert({
+              user_id: parentCommentOwner.user_id,
+              sender_id: dbUser.id, // [STABILITY] Explicit sender ID
+              type: 'comment_replied',
+              reference_id: opinionId,
+              reference_type: 'opinion',
+              message: `${dbUser.full_name || 'Someone'} replied to your comment`,
+              action_data: {
+                comment_id: comment.id,
+                sender_id: dbUser.id,
+                sender_name: dbUser.full_name,
+                sender_avatar: dbUser.avatar_url,
+                comment_body: body
+              }
+           })
+         }
        }
     }
 

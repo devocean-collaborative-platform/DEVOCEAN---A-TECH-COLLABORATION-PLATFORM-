@@ -50,8 +50,14 @@ export async function POST(request: NextRequest) {
 
     const result = SendRequestSchema.safeParse(body)
     if (!result.success) {
+      const fieldErrors = result.error.flatten().fieldErrors
+      // Build a human-readable first error message
+      const firstError = Object.values(fieldErrors).flat()[0]
+        ?? result.error.flatten().formErrors[0]
+        ?? 'Please check your form and try again.'
+      console.warn('[collab/send] Validation failed:', result.error.flatten())
       return Response.json(
-        { error: 'Validation failed', details: result.error.flatten() },
+        { error: 'Validation failed', message: firstError, details: result.error.flatten() },
         { status: 400 },
       )
     }
@@ -162,7 +168,7 @@ export async function POST(request: NextRequest) {
     // roll back — no more Ghost Teams.
     // ═══════════════════════════════════════════════════════════════════════
 
-    const { data: rpcResult, error: rpcError } = await adminClient.rpc(
+    const { data: rpcResult, error: rpcError } = await (adminClient as any).rpc(
       'fn_send_collaboration_request',
       {
         p_sender_id:           currentUser.id,
@@ -219,8 +225,14 @@ export async function POST(request: NextRequest) {
         ALREADY_MEMBER:         400,
         NOT_OWNER:              403,
         MONTHLY_LIMIT_EXCEEDED: 429,
-        '23505':                409,  // unique_violation (race condition double-submit)
-        '23514':                400,  // check_violation (self-request DB-level)
+        COLLAB_LIMIT_FREE:      429,   // free tier lifetime limit
+        COLLAB_LIMIT_PRO:       429,   // pro tier monthly limit
+        '23505':                409,   // unique_violation (double-submit race)
+        '23514':                400,   // check_violation (DB constraint)
+        '23503':                500,   // foreign_key_violation — should not happen now
+        'P0002':                429,   // legacy trigger errcode (free limit)
+        'P0003':                429,   // legacy trigger errcode (pro limit)
+        'P0009':                500,   // billing cycle missing
       }
 
       const status = statusMap[errorCode] ?? 500

@@ -24,6 +24,10 @@ export interface CollaborationRequest {
   expires_at: string
   created_at: string
   updated_at: string
+  
+  // Optional Join Data (for API responses)
+  sender?: { id: string; full_name: string; avatar_url: string | null; username?: string }
+  receiver?: { id: string; full_name: string; avatar_url: string | null; username?: string }
 }
 
 export interface CollaborationReview {

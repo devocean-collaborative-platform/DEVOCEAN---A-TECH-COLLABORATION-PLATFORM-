@@ -45,11 +45,15 @@ interface UserResult {
   is_verified: boolean
   is_suspended: boolean
   is_banned: boolean
+  is_active: boolean
+  collab_count: number
   /** Pro users appear above free users in search results */
   subscription_tier: string
   /** search_priority: 1 = Pro, 2 = Free. Used for sort. */
   search_priority: number
   overall_rating: number
+  github_verified?: boolean
+  github_stars?: number
 }
 
 interface ProjectResult {
@@ -58,9 +62,23 @@ interface ProjectResult {
   title: string
   description: string
   tech_domain: string
+  project_type: string
   image_url: string | null
+  live_url: string | null
+  github_url: string | null
+  view_count: number
+  likes_count: number
+  created_at: string
+  project_tech_stack: { tech: string }[]
   user_id: string
-  user_name: string
+  creator: {
+    id: string
+    full_name: string
+    avatar_url: string | null
+    primary_domain: string
+    is_verified: boolean
+    collab_count: number
+  }
   subscription_tier: string
   search_priority: number
 }
@@ -164,7 +182,7 @@ export async function GET(request: NextRequest) {
       ? (async () => {
           const { data, error } = await supabase
             .from('users')
-            .select('id, full_name, username, avatar_url, primary_domain, tagline, is_verified, is_suspended, is_banned, subscription_tier, overall_rating')
+            .select('id, full_name, username, avatar_url, primary_domain, tagline, is_verified, is_suspended, is_banned, is_active, collab_count, subscription_tier, overall_rating, search_appearances, github_verified, github_stars')
             .in('id', userIds.slice(0, limit))
             .eq('is_active', true)
 
@@ -176,8 +194,16 @@ export async function GET(request: NextRequest) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const mapped = ((data ?? []) as any[]).map((u) => {
             const tier = (u.subscription_tier as string | null) ?? 'free'
-            // Pro and enterprise float to the top; everything else is lower priority
-            const searchPriority = (tier === 'pro' || tier === 'enterprise') ? 1 : 2
+            // Ranking Logic:
+            // Priority 1: Paid (Pro/Enterprise)
+            // Priority 2: Verified (GitHub or Nebula Manual)
+            // Priority 3: Standard Free
+            let searchPriority = 3
+            if (tier === 'pro' || tier === 'enterprise') {
+              searchPriority = 1
+            } else if (u.is_verified || u.github_verified) {
+              searchPriority = 2
+            }
 
             return {
               type:              'user' as const,
@@ -190,9 +216,13 @@ export async function GET(request: NextRequest) {
               is_verified:       u.is_verified ?? false,
               is_suspended:      u.is_suspended ?? false,
               is_banned:         u.is_banned ?? false,
+              is_active:         u.is_active ?? true,
+              collab_count:      u.collab_count ?? 0,
               subscription_tier: tier,
               search_priority:   searchPriority,
               overall_rating:    (u.overall_rating as number | null) ?? 0,
+              github_verified:   u.github_verified ?? false,
+              github_stars:      u.github_stars ?? 0,
             }
           })
 
@@ -204,6 +234,18 @@ export async function GET(request: NextRequest) {
             }
             return b.overall_rating - a.overall_rating
           })
+
+          // ── Async Background Increment for search_appearances ────────────
+          // We don't await this so it doesn't block the search response.
+          Promise.all(
+            (data ?? []).map((u: any) => {
+              const currentCount = u.search_appearances ? Number(u.search_appearances) : 0;
+              return supabase
+                .from('users')
+                .update({ search_appearances: currentCount + 1 } as any)
+                .eq('id', u.id);
+            })
+          ).catch((err) => console.error('[search] increment error:', err));
 
           return mapped
         })()
@@ -218,9 +260,16 @@ export async function GET(request: NextRequest) {
               title,
               description,
               tech_domain,
+              project_type,
               image_url,
+              live_url,
+              github_url,
+              view_count,
+              like_count,
+              created_at,
+              project_tech_stack ( tech ),
               user_id,
-              users:user_id ( username, subscription_tier )
+              creator:users!user_id ( id, full_name, avatar_url, primary_domain, is_verified, collab_count, subscription_tier )
             `)
             .in('id', projectIds.slice(0, limit))
 
@@ -231,8 +280,8 @@ export async function GET(request: NextRequest) {
 
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const mapped = (data ?? []).map((p: any) => {
-            const user = Array.isArray(p.users) ? p.users[0] : p.users
-            const tier = user?.subscription_tier ?? 'free'
+            const creator = Array.isArray(p.creator) ? p.creator[0] : p.creator
+            const tier = creator?.subscription_tier ?? 'free'
             const searchPriority = (tier === 'pro' || tier === 'enterprise') ? 1 : 2
 
             return {
@@ -241,9 +290,23 @@ export async function GET(request: NextRequest) {
               title:       p.title,
               description: p.description,
               tech_domain: p.tech_domain,
+              project_type: p.project_type,
               image_url:   p.image_url,
+              live_url:    p.live_url,
+              github_url:  p.github_url,
+              view_count:  p.view_count || 0,
+              likes_count: p.like_count || 0,
+              created_at:  p.created_at,
+              project_tech_stack: p.project_tech_stack || [],
               user_id:     p.user_id,
-              user_name:   user?.username ?? 'Unknown',
+              creator: {
+                id:             creator?.id || p.user_id,
+                full_name:      creator?.full_name || 'Unknown',
+                avatar_url:     creator?.avatar_url || null,
+                primary_domain: creator?.primary_domain || p.tech_domain,
+                is_verified:    creator?.is_verified ?? false,
+                collab_count:   creator?.collab_count ?? 0
+              },
               subscription_tier: tier,
               search_priority: searchPriority,
             }

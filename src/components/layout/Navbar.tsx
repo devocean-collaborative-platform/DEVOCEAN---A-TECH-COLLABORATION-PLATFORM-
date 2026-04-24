@@ -42,6 +42,7 @@ export function Navbar() {
   const [isProfessionExpanded, setIsProfessionExpanded] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false)
+  const [isSearchFocused, setIsSearchFocused] = useState(false)
 
   // User profile from store
   const { profile } = useUserStore()
@@ -108,7 +109,7 @@ export function Navbar() {
             : 'bg-transparent h-[60px] md:h-[72px] border-transparent'
         )}
       >
-        <div className="max-w-[1440px] mx-auto h-full px-4 md:px-8 flex items-center justify-between">
+        <div className="max-w-[1440px] mx-auto h-full px-6 md:px-12 flex items-center justify-between">
           
           {/* LOGO */}
           <Link href="/" className="flex items-center gap-2 group relative z-50">
@@ -127,7 +128,10 @@ export function Navbar() {
           </Link>
 
           {/* DESKTOP & TABLET 12" NAVBAR ITEMS */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-8 absolute left-1/2 -translate-x-1/2">
+          <div className="hidden lg:flex flex-1 justify-center px-8">
+            <motion.nav 
+              className="flex items-center gap-1 xl:gap-6"
+            >
             {navigation.map((item) => {
               const isActive = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href))
               const isProfession = item.name === 'Profession'
@@ -136,18 +140,35 @@ export function Navbar() {
                 <div 
                   key={item.name} 
                   className="relative group/nav"
-                  onMouseEnter={() => isProfession && setIsProfessionHovered(true)}
-                  onMouseLeave={() => isProfession && setIsProfessionHovered(false)}
+                  onMouseEnter={() => {
+                    if (isProfession) setIsProfessionHovered(true)
+                  }}
+                  onMouseLeave={() => {
+                    if (isProfession) setIsProfessionHovered(false)
+                  }}
                 >
                   <Link 
                     href={item.href}
                     className={cn(
-                      'font-lexend font-medium text-[13px] xl:text-[14px] transition-all py-1.5 px-3 rounded-full flex items-center gap-1',
-                      isActive ? 'text-white bg-white/10' : 'text-white/60 hover:text-white hover:bg-white/5'
+                      'relative font-lexend font-medium text-[13px] xl:text-[14px] transition-all py-1.5 px-4 rounded-full flex items-center gap-1.5 z-10',
+                      isActive ? 'text-white' : 'text-white/50 hover:text-white'
                     )}
                   >
                     {item.name}
                     {isProfession && <ChevronDown className="w-3.5 h-3.5 opacity-40 group-hover:opacity-100" />}
+                    
+                    {isActive && (
+                      <motion.div
+                        layoutId="nav-active"
+                        className="absolute inset-0 bg-white/10 backdrop-blur-md rounded-full -z-10 shadow-[0_0_15px_rgba(255,255,255,0.1)] border border-white/10"
+                        transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                      />
+                    )}
+                    
+                    <motion.div
+                      className="absolute inset-0 bg-white/[0.03] rounded-full -z-10 opacity-0 group-hover/nav:opacity-100 transition-opacity"
+                      initial={false}
+                    />
                   </Link>
 
                   {isProfession && (
@@ -160,7 +181,8 @@ export function Navbar() {
                 </div>
               )
             })}
-          </nav>
+          </motion.nav>
+        </div>
 
           {/* RIGHT SIDE ACTIONS */}
           <div className="flex items-center gap-2 md:gap-4">
@@ -168,7 +190,7 @@ export function Navbar() {
             {/* Search - Desktop vs Tablet/Mobile */}
             {/* Desktop Search */}
             <div className="hidden xl:block">
-              <SearchBar />
+              <SearchBar onFocusChange={setIsSearchFocused} />
             </div>
 
             {/* Mobile Search Toggle */}
@@ -189,13 +211,15 @@ export function Navbar() {
             )}
 
             {/* Feedback & Report Issue (Desktop only) */}
-            <button 
-              onClick={() => setIsFeedbackModalOpen(true)}
-              className="hidden xl:flex p-2 text-white/60 hover:text-white transition-all"
-              title="Feedback & Report Issue"
-            >
-              <Flag className="w-5 h-5" />
-            </button>
+            {(!isAdmin && isSignedIn) && (
+              <button 
+                onClick={() => setIsFeedbackModalOpen(true)}
+                className="hidden xl:flex p-2 text-white/60 hover:text-white transition-all"
+                title="Feedback & Report Issue"
+              >
+                <Flag className="w-5 h-5" />
+              </button>
+            )}
 
             {/* Admin (Desktop/Tablet 12" only) */}
             {isAdmin && (

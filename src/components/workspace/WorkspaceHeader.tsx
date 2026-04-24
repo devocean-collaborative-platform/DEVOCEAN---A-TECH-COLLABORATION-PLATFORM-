@@ -1,90 +1,190 @@
 'use client'
 
-import React from 'react'
-import { Settings, Users, MessageSquare, Clock } from 'lucide-react'
+import React, { useState, useRef, useEffect } from 'react'
+import { Settings, Users, MessageSquare, Clock, MoreVertical, ScrollText, Archive, Settings2, Share2 } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import type { WorkspaceHeaderProps } from './types'
+import { ActivityLogModal } from './ActivityLogModal'
+import { WorkspaceSettingsModal } from './WorkspaceSettingsModal'
 
 export function WorkspaceHeader({ workspace, members, myRole }: WorkspaceHeaderProps) {
-  // Try to find the owner so we can display their name
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [logOpen, setLogOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  // Close menu when clicking outside
+  useEffect(() => {
+    function handler(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [])
+
   const ownerMem = members.find((m) => m.role === 'owner')
   const ownerName = ownerMem?.users?.full_name || 'Unknown'
+  const isOwner = myRole === 'owner'
 
-  // Determine status styles
   const isPending = workspace.workspace_status === 'pending'
   const isCompleted = workspace.workspace_status === 'completed'
-  const isActive = workspace.workspace_status === 'active'
 
-  const statusColor = isPending ? 'text-amber-400 bg-amber-400/10 border-amber-400/20' 
-    : isCompleted ? 'text-blue-400 bg-blue-400/10 border-blue-400/20' 
+  const statusColor = isPending
+    ? 'text-amber-400 bg-amber-400/10 border-amber-400/20'
+    : isCompleted
+    ? 'text-blue-400 bg-blue-400/10 border-blue-400/20'
     : 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20'
 
-  const statusDot = isPending ? 'bg-amber-400' 
-    : isCompleted ? 'bg-blue-400' 
+  const statusDot = isPending
+    ? 'bg-amber-400'
+    : isCompleted
+    ? 'bg-blue-400'
     : 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]'
 
-  // Basic calculation for "weeks active". Normally you'd use date-fns.
-  // For UI sake, if the creation date is known, we can do rough Math.
   const created = new Date(workspace.created_at)
   const now = new Date()
   const diffDays = Math.max(1, Math.floor((now.getTime() - created.getTime()) / (1000 * 60 * 60 * 24)))
   const weeks = Math.max(1, Math.ceil(diffDays / 7))
 
+  const handleArchive = async () => {
+    setMenuOpen(false)
+    if (!confirm('Are you sure you want to archive this team? This action cannot be undone.')) return
+    try {
+      await fetch(`/api/workspaces/${workspace.id}/archive`, { method: 'POST' })
+      window.location.href = '/active-team'
+    } catch {
+      alert('Failed to archive team.')
+    }
+  }
+
   return (
-    <div className="h-24 shrink-0 bg-[#1b1b20] border-b border-white/5 flex items-center justify-between px-8 z-10 relative">
-      
-      {/* Title & Info */}
-      <div className="flex flex-col gap-1.5">
-        <h1 className="text-xl font-bold font-mona text-white">
-          {workspace.name}
-        </h1>
-        <p className="text-[13px] text-white/50 font-mona flex items-center gap-1.5 flex-wrap">
-          <span>Owner: <strong className="text-white/80 font-semibold">{ownerName}</strong></span>
-          <span className="w-1 h-1 rounded-full bg-white/20" />
-          <span>Your Role: <strong className="text-white/80 font-semibold capitalize">{myRole}</strong></span>
-          <span className="w-1 h-1 rounded-full bg-white/20" />
-          <span className="capitalize">{workspace.tech_domain.replace(/-/g, ' ')} ({workspace.project_type.replace(/_/g, ' ')})</span>
-        </p>
-      </div>
+    <>
+      <div className="h-24 shrink-0 bg-[#1b1b20] border-b border-white/5 flex items-center justify-between px-4 sm:px-8 z-10 relative">
 
-      {/* Stats Bar */}
-      <div className="flex items-center gap-4">
-        
-        {/* Status */}
-        <div className={cn("flex items-center gap-2 px-3 py-1.5 rounded-full border bg-[#1b1b20] shadow-[inset_1px_1px_3px_rgba(0,0,0,0.4)]", statusColor)}>
-          <span className={cn("w-1.5 h-1.5 rounded-full", statusDot)} />
-          <span className="text-[11px] font-bold font-mona tracking-widest uppercase">
-            {workspace.workspace_status}
-          </span>
-        </div>
-
-        <div className="h-8 w-px bg-white/10 mx-2" />
-
-        {/* Stats */}
-        <div className="flex items-center gap-6 text-[12px] font-bold font-mona text-white/50 uppercase tracking-widest">
-          <div className="flex items-center gap-2">
-            <Clock className="w-4 h-4 text-white/30" />
-            <span>{weeks} Week{weeks !== 1 ? 's' : ''}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <MessageSquare className="w-4 h-4 text-white/30" />
-            <span>{workspace.message_count} Messages</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-white/30" />
-            <span>{members.length} Member{members.length !== 1 ? 's' : ''}</span>
+        {/* Title & Info */}
+        <div className="flex flex-col gap-0.5 text-left items-start">
+          <h1 className="text-xl font-bold font-mona text-white">{workspace.name}</h1>
+          <div className="text-[13px] text-white/50 font-mona flex items-center gap-2 flex-wrap">
+            <span className="flex items-center gap-1">
+              Owner: <span className="text-white/80 font-semibold">{ownerName}</span>
+            </span>
+            <span className="w-1 h-1 rounded-full bg-white/10" />
+            <span className="flex items-center gap-1">
+              Role: <span className="text-white/80 font-semibold capitalize">{myRole}</span>
+            </span>
           </div>
         </div>
 
-        <div className="h-8 w-px bg-white/10 mx-2" />
+        {/* Stats Bar */}
+        <div className="flex items-center gap-4">
 
-        {/* Settings button */}
-        <button className="w-10 h-10 rounded-xl bg-[#1b1b20] border border-white/5 shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-white/50 hover:text-white transition-all duration-300">
-          <Settings className="w-5 h-5" />
-        </button>
+          {/* Status */}
+          <div className={cn('hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border bg-[#1b1b20] shadow-[inset_1px_1px_3px_rgba(0,0,0,0.4)]', statusColor)}>
+            <span className={cn('w-1.5 h-1.5 rounded-full', statusDot)} />
+            <span className="text-[11px] font-bold font-mona tracking-widest uppercase">
+              {workspace.workspace_status}
+            </span>
+          </div>
 
+          <div className="hidden sm:block h-8 w-px bg-white/10 mx-2" />
+
+          {/* Stats */}
+          <div className="hidden lg:flex items-center gap-6 text-[12px] font-bold font-mona text-white/50 uppercase tracking-widest">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-white/30" />
+              <span>{weeks} Week{weeks !== 1 ? 's' : ''}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-white/30" />
+              <span>{workspace.message_count} Messages</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-white/30" />
+              <span>{members.length} Member{members.length !== 1 ? 's' : ''}</span>
+            </div>
+          </div>
+
+          <div className="hidden lg:block h-8 w-px bg-white/10 mx-2" />
+
+          {/* Share Link icon */}
+          <button
+            onClick={() => {
+              const url = window.location.href;
+              navigator.clipboard.writeText(url);
+              alert('Workspace link copied to clipboard!');
+            }}
+            title="Share Workspace Link"
+            className="w-10 h-10 rounded-xl bg-[#1b1b20] border border-white/5 shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-white/50 hover:text-white transition-all duration-300"
+          >
+            <Share2 className="w-5 h-5" />
+          </button>
+
+          {/* Three-dot menu */}
+          <div className="relative" ref={menuRef}>
+            <button
+              onClick={() => setMenuOpen((o) => !o)}
+              className="w-10 h-10 rounded-xl bg-[#1b1b20] border border-white/5 shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-white/50 hover:text-white transition-all duration-300"
+              title="More options"
+            >
+              <MoreVertical className="w-5 h-5" />
+            </button>
+
+            {menuOpen && (
+              <div className="absolute right-0 top-12 z-50 w-52 bg-[#1b1b20] border border-white/10 rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
+                {/* Workspace Settings */}
+                <button
+                  onClick={() => { setMenuOpen(false); setSettingsOpen(true) }}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-[13px] font-mona text-white/70 hover:text-white hover:bg-white/5 transition-all text-left"
+                >
+                  <Settings2 className="w-4 h-4 text-white/40" />
+                  Workspace Settings
+                </button>
+
+                {/* Activity Log */}
+                <button
+                  onClick={() => { setMenuOpen(false); setLogOpen(true) }}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-[13px] font-mona text-white/70 hover:text-white hover:bg-white/5 transition-all text-left"
+                >
+                  <ScrollText className="w-4 h-4 text-white/40" />
+                  Activity Log
+                </button>
+
+                {/* Divider */}
+                <div className="h-px bg-white/5 mx-4" />
+
+                {/* Archive Team (owner only) */}
+                {isOwner && (
+                  <button
+                    onClick={handleArchive}
+                    className="w-full flex items-center gap-3 px-4 py-3 text-[13px] font-mona text-orange-400/80 hover:text-orange-400 hover:bg-orange-500/5 transition-all text-left"
+                  >
+                    <Archive className="w-4 h-4" />
+                    Archive Team
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+        </div>
       </div>
 
-    </div>
+      {/* Modals */}
+      <ActivityLogModal
+        isOpen={logOpen}
+        onClose={() => setLogOpen(false)}
+        workspaceId={workspace.id}
+        workspaceName={workspace.name}
+      />
+
+      <WorkspaceSettingsModal
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        workspace={workspace}
+        myRole={myRole}
+      />
+    </>
   )
 }

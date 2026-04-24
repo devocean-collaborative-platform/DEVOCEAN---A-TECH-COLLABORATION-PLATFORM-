@@ -26,6 +26,12 @@ export type EnrichedNotificationType =
   | 'team_leave_request'
   | 'team_leave_response'
   | 'direct_message'
+  | 'workspace_message'
+  | 'collab_cancelled'
+  | 'team_member_joined'
+  | 'team_member_removed'
+  | 'ownership_transferred'
+  | 'removal_scheduled'
 
 export interface EnrichedNotification {
   id: string
@@ -156,7 +162,20 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
   const [isReplying, setIsReplying] = useState(false)
   const [replyText, setReplyText] = useState('')
   const [isSubmittingReply, setIsSubmittingReply] = useState(false)
+  // Inline rejection dialog state (replaces window.prompt)
+  const [showRejectInput, setShowRejectInput] = useState(false)
+  const [rejectReason, setRejectReason] = useState('')
   const { setNotifications } = useNotificationStore()
+
+  const handledTypes = [
+    'collab_request', 'project_liked', 'opinion_liked', 'opinion_commented', 
+    'comment_replied', 'team_message', 'workspace_message', 'collab_accepted', 
+    'collab_rejected', 'collab_cancelled', 'legal_document_uploaded', 
+    'workspace_completed', 'team_leave_request', 'team_leave_response', 
+    'direct_message', 'team_member_joined', 'team_member_removed',
+    'ownership_transferred', 'removal_scheduled'
+  ]
+  const isHandledType = handledTypes.includes(type)
 
   const handleRespond = async (e: React.MouseEvent, action: 'accepted' | 'rejected') => {
     e.preventDefault()
@@ -206,14 +225,20 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
       return;
     }
 
-    let reason = ''
+    // ── Inline rejection reason flow ──────────────────────────────────────────
+    // Instead of window.prompt, we show an inline input. 
+    // The reject button is replaced with a reason form.
     if (action === 'rejected') {
-      const input = window.prompt('Rejection reason (optional):')
-      if (input === null) return // Canceled
-      reason = input.trim()
+      setShowRejectInput(true)
+      return // Wait for the user to fill in reason and confirm
     }
 
+    await submitResponse(action, '')
+  }
+
+  const submitResponse = async (action: 'accepted' | 'rejected', reason: string) => {
     setIsActioning(true)
+    setShowRejectInput(false)
     try {
       const res = await fetch('/api/collaboration/respond', {
         method: 'POST',
@@ -393,10 +418,24 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
   const displayStatus = notification.status || localState
 
   if (isHandled) {
+    let displayText = `Request ${displayStatus}`
+    const wName = notification.action_data?.workspace_name || notification.workspace_name || title || 'the team'
+    const memberName = sender?.name || 'MEMBER NAME'
+
+    if (type === 'collab_request') {
+      displayText = displayStatus === 'accepted'
+        ? `YOU ARE SUCCESFULY A MEMBER OF THE TEAM "${wName.toUpperCase()}"`
+        : `YOU JUST REJECT THE REQUEST OF "${wName.toUpperCase()}"`
+    } else if (type === 'team_leave_request') {
+      displayText = displayStatus === 'accepted'
+        ? `(${memberName} HAS LEAVE THE TEAM "${wName}")`
+        : `Leave Request Denied`
+    }
+
     return (
       <div className="p-4 rounded-[12px] bg-white/[0.02] border border-white/5">
-        <p className="font-mona text-[13px] text-[#A0A0A0] text-center">
-          Request {displayStatus} 
+        <p className="font-mona text-[11px] text-[#A0A0A0] text-center font-bold tracking-wide uppercase">
+          {displayText}
         </p>
       </div>
     )
@@ -434,38 +473,82 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
           
           <div className="bg-black/30 border border-white/5 rounded-lg p-3">
             <p className="font-mona text-[13px] text-white/90 leading-snug mb-2">
-              Requested to collaborate on <span className="text-[#00D4FF] font-medium">{title}</span>
+              <span className="text-[#00D4FF] font-bold">{sender?.name}</span> has sent you a collaboration request for the <span className="text-[#7B2FFF] font-bold">{notification.action_data?.receiver_role || 'Member'}</span> role in <span className="text-[#00D4FF] font-medium">{title}</span> for the project: <span className="italic text-white/70">"{notification.action_data?.project_description || content || 'No description provided'}"</span>
             </p>
-            {content && (
-              <p className="font-mona text-[13px] text-[#A0A0A0] bg-white/[0.02] border border-white/10 p-2 rounded-md mb-2 italic">
-                "{content}"
-              </p>
+            
+            {notification.action_data?.sender_message && (
+              <div className="mb-3 p-2 bg-[#7B2FFF]/5 border border-[#7B2FFF]/10 rounded italic">
+                <p className="font-mona text-[12px] text-[#A0A0A0]">
+                  "{notification.action_data.sender_message}"
+                </p>
+              </div>
             )}
+
             <div className="flex items-center gap-2">
                <span className="bg-white/5 px-2 py-0.5 rounded text-[10px] font-jetbrains text-white/70 border border-white/10 uppercase">
-                 Purpose: Collab
-               </span>
-               <span className="bg-[#7B2FFF]/10 px-2 py-0.5 rounded text-[10px] font-jetbrains text-[#7B2FFF] border border-[#7B2FFF]/30 uppercase">
-                 You: {notification.receiver_role || 'Member'}
+                 Purpose: {notification.action_data?.project_purpose || 'Collab'}
                </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 mt-1">
+          <div className="flex flex-col gap-2 mt-1">
+            {/* Inline rejection reason form — shown instead of window.prompt */}
+            {showRejectInput ? (
+              <div className="flex flex-col gap-2 p-3 bg-[#F43F5E]/5 border border-[#F43F5E]/20 rounded-xl">
+                <p className="font-jetbrains text-[10px] text-[#F43F5E] uppercase tracking-widest">Rejection Reason (Optional)</p>
+                <textarea
+                  autoFocus
+                  value={rejectReason}
+                  onChange={e => setRejectReason(e.target.value)}
+                  placeholder="Tell the owner why you're declining..."
+                  className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white text-[13px] focus:outline-none focus:border-[#F43F5E]/50 resize-none h-20 font-mona"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => { setShowRejectInput(false); setRejectReason('') }}
+                    className="h-8 rounded-lg bg-white/5 text-white/60 text-[12px] hover:bg-white/10 transition-colors font-mona"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={() => submitResponse('rejected', rejectReason.trim())}
+                    disabled={isActioning}
+                    className="h-8 rounded-lg bg-[#F43F5E]/20 text-[#F43F5E] text-[12px] hover:bg-[#F43F5E]/30 transition-colors font-mona border border-[#F43F5E]/30 disabled:opacity-50"
+                  >
+                    {isActioning ? 'Sending...' : 'Confirm Reject'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <ShinyButton 
+                  onClick={(e) => handleRespond(e, 'accepted')}
+                  disabled={isActioning}
+                  className="flex-1 h-9 flex items-center justify-center text-[13px] bg-[#00D4FF]/10 text-[#00D4FF] hover:bg-[#00D4FF]/20 border border-[#00D4FF]/30"
+                >
+                  {isActioning ? <Loader2 className="w-4 h-4 animate-spin" /> : 'ACCEPT'}
+                </ShinyButton>
+                <ShinyButton 
+                  variant="ghost" 
+                  onClick={(e) => handleRespond(e, 'rejected')}
+                  disabled={isActioning}
+                  className="flex-1 h-9 flex items-center justify-center text-[13px] border border-white/10 text-white/50 hover:text-white"
+                >
+                  {isActioning ? <Loader2 className="w-4 h-4 animate-spin" /> : 'REJECT'}
+                </ShinyButton>
+              </div>
+            )}
              <ShinyButton 
-               onClick={(e) => handleRespond(e, 'accepted')}
-               disabled={isActioning}
-               className="flex-1 h-9 flex items-center justify-center text-[13px] bg-[#00D4FF]/10 text-[#00D4FF] hover:bg-[#00D4FF]/20 border border-[#00D4FF]/30"
+               onClick={(e) => {
+                 e.preventDefault()
+                 e.stopPropagation()
+                 const wId = action_data?.workspace_id || workspace_id
+                 if (wId) router.push(`/active-team/${wId}`)
+                 else toast.error('Workspace ID not found')
+               }}
+               className="w-full h-9 flex items-center justify-center text-[12px] bg-white/5 text-white/70 hover:bg-white/10 border border-white/10 tracking-widest uppercase font-jetbrains"
              >
-               {isActioning ? <Loader2 className="w-4 h-4 animate-spin" /> : 'ACCEPT'}
-             </ShinyButton>
-             <ShinyButton 
-               variant="ghost" 
-               onClick={(e) => handleRespond(e, 'rejected')}
-               disabled={isActioning}
-               className="flex-1 h-9 flex items-center justify-center text-[13px] border border-white/10 text-white/50 hover:text-white"
-             >
-               {isActioning ? <Loader2 className="w-4 h-4 animate-spin" /> : 'REJECT'}
+               CHECK TEAM
              </ShinyButton>
           </div>
         </div>
@@ -646,7 +729,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
            </p>
         </div>
       )}
-      {type === 'team_message' && (
+      {(type === 'team_message' || type === 'workspace_message') && (
         <div className="flex items-start gap-4">
           <div className="w-[40px] h-[40px] rounded-full bg-black flex items-center justify-center shrink-0 border border-white/10">
             <MessageCircle className="w-[18px] h-[18px] text-white/70" />
@@ -712,27 +795,81 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
       )}
 
       {/* collab_rejected */}
-      {type === 'collab_rejected' && (
-        <div className="border-l-4 border-brand-red pl-4 -ml-4 p-3 rounded-r-lg bg-white/[0.02]">
-           <div className="flex justify-between items-start mb-2">
-             <p className="font-mona text-[14px] text-white/90 flex items-center gap-x-1">
-               ❌ <span className="font-lexend font-medium text-white flex items-center gap-1">
-                 {sender?.name}
-                 {(sender?.subscription_tier === 'pro' || sender?.is_admin) && (
-                   <VerifiedBadge tier={sender?.subscription_tier as 'pro'} isAdmin={sender?.is_admin} size="sm" />
-                 )}
-               </span> declined
+      {type === 'collab_rejected' && (() => {
+        // For realtime events, sender join data is null — use action_data as fallback
+        const rejectorName = sender?.name || action_data?.sender_name || 'Someone'
+        const rejectorAvatar = sender?.avatar || action_data?.sender_avatar || ''
+        const wsName = notification.workspace_name || action_data?.workspace_name || title || 'your workspace'
+        const rejectionMsg = notification.rejection_reason || action_data?.rejection_reason
+        return (
+          <div className="border-l-4 border-[#F43F5E] pl-3 -ml-4 p-3 rounded-r-xl bg-[#F43F5E]/[0.03] space-y-2">
+            <div className="flex items-start gap-3">
+              <Avatar src={rejectorAvatar} fallback={rejectorName?.[0] || '?'} size="sm" className="w-9 h-9 shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <div className="flex justify-between items-start gap-2">
+                  <p className="font-mona text-[13px] text-white/90 leading-snug">
+                    ❌&nbsp;<span className="font-lexend font-semibold text-white">{rejectorName}</span> declined your collaboration request for{' '}
+                    <span className="text-[#F43F5E] font-medium">{wsName}</span>
+                  </p>
+                  <span className="font-jetbrains text-[10px] text-[#555] whitespace-nowrap shrink-0">{timestampStr}</span>
+                </div>
+              </div>
+            </div>
+            {rejectionMsg && (
+              <div className="bg-white/[0.03] border border-white/10 rounded-lg px-3 py-2">
+                <p className="font-jetbrains text-[9px] text-[#F43F5E] uppercase tracking-widest mb-1">Their message</p>
+                <p className="font-mona text-[13px] text-[#A0A0A0] italic leading-relaxed">"{rejectionMsg}"</p>
+              </div>
+            )}
+            <Link href="/profession" className="block">
+              <button className="w-full h-8 rounded-lg bg-white/5 border border-white/10 font-mona text-[12px] text-[#00D4FF] hover:bg-white/10 transition-colors">
+                Find Similar Talent →
+              </button>
+            </Link>
+          </div>
+        )
+      })()}
+
+      {/* collab_cancelled */}
+      {type === 'collab_cancelled' && (
+        <div className="border-l-4 border-yellow-500/50 pl-4 -ml-4 p-3 rounded-r-lg bg-white/[0.02]">
+           <div className="flex justify-between items-start mb-1">
+             <p className="font-mona text-[14px] text-white/90">
+               ⚠️ <span className="font-lexend font-medium text-white">{sender?.name}</span> cancelled their request
              </p>
              <span className="font-jetbrains text-[11px] text-[#555]">{timestampStr}</span>
            </div>
-           {notification.rejection_reason && (
-             <p className="font-mona text-[13px] text-[#A0A0A0] italic border-l-2 border-white/10 pl-2 mb-3">
-               "{notification.rejection_reason}"
-             </p>
-           )}
-           <p className="font-mona text-[12px] text-[#00D4FF] cursor-pointer hover:underline inline-block mt-1">
-             Find Similar Talent →
+           <p className="font-mona text-[12px] text-[#A0A0A0]">
+             The collaboration request for <span className="text-[#00D4FF]">{title}</span> is no longer active.
            </p>
+        </div>
+      )}
+
+      {/* team_member_joined */}
+      {type === 'team_member_joined' && (
+        <div className="flex items-center gap-3">
+          <Avatar src={sender?.avatar} fallback={sender?.name?.[0] || '?'} size="sm" />
+          <div className="flex flex-col">
+            <p className="font-mona text-[14px] text-white/90 leading-snug">
+              <span className="font-lexend font-medium text-white">{sender?.name}</span> joined <span className="text-[#00D4FF]">{title}</span>
+            </p>
+            <span className="font-jetbrains text-[11px] text-[#555]">{timestampStr}</span>
+          </div>
+        </div>
+      )}
+
+      {/* team_member_removed */}
+      {type === 'team_member_removed' && (
+        <div className="flex items-center gap-3">
+          <div className="w-[32px] h-[32px] rounded-full bg-red-500/10 flex items-center justify-center border border-red-500/20">
+             <span className="text-red-500 text-[14px]">👋</span>
+          </div>
+          <div className="flex-1">
+            <p className="font-mona text-[14px] text-white/90 leading-snug">
+               Member removed from <span className="text-[#00D4FF]">{title}</span>
+            </p>
+            <span className="font-jetbrains text-[11px] text-[#555]">{timestampStr}</span>
+          </div>
         </div>
       )}
 
@@ -864,6 +1001,20 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
         </div>
       )}
 
+      {/* Fallback for unhandled types */}
+      {!isHandledType && (
+        <div className="flex flex-col gap-2">
+          <div className="flex justify-between items-start">
+             <p className="font-lexend font-bold text-[14px] text-white/90 uppercase tracking-tight">
+               Notification
+             </p>
+             <span className="font-jetbrains text-[11px] text-[#555]">{timestampStr}</span>
+          </div>
+          <p className="font-mona text-[13px] text-[#A0A0A0] leading-relaxed">
+            {notification.message || notification.content || 'You have a new notification.'}
+          </p>
+        </div>
+      )}
     </div>
   )
 }

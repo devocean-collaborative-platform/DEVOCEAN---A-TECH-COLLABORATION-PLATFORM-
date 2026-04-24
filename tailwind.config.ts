@@ -96,6 +96,10 @@ const config: Config = {
           "0%, 100%": { transform: "translateY(0px) rotate(0deg)" },
           "50%": { transform: "translateY(-10px) rotate(2deg)" },
         },
+        marquee: {
+          "0%": { transform: "translateX(0%)" },
+          "100%": { transform: "translateX(-50%)" },
+        },
       },
       animation: {
         "blob-drift": "blobDrift 15s ease-in-out infinite",
@@ -105,6 +109,7 @@ const config: Config = {
         "pulse-glow": "pulseGlow 2.5s ease-in-out infinite",
         "float-badge": "floatBadge 6s ease-in-out infinite",
         "spin-slow": "spin 8s linear infinite",
+        "marquee": "marquee 25s linear infinite",
       },
     },
   },

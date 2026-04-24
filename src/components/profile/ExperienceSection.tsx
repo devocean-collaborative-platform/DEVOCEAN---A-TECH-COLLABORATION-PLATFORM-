@@ -36,8 +36,8 @@ export default function ExperienceSection({ experience, isOwner }: ExperienceSec
 
       <div className="relative z-10">
         <div className="flex items-center justify-between mb-8">
-          <h2 className="text-[16px] font-bold text-foreground flex items-center gap-3 tracking-tight">
-            <div className="w-4 h-4 rounded-full bg-green-500 shadow-[0_0_12px_rgba(34,197,94,0.3)] dark:shadow-[0_0_12px_rgba(34,197,94,0.6)] border border-[var(--card-border)]"></div>
+          <h2 className="text-[12px] sm:text-[16px] font-bold text-foreground flex items-center gap-3 tracking-tight">
+            <div className="w-2.5 h-2.5 sm:w-4 sm:h-4 rounded-full bg-green-500 shadow-[0_0_12px_rgba(34,197,94,0.3)] dark:shadow-[0_0_12px_rgba(34,197,94,0.6)] border border-[var(--card-border)]"></div>
             Professional Experience
           </h2>
           {isOwner && (
@@ -57,19 +57,19 @@ export default function ExperienceSection({ experience, isOwner }: ExperienceSec
         ) : (
           <div className="space-y-6 relative">
             {/* Timeline Line */}
-            <div className="absolute left-[23px] top-6 bottom-6 w-px bg-gradient-to-b from-green-500/50 via-white/10 to-transparent pointer-events-none"></div>
+            <div className="absolute left-[18px] sm:left-[23px] top-6 bottom-6 w-px bg-gradient-to-b from-green-500/50 via-white/10 to-transparent pointer-events-none"></div>
 
             {experience.map((exp) => (
-              <div key={exp.id} className="relative pl-14 group/item">
+              <div key={exp.id} className="relative pl-11 sm:pl-14 group/item">
                 {/* Timeline Node */}
                 <div className={cn(
-                  "absolute left-0 top-0 w-12 h-12 rounded-2xl border transition-all duration-300 flex items-center justify-center z-10",
+                  "absolute left-0 top-0 w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl border transition-all duration-300 flex items-center justify-center z-10",
                   exp.is_current 
                     ? "bg-[var(--card-bg)] border-green-500 shadow-[0_0_15px_rgba(34,197,94,0.1)]" 
                     : "bg-[var(--card-bg)] border-[var(--card-border)] group-hover/item:border-green-500/50 shadow-[4px_4px_10px_rgba(0,0,0,0.05)] dark:shadow-[4px_4px_10px_rgba(0,0,0,0.8)]"
                 )}>
                   <Building2 className={cn(
-                    "w-6 h-6 transition-colors",
+                    "w-4 h-4 sm:w-6 sm:h-6 transition-colors",
                     exp.is_current ? "text-green-500" : "text-muted-foreground group-hover/item:text-green-500/70"
                   )} />
                 </div>
@@ -89,14 +89,14 @@ export default function ExperienceSection({ experience, isOwner }: ExperienceSec
                   )}
 
                   <div className="flex flex-col gap-1 mb-4">
-                    <h3 className="text-foreground font-black text-[15px] sm:text-lg tracking-tight group-hover/item:text-green-500 transition-colors">
+                    <h3 className="text-foreground font-black text-[12px] sm:text-lg tracking-tight group-hover/item:text-green-500 transition-colors">
                       {exp.role}
                     </h3>
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-                      <span className="text-[13px] sm:text-[13px] font-bold text-muted-foreground">{exp.company}</span>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
+                      <span className="text-[11px] sm:text-[13px] font-bold text-muted-foreground">{exp.company}</span>
                       <div className="hidden sm:block w-1 h-1 rounded-full bg-[var(--card-border)]"></div>
-                      <div className="flex items-center gap-1.5 text-[11px] sm:text-[11px] font-bold text-muted-foreground/60 uppercase tracking-widest">
-                        <Calendar className="w-3 h-3 opacity-40" />
+                      <div className="flex items-center gap-1.5 text-[9px] sm:text-[11px] font-bold text-muted-foreground/60 uppercase tracking-widest">
+                        <Calendar className="w-2.5 h-2.5 opacity-40" />
                         {formatDate(exp.start_date)} — {exp.is_current ? 'Present' : exp.end_date ? formatDate(exp.end_date) : ''}
                       </div>
                     </div>
@@ -107,7 +107,7 @@ export default function ExperienceSection({ experience, isOwner }: ExperienceSec
                       {exp.description.split('\n').filter(Boolean).map((line, i) => (
                         <div key={i} className="flex items-start gap-3">
                           <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-green-500/40 shrink-0 group-hover/item:bg-green-500 transition-colors"></div>
-                          <p className="text-muted-foreground text-[13px] sm:text-sm leading-[1.6] sm:leading-relaxed group-hover/item:text-foreground transition-all duration-300">
+                          <p className="text-muted-foreground text-[11px] sm:text-sm leading-[1.6] sm:leading-relaxed group-hover/item:text-foreground transition-all duration-300">
                             {line}
                           </p>
                         </div>

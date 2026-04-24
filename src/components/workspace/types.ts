@@ -21,10 +21,19 @@ export interface WorkspaceChatProps {
   members: WorkspaceMemberInfo[]
 }
 
+export interface MyMembershipInfo {
+  id: string
+  role: string
+  payout_amount?: string | null
+  payout_type?: string | null
+  payout_terms?: string | null
+}
+
 export interface WorkspaceSidebarProps {
   workspace: Workspace
   members: WorkspaceMemberInfo[]
   myRole: string
+  myMembership?: MyMembershipInfo
 }
 
 export interface WorkspaceHeaderProps {

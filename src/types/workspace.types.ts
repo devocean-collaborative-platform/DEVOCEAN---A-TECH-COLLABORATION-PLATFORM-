@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { User } from './user.types'
+import type { CollaborationRequest } from './collaboration.types'
 
 export interface Workspace {
   id: string
@@ -29,9 +30,12 @@ export interface Workspace {
   message_count: number
   thread_count: number
   link_count: number
+  poll_count: number
+  event_count: number
   last_message_at: string | null
   owner_last_active: string | null
   
+  github_repo_url?: string | null
   created_at: string
 }
 
@@ -60,7 +64,6 @@ export interface OwnershipTransfer {
   workspace_id: string
   from_user_id: string
   to_user_id: string
-  transfer_reason: string | null
   transferred_at: string
 }
 
@@ -68,6 +71,7 @@ export interface OwnershipTransfer {
 export interface WorkspaceWithDetails extends Workspace {
   members: Array<WorkspaceMember & { user: Pick<User, 'id' | 'full_name' | 'avatar_url' | 'overall_rating' | 'collab_count'> }>
   owner: Pick<User, 'id' | 'full_name' | 'avatar_url' | 'overall_rating' | 'collab_count'> // Resolved from members where role = 'owner'
+  pending_requests?: CollaborationRequest[]
 }
 
 export interface MemberWithUser extends WorkspaceMember {

@@ -211,9 +211,11 @@ export default function ProjectCard({ project, currentUserId, isLiked = false, c
             </a>
           </div>
           
-          <button className="md:hidden w-full h-[40px] flex items-center justify-center text-[13px] font-bold tracking-wider text-[#0a0a0c] bg-[#00E5FF] shadow-[0_0_15px_rgba(0,229,255,0.3)] rounded-xl transition-all hover:bg-white">
-            Request Collaboration
-          </button>
+          <Link href={`/profile/${project.creator.id}`} className="w-full">
+            <button className="w-full h-[40px] flex items-center justify-center text-[12px] md:text-[13px] font-bold tracking-wider text-[#0a0a0c] bg-[#00E5FF] shadow-[0_0_15px_rgba(0,229,255,0.3)] rounded-xl transition-all hover:bg-white">
+              See Profile to collaborate
+            </button>
+          </Link>
         </div>
       </div>
 

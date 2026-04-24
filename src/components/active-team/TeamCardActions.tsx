@@ -69,7 +69,7 @@ export function OpenWorkspaceAction({
       disabled={isPending}
       onClick={() =>
         startTransition(() => {
-          router.push(`/workspace/${workspaceId}`)
+          router.push(`/active-team/${workspaceId}`)
         })
       }
       className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-[13px] font-semibold font-mona transition-all duration-200 disabled:opacity-50 select-none"
@@ -112,15 +112,30 @@ export function RespondActions({
   const [loading, setLoading] = useState<'accepted' | 'rejected' | null>(null)
   const [done, setDone] = useState<'accepted' | 'rejected' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [showRejectInput, setShowRejectInput] = useState(false)
+  const [rejectReason, setRejectReason] = useState('')
 
   async function handleRespond(action: 'accepted' | 'rejected') {
+    if (action === 'rejected') {
+      setShowRejectInput(true)
+      return
+    }
+    await submitResponse('accepted', '')
+  }
+
+  async function submitResponse(action: 'accepted' | 'rejected', reason: string) {
     setLoading(action)
     setError(null)
+    setShowRejectInput(false)
     try {
       const res = await fetch('/api/collaboration/respond', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ request_id: requestId, action }),
+        body: JSON.stringify({ 
+          request_id: requestId, 
+          action,
+          rejection_reason: reason || undefined
+        }),
       })
       const json = await res.json()
       if (!res.ok) {
@@ -160,35 +175,63 @@ export function RespondActions({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        {/* Accept */}
-        <button
-          onClick={() => handleRespond('accepted')}
-          disabled={isDisabled}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-semibold font-mona transition-all duration-200 disabled:opacity-50 bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/25 hover:border-emerald-500/45"
-        >
-          {loading === 'accepted' ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : (
-            <Check className="w-3.5 h-3.5" />
-          )}
-          Accept
-        </button>
+      {showRejectInput ? (
+        <div className="flex flex-col gap-2 p-3 bg-red-500/5 border border-red-500/10 rounded-xl">
+          <p className="font-jetbrains text-[10px] text-red-400 uppercase tracking-widest">Reason for declining</p>
+          <textarea
+            autoFocus
+            value={rejectReason}
+            onChange={e => setRejectReason(e.target.value)}
+            placeholder="Optional message..."
+            className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white text-[13px] focus:outline-none focus:border-red-500/40 resize-none h-20 font-mona"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => { setShowRejectInput(false); setRejectReason('') }}
+              className="h-8 rounded-lg bg-white/5 text-white/60 text-[12px] hover:bg-white/10 transition-colors font-mona"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={() => submitResponse('rejected', rejectReason.trim())}
+              disabled={loading !== null}
+              className="h-8 rounded-lg bg-red-500/20 text-red-400 text-[12px] hover:bg-red-500/30 transition-colors font-mona border border-red-500/30"
+            >
+              {loading === 'rejected' ? 'Declining...' : 'Confirm'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2">
+          {/* Accept */}
+          <button
+            onClick={() => handleRespond('accepted')}
+            disabled={isDisabled}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-semibold font-mona transition-all duration-200 disabled:opacity-50 bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/25 hover:border-emerald-500/45"
+          >
+            {loading === 'accepted' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Check className="w-3.5 h-3.5" />
+            )}
+            Accept
+          </button>
 
-        {/* Reject */}
-        <button
-          onClick={() => handleRespond('rejected')}
-          disabled={isDisabled}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-semibold font-mona transition-all duration-200 disabled:opacity-50 bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/15 hover:border-red-500/35"
-        >
-          {loading === 'rejected' ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : (
-            <X className="w-3.5 h-3.5" />
-          )}
-          Decline
-        </button>
-      </div>
+          {/* Reject */}
+          <button
+            onClick={() => handleRespond('rejected')}
+            disabled={isDisabled}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[13px] font-semibold font-mona transition-all duration-200 disabled:opacity-50 bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/15 hover:border-red-500/35"
+          >
+            {loading === 'rejected' ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <X className="w-3.5 h-3.5" />
+            )}
+            Decline
+          </button>
+        </div>
+      )}
 
       {error && (
         <p className="text-[11px] text-red-400 font-mona">{error}</p>

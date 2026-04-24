@@ -173,8 +173,31 @@ export async function GET() {
     }
 
     // ──────────────────────────────────────────────────────────────────────
-    // Build pendingByWorkspace lookup (received takes precedence over sent)
+    // Fetch ALL pending requests for these workspaces (Filter for Ownership in loop)
     // ──────────────────────────────────────────────────────────────────────
+    let workspacePendingRequests: any[] = []
+    if (allWorkspaceIds.length > 0) {
+      const { data } = await adminClient
+        .from('collaboration_requests')
+        .select(
+          `
+          id, workspace_id, sender_id, receiver_id, role_needed, sender_role,
+          message, project_description, status, created_at,
+          receiver:receiver_id ( id, full_name, avatar_url, username )
+          `
+        )
+        .in('workspace_id', allWorkspaceIds)
+        .eq('status', 'pending')
+      workspacePendingRequests = data ?? []
+    }
+
+    // Build lookup: workspaceId → pending_requests[]
+    const requestsByWorkspace: Record<string, any[]> = {}
+    for (const req of workspacePendingRequests) {
+      const wid = req.workspace_id as string
+      if (!requestsByWorkspace[wid]) requestsByWorkspace[wid] = []
+      requestsByWorkspace[wid].push(req)
+    }
     const pendingByWorkspace: Record<string, any> = {}
 
     for (const req of receivedPendingRows ?? []) {
@@ -204,6 +227,9 @@ export async function GET() {
         member_count: memberCountMap[wsId] ?? 0,
         members: membersByWorkspace[wsId] ?? [],
         pending_request: pendingByWorkspace[wsId] ?? null,
+        pending_requests: (overrides.my_role === 'owner' || ws.created_by === supabaseUserId) 
+          ? (requestsByWorkspace[wsId] ?? []) 
+          : [],
         ...overrides,
       })
     }
@@ -253,7 +279,7 @@ export async function GET() {
       if (!req.workspaces) continue
       pushWorkspace(req.workspaces, {
         my_role: (req as any).sender_role,
-        my_status: 'pending',
+        my_status: 'active', // Senders are active members of their sent requests
         joined_at: null,
       })
     }

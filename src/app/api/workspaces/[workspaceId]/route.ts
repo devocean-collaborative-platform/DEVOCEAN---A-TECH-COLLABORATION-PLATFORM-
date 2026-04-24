@@ -296,6 +296,22 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       return Response.json({ error: updateError?.message ?? 'Failed to update' }, { status: 500 })
     }
 
+    // ── Log activity ────────────────────────────────────────────────────
+    const { data: user } = await adminSupabase
+      .from('users')
+      .select('full_name, avatar_url')
+      .eq('id', supabaseUserId)
+      .single()
+
+    await adminSupabase.rpc('fn_log_workspace_activity' as any, {
+      p_workspace_id: workspaceId,
+      p_user_id:      supabaseUserId,
+      p_type:         'edited',
+      p_user_name:    user?.full_name || 'Owner',
+      p_user_avatar:  user?.avatar_url,
+      p_metadata:     {}
+    })
+
     // ── System Messages & Notifications ─────────────────────────────────
     if (nameChanged) {
       await adminSupabase.from('messages').insert({

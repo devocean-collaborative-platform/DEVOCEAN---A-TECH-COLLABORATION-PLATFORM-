@@ -120,10 +120,10 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ proje
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
 
-    // Fetch project to check ownership
+    // Fetch project to check ownership and get image_url
     const { data: project, error: fetchError } = await supabase
       .from('projects')
-      .select('user_id')
+      .select('user_id, image_url')
       .eq('id', projectId)
       .single()
 
@@ -171,9 +171,23 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ proje
       })
     }
 
+    // Delete image from UploadThing
+    if (project.image_url) {
+      const fileKey = project.image_url.split('/').pop();
+      if (fileKey) {
+        // Fire and forget so we don't block the response
+        import('@/lib/uploadthing-server').then(({ utapi }) => {
+          utapi.deleteFiles(fileKey).catch(err => {
+            console.error('Failed to delete project image from UploadThing:', err);
+          });
+        });
+      }
+    }
+
     return NextResponse.json({ success: true })
   } catch (error: any) {
     console.error('Error deleting project:', error)
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 }
+

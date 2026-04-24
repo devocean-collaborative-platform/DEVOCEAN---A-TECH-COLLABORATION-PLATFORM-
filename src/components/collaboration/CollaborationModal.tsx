@@ -28,6 +28,7 @@ interface CollaborationModalProps {
   receiver: ReceiverUser
   existingWorkspaces: Workspace[]
   userProjects: Project[]
+  userFullName?: string
 }
 
 const PROJECT_PURPOSES = [
@@ -47,7 +48,7 @@ const PAYMENT_TYPES = [
   { id: 'to_be_discussed', label: 'To Be Discussed' },
 ]
 
-export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspaces, userProjects }: CollaborationModalProps) {
+export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspaces, userProjects, userFullName }: CollaborationModalProps) {
   const { user } = useUser()
   const queryClient = useQueryClient()
 
@@ -99,24 +100,24 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
   }
 
   const canGoToStep3 = () => {
-    const isPaymentRequired = projectPurpose === 'freelance' || projectPurpose === 'startup'
-    let paymentValid = true
-    if (isPaymentRequired && paymentType !== 'to_be_discussed' && paymentType !== 'revenue_share') {
-      paymentValid = paymentAmount.length > 0
-    }
     return (
-      (workspaceOption === 'existing' || projectTitle.length >= 3) &&
-      projectDescription.length >= 10 &&
-      projectPurpose.length > 0 &&
-      paymentValid
+      (workspaceOption === 'existing' || projectTitle.length >= 1) &&
+      projectDescription.length >= 0 &&
+      projectPurpose.length > 0
     )
   }
 
   const canSubmit = () => {
+    const isPaymentRequired = projectPurpose === 'freelance' || projectPurpose === 'startup'
+    let paymentValid = true
+    if (isPaymentRequired && paymentType !== 'to_be_discussed' && paymentType !== 'revenue_share' && paymentType !== 'equity') {
+      paymentValid = paymentAmount.length > 0
+    }
     return (
-      senderRole.length >= 2 &&
-      receiverRole.length >= 2 &&
-      message.length >= 10
+      senderRole.length >= 1 &&
+      receiverRole.length >= 1 &&
+      message.length >= 0 &&
+      paymentValid
     )
   }
 
@@ -127,15 +128,15 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
     try {
       const payload = {
         receiver_id: receiver.id,
-        workspace_option: existingWorkspaces.length === 0 ? 'new' : workspaceOption,
+        workspace_option: (existingWorkspaces.length === 0 || workspaceOption === 'new') ? 'new' : 'existing',
         workspace_id: workspaceOption === 'existing' ? workspaceId : undefined,
-        workspace_name: workspaceOption === 'new' || existingWorkspaces.length === 0 ? workspaceName : undefined,
+        workspace_name: (workspaceOption === 'new' || existingWorkspaces.length === 0) ? workspaceName : undefined,
         project_title: projectTitle,
         project_description: projectDescription,
-        project_purpose: projectPurpose,
+        project_purpose: projectPurpose.toLowerCase(),
         sender_role: senderRole,
         receiver_role: receiverRole,
-        payment_type: ['freelance', 'startup'].includes(projectPurpose) && paymentType ? paymentType : undefined,
+        payment_type: ['freelance', 'startup'].includes(projectPurpose.toLowerCase()) && paymentType ? paymentType : undefined,
         payment_amount: paymentAmount || undefined,
         payment_terms: paymentTerms || undefined,
         message: message,
@@ -148,17 +149,15 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
         body: JSON.stringify(payload)
       })
 
+      // Defensive JSON parsing to prevent crashes if API returns non-JSON (e.g. Vercel error)
+      let data: any = {}
+      try {
+        data = await res.json()
+      } catch (e) {
+        console.error("Failed to parse response JSON:", e)
+      }
+
       if (!res.ok) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const data = await res.json() as any
-
-        // ── Moderation gate — not an error, a platform restriction ──
-        if (res.status === 403) {
-          toast.warning(data.message || 'Your account is restricted from sending collaboration requests.', { duration: 5000 })
-          setIsSubmitting(false)
-          return
-        }
-
         // 409 = already have a pending request
         if (res.status === 409) {
           toast.error('⚠️ You already have a pending request with this user. Wait for their response first.', {
@@ -168,11 +167,24 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
           return
         }
 
-        // 429 = rate / monthly / tier limit exceeded
+        // ── 400: Validation failed — show the specific error ──────────────
+        if (res.status === 400) {
+          toast.error(data.message || data.error || 'Please check your form and try again.', { duration: 6000 })
+          setIsSubmitting(false)
+          return
+        }
+
+        // ── 403: Moderation or Restriction ────────────────────────────────
+        if (res.status === 403) {
+          toast.warning(data.message || 'Your account is restricted from this action.', { duration: 5000 })
+          setIsSubmitting(false)
+          return
+        }
+
+        // ── 429: Rate Limit or Upgrade Required ───────────────────────────
         if (res.status === 429) {
           window.dispatchEvent(new CustomEvent('nebula-upgrade-trigger', { detail: 'collab_limit' }))
-          setIsSubmitting(false)
-          onClose() // Close the collab modal to show the upgrade popup clearly
+          onClose()
           return
         }
 
@@ -181,9 +193,13 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
 
       // Success flow
       setIsSuccess(true)
+      toast.success('Collaboration request sent successfully!', {
+        description: `Your request has been sent to ${receiver.full_name}.`,
+        duration: 5000,
+      })
       queryClient.invalidateQueries({ queryKey: ['workspaces'] })
       queryClient.invalidateQueries({ queryKey: ['collaboration_requests'] })
-      toast.success(`Request sent to ${receiver.full_name}!`)
+      
       // Notify any mounted active-team page to refetch
       window.dispatchEvent(new CustomEvent('nebula:workspace:refresh'))
       
@@ -191,9 +207,11 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
         setIsSuccess(false)
         onClose()
       }, 600)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
     } catch (err: any) {
+      console.error("Collab submission failed:", err)
       toast.error(err.message || 'Something went wrong')
+    } finally {
       setIsSubmitting(false)
     }
   }
@@ -237,15 +255,15 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                 isOnline={receiver.isOnline}
               />
               <div>
-                <h2 className="font-lexend font-bold text-lg text-white flex items-center gap-2">
+                <h2 className="font-lexend font-bold text-base sm:text-lg text-white flex items-center gap-2">
                   {receiver.full_name}
                   {receiver.primary_profession && (
-                    <Badge variant="outline" className="font-jetbrains text-xs opacity-80">
+                    <Badge variant="outline" className="font-jetbrains text-[10px] sm:text-xs opacity-80">
                       {receiver.primary_profession}
                     </Badge>
                   )}
                 </h2>
-                <p className="font-mona text-sm text-white/50">
+                <p className="font-mona text-xs sm:text-sm text-white/50">
                   New Collaboration Request
                 </p>
               </div>
@@ -278,10 +296,10 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
             {step === 1 && (
               <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="space-y-6">
                 <div className="text-center mb-8">
-                  <h3 className="font-lexend font-bold text-2xl text-white mb-2">
+                  <h3 className="font-lexend font-bold text-xl sm:text-2xl text-white mb-2">
                     Start Collaboration
                   </h3>
-                  <p className="font-mona text-white/50">
+                  <p className="font-mona text-xs sm:text-sm text-white/50">
                     Would you like to start a new project or add {receiver.full_name.split(' ')[0]} to an existing team?
                   </p>
                 </div>
@@ -296,13 +314,13 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                         : 'bg-white/[0.03] border-white/[0.06] hover:border-white/20'
                     }`}
                   >
-                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors ${
+                    <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center transition-colors ${
                       workspaceOption === 'new' ? 'bg-[#7B2FFF] text-white' : 'bg-white/10 text-white/40 group-hover:bg-white/20'
                     }`}>
-                      <Plus className="w-6 h-6" />
+                      <Plus className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div>
-                      <h4 className="font-lexend font-bold text-white">New Team Workspace</h4>
+                      <h4 className="font-lexend font-bold text-sm sm:text-base text-white">New Team Workspace</h4>
                       <p className="font-mona text-xs text-white/40 mt-1 leading-relaxed">
                         Start a fresh collaboration from scratch.
                       </p>
@@ -326,13 +344,13 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                           : 'bg-white/[0.03] border-white/[0.06] hover:border-white/20'
                     }`}
                   >
-                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors ${
+                    <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center transition-colors ${
                       workspaceOption === 'existing' ? 'bg-[#00D4FF] text-white' : 'bg-white/10 text-white/40 group-hover:bg-white/20'
                     }`}>
-                      <UsersIcon className="w-6 h-6" />
+                      <UsersIcon className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div>
-                      <h4 className="font-lexend font-bold text-white">Existing Team</h4>
+                      <h4 className="font-lexend font-bold text-sm sm:text-base text-white">Existing Team</h4>
                       <p className="font-mona text-xs text-white/40 mt-1 leading-relaxed">
                         {existingWorkspaces.length > 0 
                           ? `Add to one of your ${existingWorkspaces.length} teams.`
@@ -357,8 +375,8 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                       exit={{ opacity: 0, y: -10 }}
                       className="max-w-md mx-auto mt-8 p-4 bg-white/[0.02] border border-white/[0.06] rounded-xl space-y-4"
                     >
-                      <div className="space-y-2">
-                        <label className="text-xs font-jetbrains text-[#7B2FFF] uppercase tracking-wider">Workspace Name / Brand</label>
+                      <div className="space-y-1.5">
+                        <label className="text-[10px] sm:text-[11px] font-jetbrains text-[#7B2FFF] uppercase tracking-widest font-bold">Workspace Name / Brand</label>
                         <input
                           type="text"
                           value={workspaceName}
@@ -396,6 +414,9 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                             if (ws) {
                               setWorkspaceName(ws.name)
                               setProjectTitle(ws.name)
+                              setProjectDescription(ws.description || '')
+                              // Ensure purpose is lowercase to match PROJECT_PURPOSES IDs
+                              setProjectPurpose(ws.project_type?.toLowerCase() || '')
                             }
                           }}
                         >
@@ -438,14 +459,14 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
             {step === 2 && (
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
                 <div>
-                  <h3 className="font-lexend font-medium text-lg text-white">Project Details</h3>
-                  <p className="font-mona text-sm text-[#A0A0A0]">Tell {receiver.full_name.split(' ')[0]} what you are building</p>
+                  <h3 className="font-lexend font-medium text-base sm:text-lg text-white">Project Details</h3>
+                  <p className="font-mona text-[11px] sm:text-xs text-[#A0A0A0]">Tell {receiver.full_name.split(' ')[0]} what you are building</p>
                 </div>
 
                 {/* Hide title input for existing workspaces as it's predetermined */}
                 {workspaceOption === 'new' && (
-                  <div className="space-y-1">
-                    <label className="text-sm font-mona text-white/60">Project Title *</label>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] sm:text-[11px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Project Title *</label>
                     <input
                       type="text"
                       value={projectTitle}
@@ -460,20 +481,20 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                   </div>
                 )}
 
-                <div className="space-y-1">
-                  <label className="text-sm font-mona text-white/60">Project Description *</label>
+                <div className="space-y-1.5">
+                  <label className="text-[10px] sm:text-[11px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Project Description *</label>
                   <textarea
                     value={projectDescription}
                     onChange={(e) => setProjectDescription(e.target.value)}
                     maxLength={500}
                     rows={4}
-                    className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-3 text-white focus:border-[#7B2FFF] focus:outline-none font-mona resize-none"
+                    className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-3 text-white focus:border-[#7B2FFF] focus:outline-none font-mona resize-none text-sm sm:text-base"
                   />
-                  <div className="text-right text-xs text-white/40">{projectDescription.length}/500</div>
+                  <div className="text-right text-[10px] sm:text-xs text-white/40">{projectDescription.length}/500</div>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-sm font-mona text-white/60">Project Purpose *</label>
+                <div className="space-y-2.5">
+                  <label className="text-[10px] sm:text-[11px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Project Purpose *</label>
                   <div className="grid grid-cols-2 gap-3">
                     {PROJECT_PURPOSES.map(purpose => {
                       const Icon = purpose.icon
@@ -491,8 +512,8 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                               : 'border-white/[0.08] hover:border-white/20 hover:bg-white/5'
                           }`}
                         >
-                          <Icon className={`w-5 h-5 ${isSelected ? 'text-[#7B2FFF]' : 'text-white/40'}`} />
-                          <span className={`font-mona text-sm font-medium ${isSelected ? 'text-white' : 'text-white/70'}`}>
+                          <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${isSelected ? 'text-[#7B2FFF]' : 'text-white/40'}`} />
+                          <span className={`font-mona text-[13px] sm:text-sm font-medium ${isSelected ? 'text-white' : 'text-white/70'}`}>
                             {purpose.label}
                           </span>
                         </button>
@@ -501,7 +522,66 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                   </div>
                 </div>
 
-                {/* Conditional Payment Section */}
+
+              </motion.div>
+            )}
+
+            {/* ═══ STEP 3: ROLES & MESSAGE ═══ */}
+            {step === 3 && (
+              <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
+                <div>
+                  <h3 className="font-lexend font-medium text-base sm:text-lg text-white">Role Details</h3>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] sm:text-[11px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Your Name</label>
+                    <input
+                      type="text"
+                      disabled
+                      value={userFullName || user?.fullName || ''}
+                      className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-2.5 text-white opacity-70 cursor-not-allowed font-mona text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] sm:text-[11px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Your Role *</label>
+                    <input
+                      type="text"
+                      value={senderRole}
+                      onChange={(e) => setSenderRole(e.target.value)}
+                      placeholder="e.g. Full Stack Developer"
+                      maxLength={100}
+                      className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-2.5 text-white focus:border-[#7B2FFF] focus:outline-none font-mona text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[10px] sm:text-[11px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Role Needed from {receiver.full_name.split(' ')[0]} *</label>
+                  <input
+                    type="text"
+                    value={receiverRole}
+                    onChange={(e) => setReceiverRole(e.target.value)}
+                    placeholder="e.g. UI/UX Designer"
+                    maxLength={100}
+                    className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-2.5 text-white focus:border-[#7B2FFF] focus:outline-none font-mona text-sm"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[10px] sm:text-[11px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Message *</label>
+                  <textarea
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder={`Hi ${receiver.full_name.split(' ')[0]}, I came across your profile...`}
+                    rows={4}
+                    maxLength={500}
+                    className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-3 text-white focus:border-[#7B2FFF] focus:outline-none font-mona resize-none text-[13px] sm:text-sm"
+                  />
+                  <div className="text-right text-[10px] sm:text-xs text-white/40">{message.length}/500</div>
+                </div>
+
+                {/* Conditional Payment Section (Moved to Step 3) */}
                 <AnimatePresence>
                   {isShowPayment && (
                     <motion.div
@@ -527,12 +607,12 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                           ))}
                         </div>
 
-                        {paymentType && paymentType !== 'to_be_discussed' && paymentType !== 'revenue_share' && (
+                        {paymentType && paymentType !== 'to_be_discussed' && paymentType !== 'revenue_share' && paymentType !== 'equity' && (
                           <input
                             type="text"
                             value={paymentAmount}
                             onChange={(e) => setPaymentAmount(e.target.value)}
-                            placeholder={paymentType === 'fixed' ? '₹ Amount' : paymentType === 'equity' ? '% of equity' : '₹/hour'}
+                            placeholder={paymentType === 'fixed' ? '₹ Amount' : '₹/hour'}
                             className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white font-mona text-sm focus:border-[#F59E0B] focus:outline-none"
                           />
                         )}
@@ -548,70 +628,13 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                         <div className="flex gap-2 items-start mt-2">
                           <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
                           <p className="font-mona text-xs text-[#F59E0B]">
-                            ⚠️ These terms show to {receiver.full_name.split(' ')[0]} before they accept. Terms lock permanently once accepted.
+                            ⚠️ This payout promise is immutable once accepted and only visible to {receiver.full_name.split(' ')[0]}.
                           </p>
                         </div>
                       </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
-              </motion.div>
-            )}
-
-            {/* ═══ STEP 3: ROLES & MESSAGE ═══ */}
-            {step === 3 && (
-              <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
-                <div>
-                  <h3 className="font-lexend font-medium text-lg text-white">Role Details</h3>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-sm font-mona text-white/60">Your Name</label>
-                    <input
-                      type="text"
-                      disabled
-                      value={user?.fullName || ''}
-                      className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-2.5 text-white opacity-70 cursor-not-allowed font-mona text-sm"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-sm font-mona text-white/60">Your Role *</label>
-                    <input
-                      type="text"
-                      value={senderRole}
-                      onChange={(e) => setSenderRole(e.target.value)}
-                      placeholder="e.g. Full Stack Developer"
-                      maxLength={100}
-                      className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-2.5 text-white focus:border-[#7B2FFF] focus:outline-none font-mona text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-sm font-mona text-white/60">Role Needed from {receiver.full_name.split(' ')[0]} *</label>
-                  <input
-                    type="text"
-                    value={receiverRole}
-                    onChange={(e) => setReceiverRole(e.target.value)}
-                    placeholder="e.g. UI/UX Designer"
-                    maxLength={100}
-                    className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-2.5 text-white focus:border-[#7B2FFF] focus:outline-none font-mona text-sm"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-sm font-mona text-white/60">Message *</label>
-                  <textarea
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder={`Hi ${receiver.full_name.split(' ')[0]}, I came across your profile...`}
-                    rows={4}
-                    maxLength={500}
-                    className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-3 text-white focus:border-[#7B2FFF] focus:outline-none font-mona resize-none text-sm"
-                  />
-                  <div className="text-right text-xs text-white/40">{message.length}/500</div>
-                </div>
 
                 {userProjects.length > 0 && (
                   <div className="space-y-1">
@@ -678,7 +701,13 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
             {step < 3 ? (
               <ShinyButton
                 variant="primary"
-                onClick={() => setStep(step + 1)}
+                onClick={() => {
+                  if (step === 1 && workspaceOption === 'existing') {
+                    setStep(3) // Skip step 2 for existing teams
+                  } else {
+                    setStep(step + 1)
+                  }
+                }}
                 disabled={step === 1 ? !canGoToStep2() : !canGoToStep3()}
                 className="flex-1 max-w-[200px]"
               >

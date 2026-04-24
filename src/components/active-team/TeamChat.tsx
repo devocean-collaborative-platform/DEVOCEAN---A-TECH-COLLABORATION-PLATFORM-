@@ -10,8 +10,9 @@ import {
   Paperclip, Smile, AtSign, Send, Lock,
   FileText, Download, Video, Play, X, MoreHorizontal, Settings, Archive, Trash, Edit2, MessageSquare, Share2, Plus,
   ExternalLink, Link2, Github, Film, Hash, Reply, Youtube, Search, Filter,
-  BarChart3, CalendarDays, ShieldAlert, Vote, Calendar
+  BarChart3, CalendarDays, ShieldAlert, Vote, Calendar, MoreVertical, Clock
 } from 'lucide-react'
+import { ActivityLogModal } from '../workspace/ActivityLogModal'
 
 import { toast } from 'sonner'
 import { Avatar } from '@/components/ui/Avatar'
@@ -160,6 +161,7 @@ export function TeamChat({
   const [newThreadBody, setNewThreadBody] = useState('')
   const [isCreatingThread, setIsCreatingThread] = useState(false)
   const [isArchiving, setIsArchiving] = useState(false)
+  const [isActivityLogOpen, setIsActivityLogOpen] = useState(false)
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null)
   const [editInputText, setEditInputText] = useState('')
   const [isSavingEdit, setIsSavingEdit] = useState(false)
@@ -835,7 +837,7 @@ export function TeamChat({
         <div className="px-4 lg:px-8 pt-4 lg:pt-8 pb-3 lg:pb-4 border-b border-white/4 shrink-0">
           <div className="flex items-center justify-between mb-4 lg:mb-6">
             <div className="min-w-0 pr-4">
-              <h2 className="font-lexend font-bold text-[16px] md:text-[18px] lg:text-[32px] text-white leading-tight mb-1 lg:mb-2 truncate">
+              <h2 className="font-lexend font-bold text-[16px] md:text-[18px] lg:text-[32px] text-white leading-tight mb-1 lg:mb-2 truncate text-left">
                 {workspace.name}
               </h2>
               <div className="flex items-center gap-2">
@@ -855,14 +857,51 @@ export function TeamChat({
               </button>
               <button
                 className="h-8 md:h-9 px-3 md:px-4 flex items-center gap-2 text-[11px] md:text-[13px] font-mona border border-white/10 bg-white/3 text-white/70 hover:text-white hover:bg-white/5 rounded-lg transition-all active:scale-95"
-                onClick={() => {
-                  if (activeInnerTab === 'links') setActiveInnerTab('chat')
-                  else setActiveInnerTab('links')
-                }}
+                onClick={() => setIsShareLinkOpen(true)}
               >
                 <Share2 className="w-4 h-4 text-white/40" />
-                <span className="hidden sm:inline">Links</span>
+                <span className="hidden sm:inline">Share Link</span>
               </button>
+
+              {currentUserRole === 'owner' && (
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger asChild>
+                    <button className="w-8 h-8 lg:w-9 lg:h-9 flex items-center justify-center text-white/40 hover:text-white hover:bg-white/5 border border-white/10 rounded-lg transition-all">
+                      <MoreVertical className="w-4 h-4" />
+                    </button>
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.Content 
+                      className="min-w-[200px] bg-[#111] border border-white/10 rounded-xl p-1.5 shadow-2xl z-[100]" 
+                      align="end"
+                      sideOffset={8}
+                    >
+                      <DropdownMenu.Item 
+                        onClick={() => setIsSettingsOpen(true)}
+                        className="flex items-center gap-3 px-3 py-2 text-[13px] text-white/70 hover:text-white hover:bg-white/5 rounded-lg cursor-pointer outline-none transition-colors"
+                      >
+                        <Settings className="w-4 h-4" />
+                        Workspace Settings
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item 
+                        onClick={() => setIsActivityLogOpen(true)}
+                        className="flex items-center gap-3 px-3 py-2 text-[13px] text-white/70 hover:text-white hover:bg-white/5 rounded-lg cursor-pointer outline-none transition-colors"
+                      >
+                        <Clock className="w-4 h-4" />
+                        Activity Log
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Separator className="h-px bg-white/5 my-1" />
+                      <DropdownMenu.Item 
+                        onClick={() => setIsArchiving(true)}
+                        className="flex items-center gap-3 px-3 py-2 text-[13px] text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg cursor-pointer outline-none transition-colors"
+                      >
+                        <Archive className="w-4 h-4" />
+                        Archive Team
+                      </DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
+              )}
             </div>
           </div>
 
@@ -870,10 +909,10 @@ export function TeamChat({
           <div className="flex items-center gap-1 lg:gap-6 overflow-x-auto no-scrollbar pt-2">
             {[
               { id: 'chat', label: 'Chat', icon: MessageSquare },
-              { id: 'threads', label: 'Threads', icon: Hash },
-              { id: 'links', label: 'Links', icon: Link2 },
-              { id: 'polls', label: 'Polls', icon: Vote },
-              { id: 'events', label: 'Events', icon: Calendar }
+              { id: 'threads', label: 'Threads', icon: Hash, count: currentThreads.length },
+              { id: 'links', label: 'Links', icon: Link2, count: rawSharedLinks.length },
+              { id: 'polls', label: 'Polls', icon: Vote, count: currentPolls.length },
+              { id: 'events', label: 'Events', icon: Calendar, count: currentEvents.length }
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -881,11 +920,16 @@ export function TeamChat({
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all shrink-0 ${
                   activeInnerTab === tab.id
                     ? 'bg-brand-purple/10 text-brand-purple'
-                    : 'text-white/40 hover:text-white/60 hover:bg-white/5'
+                    : 'text-white hover:bg-white/5'
                 }`}
               >
                 <tab.icon className="w-3.5 h-3.5" />
                 <span className="font-mona text-[11px] lg:text-[13px] font-medium">{tab.label}</span>
+                {tab.count !== undefined && tab.count > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-white/5 text-[#00FFFF] text-[10px] font-bold">
+                    {tab.count}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -1979,6 +2023,12 @@ export function TeamChat({
         workspaceId={workspaceId}
         teamKey={teamKey}
         currentUserId={currentUserId}
+      />
+      <ActivityLogModal
+        isOpen={isActivityLogOpen}
+        onClose={() => setIsActivityLogOpen(false)}
+        workspaceId={workspaceId}
+        workspaceName={workspace.name}
       />
     </>
   )

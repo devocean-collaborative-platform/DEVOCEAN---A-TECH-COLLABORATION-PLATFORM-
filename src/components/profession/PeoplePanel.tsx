@@ -5,8 +5,9 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { getDomainBySlug } from '@/constants/domains'
 import { cn } from '@/lib/utils/cn'
-import { ArrowRight, Search, X } from 'lucide-react'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
+import { useSearch } from '@/hooks/useSearch'
+import { Loader2, Search, X } from 'lucide-react'
 
 export interface UserSnippet {
   id: string
@@ -33,11 +34,18 @@ export default function PeoplePanel({ users, domainSlug, className }: PeoplePane
   const domain = getDomainBySlug(domainSlug)
   const accentColor = domain?.accentColor || '#3B82F6'
 
-  const filteredUsers = users.filter(user => 
-    user.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    user.tagline?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    user.primary_domain?.toLowerCase().includes(searchQuery.toLowerCase())
-  )
+  const { 
+    setQuery, 
+    users: searchResults, 
+    isLoading, 
+    isEmpty 
+  } = useSearch({ type: 'users', limit: 15 })
+
+  React.useEffect(() => {
+    setQuery(searchQuery)
+  }, [searchQuery, setQuery])
+
+  const displayUsers = isEmpty ? users : searchResults as any[]
 
   return (
     <div className={cn("w-full h-full lg:w-80 shrink-0", className)}>
@@ -73,8 +81,14 @@ export default function PeoplePanel({ users, domainSlug, className }: PeoplePane
           )}
         </div>
 
+        {isLoading && (
+          <div className="flex justify-center py-4">
+            <Loader2 className="w-5 h-5 text-[#00E5FF] animate-spin" />
+          </div>
+        )}
+
         <div className="flex flex-col gap-3">
-          {filteredUsers.slice(0, 15).map((user) => {
+          {displayUsers.slice(0, 15).map((user) => {
             const userDomain = getDomainBySlug(user.primary_domain || '')
             const userAccent = userDomain?.accentColor || accentColor
             const isPro = user.subscription_tier === 'pro' || user.is_verified

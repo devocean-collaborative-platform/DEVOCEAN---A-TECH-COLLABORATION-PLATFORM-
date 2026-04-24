@@ -1,9 +1,10 @@
 'use client'
 
-import React, { useState, useRef, useEffect, useMemo } from 'react'
-import { Star, ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react'
+import React, { useState, useEffect, useMemo } from 'react'
+import { Star, CheckCircle2, X, Quote } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
-import { motion, useMotionValue, useSpring } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
+import { cn } from '@/lib/utils/cn'
 
 export interface PublicReview {
   id: string
@@ -22,128 +23,175 @@ interface TestimonialsListProps {
 }
 
 export function TestimonialsList({ reviews }: TestimonialsListProps) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const [containerWidth, setContainerWidth] = useState(0)
+  const [selectedReview, setSelectedReview] = useState<PublicReview | null>(null)
 
-  // Double the reviews for basic looping (since there's no auto-drift, simple duplication is enough for wrap-around feel)
-  const extendedReviews = useMemo(() => {
-    if (reviews.length === 0) return []
-    return [...reviews, ...reviews]
-  }, [reviews])
-
-  const x = useMotionValue(0)
-  const springX = useSpring(x, { stiffness: 350, damping: 35 })
-
-  // Measure container for precise pagination
+  // Lock scroll when modal is open
   useEffect(() => {
-    if (!containerRef.current) return
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setContainerWidth(entry.contentRect.width)
-      }
-    })
-    resizeObserver.observe(containerRef.current)
-    return () => resizeObserver.disconnect()
-  }, [])
+    if (selectedReview) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = 'unset'
+    }
+    return () => {
+      document.body.style.overflow = 'unset'
+    }
+  }, [selectedReview])
 
-  const paginate = (direction: 'left' | 'right') => {
-    if (reviews.length === 0 || !containerWidth) return
-
-    // Calculate card width based on showing 4 cards on desktop
-    const cardsToShow = window.innerWidth >= 1024 ? 4 : window.innerWidth >= 640 ? 3 : 1
-    const gap = 16 // reduced gap
-    const cardWidth = (containerWidth - (gap * (cardsToShow - 1))) / cardsToShow
-    const shift = cardWidth + gap
-    const fullSetWidth = reviews.length * shift
-    
-    let nextX = x.get() + (direction === 'left' ? shift : -shift)
-
-    // Basic wrap-around logic
-    if (nextX > 0) nextX = -fullSetWidth + shift
-    if (nextX <= -fullSetWidth) nextX = 0
-
-    x.set(nextX)
-  }
+  // Prepare marquee reviews for a seamless infinite loop
+  const marqueeReviews = useMemo(() => {
+    if (reviews.length === 0) return []
+    let list = [...reviews]
+    // Ensure we have enough items to fill the screen twice for the animation
+    while (list.length < 8) {
+      list = [...list, ...reviews]
+    }
+    return [...list, ...list]
+  }, [reviews])
 
   if (reviews.length === 0) return null
 
+  const renderReviewCard = (review: PublicReview, isMarquee: boolean = false) => (
+    <div 
+      key={`${review.id}-${isMarquee ? 'm' : 'g'}-${Math.random()}`}
+      onClick={() => setSelectedReview(review)}
+      className={cn(
+        "relative p-5 rounded-[24px] bg-white border border-black/[0.04] shadow-[0_4px_12px_rgba(0,0,0,0.01)]",
+        "flex flex-col gap-3 transition-all hover:-translate-y-1 hover:shadow-[0_12px_24px_rgba(0,0,0,0.04)] cursor-pointer",
+        isMarquee ? "w-[300px] shrink-0" : "w-full"
+      )}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full overflow-hidden border border-black/[0.05] shadow-sm">
+            <img
+              src={review.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${review.id}`}
+              alt={review.full_name}
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="flex flex-col min-w-0">
+            <span className="font-lexend font-bold text-[14px] text-gray-900 truncate">
+              {review.full_name}
+            </span>
+            <span className="text-[11px] text-gray-400 font-medium truncate">
+              {review.primary_profession || 'Tech Expert'}
+            </span>
+          </div>
+        </div>
+        <div className="flex items-center gap-1 bg-gray-50 px-2 py-0.5 rounded-full border border-black/[0.02] shrink-0">
+          <span className="font-lexend font-bold text-gray-900 text-[12px] leading-none">
+            {review.rating.toFixed(1)}
+          </span>
+          <Star className="w-3 h-3 fill-[#00F5FF] text-[#00F5FF]" />
+        </div>
+      </div>
+
+      <p className="text-[13px] font-lexend text-gray-600 leading-[1.6] line-clamp-3 italic">
+        "{review.review_text}"
+      </p>
+
+      <div className="mt-auto pt-3 border-t border-black/[0.02] flex items-center justify-between">
+        <div className="flex items-center gap-1.5">
+          <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E]" />
+          <span className="text-[10px] text-[#22C55E] uppercase tracking-wider font-bold">Verified</span>
+        </div>
+        <span className="text-[10px] text-gray-400">
+          {formatDistanceToNow(new Date(review.created_at), { addSuffix: true })}
+        </span>
+      </div>
+    </div>
+  )
+
   return (
-    <div className="w-full flex flex-col font-lexend mt-8 bg-transparent relative group/carousel h-[260px]">
-      
-      {/* Navigation Arrows - Permanent and central focus */}
-      <div className="absolute top-1/2 -left-10 -translate-y-1/2 z-20 flex opacity-70 hover:opacity-100 transition-opacity">
-        <button
-          onClick={() => paginate('left')}
-          className="w-10 h-10 rounded-full bg-white border border-black/10 flex items-center justify-center text-black shadow-md hover:bg-black hover:text-white transition-all active:scale-95"
-          aria-label="Previous review"
-        >
-          <ChevronLeft className="w-6 h-6" />
-        </button>
+    <div className="w-full mt-12 relative">
+      {/* Marquee View - Always horizontal and slow */}
+      <div className="w-[calc(100%+4rem)] -ml-8 overflow-hidden group/marquee py-4">
+        {/* Fade Edges for premium feel */}
+        <div className="absolute left-0 top-0 bottom-0 w-20 bg-gradient-to-r from-white via-white/80 to-transparent z-10 pointer-events-none" />
+        <div className="absolute right-0 top-0 bottom-0 w-20 bg-gradient-to-l from-white via-white/80 to-transparent z-10 pointer-events-none" />
+        
+        <div className="flex w-max animate-marquee hover:[animation-play-state:paused] gap-6 px-8">
+          {marqueeReviews.map((review, idx) => (
+            <React.Fragment key={`${review.id}-${idx}`}>
+              {renderReviewCard(review, true)}
+            </React.Fragment>
+          ))}
+        </div>
       </div>
 
-      <div className="absolute top-1/2 -right-10 -translate-y-1/2 z-20 flex opacity-70 hover:opacity-100 transition-opacity">
-        <button
-          onClick={() => paginate('right')}
-          className="w-10 h-10 rounded-full bg-white border border-black/10 flex items-center justify-center text-black shadow-md hover:bg-black hover:text-white transition-all active:scale-95"
-          aria-label="Next review"
-        >
-          <ChevronRight className="w-6 h-6" />
-        </button>
-      </div>
-
-      {/* Track Container */}
-      <div 
-        ref={containerRef}
-        className="relative w-full overflow-hidden h-full"
-      >
-        <motion.div 
-          style={{ x: springX }}
-          className="flex gap-4 absolute left-0 top-0 h-full py-2"
-        >
-          {extendedReviews.map((review, idx) => (
-            <div 
-              key={`${review.id}-${idx}`} 
-              className="flex-shrink-0 w-full sm:w-[calc(33.33%-10.6px)] lg:w-[calc(25%-12px)] bg-white border border-black/[0.04] p-5 rounded-[20px] shadow-[0_4px_12px_rgba(0,0,0,0.01)] h-full flex flex-col justify-between"
+      {/* Fullscreen Blurred Modal */}
+      <AnimatePresence>
+        {selectedReview && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40 backdrop-blur-md"
+            onClick={() => setSelectedReview(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 20, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.9, y: 20, opacity: 0 }}
+              transition={{ type: "spring", damping: 25, stiffness: 300 }}
+              className="relative w-full max-w-lg bg-white border border-black/[0.05] rounded-[32px] p-8 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
             >
-              <div>
-                <div className="flex justify-between items-start gap-3 mb-3">
-                  <div className="flex items-center gap-2.5">
-                    <img
-                      src={review.avatar_url || 'https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y'}
-                      alt={review.full_name}
-                      className="w-9 h-9 rounded-full object-cover border border-black/[0.05]"
-                    />
-                    <div className="flex flex-col">
-                      <span className="font-lexend font-bold text-[14px] text-gray-900 leading-tight">
-                        {review.full_name}
-                      </span>
-                      <span className="font-normal text-gray-400 text-[10px] mt-0.5">
-                        {formatDistanceToNow(new Date(review.created_at), { addSuffix: true })}
-                      </span>
-                    </div>
-                  </div>
+              <button 
+                onClick={() => setSelectedReview(null)}
+                className="absolute top-6 right-6 w-10 h-10 flex items-center justify-center rounded-full bg-gray-50 hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-900"
+              >
+                <X className="w-5 h-5" />
+              </button>
 
-                  <div className="flex items-center gap-1 bg-gray-50 px-2 py-0.5 rounded-full border border-black/[0.02]">
-                    <span className="font-lexend font-bold text-gray-900 text-[12px] leading-none">
-                      {review.rating.toFixed(1)}
-                    </span>
-                    <Star className="w-3 h-3 fill-[#00F5FF] text-[#00F5FF]" />
+              <div className="flex items-start gap-5 mb-8">
+                <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-[#00F5FF]/20 shadow-lg shrink-0">
+                  <img
+                    src={selectedReview.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${selectedReview.id}`}
+                    alt={selectedReview.full_name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="flex-1 min-w-0 pr-10">
+                  <h3 className="text-xl font-bold text-gray-900 mb-1">{selectedReview.full_name}</h3>
+                  <p className="text-sm text-gray-500 font-medium">
+                    {selectedReview.primary_profession || 'Verified Member'} • {selectedReview.primary_domain || 'Tech Specialist'}
+                  </p>
+                  <div className="mt-3 flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <Star 
+                        key={s} 
+                        className={cn(
+                          "w-4 h-4",
+                          s <= selectedReview.rating ? "fill-[#00F5FF] text-[#00F5FF]" : "text-gray-100 fill-gray-100"
+                        )} 
+                      />
+                    ))}
+                    <span className="ml-2 text-sm font-bold text-gray-900">{selectedReview.rating.toFixed(1)}</span>
                   </div>
                 </div>
+              </div>
 
-                <p className="text-[13px] font-lexend text-gray-600 leading-[1.6] line-clamp-3">
-                  {review.review_text}
+              <div className="relative">
+                <Quote className="absolute -top-4 -left-2 w-12 h-12 text-[#00F5FF]/10 -z-10" />
+                <p className="text-lg text-gray-700 leading-relaxed font-lexend italic relative z-10">
+                  "{selectedReview.review_text}"
                 </p>
               </div>
 
-              <div className="mt-3 pt-3 border-t border-black/[0.02] flex items-center gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E]" />
-                <span className="text-[10px] text-[#22C55E] uppercase tracking-wider font-bold">Verified</span>
+              <div className="mt-10 pt-6 border-t border-black/[0.05] flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[#22C55E]">
+                  <CheckCircle2 className="w-5 h-5" />
+                  <span className="text-xs font-bold uppercase tracking-wider">Verified Nebula User</span>
+                </div>
+                <span className="text-sm text-gray-400">
+                  {formatDistanceToNow(new Date(selectedReview.created_at), { addSuffix: true })}
+                </span>
               </div>
-            </div>
-          ))}
-        </motion.div>
-      </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

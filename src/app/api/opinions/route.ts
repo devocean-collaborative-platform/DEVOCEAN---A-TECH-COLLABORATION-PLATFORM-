@@ -244,8 +244,8 @@ export async function DELETE(req: Request) {
     const { data: dbUser } = await supabase.from('users').select('id').eq('clerk_id', clerkId).single()
     if (!dbUser) return NextResponse.json({ error: 'User not found' }, { status: 404 })
 
-    // Fetch opinion to check ownership
-    const { data: opinion } = await supabase.from('opinions').select('user_id').eq('id', opinionId).single()
+    // Fetch opinion to check ownership and get image_urls
+    const { data: opinion } = await supabase.from('opinions').select('user_id, image_urls').eq('id', opinionId).single()
     if (!opinion) return NextResponse.json({ error: 'Opinion not found' }, { status: 404 })
 
     // Check if user is Admin for override
@@ -282,9 +282,22 @@ export async function DELETE(req: Request) {
       })
     }
 
+    // Delete images from UploadThing
+    if (opinion.image_urls && Array.isArray(opinion.image_urls) && opinion.image_urls.length > 0) {
+      const fileKeys = opinion.image_urls.map((url: string) => url.split('/').pop()).filter(Boolean) as string[];
+      if (fileKeys.length > 0) {
+        import('@/lib/uploadthing-server').then(({ utapi }) => {
+          utapi.deleteFiles(fileKeys).catch(err => {
+            console.error('Failed to delete opinion images from UploadThing:', err);
+          });
+        });
+      }
+    }
+
     return NextResponse.json({ success: true })
   } catch (error: any) {
     console.error('Opinions DELETE Error:', error)
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 }
+

@@ -94,7 +94,16 @@ export default function SettingsClient({
           </div>
         )
       case 'opensource':
-        return <SettingsOpenSourceForm contributions={openSource} userId={profile.id} />
+        return (
+          <SettingsOpenSourceForm 
+            contributions={openSource} 
+            userId={profile.id}
+            github_username={profile.github_username}
+            github_stars={profile.github_stars}
+            github_contributions={profile.github_contributions}
+            github_verified={profile.github_verified}
+          />
+        )
       case 'links':
         return <SettingsSocialForm profile={profile} />
       case 'saved':

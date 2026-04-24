@@ -101,11 +101,11 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
 
     const { opinion_id, reason } = parsed.data
 
-    // Fetch opinion for audit log context
+    // Fetch opinion for audit log context and cleanup
     // NOTE: 'category' is omitted to prevent build crash due to missing column
     const { data: opinion, error: fetchError } = await supabase
       .from('opinions')
-      .select('id, body, user_id')
+      .select('id, body, user_id, image_urls')
       .eq('id', opinion_id)
       .single()
 
@@ -144,9 +144,22 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Failed to delete opinion' }, { status: 500 })
     }
 
+    // Delete images from UploadThing
+    if (opinion.image_urls && Array.isArray(opinion.image_urls) && opinion.image_urls.length > 0) {
+      const fileKeys = opinion.image_urls.map((url: string) => url.split('/').pop()).filter(Boolean) as string[];
+      if (fileKeys.length > 0) {
+        import('@/lib/uploadthing-server').then(({ utapi }) => {
+          utapi.deleteFiles(fileKeys).catch(err => {
+            console.error('[admin/opinions DELETE] Failed to delete opinion images from UploadThing:', err);
+          });
+        });
+      }
+    }
+
     return NextResponse.json({ success: true, opinion_id })
 
   } catch (err) {
     return handleAdminError(err)
   }
 }
+
