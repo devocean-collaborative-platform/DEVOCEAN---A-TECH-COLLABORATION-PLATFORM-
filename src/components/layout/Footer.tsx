@@ -21,15 +21,15 @@ export function Footer() {
             <Link href="/" className="flex items-center gap-2 relative z-50 group">
               <div className="w-12 h-12 flex items-center justify-center group-hover:scale-110 transition-transform duration-500">
                 <Image 
-                  src="/nabulalogo.png" 
-                  alt="Nebula Logo" 
+                  src="/devsynqlogo.png" 
+                  alt="DEVSYNQ Logo" 
                   width={48} 
                   height={48} 
                   className="w-11 h-11 object-contain drop-shadow-[0_0_10px_rgba(45,212,191,0.4)]"
                 />
               </div>
-              <span className="font-lexend font-bold text-[24px] tracking-[0.15em] text-white">
-                NEBU<span className="text-green-300">LA</span>
+              <span className="font-michroma text-[20px] md:text-[22px] tracking-tight text-white uppercase" style={{ letterSpacing: '0.05em' }}>
+                DEVSY<span className="text-brand-purple">NQ</span>
               </span>
             </Link>
             <p className="font-mona text-[14px] text-[#555555] max-w-[250px] mt-2">
@@ -76,7 +76,7 @@ export function Footer() {
           {/* Column 4: Company */}
           <div className="flex flex-col gap-4">
             <h4 className="font-lexend font-semibold text-[15px] text-white mb-2">Company</h4>
-            <Link href="/about" className="font-mona text-[14px] text-[#888] hover:text-white transition-colors duration-200">About NEBULA</Link>
+            <Link href="/about" className="font-mona text-[14px] text-[#888] hover:text-white transition-colors duration-200">About DEVSYNQ</Link>
             <Link href="/blog" className="font-mona text-[14px] text-[#888] hover:text-white transition-colors duration-200">Engineering Blog</Link>
             <Link href="/careers" className="font-mona text-[14px] text-[#888] hover:text-white transition-colors duration-200">Careers</Link>
             <Link href="/privacy" className="font-mona text-[14px] text-[#888] hover:text-white transition-colors duration-200">Privacy Policy</Link>
@@ -89,7 +89,7 @@ export function Footer() {
         {/* Bottom Bar */}
         <div className="w-full pt-8 border-t border-white/[0.05] flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="font-mona text-[13px] text-[#444444]">
-            &copy; {currentYear} NEBULA. Built for tech builders.
+            &copy; {currentYear} DEVSYNQ. Built for tech builders.
           </p>
           <div className="flex items-center justify-center font-mono text-[11px] text-[#333333] select-none">
             Next.js &middot; Supabase &middot; Clerk &middot; AES-256-GCM
@@ -100,3 +100,4 @@ export function Footer() {
     </footer>
   )
 }
+

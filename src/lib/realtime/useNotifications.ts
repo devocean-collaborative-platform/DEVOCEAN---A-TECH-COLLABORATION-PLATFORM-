@@ -199,7 +199,7 @@ export function useNotifications({
             description: a.project_title ? `Project: ${a.project_title}` : undefined,
             action: { label: 'View Request', onClick: () => setOpen(true) },
           })
-          window.dispatchEvent(new CustomEvent('nebula:workspace:refresh'))
+          window.dispatchEvent(new CustomEvent('DEVSYNQ:workspace:refresh'))
           break
 
         case 'collab_accepted':
@@ -215,9 +215,9 @@ export function useNotifications({
                 }
                 : undefined,
             })
-            window.dispatchEvent(new CustomEvent('nebula:workspace:refresh'))
+            window.dispatchEvent(new CustomEvent('DEVSYNQ:workspace:refresh'))
             // Re-fetch notifications so the panel shows the enriched version with JOIN data
-            window.dispatchEvent(new CustomEvent('nebula:notifications:refresh'))
+            window.dispatchEvent(new CustomEvent('DEVSYNQ:notifications:refresh'))
           }
           break
 
@@ -231,7 +231,7 @@ export function useNotifications({
               { duration: 8000, description: rReason ? `Message: ${rReason}` : undefined },
             )
             // Re-fetch so panel has enriched data from DB with JOIN
-            window.dispatchEvent(new CustomEvent('nebula:notifications:refresh'))
+            window.dispatchEvent(new CustomEvent('DEVSYNQ:notifications:refresh'))
           }
           break
 
@@ -265,7 +265,7 @@ export function useNotifications({
                 label: 'View',
                 onClick: () =>
                   window.dispatchEvent(
-                    new CustomEvent('nebula:notification:click', {
+                    new CustomEvent('DEVSYNQ:notification:click', {
                       detail: toNotification(row),
                     }),
                   ),
@@ -498,3 +498,4 @@ export function useNotifications({
 
   return { isConnected }
 }
+

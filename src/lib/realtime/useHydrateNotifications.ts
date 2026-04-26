@@ -8,7 +8,7 @@
 // Supabase user UUID so the realtime hook can subscribe.
 //
 // Key fixes vs v3:
-// - Listens to 'nebula:notifications:refresh' custom event to re-fetch
+// - Listens to 'DEVSYNQ:notifications:refresh' custom event to re-fetch
 //   when realtime notifications arrive (ensures panel is always in sync).
 // - hasFetched is only set to true AFTER a successful fetch (not before)
 //   so transient errors can self-heal on next render cycle.
@@ -128,9 +128,10 @@ export function useHydrateNotifications(clerkUserId: string | null | undefined):
     // This ensures the panel re-fetches with the joined sender data after
     // a new notification arrives via websocket (which lacks JOIN data)
     const handleRefresh = () => fetchNotifications(true)
-    window.addEventListener('nebula:notifications:refresh', handleRefresh)
-    return () => window.removeEventListener('nebula:notifications:refresh', handleRefresh)
+    window.addEventListener('DEVSYNQ:notifications:refresh', handleRefresh)
+    return () => window.removeEventListener('DEVSYNQ:notifications:refresh', handleRefresh)
   }, [clerkUserId, fetchNotifications])
 
   return supabaseId
 }
+

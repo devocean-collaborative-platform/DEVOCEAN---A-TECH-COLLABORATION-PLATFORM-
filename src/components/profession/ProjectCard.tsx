@@ -269,3 +269,4 @@ export default function ProjectCard({ project, currentUserId, isLiked = false, c
     </>
   )
 }
+

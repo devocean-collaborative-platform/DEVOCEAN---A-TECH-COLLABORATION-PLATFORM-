@@ -18,12 +18,12 @@ export function useUpgradeRequired() {
     }
 
     if (typeof window !== 'undefined') {
-      window.addEventListener('nebula-upgrade-trigger', handleUpgradeTrigger)
+      window.addEventListener('DEVSYNQ-upgrade-trigger', handleUpgradeTrigger)
     }
 
     return () => {
       if (typeof window !== 'undefined') {
-        window.removeEventListener('nebula-upgrade-trigger', handleUpgradeTrigger)
+        window.removeEventListener('DEVSYNQ-upgrade-trigger', handleUpgradeTrigger)
       }
     }
   }, [])
@@ -42,3 +42,4 @@ export function useUpgradeRequired() {
     triggerUpgrade,
   }
 }
+

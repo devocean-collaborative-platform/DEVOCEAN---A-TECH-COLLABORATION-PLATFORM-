@@ -170,3 +170,4 @@ export function EventMessage({ messageId, workspaceId, currentUserId }: EventMes
     </div>
   )
 }
+

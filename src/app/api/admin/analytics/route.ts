@@ -156,3 +156,4 @@ export async function GET(): Promise<NextResponse> {
     return handleAdminError(err)
   }
 }
+

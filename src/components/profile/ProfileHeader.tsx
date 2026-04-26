@@ -280,8 +280,8 @@ export default function ProfileHeader({
 
   const handleShare = async () => {
     const shareData = {
-      title: `${profile.full_name} on NEBULA`,
-      text: `Check out ${profile.full_name}'s professional profile on NEBULA: ${profile.tagline || ''}`,
+      title: `${profile.full_name} on DEVSYNQ`,
+      text: `Check out ${profile.full_name}'s professional profile on DEVSYNQ: ${profile.tagline || ''}`,
       url: typeof window !== 'undefined' ? window.location.href : '',
     }
 
@@ -307,7 +307,7 @@ export default function ProfileHeader({
 
   const shareToPlatform = (platform: 'whatsapp' | 'linkedin' | 'twitter') => {
     const url = encodeURIComponent(window.location.href)
-    const text = encodeURIComponent(`Check out ${profile.full_name}'s professional profile on NEBULA:`)
+    const text = encodeURIComponent(`Check out ${profile.full_name}'s professional profile on DEVSYNQ:`)
     const baseUrls = {
       whatsapp: `https://api.whatsapp.com/send?text=${text}%20${url}`,
       linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${url}`,
@@ -350,7 +350,7 @@ export default function ProfileHeader({
       if (!res.ok) {
         // Trigger Upgrade Popup for free tier users
         if (res.status === 403 && data.code === 'UPGRADE_REQUIRED') {
-          window.dispatchEvent(new CustomEvent('nebula-upgrade-trigger', { detail: 'save_profile_attempt' }))
+          window.dispatchEvent(new CustomEvent('DEVSYNQ-upgrade-trigger', { detail: 'save_profile_attempt' }))
           setIsSaved(originalState)
           setIsSaving(false)
           return
@@ -374,7 +374,7 @@ export default function ProfileHeader({
       <div className="w-full aspect-[2/1] sm:aspect-[3/1] md:aspect-[4/1] relative bg-[var(--card-bg)] overflow-hidden border-b border-[var(--card-border)] rounded-t-2xl">
         <Image 
           src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=2072&auto=format&fit=crop" 
-          alt="NEBULA Collaboration Banner" 
+          alt="DEVSYNQ Collaboration Banner" 
           fill 
           className="object-cover opacity-80 sm:opacity-100" 
           priority
@@ -450,7 +450,7 @@ export default function ProfileHeader({
               {/* Tagline / About */}
               {profile.tagline && (
                 <p className="text-gray-400 text-[12px] sm:text-[15px] font-lexend font-medium leading-relaxed max-w-2xl opacity-80 mt-2 mx-auto sm:mx-0">
-                  {profile.tagline || profile.about || "Crafting the future of collaborative architectures on the NEBULA network."}
+                  {profile.tagline || profile.about || "Crafting the future of collaborative architectures on the DEVSYNQ network."}
                 </p>
               )}
 
@@ -803,3 +803,4 @@ export default function ProfileHeader({
     </div>
   )
 }
+

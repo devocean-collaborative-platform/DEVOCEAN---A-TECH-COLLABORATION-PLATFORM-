@@ -67,3 +67,4 @@ export async function GET() {
   const { data } = await supabase.from('user_education').select('*').eq('user_id', me.id)
   return NextResponse.json({ items: data || [] })
 }
+

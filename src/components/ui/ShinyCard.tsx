@@ -76,3 +76,4 @@ export const ShinyCard = React.forwardRef<HTMLDivElement, ShinyCardProps>(
 )
 
 ShinyCard.displayName = 'ShinyCard'
+

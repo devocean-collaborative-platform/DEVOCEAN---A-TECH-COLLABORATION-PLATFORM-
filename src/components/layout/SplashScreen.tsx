@@ -59,8 +59,8 @@ const SplashScreen = ({ onComplete }: { onComplete?: () => void }) => {
         className="relative w-48 h-48 mb-12"
       >
         <Image
-          src="/nabulalogo.png"
-          alt="NEBULA Logo"
+          src="/devsynqlogo.png"
+          alt="DEVSYNQ Logo"
           fill
           sizes="(max-width: 768px) 192px, 192px"
           className="object-contain"
@@ -105,3 +105,4 @@ const SplashScreen = ({ onComplete }: { onComplete?: () => void }) => {
 }
 
 export default SplashScreen
+

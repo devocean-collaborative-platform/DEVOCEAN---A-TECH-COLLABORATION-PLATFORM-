@@ -1,7 +1,6 @@
 import React from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { TestimonialsList, PublicReview } from './TestimonialsList'
-import BorderGlow from '../ui/BorderGlow'
 import { Star } from 'lucide-react'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -50,20 +49,20 @@ export async function TestimonialsSection() {
   })
 
   return (
-    <section className="relative w-full bg-white py-[120px] px-[24px] sm:px-[32px] border-t border-black/[0.05] overflow-hidden">
+    <section className="relative w-full bg-[#0A0A0A] pt-16 pb-20 px-[24px] sm:px-[32px] overflow-hidden border-t border-white/5">
       
       <div className="max-w-6xl mx-auto flex flex-col items-center relative z-10">
         
         {reviews.length === 0 ? (
           /* ── EMPTY STATE ───────────────────────────────────────────────── */
-          <div className="flex flex-col items-center justify-center py-20 text-center bg-gray-50 border border-black/[0.05] rounded-3xl w-full max-w-4xl shadow-sm">
-            <div className="w-20 h-20 bg-purple-50 border border-purple-100 rounded-full flex items-center justify-center mb-6">
-              <Star className="w-10 h-10 text-purple-600 opacity-60" />
+          <div className="flex flex-col items-center justify-center py-20 text-center bg-[#111111] border border-white/10 rounded-3xl w-full max-w-4xl shadow-2xl">
+            <div className="w-20 h-20 bg-[#7B2FFF]/10 border border-[#7B2FFF]/20 rounded-full flex items-center justify-center mb-6">
+              <Star className="w-10 h-10 text-[#7B2FFF] opacity-80" />
             </div>
-            <h3 className="text-black font-lexend text-[24px] mb-2 font-medium">
-              Be the first to review NEBULA
+            <h3 className="text-white font-lexend text-[24px] mb-2 font-medium">
+              Be the first to review DEVSYNQ
             </h3>
-            <p className="text-gray-500 font-mona text-[15px]">
+            <p className="text-gray-400 font-mona text-[15px]">
               Reviews appear after verification
             </p>
           </div>
@@ -71,79 +70,78 @@ export async function TestimonialsSection() {
           /* ── REVIEWS COMPONENT ───────────────────────────────────────────── */
           <div className="w-full flex flex-col items-center">
             
-            {/* New Heading - Smaller */}
-            <h2 className="text-black font-lexend font-bold text-[26px] sm:text-[32px] text-center mb-10 tracking-tight uppercase">
-              WHAT OUR <span className="text-[#00F5FF] drop-shadow-[0_0_8px_rgba(0,245,255,0.2)]">USERS</span> SAY ABOUT NEBULA
+            {/* Heading */}
+            <h2 className="text-white font-lexend font-bold text-[26px] sm:text-[32px] text-center mb-10 tracking-tight uppercase">
+              WHAT OUR <span className="text-[#00F5FF] drop-shadow-[0_0_15px_rgba(0,245,255,0.4)]">CLIENTS</span> SAY
             </h2>
 
-            {/* Clean White Container - Slightly more compact */}
-            <div className="w-full bg-[#fcfcfc] border border-black/[0.03] rounded-[24px] shadow-[0_15px_30px_rgba(0,0,0,0.02)]">
-              <div className="relative w-full px-6 py-10 sm:px-12 sm:py-10 overflow-hidden">
-                
-                <h3 className="text-black font-lexend font-bold text-[24px] sm:text-[28px] mb-10 tracking-tight">
-                  Reviews
-                </h3>
+            {/* Stats Dashboard */}
+            <div className="w-full border border-white/10 rounded-[32px] px-6 py-8 sm:px-10 sm:py-10 bg-[#111111] shadow-2xl mb-0 relative overflow-hidden">
+              {/* Optional background glow */}
+              <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-[#7B2FFF]/5 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/3 pointer-events-none" />
 
-                {/* Stats Dashboard */}
-                <div className="flex flex-col lg:flex-row items-stretch justify-start lg:justify-between gap-8 lg:gap-16 w-full">
-                  
-                  {/* Overall Average - Smaller text */}
-                  <div className="flex flex-col text-left justify-center flex-shrink-0">
-                    <div className="flex items-center mb-1">
-                      <span className="text-black font-lexend font-bold text-[64px] leading-none">
-                        {avgRatingDisplay}
-                      </span>
-                    </div>
-                    
-                    <div className="flex items-center gap-1.5 mb-3">
-                      {[1, 2, 3, 4, 5].map((star) => {
-                        const isFilled = star <= Math.round(averageRating)
-                        return (
-                          <Star
-                            key={star}
-                            className={`w-6 h-6 sm:w-7 sm:h-7 ${
-                              isFilled
-                                ? 'fill-[#00F5FF] text-[#00F5FF] filter drop-shadow-[0_1px_2px_rgba(0,245,255,0.3)]'
-                                : 'text-gray-100 fill-gray-100'
-                            }`}
-                          />
-                        )
-                      })}
-                    </div>
-                    
-                    <span className="font-lexend text-[14px] text-gray-500 font-medium tracking-wide translate-x-1">
-                      {totalApproved} rating{totalApproved === 1 ? '' : 's'}
+              <h3 className="text-white font-lexend font-bold text-[20px] sm:text-[24px] mb-8 tracking-tight relative z-10">
+                Overall Rating
+              </h3>
+
+              <div className="flex flex-col lg:flex-row items-stretch justify-start lg:justify-between gap-8 lg:gap-16 w-full relative z-10">
+                
+                {/* Overall Average */}
+                <div className="flex flex-col text-left justify-center flex-shrink-0">
+                  <div className="flex items-center mb-1">
+                    <span className="text-white font-lexend font-bold text-[64px] sm:text-[80px] leading-none drop-shadow-[0_0_20px_rgba(255,255,255,0.1)]">
+                      {avgRatingDisplay}
                     </span>
                   </div>
-
-                  {/* Vertical Divider for Desktop */}
-                  <div className="hidden lg:block w-[1px] bg-black/[0.05]" />
-
-                  {/* Distribution Bars */}
-                  <div className="flex flex-col justify-center gap-2.5 w-full max-w-[450px]">
-                    {distribution.map((dist) => (
-                      <div key={dist.label} className="flex items-center justify-between gap-4 group">
-                        
-                        {/* Bar Container - Deep Black background */}
-                        <div className="relative flex-1 h-[8px] bg-black rounded-full overflow-hidden border border-black/[0.05]">
-                          <div 
-                            className="absolute left-0 top-0 h-full bg-[#00F5FF] rounded-full transition-all duration-1000 ease-out"
-                            style={{ width: `${dist.percent}%` }}
-                          />
-                        </div>
-                        
-                        <div className="flex items-center gap-3 w-[100px] justify-end font-lexend text-[13px]">
-                          <span className="text-black font-bold w-5 text-right">{dist.label}.0</span>
-                          <span className="text-gray-400 w-14 text-right whitespace-nowrap">{dist.count}</span>
-                        </div>
-                      </div>
-                    ))}
+                  
+                  <div className="flex items-center gap-1.5 mb-3 mt-2">
+                    {[1, 2, 3, 4, 5].map((star) => {
+                      const isFilled = star <= Math.round(averageRating)
+                      return (
+                        <Star
+                          key={star}
+                          className={`w-6 h-6 sm:w-7 sm:h-7 ${
+                            isFilled
+                              ? 'fill-[#00F5FF] text-[#00F5FF] filter drop-shadow-[0_0_8px_rgba(0,245,255,0.5)]'
+                              : 'text-white/10 fill-white/5'
+                          }`}
+                        />
+                      )
+                    })}
                   </div>
+                  
+                  <span className="font-lexend text-[14px] text-gray-400 font-medium tracking-wide translate-x-1 mt-1">
+                    {totalApproved} verified rating{totalApproved === 1 ? '' : 's'}
+                  </span>
                 </div>
 
-                {/* List of Testimonials */}
-                <TestimonialsList reviews={reviews} />
+                {/* Vertical Divider for Desktop */}
+                <div className="hidden lg:block w-[1px] bg-white/10" />
+
+                {/* Distribution Bars */}
+                <div className="flex flex-col justify-center gap-3 w-full max-w-[450px]">
+                  {distribution.map((dist) => (
+                    <div key={dist.label} className="flex items-center justify-between gap-4 group">
+                      
+                      {/* Bar Container */}
+                      <div className="relative flex-1 h-[8px] sm:h-[10px] bg-white/5 rounded-full overflow-hidden border border-white/5">
+                        <div 
+                          className="absolute left-0 top-0 h-full bg-gradient-to-r from-[#00F5FF] to-[#7B2FFF] rounded-full transition-all duration-1000 ease-out shadow-[0_0_10px_rgba(0,245,255,0.5)]"
+                          style={{ width: `${dist.percent}%` }}
+                        />
+                      </div>
+                      
+                      <div className="flex items-center gap-3 w-[100px] justify-end font-lexend text-[13px]">
+                        <span className="text-white/90 font-bold w-5 text-right">{dist.label}.0</span>
+                        <span className="text-gray-500 w-14 text-right whitespace-nowrap">{dist.count}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
+
+              {/* Review Cards marquee */}
+              <TestimonialsList reviews={reviews} />
             </div>
           </div>
         )}
@@ -151,3 +149,4 @@ export async function TestimonialsSection() {
     </section>
   )
 }
+

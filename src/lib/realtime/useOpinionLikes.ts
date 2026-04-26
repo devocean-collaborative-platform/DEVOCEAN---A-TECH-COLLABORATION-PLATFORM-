@@ -169,3 +169,4 @@ export function useOpinionLikes({
     }
   }, [opinionId, currentUserId, onLikeAdded, onLikeRemoved, onCountersUpdated])
 }
+

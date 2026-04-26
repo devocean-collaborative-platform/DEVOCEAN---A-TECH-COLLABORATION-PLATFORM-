@@ -41,3 +41,4 @@ export interface WorkspaceHeaderProps {
   members: WorkspaceMemberInfo[]
   myRole: string
 }
+

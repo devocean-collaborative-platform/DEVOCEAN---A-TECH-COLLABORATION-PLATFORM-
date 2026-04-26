@@ -31,13 +31,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     .eq('id', userId)
     .single()
 
-  if (!user) return { title: 'Profile Not Found | NEBULA' }
+  if (!user) return { title: 'Profile Not Found | DEVSYNQ' }
 
   return {
-    title: `${user.full_name} — ${user.primary_profession || user.primary_domain} | NEBULA`,
-    description: user.tagline || `View ${user.full_name}'s professional profile on NEBULA.`,
+    title: `${user.full_name} — ${user.primary_profession || user.primary_domain} | DEVSYNQ`,
+    description: user.tagline || `View ${user.full_name}'s professional profile on DEVSYNQ.`,
     openGraph: {
-      title: `${user.full_name} on NEBULA`,
+      title: `${user.full_name} on DEVSYNQ`,
       description: user.tagline || '',
       type: 'profile',
     },

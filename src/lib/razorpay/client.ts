@@ -28,3 +28,4 @@ export const razorpay = {
   get orders()        { return getRazorpayClient().orders },
   get payments()      { return getRazorpayClient().payments },
 } as unknown as Razorpay
+

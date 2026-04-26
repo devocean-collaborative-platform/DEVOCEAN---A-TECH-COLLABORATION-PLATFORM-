@@ -22,7 +22,7 @@ export function Provider({ children }: { children: React.ReactNode }) {
 
           // Dispatch to the hook
           if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('nebula-upgrade-trigger', { detail: triggerType }))
+            window.dispatchEvent(new CustomEvent('DEVSYNQ-upgrade-trigger', { detail: triggerType }))
           }
         }
       }
@@ -50,3 +50,4 @@ export function Provider({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
 }
+

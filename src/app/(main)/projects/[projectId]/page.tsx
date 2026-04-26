@@ -20,12 +20,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (!project) {
     return {
-      title: 'Project Not Found | NEBULA'
+      title: 'Project Not Found | DEVSYNQ'
     }
   }
 
   return {
-    title: `${project.title} | NEBULA`,
+    title: `${project.title} | DEVSYNQ`,
     description: project.description,
   }
 }

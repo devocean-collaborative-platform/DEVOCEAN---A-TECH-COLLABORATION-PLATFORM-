@@ -27,6 +27,7 @@ const isProtectedRoute = createRouteMatcher([
   '/profile/edit(.*)',        // Profile editing
   '/notifications(.*)',       // Notifications page
   '/saved(.*)',               // Saved profiles
+  '/client-reach(.*)',        // Hiring / Job board
   '/admin(.*)',               // Admin dashboard and management
 ])
 
@@ -93,3 +94,4 @@ export const config = {
     '/(api|trpc)(.*)',
   ],
 }
+

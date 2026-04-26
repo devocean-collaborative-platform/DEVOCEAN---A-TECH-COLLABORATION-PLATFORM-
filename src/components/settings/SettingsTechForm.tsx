@@ -148,3 +148,4 @@ export default function SettingsTechForm({ techStack: initialStack, skills: init
     </div>
   )
 }
+

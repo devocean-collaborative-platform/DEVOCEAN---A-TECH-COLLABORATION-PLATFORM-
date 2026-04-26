@@ -183,7 +183,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
 
         // ── 429: Rate Limit or Upgrade Required ───────────────────────────
         if (res.status === 429) {
-          window.dispatchEvent(new CustomEvent('nebula-upgrade-trigger', { detail: 'collab_limit' }))
+          window.dispatchEvent(new CustomEvent('DEVSYNQ-upgrade-trigger', { detail: 'collab_limit' }))
           onClose()
           return
         }
@@ -201,7 +201,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
       queryClient.invalidateQueries({ queryKey: ['collaboration_requests'] })
       
       // Notify any mounted active-team page to refetch
-      window.dispatchEvent(new CustomEvent('nebula:workspace:refresh'))
+      window.dispatchEvent(new CustomEvent('DEVSYNQ:workspace:refresh'))
       
       setTimeout(() => {
         setIsSuccess(false)
@@ -384,7 +384,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                             setWorkspaceName(e.target.value)
                             setProjectTitle(e.target.value) // Sync title for convenience
                           }}
-                          placeholder="e.g. Project Nebula..."
+                          placeholder="e.g. Project DEVSYNQ..."
                           className="w-full bg-black/40 border border-[#7B2FFF]/30 rounded-lg px-4 py-3 text-white placeholder:text-white/20 focus:outline-none focus:border-[#7B2FFF] font-mona text-sm transition-all"
                           autoFocus
                         />
@@ -753,3 +753,4 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
     </AnimatePresence>
   )
 }
+

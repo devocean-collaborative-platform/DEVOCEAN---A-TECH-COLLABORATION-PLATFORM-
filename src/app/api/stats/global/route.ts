@@ -39,3 +39,4 @@ export async function GET() {
     return Response.json({ error: 'Internal Server Error', details: err instanceof Error ? err.message : String(err) }, { status: 500 })
   }
 }
+

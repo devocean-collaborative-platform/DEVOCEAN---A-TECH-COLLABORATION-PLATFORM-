@@ -7,8 +7,8 @@ import { ChevronDown } from 'lucide-react'
 
 const FAQS = [
   {
-    question: "How does the Nebula Pro subscription work?",
-    answer: "Nebula Pro is a monthly subscription that gives you priority placement in search, 20 collaboration skips per month, and allows you to upload up to 5 projects per month. You can cancel at any time from the Billing page."
+    question: "How does the DEVSYNQ Pro subscription work?",
+    answer: "DEVSYNQ Pro is a monthly subscription that gives you priority placement in search, 20 collaboration skips per month, and allows you to upload up to 5 projects per month. You can cancel at any time from the Billing page."
   },
   {
     question: "How do I edit my profile?",
@@ -40,7 +40,7 @@ export default function SettingsHelp() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <a href="mailto:support@nebula.com" className="p-4 md:p-6 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] hover:border-brand-purple/50 transition-colors flex flex-col items-center text-center gap-3 group">
+        <a href="mailto:support@DEVSYNQ.com" className="p-4 md:p-6 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] hover:border-brand-purple/50 transition-colors flex flex-col items-center text-center gap-3 group">
           <div className="w-12 h-12 rounded-full bg-brand-purple/10 flex items-center justify-center text-brand-purple group-hover:scale-110 transition-transform">
             <Mail className="w-6 h-6" />
           </div>
@@ -95,3 +95,4 @@ export default function SettingsHelp() {
     </div>
   )
 }
+

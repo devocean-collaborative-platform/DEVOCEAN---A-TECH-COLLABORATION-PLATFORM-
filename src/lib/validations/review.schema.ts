@@ -10,3 +10,4 @@ export const ReviewSchema = z.object({
 });
 
 export type ReviewInput = z.infer<typeof ReviewSchema>;
+

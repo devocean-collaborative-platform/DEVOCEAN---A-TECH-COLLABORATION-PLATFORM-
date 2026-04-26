@@ -9,3 +9,4 @@ export const OpinionSchema = z.object({
 });
 
 export type OpinionInput = z.infer<typeof OpinionSchema>;
+

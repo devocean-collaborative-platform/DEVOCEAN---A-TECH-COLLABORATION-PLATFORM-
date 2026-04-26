@@ -869,3 +869,4 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
     </>
   )
 }
+

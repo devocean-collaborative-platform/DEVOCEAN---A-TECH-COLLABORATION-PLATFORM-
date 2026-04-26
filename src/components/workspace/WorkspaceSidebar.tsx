@@ -382,3 +382,4 @@ export function WorkspaceSidebar({ workspace, members, myRole, myMembership, ini
     </div>
   )
 }
+

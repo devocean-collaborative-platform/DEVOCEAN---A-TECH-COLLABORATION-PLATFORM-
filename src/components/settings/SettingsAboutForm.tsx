@@ -98,3 +98,4 @@ export default function SettingsAboutForm({ profile }: { profile: Profile }) {
     </div>
   )
 }
+

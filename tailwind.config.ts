@@ -12,6 +12,8 @@ const config: Config = {
         lexend: ["var(--font-lexend)", "sans-serif"],
         mona: ["var(--font-mona)", "sans-serif"],
         mono: ["var(--font-jetbrains-mono)", "monospace"],
+        orbitron: ["var(--font-orbitron)", "sans-serif"],
+        michroma: ["var(--font-michroma)", "sans-serif"],
       },
       colors: {
         background: "#000000",

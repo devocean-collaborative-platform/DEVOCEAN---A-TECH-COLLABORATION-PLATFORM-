@@ -171,3 +171,4 @@ export function AdminFeedbackList({ initialData }: { initialData: any[] }) {
     </div>
   )
 }
+

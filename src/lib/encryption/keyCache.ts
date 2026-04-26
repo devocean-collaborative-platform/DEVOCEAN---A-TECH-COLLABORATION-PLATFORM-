@@ -68,3 +68,4 @@ export function clearAll(): void {
 export function cacheSize(): number {
   return cache.size
 }
+

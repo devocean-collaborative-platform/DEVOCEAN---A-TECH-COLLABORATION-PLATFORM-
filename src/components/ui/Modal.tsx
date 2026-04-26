@@ -90,3 +90,4 @@ export function Modal({ isOpen, onClose, title, children, className, width = 'md
     document.body
   )
 }
+

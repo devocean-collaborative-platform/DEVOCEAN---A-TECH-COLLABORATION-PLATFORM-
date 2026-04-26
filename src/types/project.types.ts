@@ -54,3 +54,4 @@ export interface ProjectWithDetails extends Project {
   tech_stack: ProjectTechStack[]
   user_liked?: boolean // Computed flag for the current viewer
 }
+

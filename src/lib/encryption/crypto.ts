@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // lib/encryption/crypto.ts
 //
-// AES-256-GCM encrypt / decrypt for NEBULA team chat messages.
+// AES-256-GCM encrypt / decrypt for DEVSYNQ team chat messages.
 //
 // Wire format:  Base64( IV[12 bytes] || Ciphertext[N bytes] || AuthTag[16 bytes] )
 //
@@ -144,3 +144,4 @@ export async function decryptMessage(
     return null
   }
 }
+

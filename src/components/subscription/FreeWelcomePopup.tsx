@@ -99,7 +99,7 @@ export function FreeWelcomePopup({ isOpen, onClose }: FreeWelcomePopupProps) {
                 {/* Text Content */}
                 <div className="text-center mb-8">
                   <h2 className="font-lexend font-bold text-[28px] sm:text-[32px] text-white leading-tight mb-4 tracking-tight">
-                    Welcome to NEBULA
+                    Welcome to DEVSYNQ
                   </h2>
                   <p className="font-mona text-[16px] text-white/70 leading-relaxed">
                     You are all set! You can proceed with our <span className="text-cyan-400 font-bold">Free Tier</span> to explore the platform and find your next tech team.
@@ -121,7 +121,7 @@ export function FreeWelcomePopup({ isOpen, onClose }: FreeWelcomePopupProps) {
                     <div>
                       <h4 className="font-lexend font-bold text-purple-400 text-[15px]">Maximize Your Potential</h4>
                       <p className="font-mona text-[13px] text-[#A0A0A0]">
-                        <span className="font-bold">BUY SUBSCRIPTION FOR BETTER ACCESSIBILITY</span> ON THE NEBULA PLATFORM TO UNLOCK UNLIMITED NETWORKING.
+                        <span className="font-bold">BUY SUBSCRIPTION FOR BETTER ACCESSIBILITY</span> ON THE DEVSYNQ PLATFORM TO UNLOCK UNLIMITED NETWORKING.
                       </p>
                     </div>
                   </div>
@@ -161,3 +161,4 @@ export function FreeWelcomePopup({ isOpen, onClose }: FreeWelcomePopupProps) {
 
   return createPortal(content, document.body)
 }
+

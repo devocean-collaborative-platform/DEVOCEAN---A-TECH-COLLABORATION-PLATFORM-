@@ -26,3 +26,4 @@ export function Pill({ label, isActive, icon, onClick, className, ...props }: Pi
     </div>
   )
 }
+

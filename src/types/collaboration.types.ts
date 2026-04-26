@@ -56,3 +56,4 @@ export interface CollaborationRequestWithUsers extends CollaborationRequest {
   receiver: { id: string; full_name: string; avatar_url: string | null }
   workspace: { id: string; name: string }
 }
+

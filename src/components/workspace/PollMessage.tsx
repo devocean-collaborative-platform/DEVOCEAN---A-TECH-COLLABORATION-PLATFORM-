@@ -160,3 +160,4 @@ export function PollMessage({ messageId, workspaceId, currentUserId }: PollMessa
     </div>
   )
 }
+

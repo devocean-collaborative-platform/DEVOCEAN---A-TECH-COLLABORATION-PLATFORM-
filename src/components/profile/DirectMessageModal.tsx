@@ -165,3 +165,4 @@ export function DirectMessageModal({ isOpen, onClose, receiver }: DirectMessageM
     </AnimatePresence>
   )
 }
+

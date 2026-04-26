@@ -77,3 +77,4 @@ export async function POST() {
     return Response.json({ error: 'INTERNAL_ERROR', message: 'Something went wrong.' }, { status: 500 })
   }
 }
+

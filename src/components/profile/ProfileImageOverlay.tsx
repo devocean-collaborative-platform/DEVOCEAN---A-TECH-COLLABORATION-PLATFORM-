@@ -67,3 +67,4 @@ export function ProfileImageOverlay({ isOpen, onClose, imageUrl, userName }: Pro
     </AnimatePresence>
   )
 }
+

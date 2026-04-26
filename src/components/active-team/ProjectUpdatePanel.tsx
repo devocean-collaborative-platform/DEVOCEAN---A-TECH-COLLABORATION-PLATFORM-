@@ -190,3 +190,4 @@ export function ProjectUpdatePanel({ workspace, isOwner }: ProjectUpdatePanelPro
     </div>
   )
 }
+

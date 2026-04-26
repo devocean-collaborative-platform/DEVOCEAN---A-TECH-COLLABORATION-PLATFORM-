@@ -24,11 +24,11 @@ export async function GET(): Promise<NextResponse> {
     if (!userId) return NextResponse.json(noPopup)
 
     // ── STEP 2: Resolve Supabase user ─────────────────────────────────────────
-    const supabase = await createAdminClient()
+    const supabase: any = await createAdminClient()
 
     const { data: userRow, error: userError } = await supabase
       .from('users')
-      .select('id')
+      .select('id, user_role')
       .eq('clerk_id', userId)
       .single()
 
@@ -37,7 +37,11 @@ export async function GET(): Promise<NextResponse> {
       return NextResponse.json(noPopup)
     }
 
-    const supabaseUserId: string = userRow.id
+    if ((userRow as any).user_role !== 'client') {
+      return NextResponse.json(noPopup)
+    }
+
+    const supabaseUserId: string = (userRow as any).id
 
     // ── STEP 3: Check if user has ever reviewed the platform ─────────────────
     // If they have already given a review, we NEVER show the popup again.
@@ -159,3 +163,4 @@ export async function GET(): Promise<NextResponse> {
     return NextResponse.json(noPopup)
   }
 }
+

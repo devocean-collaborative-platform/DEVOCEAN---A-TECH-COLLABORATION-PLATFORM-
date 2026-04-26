@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// types/index.ts — barrel re-export for all NEBULA domain types
+// types/index.ts — barrel re-export for all DEVSYNQ domain types
 // Import from '@/types' to get everything. For specific slices, import
 // directly from the sub-file (e.g. '@/types/message.types')
 // ─────────────────────────────────────────────────────────────────────────────
@@ -13,3 +13,4 @@ export * from './opinion.types'
 export * from './notification.types'
 export * from './polls_events.types'
 export * from './milestone.types'
+

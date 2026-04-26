@@ -36,7 +36,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     const { session_record_id } = parsed.data
-    const supabase = await createAdminClient()
+    const supabase: any = await createAdminClient()
 
     // Resolve Supabase user
     const { data: userRow, error: userError } = await supabase
@@ -71,3 +71,4 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
+

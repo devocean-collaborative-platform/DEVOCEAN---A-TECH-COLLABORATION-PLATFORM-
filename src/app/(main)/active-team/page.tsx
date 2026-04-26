@@ -110,8 +110,8 @@ export default function ActiveTeamPage() {
       // Small debounce so rapid events don't flood the API
       setTimeout(fetchData, 300)
     }
-    window.addEventListener('nebula:workspace:refresh', handler)
-    return () => window.removeEventListener('nebula:workspace:refresh', handler)
+    window.addEventListener('DEVSYNQ:workspace:refresh', handler)
+    return () => window.removeEventListener('DEVSYNQ:workspace:refresh', handler)
   }, [fetchData])
 
   // ── Accept collaboration request ──────────────────────────────────────────
@@ -366,7 +366,7 @@ export default function ActiveTeamPage() {
           <div className="hidden md:flex font-mona text-[12px] text-[#A0A0A0] items-center gap-3">
             <span className="flex items-center gap-1.5">
               <div className="w-1.5 h-1.5 rounded-full bg-[#7B2FFF]" />
-              Nebula System
+              DEVSYNQ System
             </span>
             <span>·</span>
             <span className="hover:text-white cursor-pointer transition-colors">Security Center</span>
@@ -389,3 +389,4 @@ export default function ActiveTeamPage() {
     </div>
   )
 }
+

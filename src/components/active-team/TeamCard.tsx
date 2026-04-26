@@ -133,7 +133,7 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
       toast.success(`${action.charAt(0).toUpperCase() + action.slice(1)} successful!`)
       setActiveModal(null)
       // Trigger refresh
-      window.dispatchEvent(new CustomEvent('nebula:workspace:refresh'))
+      window.dispatchEvent(new CustomEvent('DEVSYNQ:workspace:refresh'))
     } catch (err: any) {
       toast.error(err.message)
     } finally {
@@ -793,3 +793,4 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
     </>
   )
 }
+

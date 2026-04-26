@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Lexend, JetBrains_Mono, Inter } from 'next/font/google'
+import { Lexend, JetBrains_Mono, Inter, Orbitron, Michroma } from 'next/font/google'
 import { ClerkProvider } from '@clerk/nextjs'
 import { Toaster } from 'sonner'
 import { Provider as QueryProvider } from '@/providers/QueryProvider'
@@ -25,16 +25,29 @@ const mona = Inter({
   display: 'swap',
 })
 
+const orbitron = Orbitron({
+  subsets: ['latin'],
+  variable: '--font-orbitron',
+  display: 'swap',
+})
+
+const michroma = Michroma({
+  weight: ['400'],
+  subsets: ['latin'],
+  variable: '--font-michroma',
+  display: 'swap',
+})
+
 import SplashWrapper from '@/components/layout/SplashWrapper'
 import SmokyBackground from '@/components/layout/SmokyBackground'
 import { ThemeProvider } from '@/providers/ThemeProvider'
 import { PostHogProvider } from '@/components/providers/PostHogProvider'
 
 export const metadata: Metadata = {
-  title: 'NEBULA | Find Your Perfect Tech Co-Builder',
+  title: 'DEVSYNQ | Find Your Perfect Tech Co-Builder',
   description: 'Connect with developers, AI engineers, designers, and every type of tech professional to build real projects together.',
   icons: {
-    icon: '/nabulalogo.png',
+    icon: '/devsynqlogo.png',
   },
 }
 
@@ -48,7 +61,7 @@ export default function RootLayout({
       afterSignOutUrl="/"
       appearance={{
         layout: {
-          logoImageUrl: '/nabulalogo.png',
+          logoImageUrl: '/devsynqlogo.png',
         },
         variables: {
           colorPrimary: '#7B2FFF',
@@ -60,7 +73,7 @@ export default function RootLayout({
         <body
           suppressHydrationWarning
           className={`
-            ${lexend.variable} ${mona.variable} ${mono.variable} 
+            ${lexend.variable} ${mona.variable} ${mono.variable} ${orbitron.variable} ${michroma.variable}
             font-lexend bg-background text-foreground antialiased selection:bg-brand-purple/30
           `}
         >
@@ -90,3 +103,4 @@ export default function RootLayout({
 
   )
 }
+

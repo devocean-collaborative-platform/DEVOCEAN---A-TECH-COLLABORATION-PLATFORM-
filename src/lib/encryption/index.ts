@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // lib/encryption/index.ts
 //
-// Public API for NEBULA's AES-256-GCM encryption system.
+// Public API for DEVSYNQ's AES-256-GCM encryption system.
 //
 // This barrel re-exports the three modules and provides two high-level
 // convenience functions (encryptForWorkspace / decryptForWorkspace) that
@@ -84,3 +84,4 @@ export async function decryptForWorkspace(
     return null
   }
 }
+

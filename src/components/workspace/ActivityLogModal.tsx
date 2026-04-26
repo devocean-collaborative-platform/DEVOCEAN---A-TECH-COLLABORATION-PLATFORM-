@@ -193,3 +193,4 @@ export function ActivityLogModal({ isOpen, onClose, workspaceId, workspaceName }
     </div>
   )
 }
+

@@ -102,3 +102,4 @@ export function handleAdminError(err: unknown): NextResponse {
 export async function getAdminSupabase() {
   return await createAdminClient()
 }
+

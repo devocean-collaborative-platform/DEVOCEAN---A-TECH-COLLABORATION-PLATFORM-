@@ -121,3 +121,4 @@ export interface LegalDocument {
   is_final: boolean
   created_at: string
 }
+

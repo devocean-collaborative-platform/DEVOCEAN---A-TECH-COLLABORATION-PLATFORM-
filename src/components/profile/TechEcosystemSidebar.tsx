@@ -242,3 +242,4 @@ export default function TechEcosystemSidebar({ userId, techStack, skills, active
     </div>
   )
 }
+

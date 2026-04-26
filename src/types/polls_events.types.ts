@@ -69,3 +69,4 @@ export interface PollWithData extends Poll {
 export interface EventWithData extends MeetingEvent {
   responses: EventResponse[]
 }
+

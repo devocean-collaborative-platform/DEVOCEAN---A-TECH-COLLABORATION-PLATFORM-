@@ -59,3 +59,4 @@ export const useCollabStore = create<CollabState>((set) => ({
     modalPrefilledProject: null
   })
 }));
+

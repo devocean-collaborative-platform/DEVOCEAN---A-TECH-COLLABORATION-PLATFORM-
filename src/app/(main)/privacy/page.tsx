@@ -18,7 +18,7 @@ export default function PrivacyPage() {
         <div className="space-y-10 font-mona text-white/60 leading-relaxed">
           <section>
             <h2 className="text-white font-lexend text-xl font-bold mb-4">1. Data Collection</h2>
-            <p>Nebula collects minimal personal data required for account authentication (via Clerk) and platform functionality. We prioritize your privacy and do not sell your personal information to third parties.</p>
+            <p>DEVSYNQ collects minimal personal data required for account authentication (via Clerk) and platform functionality. We prioritize your privacy and do not sell your personal information to third parties.</p>
           </section>
 
           <section>
@@ -35,10 +35,11 @@ export default function PrivacyPage() {
           </section>
           
           <p className="text-xs italic pt-12 border-t border-white/5">
-            This is a summary of our privacy practices. For the full legal document, please contact legal@nebula.com.
+            This is a summary of our privacy practices. For the full legal document, please contact legal@DEVSYNQ.com.
           </p>
         </div>
       </div>
     </div>
   )
 }
+

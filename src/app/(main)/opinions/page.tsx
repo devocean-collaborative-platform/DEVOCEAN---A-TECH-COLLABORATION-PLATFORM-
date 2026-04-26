@@ -91,7 +91,7 @@ export default function OpinionsPage() {
 
   React.useEffect(() => {
     setIsClient(true)
-    const stored = localStorage.getItem('nebula_opinions_last_seen')
+    const stored = localStorage.getItem('DEVSYNQ_opinions_last_seen')
     if (stored) {
       try { setLastSeen(JSON.parse(stored)) } catch (e) {}
     }
@@ -119,7 +119,7 @@ export default function OpinionsPage() {
     if (cat !== 'All') {
       const updated = { ...lastSeen, [cat]: new Date().toISOString() }
       setLastSeen(updated)
-      localStorage.setItem('nebula_opinions_last_seen', JSON.stringify(updated))
+      localStorage.setItem('DEVSYNQ_opinions_last_seen', JSON.stringify(updated))
     }
   }
 
@@ -162,9 +162,9 @@ export default function OpinionsPage() {
                 />
               </div>
             </div>
-            <h2 className="text-white font-bold text-base tracking-tight truncate w-full">{myProfile?.full_name || user?.fullName || 'NEBULA USER'}</h2>
+            <h2 className="text-white font-bold text-base tracking-tight truncate w-full">{myProfile?.full_name || user?.fullName || 'DEVSYNQ USER'}</h2>
             <p className="text-purple-400 font-bold text-[9px] tracking-widest uppercase mt-1 mb-2">
-              {myProfile?.primary_profession || 'NEBULA MEMBER'}
+              {myProfile?.primary_profession || 'DEVSYNQ MEMBER'}
             </p>
             {myProfile?.tagline && (
               <p className="text-[10px] text-white/50 italic text-center w-full px-2 mb-3 font-medium leading-relaxed">
@@ -241,7 +241,7 @@ export default function OpinionsPage() {
   )
 
   return (
-    <div className="min-h-screen pt-0 font-lexend relative dark overflow-x-hidden">
+    <div className="min-h-screen pt-0 font-lexend relative dark">
       
       <CreateOpinionModal 
         isOpen={isModalOpen} 
@@ -362,3 +362,4 @@ export default function OpinionsPage() {
     </div>
   )
 }
+

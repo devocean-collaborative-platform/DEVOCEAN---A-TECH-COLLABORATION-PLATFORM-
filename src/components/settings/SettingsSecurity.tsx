@@ -92,3 +92,4 @@ export default function SettingsSecurity({ userId, initialSettings }: { userId: 
     </div>
   )
 }
+

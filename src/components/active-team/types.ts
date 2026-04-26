@@ -73,3 +73,4 @@ export interface RequestSentEntry {
 }
 
 export type CardEntry = WorkspaceEntry | RequestReceivedEntry | RequestSentEntry
+

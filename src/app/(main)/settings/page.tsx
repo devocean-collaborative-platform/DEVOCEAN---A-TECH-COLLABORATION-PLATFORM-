@@ -7,8 +7,8 @@ import { Suspense } from 'react'
 import { Skeleton } from '@/components/ui/Skeleton'
 
 export const metadata: Metadata = {
-  title: 'Settings | NEBULA',
-  description: 'Manage your professional identity on NEBULA.',
+  title: 'Settings | DEVSYNQ',
+  description: 'Manage your professional identity on DEVSYNQ.',
 }
 
 async function SettingsDataWrapper({ profile }: { profile: any }) {
@@ -90,3 +90,4 @@ export default async function SettingsPage() {
   )
 
 }
+

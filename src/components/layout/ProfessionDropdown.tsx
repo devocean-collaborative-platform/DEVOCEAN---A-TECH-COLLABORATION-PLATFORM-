@@ -172,3 +172,4 @@ export function ProfessionDropdown({ isOpen, onMouseEnter, onMouseLeave }: Profe
     </AnimatePresence>
   )
 }
+

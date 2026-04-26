@@ -85,11 +85,20 @@ export function Navbar() {
     return () => { document.body.style.overflow = 'unset' }
   }, [isMobileMenuOpen, isSearchExpanded])
 
-  const navigation = [
+  const baseNavigation = [
     { name: 'Home', href: '/' },
     { name: 'Profession', href: '/profession', hasDropdown: true },
     { name: 'Opinions', href: '/opinions' },
     { name: 'Active Teams', href: '/active-team' },
+  ]
+
+  const roleNavigation = profile?.user_role === 'client'
+    ? { name: 'Client Portal', href: '/client-portal' }
+    : { name: 'Client Reach', href: '/client-reach' }
+
+  const navigation = [
+    ...baseNavigation,
+    roleNavigation,
     { name: 'Profile', href: '/profile' },
   ]
 
@@ -115,15 +124,15 @@ export function Navbar() {
           <Link href="/" className="flex items-center gap-2 group relative z-50">
             <div className="relative w-6 h-6 md:w-8 md:h-8 transition-transform group-hover:scale-105">
               <Image 
-                src="/nabulalogo.png" 
-                alt="Nebula Logo" 
+                src="/devsynqlogo.png" 
+                alt="DEVSYNQ Logo" 
                 width={32} 
                 height={32} 
                 className="object-contain drop-shadow-[0_0_10px_rgba(123,47,255,0.4)]"
               />
             </div>
-            <span className="font-lexend font-bold text-[18px] md:text-xl tracking-tighter text-white">
-              NEBULA
+            <span className="font-michroma text-[16px] md:text-[18px] tracking-tight text-white uppercase" style={{ letterSpacing: '0.05em' }}>
+              DEVSYNQ
             </span>
           </Link>
 
@@ -250,7 +259,7 @@ export function Navbar() {
               ) : (
                 <SignInButton mode="modal">
                   <button className="px-5 py-2 text-[13px] font-bold font-lexend text-white bg-brand-purple rounded-full shadow-lg hover:bg-brand-purple/80 transition-all">
-                    Join Nebula
+                    Join DevSynq
                   </button>
                 </SignInButton>
               ) /* END isSignedIn */}
@@ -329,12 +338,13 @@ export function Navbar() {
               {isSignedIn ? (
                 <div className="pt-12 pb-5 px-5 border-b border-white/5 flex items-center gap-3 bg-white/[0.02]">
                   <div className="relative shrink-0">
-                    <div className="w-9 h-9 rounded-full overflow-hidden ring-2 ring-white/10">
+                    <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-white/10 flex items-center justify-center bg-white/5">
                       <UserButton 
                         appearance={{
                           elements: {
-                            userButtonAvatarBox: "w-full h-full",
-                            userButtonTrigger: "w-full h-full focus:shadow-none focus:outline-none"
+                            userButtonAvatarBox: "w-12 h-12",
+                            userButtonTrigger: "w-12 h-12 focus:shadow-none focus:outline-none p-0 flex items-center justify-center",
+                            userButtonAvatarImage: "w-full h-full object-cover"
                           }
                         }}
                       />
@@ -342,7 +352,7 @@ export function Navbar() {
                   </div>
                   <div className="flex flex-col min-w-0">
                     <span className="font-lexend font-bold text-[14px] text-white truncate leading-tight">
-                      {user?.fullName || 'Nebula User'}
+                      {user?.fullName || 'DevSynq User'}
                     </span>
                     {activeDomain ? (
                       <span className="font-mono text-[11px] text-brand-cyan font-semibold truncate leading-tight mt-0.5">
@@ -364,7 +374,7 @@ export function Navbar() {
                       </div>
                       <div className="flex flex-col text-left">
                         <span className="font-lexend font-bold text-[16px] text-white">Sign In</span>
-                        <span className="text-[10px] text-[#A0A0A0] uppercase tracking-[0.2em] font-mona font-bold">Access Nebula</span>
+                        <span className="text-[10px] text-[#A0A0A0] uppercase tracking-[0.2em] font-mona font-bold">Access DevSynq</span>
                       </div>
                     </button>
                   </SignInButton>
@@ -510,3 +520,4 @@ export function Navbar() {
     </>
   )
 }
+

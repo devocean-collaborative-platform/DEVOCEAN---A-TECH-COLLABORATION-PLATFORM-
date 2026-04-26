@@ -326,13 +326,13 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
               <p className="text-gray-400 max-w-md">Try adjusting your filters or search terms.</p>
             </div>
           ) : (
-            <div className="flex flex-wrap gap-4 md:gap-6 justify-center lg:justify-start">
+            <div className="flex flex-wrap gap-4 md:gap-6 justify-start">
               {displayProjects.map((project) => (
-                <div key={project.id} className="w-full max-w-[307px] shrink-0 flex">
+                <div key={project.id} className="w-full max-w-[307px] lg:max-w-[400px] shrink-0 flex">
                   <ProjectCard 
                     project={project} 
                     currentUserId={currentUserId}
-                    className="w-full"
+                    className="w-full lg:[&>div:first-child]:!h-[180px]"
                   />
                 </div>
               ))}

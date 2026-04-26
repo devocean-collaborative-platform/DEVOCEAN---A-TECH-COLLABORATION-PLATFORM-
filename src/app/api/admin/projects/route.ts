@@ -158,3 +158,4 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
     return handleAdminError(err)
   }
 }
+

@@ -84,3 +84,4 @@ export default function SettingsNotifications({ userId, initialSettings }: { use
     </div>
   )
 }
+

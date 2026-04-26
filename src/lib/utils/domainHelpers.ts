@@ -14,3 +14,4 @@ export function getDomainIcon(slug: string | null | undefined): string {
   const domain = getDomainBySlug(slug)
   return domain?.icon || '✨' // Generic particle icon fallback
 }
+

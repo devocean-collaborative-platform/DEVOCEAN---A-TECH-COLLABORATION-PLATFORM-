@@ -51,3 +51,4 @@ export function calcDuration(startDate: string | null, endDate: string | null): 
   if (months === 0) return `${years} yr${years > 1 ? 's' : ''}`
   return `${years} yr${years > 1 ? 's' : ''} ${months} mo${months > 1 ? 's' : ''}`
 }
+

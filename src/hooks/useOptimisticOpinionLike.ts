@@ -74,3 +74,4 @@ export function useOptimisticOpinionLike({
 
   return { likeCount, isLiked, isPending, toggleLike }
 }
+

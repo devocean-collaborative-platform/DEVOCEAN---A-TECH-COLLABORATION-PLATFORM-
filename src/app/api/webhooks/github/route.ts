@@ -26,7 +26,7 @@ async function verifySignature(req: NextRequest, body: string): Promise<boolean>
 }
 
 /** Fetch fresh GitHub metrics via GraphQL and write to Supabase */
-async function resyncGithubMetrics(githubUsername: string, nebulaUserId: string): Promise<void> {
+async function resyncGithubMetrics(githubUsername: string, DEVSYNQUserId: string): Promise<void> {
   const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
   if (!GITHUB_TOKEN) throw new Error('GITHUB_TOKEN not configured');
 
@@ -52,7 +52,7 @@ async function resyncGithubMetrics(githubUsername: string, nebulaUserId: string)
     headers: {
       'Authorization': `Bearer ${GITHUB_TOKEN}`,
       'Content-Type': 'application/json',
-      'User-Agent': 'NEBULA-Trust-Engine'
+      'User-Agent': 'DEVSYNQ-Trust-Engine'
     },
     body: JSON.stringify({ query, variables: { username: githubUsername } })
   });
@@ -73,7 +73,7 @@ async function resyncGithubMetrics(githubUsername: string, nebulaUserId: string)
       github_verified: true,
       updated_at: new Date().toISOString()
     })
-    .eq('id', nebulaUserId);
+    .eq('id', DEVSYNQUserId);
 
   if (error) throw new Error(`Supabase update error: ${error.message}`);
 }
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No repository owner found in payload' }, { status: 400 });
     }
 
-    // Find the matching NEBULA user
+    // Find the matching DEVSYNQ user
     const { data: user, error: lookupError } = await supabase
       .from('users')
       .select('id, github_username')
@@ -110,8 +110,8 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (lookupError || !user) {
-      // No NEBULA user linked to this GitHub account — safe to ignore
-      return NextResponse.json({ skipped: true, reason: 'No linked NEBULA user found' }, { status: 200 });
+      // No DEVSYNQ user linked to this GitHub account — safe to ignore
+      return NextResponse.json({ skipped: true, reason: 'No linked DEVSYNQ user found' }, { status: 200 });
     }
 
     // Trigger the re-sync
@@ -123,3 +123,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
+

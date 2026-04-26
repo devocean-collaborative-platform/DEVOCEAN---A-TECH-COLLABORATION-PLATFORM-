@@ -51,3 +51,4 @@ export const UpdateUserSchema = z
   )
 
 export type UpdateUserInput = z.infer<typeof UpdateUserSchema>
+

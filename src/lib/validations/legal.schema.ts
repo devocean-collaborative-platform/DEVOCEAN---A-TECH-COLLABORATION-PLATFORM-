@@ -12,3 +12,4 @@ export const UploadLegalDocumentSchema = z.object({
 });
 
 export type UploadLegalDocumentInput = z.infer<typeof UploadLegalDocumentSchema>;
+

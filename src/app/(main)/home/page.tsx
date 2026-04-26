@@ -14,8 +14,8 @@ import { FAQSection } from '@/components/home/FAQSection'
 import { FinalCTA } from '@/components/home/FinalCTA'
 
 export const metadata: Metadata = {
-  title: 'Home | NEBULA',
-  description: 'Your NEBULA home — discover collaborators, teams, and projects.',
+  title: 'Home | DEVSYNQ',
+  description: 'Your DEVSYNQ home — discover collaborators, teams, and projects.',
 }
 
 export default async function HomePage() {
@@ -75,3 +75,4 @@ export default async function HomePage() {
     </div>
   )
 }
+

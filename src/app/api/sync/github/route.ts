@@ -47,7 +47,7 @@ export async function POST(req: Request) {
       headers: {
         'Authorization': `Bearer ${GITHUB_TOKEN}`,
         'Content-Type': 'application/json',
-        'User-Agent': 'NEBULA-Trust-Engine'
+        'User-Agent': 'DEVSYNQ-Trust-Engine'
       },
       body: JSON.stringify({
         query,
@@ -126,4 +126,5 @@ export async function POST(req: Request) {
     }, { status: 500 });
   }
 }
+
 

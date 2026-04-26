@@ -285,7 +285,7 @@ export function LegalDocumentsPanel({
         <div className="flex items-start gap-3 p-4 bg-[#7B2FFF]/[0.05] border border-[#7B2FFF]/20 rounded-xl">
            <FileText className="w-5 h-5 text-[#7B2FFF]/60 mt-0.5 shrink-0" />
            <p className="font-mona text-[12px] text-[#A0A0A0] italic leading-relaxed">
-             Documents uploaded here are shared with all workspace members. Legal documents are binding — consult a legal professional before concluding any agreements. NEBULA does not provide legal advice.
+             Documents uploaded here are shared with all workspace members. Legal documents are binding — consult a legal professional before concluding any agreements. DEVSYNQ does not provide legal advice.
            </p>
         </div>
       </div>
@@ -419,3 +419,4 @@ export function LegalDocumentsPanel({
     </div>
   )
 }
+

@@ -80,3 +80,4 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Internal Error' }, { status: 500 })
   }
 }
+

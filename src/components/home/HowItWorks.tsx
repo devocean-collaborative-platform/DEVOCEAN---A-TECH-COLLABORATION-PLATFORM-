@@ -100,7 +100,7 @@ export function HowItWorks() {
             The Workflow
           </motion.div>
           <h2 className="font-lexend font-bold text-[32px] md:text-[42px] xl:text-[56px] text-white leading-tight max-w-3xl mx-auto">
-            How NEBULA <span className="text-brand-electric-blue">powers</span> your team.
+            How DEVSYNQ <span className="text-brand-electric-blue">powers</span> your team.
           </h2>
         </div>
 
@@ -181,3 +181,4 @@ export function HowItWorks() {
   )
 
 }
+

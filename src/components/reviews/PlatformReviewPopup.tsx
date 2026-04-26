@@ -226,14 +226,14 @@ export function PlatformReviewPopup({
                     <p className="text-[13px] font-mona text-[#A0A0A0]">
                       {hasReviewedBefore
                         ? "You've reviewed before — share an updated thought!"
-                        : 'Your feedback helps us build a better NEBULA'}
+                        : 'Your feedback helps us build a better DEVSYNQ'}
                     </p>
                   </div>
 
                   {/* Rating */}
                   <div className="space-y-3">
                     <label className="text-[13px] font-mona font-medium text-[#A0A0A0]">
-                      Rate NEBULA *
+                      Rate DEVSYNQ *
                     </label>
                     <div className="flex justify-between items-center bg-black/20 rounded-xl p-4 border border-white/[0.04]">
                       <div className="flex gap-2 relative">
@@ -280,7 +280,7 @@ export function PlatformReviewPopup({
                         value={reviewText}
                         onChange={(e) => setReviewText(e.target.value)}
                         maxLength={500}
-                        placeholder="What do you love about NEBULA? What works well for you?"
+                        placeholder="What do you love about DEVSYNQ? What works well for you?"
                         className="w-full min-h-[100px] bg-[#0A0A0A] border border-white/10 rounded-xl px-4 py-3 
                           text-[14px] font-mona text-white/90 placeholder:text-white/20
                           focus:outline-none focus:border-[#7B2FFF]/50 focus:bg-[#0E0E0E]
@@ -367,4 +367,5 @@ export function PlatformReviewPopup({
     </AnimatePresence>
   )
 }
+
 

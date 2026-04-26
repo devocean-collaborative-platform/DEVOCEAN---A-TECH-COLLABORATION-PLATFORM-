@@ -4,8 +4,8 @@ import { requireAdmin } from '@/lib/admin/requireAdmin'
 import { AdminSidebar } from '@/components/admin/AdminSidebar'
 
 export const metadata = {
-  title: 'NEBULA Admin',
-  description: 'NEBULA Platform Administration',
+  title: 'DEVSYNQ Admin',
+  description: 'DEVSYNQ Platform Administration',
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -38,3 +38,4 @@ export default async function AdminLayout({
     </div>
   )
 }
+

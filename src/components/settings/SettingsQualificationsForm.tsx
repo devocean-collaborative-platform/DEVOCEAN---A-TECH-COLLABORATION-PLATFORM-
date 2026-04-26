@@ -200,3 +200,4 @@ export default function SettingsQualificationsForm({ education: initEdu, certifi
     </div>
   )
 }
+

@@ -11,7 +11,7 @@ export async function GET(req: Request) {
 
     const response = await fetch(targetUrl, {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; NebulaBot/1.0)',
+        'User-Agent': 'Mozilla/5.0 (compatible; DEVSYNQBot/1.0)',
       },
     })
 
@@ -53,3 +53,4 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
 }
+

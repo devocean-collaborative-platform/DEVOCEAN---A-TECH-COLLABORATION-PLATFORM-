@@ -165,3 +165,4 @@ export default function PeoplePanel({ users, domainSlug, className }: PeoplePane
     </div>
   )
 }
+

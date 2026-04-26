@@ -13,3 +13,4 @@ const SmokyBackground = () => {
 }
 
 export default SmokyBackground
+

@@ -94,7 +94,7 @@ export function SolutionSection() {
             whileInView={{ opacity: 1, scale: 1 }}
             className="inline-block px-4 py-1.5 rounded-full bg-brand-cyan/10 border border-brand-cyan/20 text-brand-cyan text-[11px] font-bold tracking-[0.2em] uppercase mb-6"
           >
-            The Nebula Ecosystem
+            The DEVSYNQ Ecosystem
           </motion.div>
           <h2 className="font-lexend font-bold text-[32px] md:text-[42px] xl:text-[56px] text-white leading-tight max-w-3xl mx-auto">
             Everything you need to <span className="text-brand-purple">ship faster</span>.
@@ -148,3 +148,4 @@ export function SolutionSection() {
     </section>
   )
 }
+

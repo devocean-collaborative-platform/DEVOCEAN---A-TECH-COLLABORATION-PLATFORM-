@@ -86,7 +86,7 @@ export function WorkspaceGuidanceModal({ isOpen, onClose }: WorkspaceGuidanceMod
               </h2>
               
               <p className="font-lexend text-white/60 text-sm mb-8 max-w-[320px]">
-                Follow these steps to establish a secure, encrypted team environment on NEBULA.
+                Follow these steps to establish a secure, encrypted team environment on DEVSYNQ.
               </p>
 
               {/* Instructions List */}
@@ -134,3 +134,4 @@ export function WorkspaceGuidanceModal({ isOpen, onClose }: WorkspaceGuidanceMod
     </AnimatePresence>
   )
 }
+

@@ -100,3 +100,4 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     return notifs.filter((n: any) => !n.is_read && n.type === 'workspace_message').length;
   }
 }));
+

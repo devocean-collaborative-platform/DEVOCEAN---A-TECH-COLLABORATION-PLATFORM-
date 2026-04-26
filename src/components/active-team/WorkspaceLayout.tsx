@@ -74,7 +74,7 @@ export function WorkspaceLayout({
     setWindowWidth(window.innerWidth)
     const handleResize = () => setWindowWidth(window.innerWidth)
     window.addEventListener('resize', handleResize)
-    const savedNotes = localStorage.getItem(`nebula-notes-${workspace.id}`)
+    const savedNotes = localStorage.getItem(`DEVSYNQ-notes-${workspace.id}`)
     if (savedNotes) setNotes(savedNotes)
 
     // Realtime notes channel using Postgres Changes
@@ -92,14 +92,14 @@ export function WorkspaceLayout({
           if (payload.new && (payload.new as any).notes !== undefined) {
             const newNotes = (payload.new as any).notes
             setNotes(newNotes)
-            localStorage.setItem(`nebula-notes-${workspace.id}`, newNotes)
+            localStorage.setItem(`DEVSYNQ-notes-${workspace.id}`, newNotes)
           }
         }
       )
       .on('broadcast', { event: 'notes-update' }, (payload) => {
         if (payload.payload?.notes !== undefined) {
           setNotes(payload.payload.notes)
-          localStorage.setItem(`nebula-notes-${workspace.id}`, payload.payload.notes)
+          localStorage.setItem(`DEVSYNQ-notes-${workspace.id}`, payload.payload.notes)
         }
       })
       .subscribe((status) => {
@@ -108,7 +108,7 @@ export function WorkspaceLayout({
         }
       })
 
-    const savedWidth = localStorage.getItem(`nebula-sidebar-width-${workspace.id}`)
+    const savedWidth = localStorage.getItem(`DEVSYNQ-sidebar-width-${workspace.id}`)
     if (savedWidth) {
       setSidebarWidth(Math.max(240, Math.min(480, parseInt(savedWidth))))
     }
@@ -116,7 +116,7 @@ export function WorkspaceLayout({
     if (window.innerWidth < 1024) {
       setIsSidebarCollapsed(true)
     } else {
-      const savedCollapsed = localStorage.getItem(`nebula-sidebar-collapsed-${workspace.id}`)
+      const savedCollapsed = localStorage.getItem(`DEVSYNQ-sidebar-collapsed-${workspace.id}`)
       if (savedCollapsed === 'true') {
         setIsSidebarCollapsed(true)
       }
@@ -156,13 +156,13 @@ export function WorkspaceLayout({
           const { notes: dbNotes } = await res.json()
           if (dbNotes) {
             setNotes(dbNotes)
-            localStorage.setItem(`nebula-notes-${workspace.id}`, dbNotes)
+            localStorage.setItem(`DEVSYNQ-notes-${workspace.id}`, dbNotes)
           }
         }
       } catch (err) {
         console.error('Failed to fetch notes:', err)
         // Fallback to localStorage
-        const savedNotes = localStorage.getItem(`nebula-notes-${workspace.id}`)
+        const savedNotes = localStorage.getItem(`DEVSYNQ-notes-${workspace.id}`)
         if (savedNotes) setNotes(savedNotes)
       }
     }
@@ -172,7 +172,7 @@ export function WorkspaceLayout({
   const handleNotesChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const val = e.target.value
     setNotes(val)
-    localStorage.setItem(`nebula-notes-${workspace.id}`, val)
+    localStorage.setItem(`DEVSYNQ-notes-${workspace.id}`, val)
     if (notesChannel) {
       notesChannel.send({
         type: 'broadcast',
@@ -200,7 +200,7 @@ export function WorkspaceLayout({
 
   const stopResizing = () => {
     setIsResizing(false)
-    localStorage.setItem(`nebula-sidebar-width-${workspace.id}`, sidebarWidth.toString())
+    localStorage.setItem(`DEVSYNQ-sidebar-width-${workspace.id}`, sidebarWidth.toString())
   }
 
   const resize = (e: MouseEvent) => {
@@ -248,7 +248,7 @@ export function WorkspaceLayout({
               onClick={() => {
                 const newState = !isSidebarCollapsed
                 setIsSidebarCollapsed(newState)
-                localStorage.setItem(`nebula-sidebar-collapsed-${workspace.id}`, newState.toString())
+                localStorage.setItem(`DEVSYNQ-sidebar-collapsed-${workspace.id}`, newState.toString())
               }}
               className="p-2 text-[#FF4D4D] hover:text-[#FF1A1A] hover:bg-white/5 rounded-lg transition-all active:scale-90"
               title={isSidebarCollapsed ? "Show Sidebar" : "Hide Sidebar"}
@@ -656,7 +656,7 @@ export function WorkspaceLayout({
                 <ShinyButton 
                   className="h-9 px-4 text-[13px]"
                   onClick={() => {
-                    localStorage.setItem(`nebula-notes-${workspace.id}`, notes)
+                    localStorage.setItem(`DEVSYNQ-notes-${workspace.id}`, notes)
                     toast.success('Notes preserved successfully.')
                     setIsNotesOpen(false)
                   }}
@@ -687,3 +687,4 @@ export function WorkspaceLayout({
     </div>
   )
 }
+

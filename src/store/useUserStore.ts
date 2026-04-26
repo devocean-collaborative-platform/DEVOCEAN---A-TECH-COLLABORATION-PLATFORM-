@@ -171,7 +171,7 @@ export const useUserStore = create<UserState & UserActions>()(
         isOnboarded: () => get().profile?.onboarding_done === true,
       }),
       {
-        name: 'nebula-user-store',
+        name: 'DEVSYNQ-user-store',
         // Only persist auth state and profile; not loading/error UI state
         partialize: (state) => ({
           authStatus: state.authStatus,
@@ -183,3 +183,4 @@ export const useUserStore = create<UserState & UserActions>()(
     { name: 'UserStore' },
   ),
 )
+

@@ -117,3 +117,4 @@ export function usePollsEvents({ workspaceId, teamKey }: UsePollsEventsOptions) 
 
   return { isConnected }
 }
+

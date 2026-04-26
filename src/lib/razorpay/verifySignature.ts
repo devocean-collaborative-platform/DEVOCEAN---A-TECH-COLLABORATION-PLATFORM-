@@ -40,3 +40,4 @@ export function verifyWebhookSignature(
 
   return expectedSignature === signature
 }
+

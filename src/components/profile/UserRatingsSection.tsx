@@ -186,7 +186,7 @@ export default function UserRatingsSection({ userId, isOwner }: UserRatingsSecti
             
             <div className="p-6">
               <h3 className="text-white font-bold text-lg mb-1">Evaluate Peer</h3>
-              <p className="text-white/40 text-xs mb-6">Your honest feedback builds trust in the NEBULA community.</p>
+              <p className="text-white/40 text-xs mb-6">Your honest feedback builds trust in the DEVSYNQ community.</p>
 
               <div className="flex flex-col gap-5">
                 {CATEGORIES.map((cat) => (
@@ -239,3 +239,4 @@ export default function UserRatingsSection({ userId, isOwner }: UserRatingsSecti
     </>
   )
 }
+

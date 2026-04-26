@@ -94,3 +94,4 @@ export async function POST(request: Request) {
     return Response.json({ user: updatedUser, onboarding_done: true }, { status: 200 })
   }
 }
+

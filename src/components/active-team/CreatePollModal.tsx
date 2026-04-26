@@ -232,3 +232,4 @@ export function CreatePollModal({ isOpen, onClose, workspaceId, teamKey, current
     </AnimatePresence>
   )
 }
+

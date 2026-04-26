@@ -205,3 +205,4 @@ export default function OpinionsPreview({ opinions, userId, isOwner }: OpinionsP
     </section>
   )
 }
+

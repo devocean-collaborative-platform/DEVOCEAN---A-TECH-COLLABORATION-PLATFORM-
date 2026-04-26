@@ -107,3 +107,4 @@ export default function SettingsSocialForm({ profile }: { profile: Profile }) {
     </div>
   )
 }
+

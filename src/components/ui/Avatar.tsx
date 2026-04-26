@@ -80,3 +80,4 @@ export function Avatar({ src, seed, alt = 'Avatar', fallback, size, ring, classN
     </div>
   )
 }
+

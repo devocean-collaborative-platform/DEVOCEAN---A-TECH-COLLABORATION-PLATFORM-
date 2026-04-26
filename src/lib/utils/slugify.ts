@@ -9,3 +9,4 @@ export function slugify(str: string | null | undefined): string {
     .replace(/\s+/g, '-') // replace spaces with hyphens
     .replace(/-+/g, '-') // remove consecutive hyphens
 }
+

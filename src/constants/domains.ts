@@ -233,3 +233,4 @@ export function getDomainBySlug(slug: string): Domain | undefined {
 export function getAllDomainSlugs(): string[] {
   return DOMAINS.map((domain) => domain.id)
 }
+

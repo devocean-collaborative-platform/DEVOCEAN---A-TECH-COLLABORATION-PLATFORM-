@@ -44,3 +44,4 @@ export const EventSchema = z.object({
 export type SendMessageInput = z.infer<typeof SendMessageSchema>;
 export type PollInput = z.infer<typeof PollSchema>;
 export type EventInput = z.infer<typeof EventSchema>;
+

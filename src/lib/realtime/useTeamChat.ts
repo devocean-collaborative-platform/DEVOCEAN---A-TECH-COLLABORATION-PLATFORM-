@@ -347,3 +347,4 @@ export function useTeamChat({
 
   return { isConnected, sendTypingIndicator }
 }
+

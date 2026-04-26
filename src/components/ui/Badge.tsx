@@ -49,3 +49,4 @@ export function Badge({ className, variant, size, domainColorHex, ...props }: Ba
     />
   )
 }
+

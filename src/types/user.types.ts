@@ -15,6 +15,7 @@ export interface User {
   primary_domain: string | null
   primary_profession: string | null
   current_status: 'student' | 'fresher' | 'experienced' | 'freelancer' | 'founder' | 'open_to_work'
+  user_role: 'developer' | 'client' | 'admin' | null
   
   // Social & Links
   github_url: string | null
@@ -130,3 +131,4 @@ export interface FullUserProfile extends User {
   open_source?: OpenSourceContribution[]
   settings?: PlatformSettings
 }
+

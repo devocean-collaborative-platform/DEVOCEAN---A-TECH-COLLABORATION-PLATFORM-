@@ -53,7 +53,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     const data: ReviewSubmitInput = parsed.data
-    const supabase = await createAdminClient()
+    const supabase: any = await createAdminClient()
 
     // ── STEP 3: Resolve Supabase user from Clerk ID ───────────────────────────
     const { data: userRow, error: userError } = await supabase
@@ -202,3 +202,4 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'An unexpected error occurred. Please try again.' }, { status: 500 })
   }
 }
+

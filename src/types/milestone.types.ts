@@ -19,3 +19,4 @@ export interface Milestone {
     avatar_url: string | null
   }
 }
+

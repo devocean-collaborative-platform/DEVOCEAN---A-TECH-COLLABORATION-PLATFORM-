@@ -91,7 +91,7 @@ export async function POST(request: Request) {
     const fullName = [data.first_name, data.last_name]
       .filter(Boolean)
       .join(' ')
-      .trim() || 'NEBULA User'
+      .trim() || 'DEVSYNQ User'
 
     // Generate a unique username from Clerk username or name fallback
     const baseUsername = (
@@ -192,3 +192,4 @@ export async function POST(request: Request) {
   // Unhandled event type — acknowledge receipt
   return NextResponse.json({ ok: true, skipped: true }, { status: 200 })
 }
+

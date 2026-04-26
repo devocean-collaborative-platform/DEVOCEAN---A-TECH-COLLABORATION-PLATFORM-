@@ -62,7 +62,7 @@ export default function AdminWorkspacesPage() {
         <div className="flex flex-col gap-1">
           <span className="font-mona text-[14px] text-blue-400 font-bold">Privacy Notice</span>
           <span className="font-mona text-[13px] text-blue-300/80">
-            Due to NEBULA's strict zero-knowledge architecture, administrators cannot view workspace contents, projects within teams, or messages. Only metadata is visible for analytics.
+            Due to DEVSYNQ's strict zero-knowledge architecture, administrators cannot view workspace contents, projects within teams, or messages. Only metadata is visible for analytics.
           </span>
         </div>
       </div>
@@ -163,3 +163,4 @@ export default function AdminWorkspacesPage() {
     </div>
   )
 }
+

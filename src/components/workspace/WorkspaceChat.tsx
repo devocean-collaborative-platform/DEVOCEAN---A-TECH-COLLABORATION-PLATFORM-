@@ -294,3 +294,4 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
     </div>
   )
 }
+

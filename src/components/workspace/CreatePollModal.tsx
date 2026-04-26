@@ -194,3 +194,4 @@ export function CreatePollModal({ isOpen, onClose, workspaceId }: CreatePollModa
     </AnimatePresence>
   )
 }
+

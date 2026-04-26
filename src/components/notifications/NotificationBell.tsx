@@ -77,3 +77,4 @@ export function NotificationBell({ notifications = [] }: NotificationBellProps) 
     </div>
   )
 }
+

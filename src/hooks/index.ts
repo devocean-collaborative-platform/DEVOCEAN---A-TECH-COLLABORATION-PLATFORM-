@@ -18,3 +18,4 @@ export type {
   ProjectSearchResult,
   OpinionSearchResult,
 } from './useSearch'
+

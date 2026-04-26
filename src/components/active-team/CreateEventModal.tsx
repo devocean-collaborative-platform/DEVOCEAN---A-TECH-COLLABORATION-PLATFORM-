@@ -221,3 +221,4 @@ export function CreateEventModal({ isOpen, onClose, workspaceId, teamKey, curren
     </AnimatePresence>
   )
 }
+

@@ -130,7 +130,7 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
               variant="primary"
               className="px-8 py-3.5 text-[12px] font-bold tracking-widest uppercase rounded-xl"
             >
-              Join Nebula
+              Join DEVSYNQ
             </ShinyButton>
           </SignInButton>
         </div>
@@ -275,3 +275,4 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
     </div>
   )
 }
+

@@ -120,3 +120,4 @@ export function ShareOpinionModal({ isOpen, onClose, opinionToShare }: ShareOpin
     </Modal>
   )
 }
+

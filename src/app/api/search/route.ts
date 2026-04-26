@@ -196,7 +196,7 @@ export async function GET(request: NextRequest) {
             const tier = (u.subscription_tier as string | null) ?? 'free'
             // Ranking Logic:
             // Priority 1: Paid (Pro/Enterprise)
-            // Priority 2: Verified (GitHub or Nebula Manual)
+            // Priority 2: Verified (GitHub or DEVSYNQ Manual)
             // Priority 3: Standard Free
             let searchPriority = 3
             if (tier === 'pro' || tier === 'enterprise') {
@@ -350,3 +350,4 @@ export async function GET(request: NextRequest) {
     return Response.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
+

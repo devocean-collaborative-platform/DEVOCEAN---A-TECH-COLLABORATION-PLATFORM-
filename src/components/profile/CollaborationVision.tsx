@@ -118,7 +118,7 @@ export default function CollaborationVision({
     if (projectCount > 5 && activeWorkspacesCount > 0) return "High-frequency architect with significant collaborative depth."
     if (reviews.length > 3) return "Top-tier collaborator with exceptional peer-to-peer reliability."
     if (opinionCount > 10) return "Thought leader in technical domains with high network engagement."
-    return "Emerging talent with growing influence in the Nebula ecosystem."
+    return "Emerging talent with growing influence in the DEVSYNQ ecosystem."
   }, [projectCount, activeWorkspacesCount, reviews, opinionCount, isVerified, searchAppearances, profileViews])
 
   return (
@@ -254,6 +254,7 @@ export default function CollaborationVision({
     </section>
   )
 }
+
 
 
 

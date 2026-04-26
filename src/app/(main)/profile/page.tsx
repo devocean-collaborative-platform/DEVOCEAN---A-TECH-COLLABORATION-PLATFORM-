@@ -30,3 +30,4 @@ export default async function ProfileRedirect() {
   // Redirect to their profile using the Supabase UUID
   redirect(`/profile/${user.id}`)
 }
+

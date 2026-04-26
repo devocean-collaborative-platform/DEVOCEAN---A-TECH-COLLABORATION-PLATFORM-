@@ -15,7 +15,7 @@ export default function AboutPage() {
         </div>
 
         <h1 className="font-lexend text-5xl md:text-6xl font-bold tracking-tight mb-6 bg-gradient-to-b from-white to-white/60 bg-clip-text text-transparent">
-          About NEBULA
+          About DEVSYNQ
         </h1>
         
         <p className="font-mona text-lg text-white/50 max-w-2xl mb-12 leading-relaxed">
@@ -36,7 +36,7 @@ export default function AboutPage() {
                The Vision
             </h3>
             <p className="font-mona text-white/40 text-sm leading-relaxed">
-              A future where building together is as easy as pushing code. Nebula is the hub where the next generation of digital infrastructure is born.
+              A future where building together is as easy as pushing code. DEVSYNQ is the hub where the next generation of digital infrastructure is born.
             </p>
           </div>
         </div>
@@ -53,3 +53,4 @@ export default function AboutPage() {
     </div>
   )
 }
+

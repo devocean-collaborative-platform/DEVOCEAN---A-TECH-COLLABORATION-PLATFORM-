@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/Badge'
 import { ChevronRight } from 'lucide-react'
 
 export const metadata = {
-  title: 'Browse Professions | NEBULA',
+  title: 'Browse Professions | DEVSYNQ',
   description: 'Explore various tech domains and find your perfect co-builder.',
 }
 
@@ -73,3 +73,4 @@ export default function ProfessionIndexPage() {
     </div>
   )
 }
+

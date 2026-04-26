@@ -40,7 +40,7 @@ export function CreateOpinionModal({ isOpen, onClose, profile }: CreateOpinionMo
   const avatarUrl = profile?.avatar_url || user?.imageUrl || "https://www.gravatar.com/avatar/?d=mp"
   const fullName = profile?.full_name || user?.fullName || 'Anonymous'
   const username = profile?.username || (user?.fullName || 'anonymous').toLowerCase().replace(/\s/g, '')
-  const profession = profile?.primary_profession || 'NEBULA MEMBER'
+  const profession = profile?.primary_profession || 'DEVSYNQ MEMBER'
   
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
@@ -505,3 +505,4 @@ export function CreateOpinionModal({ isOpen, onClose, profile }: CreateOpinionMo
     </Modal>
   )
 }
+

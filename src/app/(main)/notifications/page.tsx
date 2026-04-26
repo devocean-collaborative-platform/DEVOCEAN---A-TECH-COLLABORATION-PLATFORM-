@@ -171,7 +171,7 @@ function ActivityItem({ notification }: { notification: any }) {
       ))
 
       if (action === 'APPROVED') {
-        window.dispatchEvent(new CustomEvent('nebula:workspace:refresh'))
+        window.dispatchEvent(new CustomEvent('DEVSYNQ:workspace:refresh'))
       }
     } catch (err: any) {
       toast.error(err.message || 'Something went wrong')
@@ -386,3 +386,4 @@ function ActivityItem({ notification }: { notification: any }) {
     </motion.div>
   )
 }
+

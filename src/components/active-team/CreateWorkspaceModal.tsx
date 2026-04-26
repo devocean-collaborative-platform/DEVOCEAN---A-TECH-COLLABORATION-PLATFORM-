@@ -95,7 +95,7 @@ export function CreateWorkspaceModal({ isOpen, onClose, onSuccess }: CreateWorks
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Project Nebula Front-end"
+                placeholder="e.g. Project DEVSYNQ Front-end"
                 maxLength={80}
                 className="w-full bg-white/5 border border-white/[0.06] rounded-md px-3 py-2 min-h-[36px] text-[13px] text-white placeholder:text-white/20 focus:outline-none focus:border-[#7B2FFF] transition-all font-mona"
                 required
@@ -155,3 +155,4 @@ export function CreateWorkspaceModal({ isOpen, onClose, onSuccess }: CreateWorks
     </AnimatePresence>
   )
 }
+

@@ -179,3 +179,4 @@ export function PollCard({ id, question, options, responses, currentUserId, expi
     </div>
   )
 }
+

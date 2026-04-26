@@ -142,3 +142,4 @@ export default function QualificationsSection({ education, certificates, isOwner
   )
 }
 
+

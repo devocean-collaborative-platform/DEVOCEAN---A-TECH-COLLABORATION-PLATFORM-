@@ -13,7 +13,7 @@
 // Security note: This is a symmetric key scheme where EVERY member of a
 // workspace derives the SAME key from the workspace ID. The salt is a
 // shared application secret that prevents rainbow-table attacks across
-// different NEBULA deployments. The workspace ID itself acts as the
+// different DEVSYNQ deployments. The workspace ID itself acts as the
 // password material — it's a UUID, so it has ~122 bits of entropy.
 //
 // For a production zero-knowledge E2EE system, you'd use asymmetric key
@@ -82,3 +82,4 @@ export async function deriveTeamKey(workspaceId: string): Promise<CryptoKey> {
 
   return derivedKey
 }
+

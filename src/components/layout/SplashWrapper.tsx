@@ -35,3 +35,4 @@ const SplashWrapper = ({ children }: { children: React.ReactNode }) => {
 }
 
 export default SplashWrapper
+

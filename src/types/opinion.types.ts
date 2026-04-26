@@ -84,3 +84,4 @@ export interface OpinionFeedItem extends Opinion {
   user_saved?: boolean // Computed
   is_owner?: boolean // Computed
 }
+

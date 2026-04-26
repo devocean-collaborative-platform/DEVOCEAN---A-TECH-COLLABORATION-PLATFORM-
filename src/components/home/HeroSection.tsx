@@ -169,6 +169,8 @@ export function HeroSection({
     }
   }, [])
 
+
+
   return (
     <section ref={containerRef} className="relative min-h-[65vh] sm:min-h-[80vh] lg:min-h-[110vh] w-full flex items-center overflow-hidden pt-20 sm:pt-28 md:pt-36 lg:pt-48">
       <SmokyBackground />
@@ -183,7 +185,7 @@ export function HeroSection({
           wispDensity={1.5}
           horizontalBeamOffset={0} 
           verticalBeamOffset={-0.05}
-          flowSpeed={0.2}
+          flowSpeed={0.8}
         />
       </div>
       
@@ -216,14 +218,13 @@ export function HeroSection({
           <span className="w-1.5 h-1.5 rounded-full bg-brand-cyan animate-pulse" />
           The Web's Premier Tech Collaboration Network
         </motion.div>
-
         {/* Headline - Centered & Color Coded */}
         <div ref={headlineRef} className="max-w-[95vw] sm:max-w-6xl text-center flex flex-col items-center mb-6 lg:mb-10 order-2">
-          <div className="text-[16px] xs:text-[20px] sm:text-[32px] md:text-[40px] lg:text-[42px] xl:text-[48px] 2xl:text-[56px] font-lexend font-extrabold leading-[1.05] tracking-tight uppercase text-white whitespace-nowrap overflow-visible">
+          <div className="text-[16px] xs:text-[20px] sm:text-[32px] md:text-[40px] lg:text-[42px] xl:text-[48px] 2xl:text-[56px] font-orbitron font-extrabold leading-[1.05] tracking-tight uppercase text-white whitespace-nowrap overflow-visible">
             {splitText('Collaborate. Innovate. Build Future.')}
           </div>
-          <div className="text-[#00FFFF] text-[16px] xs:text-[18px] sm:text-[22px] md:text-[28px] lg:text-[28px] xl:text-[32px] mt-4 tracking-tight font-lexend font-medium uppercase glow-cyan">
-             {splitText('Find the right tech partner.')}
+          <div className="text-brand-cyan text-[16px] xs:text-[18px] sm:text-[22px] md:text-[28px] lg:text-[28px] xl:text-[32px] mt-4 tracking-tight font-orbitron font-medium uppercase">
+             {splitText('find the best tech partner')}
           </div>
         </div>
 
@@ -248,6 +249,7 @@ export function HeroSection({
 
         {/* Product Mockup Image */}
         <motion.div
+          ref={mockupRef}
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.8, duration: 1 }}
@@ -255,7 +257,7 @@ export function HeroSection({
         >
           <Image 
             src="/Screenshot 2026-04-16 031819.png"
-            alt="Nebula Platform Interface"
+            alt="DevSynq Platform Interface"
             fill
             className="object-contain opacity-95 hover:opacity-100 transition-opacity duration-700 p-1 md:p-2"
             priority
@@ -293,3 +295,4 @@ export function HeroSection({
     </section>
   )
 }
+

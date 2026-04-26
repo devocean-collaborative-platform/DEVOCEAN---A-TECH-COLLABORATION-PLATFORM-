@@ -15,13 +15,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (!domain) {
     return {
-      title: 'Domain Not Found | NEBULA'
+      title: 'Domain Not Found | DEVSYNQ'
     }
   }
 
   return {
-    title: `${domain.name} Projects & Professionals | NEBULA`,
-    description: `Discover top projects, connect with experts, and collaborate in the ${domain.name} domain on NEBULA.`,
+    title: `${domain.name} Projects & Professionals | DEVSYNQ`,
+    description: `Discover top projects, connect with experts, and collaborate in the ${domain.name} domain on DEVSYNQ.`,
   }
 }
 

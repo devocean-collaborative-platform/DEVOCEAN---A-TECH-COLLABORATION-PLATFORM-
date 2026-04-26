@@ -504,7 +504,7 @@ export async function POST(request: NextRequest) {
     // ── 2b. Safety net: manually activate workspace ────────────────────────
     // The fn_lock_compensation_terms trigger handles this automatically, but
     // we also do it here as a fallback in case the trigger columns don't exist
-    // yet (before nebula_collab_fix.sql is applied in Supabase).
+    // yet (before DEVSYNQ_collab_fix.sql is applied in Supabase).
     const { error: activateError } = await adminClient
       .from('workspaces')
       .update({
@@ -604,3 +604,4 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+

@@ -37,7 +37,7 @@ export default async function AdminFeedbackPage() {
           <h1 className="font-lexend font-bold text-[32px] text-white tracking-tight">User Feedback</h1>
         </div>
         <p className="font-mona text-[#A0A0A0] text-[15px] ml-13">
-          Monitor bug reports and general feedback submitted by NEBULA users.
+          Monitor bug reports and general feedback submitted by DEVSYNQ users.
         </p>
       </div>
 
@@ -45,3 +45,4 @@ export default async function AdminFeedbackPage() {
     </div>
   )
 }
+

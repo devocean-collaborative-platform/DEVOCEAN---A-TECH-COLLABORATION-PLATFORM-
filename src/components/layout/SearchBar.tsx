@@ -236,3 +236,4 @@ export function SearchBar({ isMobile, onResultClick, onFocusChange }: SearchBarP
     </div>
   )
 }
+

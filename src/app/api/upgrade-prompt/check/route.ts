@@ -77,3 +77,4 @@ export async function GET() {
     trigger: shouldShow ? '24h_cycle' : null,
   })
 }
+

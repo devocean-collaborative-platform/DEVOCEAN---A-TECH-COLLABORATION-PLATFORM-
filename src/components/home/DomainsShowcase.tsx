@@ -8,11 +8,50 @@ import { ScrollTrigger } from 'gsap/dist/ScrollTrigger'
 import { DOMAINS } from '@/constants/domains'
 import { ShinyCard } from '@/components/ui/ShinyCard'
 import Link from 'next/link'
+import { useState, useEffect } from 'react'
+import { createClient } from '@/lib/supabase/client'
 
 gsap.registerPlugin(ScrollTrigger)
 
 export function DomainsShowcase() {
   const containerRef = useRef<HTMLElement>(null)
+  const [projectCounts, setProjectCounts] = useState<Record<string, number>>({})
+
+  useEffect(() => {
+    const supabase = createClient()
+
+    const fetchCounts = async () => {
+      const { data, error } = await supabase
+        .from('projects')
+        .select('tech_domain')
+      
+      if (!error && data) {
+        const counts: Record<string, number> = {}
+        data.forEach(p => {
+          counts[p.tech_domain] = (counts[p.tech_domain] || 0) + 1
+        })
+        setProjectCounts(counts)
+      }
+    }
+
+    fetchCounts()
+
+    // Realtime subscription for live updates
+    const channel = supabase
+      .channel('projects-count-channel')
+      .on('postgres_changes', { 
+        event: '*', 
+        schema: 'public', 
+        table: 'projects' 
+      }, () => {
+        fetchCounts()
+      })
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [])
 
   useGSAP(() => {
     gsap.fromTo('.domain-card', 
@@ -93,7 +132,7 @@ export function DomainsShowcase() {
                       {domain.name}
                     </h3>
                     <p className="font-lexend text-[9px] sm:text-[11px] text-white/30 group-hover:text-white/50 transition-colors uppercase tracking-widest font-bold">
-                      0 Active Builders
+                      {projectCounts[domain.id] || 0} Project{projectCounts[domain.id] === 1 ? '' : 's'} Uploaded
                     </p>
                   </div>
                   
@@ -119,3 +158,4 @@ export function DomainsShowcase() {
     </section>
   )
 }
+

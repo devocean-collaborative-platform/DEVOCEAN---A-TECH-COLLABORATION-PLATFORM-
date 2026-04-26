@@ -65,7 +65,7 @@ export default async function AdminDashboard() {
       {/* Header */}
       <div className="flex flex-col gap-1">
         <h1 className="font-lexend font-bold text-[32px] text-white">Admin Dashboard</h1>
-        <p className="font-mona text-[#A0A0A0] text-[14px]">NEBULA platform overview</p>
+        <p className="font-mona text-[#A0A0A0] text-[14px]">DEVSYNQ platform overview</p>
       </div>
 
       {/* STATS GRID */}
@@ -156,3 +156,4 @@ export default async function AdminDashboard() {
     </div>
   )
 }
+
