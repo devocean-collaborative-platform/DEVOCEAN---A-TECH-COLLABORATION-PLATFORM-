@@ -3,17 +3,16 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ArrowLeft, Plus, CheckCircle2, Loader2 } from "lucide-react";
+import { submitProposal } from "@/app/actions/proposals";
+import { Database } from "@/lib/supabase/types";
+import { toast } from "sonner";
 
-// Types matching the required props
-interface HiringPostMock {
-  id: string;
-  title: string;
-}
+type HiringPost = Database["public"]["Tables"]["hiring_posts"]["Row"];
 
 interface SubmitProposalModalProps {
   isOpen: boolean;
   onClose: () => void;
-  post: HiringPostMock;
+  post: Pick<HiringPost, "id" | "title">;
   clientName: string;
 }
 
@@ -90,14 +89,29 @@ export default function SubmitProposalModal({
   // Submit Handler
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isFormValid) return;
+    if (!isFormValid || typeof timeline !== 'number') return;
 
     setIsSubmitting(true);
-    
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    
+
+    const result = await submitProposal({
+      post_id: post.id,
+      expertise_summary: expertise,
+      what_i_will_build: willBuild,
+      relevant_experience: experience || undefined,
+      timeline_days: timeline,
+      tech_stack_for_this: techStack,
+      budget_expectation: budgetAmount !== "" ? Number(budgetAmount) : undefined,
+      budget_currency: budgetCurrency,
+      budget_notes: budgetNotes || undefined,
+    });
+
     setIsSubmitting(false);
+
+    if (result.error) {
+      toast.error(result.error);
+      return;
+    }
+
     setIsSuccess(true);
 
     // Auto-close after 3 seconds

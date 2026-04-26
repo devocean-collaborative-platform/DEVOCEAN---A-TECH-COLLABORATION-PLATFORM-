@@ -3,76 +3,26 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  Plus, Eye, Heart, Users, Bot, ChevronDown, ChevronUp, 
-  X, AlertCircle, CheckCircle2, BadgeCheck, Clock, Edit2
-} from "lucide-react";
-
-// --- MOCK DATA TYPES ---
-type PostStatus = "open" | "approved" | "expired";
-
-interface ClientPostMock {
-  id: string;
-  title: string;
-  status: PostStatus;
-  created_at: string;
-  view_count: number;
-  like_count: number;
-  proposal_count: number;
-  approved_developer?: {
-    id: string;
-    name: string;
-    avatar?: string;
-    verified: boolean;
-    proposal_summary: string;
-    delete_days_remaining: number;
-  };
-}
-
-const MOCK_POSTS: ClientPostMock[] = [
-  {
-    id: "post-1",
-    title: "Senior React Native Engineer for FinTech Migration",
-    status: "open",
-    created_at: "2 hours ago",
-    view_count: 342,
-    like_count: 12,
-    proposal_count: 47,
-  },
-  {
-    id: "post-2",
-    title: "Data Engineer to optimize PostgreSQL pipelines",
-    status: "approved",
-    created_at: "3 days ago",
-    view_count: 1205,
-    like_count: 89,
-    proposal_count: 100,
-    approved_developer: {
-      id: "dev-1",
-      name: "Alex Dev",
-      avatar: "https://i.pravatar.cc/150?u=alex",
-      verified: true,
-      proposal_summary: "I specialize in Supabase performance tuning. In my previous role, I optimized a 50M+ row DB reducing query times by 80% using correct index strategies and materialized views.",
-      delete_days_remaining: 14
-    }
-  },
-  {
-    id: "post-3",
-    title: "Prompt Engineer for LLM orchestration tool",
-    status: "expired",
-    created_at: "1 month ago",
-    view_count: 890,
-    like_count: 45,
-    proposal_count: 85,
-  }
-];
+import { Plus, Eye, Heart, Users, Bot, ChevronDown, ChevronUp, X, AlertCircle, CheckCircle2, BadgeCheck, Clock, Edit2, Loader2 } from "lucide-react";
+import { useUser } from "@clerk/nextjs";
+import { useHiringPosts, HiringPostDetailed } from "@/lib/realtime/useHiringPosts";
+import { useProposals, DeveloperProposalDetailed } from "@/lib/realtime/useProposals";
+import { createHiringPost, closeHiringPost } from "@/app/actions/hiring-posts";
+import { analyzeProposalsWithAI } from "@/app/actions/ai-analyzer";
+import { toast } from "sonner";
+import { formatDistanceToNow } from "date-fns";
+import ReactMarkdown from "react-markdown";
+import { RoleGuard } from "@/components/providers/RoleGuard";
 
 export default function ClientPortalPage() {
-  const [posts, setPosts] = useState<ClientPostMock[]>(MOCK_POSTS);
+  const { user, isLoaded } = useUser();
+  const { posts, isLoading } = useHiringPosts({ clientId: user?.id });
+  
   const [expandedPostId, setExpandedPostId] = useState<string | null>(null);
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
+  const [aiModalPostId, setAiModalPostId] = useState<string | null>(null);
 
-  // Compute stats
+
   const activePosts = posts.filter(p => p.status === 'open').length;
   const totalProposals = posts.reduce((acc, curr) => acc + curr.proposal_count, 0);
   const approvedPosts = posts.filter(p => p.status === 'approved').length;
@@ -87,8 +37,23 @@ export default function ClientPortalPage() {
     setExpandedPostId(expandedPostId === id ? null : id);
   };
 
+  const handleClosePost = async (postId: string) => {
+    if (!confirm("Are you sure you want to close this post? Developers will no longer be able to submit proposals.")) return;
+    const res = await closeHiringPost(postId);
+    if (res.error) {
+      toast.error(res.error);
+    } else {
+      toast.success("Post closed successfully.");
+    }
+  };
+
+  if (!isLoaded || isLoading) {
+    return <div className="min-h-screen bg-black flex items-center justify-center text-white font-mono"><Loader2 className="w-6 h-6 animate-spin mr-2" /> Loading...</div>;
+  }
+
   return (
-    <div className="min-h-screen bg-black text-white pb-24">
+    <RoleGuard allowedRole="client" redirectTo="/client-reach">
+      <div className="min-h-screen bg-black text-white pb-24">
       {/* ═══ PAGE HEADER ═══ */}
       <div className="bg-[#0A0A0A] border-b border-white/5 pt-8 pb-8 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
@@ -160,8 +125,8 @@ export default function ClientPortalPage() {
                         EXPIRED
                       </span>
                     )}
-                    <span className="font-mono text-[11px] text-[#555555] flex items-center gap-1">
-                      <Clock className="w-3 h-3" /> {post.created_at}
+                      <span className="font-mono text-[11px] text-[#555555] flex items-center gap-1">
+                      <Clock className="w-3 h-3" /> {formatDistanceToNow(new Date(post.created_at))} ago
                     </span>
                   </div>
                   <h3 className="font-lexend font-bold text-[18px] text-white line-clamp-2 leading-snug">
@@ -199,7 +164,10 @@ export default function ClientPortalPage() {
               {/* Conditional Actions */}
               {post.status === 'open' && (
                 <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-white/5 mt-2">
-                  <button className="px-4 py-2.5 rounded-xl bg-brand-cyan/10 hover:bg-brand-cyan/20 text-brand-cyan border border-brand-cyan/20 font-lexend font-medium text-[14px] flex items-center gap-2 transition-colors">
+                  <button 
+                    onClick={() => setAiModalPostId(post.id)}
+                    className="px-4 py-2.5 rounded-xl bg-brand-cyan/10 hover:bg-brand-cyan/20 text-brand-cyan border border-brand-cyan/20 font-lexend font-medium text-[14px] flex items-center gap-2 transition-colors"
+                  >
                     <Bot className="w-4 h-4" /> Analyze Proposals with AI
                   </button>
                   <button 
@@ -213,33 +181,31 @@ export default function ClientPortalPage() {
                   <button className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-[#A0A0A0] hover:text-white transition-colors" title="Edit Post">
                     <Edit2 className="w-4 h-4" />
                   </button>
-                  <button className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-brand-red/10 text-[#A0A0A0] hover:text-brand-red transition-colors font-mona text-[13px]">
+                  <button 
+                    onClick={() => handleClosePost(post.id)}
+                    className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-brand-red/10 text-[#A0A0A0] hover:text-brand-red transition-colors font-mona text-[13px]"
+                  >
                     Close Post
                   </button>
                 </div>
               )}
 
-              {post.status === 'approved' && post.approved_developer && (
+              {post.status === 'approved' && post.approved_developer_id && (
                 <div className="pt-4 border-t border-white/5 mt-2">
                   <h4 className="font-lexend font-medium text-[13px] text-white uppercase tracking-wider mb-4">
                     Approved Developer
                   </h4>
                   <div className="bg-[#111111] border border-white/10 rounded-xl p-4 flex flex-col sm:flex-row gap-4 justify-between">
                     <div className="flex items-start gap-3">
-                      <div className="w-11 h-11 rounded-full overflow-hidden bg-brand-purple/20 shrink-0">
-                        {post.approved_developer.avatar ? (
-                          <img src={post.approved_developer.avatar} alt="Developer" className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center font-lexend text-brand-purple">{post.approved_developer.name.charAt(0)}</div>
-                        )}
+                      <div className="w-11 h-11 rounded-full overflow-hidden bg-brand-purple/20 shrink-0 flex items-center justify-center font-lexend text-brand-purple">
+                        D
                       </div>
                       <div>
                         <div className="flex items-center gap-1">
-                          <span className="font-lexend font-bold text-[14px] text-white">{post.approved_developer.name}</span>
-                          {post.approved_developer.verified && <BadgeCheck className="w-4 h-4 text-brand-electricBlue fill-brand-electricBlue/20" />}
+                          <span className="font-lexend font-bold text-[14px] text-white">Developer ID: {post.approved_developer_id.substring(0,8)}</span>
                         </div>
                         <p className="font-mona text-[13px] text-[#C0C0C0] mt-1 line-clamp-2 max-w-xl">
-                          "{post.approved_developer.proposal_summary}"
+                          Developer proposal has been accepted.
                         </p>
                       </div>
                     </div>
@@ -248,13 +214,7 @@ export default function ClientPortalPage() {
                         <button className="px-3 py-1.5 rounded-lg bg-brand-cyan/10 hover:bg-brand-cyan/20 text-brand-cyan font-mona text-[12px] border border-brand-cyan/20 transition-colors">
                           View Developer Profile →
                         </button>
-                        <button className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white font-mona text-[12px] border border-white/10 transition-colors">
-                          Full Proposal
-                        </button>
                       </div>
-                      <p className="font-mona text-[11px] text-[#555555] italic">
-                        Remaining non-approved proposals auto-delete in {post.approved_developer.delete_days_remaining} days
-                      </p>
                     </div>
                   </div>
                 </div>
@@ -269,12 +229,7 @@ export default function ClientPortalPage() {
                     exit={{ height: 0, opacity: 0 }}
                     className="overflow-hidden mt-4 pt-4 border-t border-white/5"
                   >
-                    <div className="bg-[#111] border border-white/5 rounded-xl p-6 text-center">
-                      <p className="font-mona text-[14px] text-[#A0A0A0]">
-                        Developer proposals feed will be mapped here. <br/>
-                        For now, click "Analyze Proposals with AI" to open the AI Chat Panel.
-                      </p>
-                    </div>
+                      <ProposalsList postId={post.id} />
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -288,6 +243,71 @@ export default function ClientPortalPage() {
         isOpen={isPostModalOpen} 
         onClose={() => setIsPostModalOpen(false)} 
       />
+
+      {/* ═══ AI ANALYZER MODAL ═══ */}
+      <AIAnalyzerModal 
+        postId={aiModalPostId}
+        onClose={() => setAiModalPostId(null)}
+      />
+    </div>
+    </RoleGuard>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// COMPONENT: ProposalsList
+// ─────────────────────────────────────────────────────────────
+
+function ProposalsList({ postId }: { postId: string }) {
+  const { proposals, isLoading } = useProposals(postId);
+
+  if (isLoading) {
+    return <div className="p-6 text-center text-[#A0A0A0] font-mono flex items-center justify-center"><Loader2 className="w-4 h-4 animate-spin mr-2"/> Loading proposals...</div>;
+  }
+
+  if (proposals.length === 0) {
+    return (
+      <div className="bg-[#111] border border-white/5 rounded-xl p-6 text-center">
+        <p className="font-mona text-[14px] text-[#A0A0A0]">
+          No proposals received yet.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {proposals.map(proposal => (
+        <div key={proposal.id} className="bg-[#111] border border-white/5 rounded-xl p-5">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <span className="font-lexend font-bold text-[14px] text-white">
+                {proposal.developer?.full_name || 'Anonymous Developer'}
+              </span>
+              <span className="font-mono text-[11px] text-[#555555]">
+                {formatDistanceToNow(new Date(proposal.created_at))} ago
+              </span>
+            </div>
+            <div className="font-mono text-[12px] text-brand-cyan">
+              Est. {proposal.timeline_days} days
+              {proposal.budget_expectation && ` • ${proposal.budget_expectation} ${proposal.budget_currency}`}
+            </div>
+          </div>
+          <p className="font-mona text-[13px] text-[#C0C0C0] mb-3 line-clamp-3">
+            {proposal.expertise_summary}
+          </p>
+          <div className="flex flex-wrap gap-2">
+             {proposal.tech_stack_for_this.slice(0, 4).map(tech => (
+               <span key={tech} className="px-2 py-1 rounded-md bg-white/5 text-[#A0A0A0] font-mono text-[10px]">
+                 {tech}
+               </span>
+             ))}
+             {proposal.tech_stack_for_this.length > 4 && (
+                <span className="px-2 py-1 rounded-md bg-white/5 text-[#A0A0A0] font-mono text-[10px]">+{proposal.tech_stack_for_this.length - 4} more</span>
+             )}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -349,20 +369,35 @@ function PostHiringModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
     if (!isFormValid) return;
 
     setIsSubmitting(true);
-    // Simulate API: POST /api/hiring-posts
-    await new Promise(res => setTimeout(res, 1500));
+    
+    const res = await createHiringPost({
+      title,
+      short_summary: summary,
+      full_description: description,
+      required_skills: skills,
+      project_deadline: deadline || undefined,
+      budget_type: budgetType || undefined,
+      budget_min: budgetMin ? parseFloat(budgetMin) : undefined,
+      budget_max: budgetMax ? parseFloat(budgetMax) : undefined,
+    });
+
     setIsSubmitting(false);
     
-    // Reset and close
-    setTitle("");
-    setSummary("");
-    setDescription("");
-    setSkills([]);
-    setDeadline("");
-    setBudgetType("");
-    setBudgetMin("");
-    setBudgetMax("");
-    onClose();
+    if (res.error) {
+      toast.error(res.error);
+    } else {
+      toast.success("Hiring post created successfully!");
+      // Reset and close
+      setTitle("");
+      setSummary("");
+      setDescription("");
+      setSkills([]);
+      setDeadline("");
+      setBudgetType("");
+      setBudgetMin("");
+      setBudgetMax("");
+      onClose();
+    }
   };
 
   return (
@@ -554,6 +589,131 @@ function PostHiringModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
                 </button>
               </div>
 
+            </motion.div>
+          </div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// COMPONENT: AIAnalyzerModal
+// ─────────────────────────────────────────────────────────────
+
+function AIAnalyzerModal({ postId, onClose }: { postId: string | null; onClose: () => void }) {
+  const [query, setQuery] = useState("");
+  const [response, setResponse] = useState<string | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+
+  // Reset state when opened
+  useEffect(() => {
+    if (postId) {
+      setQuery("");
+      setResponse(null);
+      setIsAnalyzing(false);
+    }
+  }, [postId]);
+
+  const handleAnalyze = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!postId || !query.trim()) return;
+
+    setIsAnalyzing(true);
+    try {
+      const result = await analyzeProposalsWithAI(postId, query);
+      if (result.error) {
+        toast.error(result.error);
+      } else if (result.response) {
+        setResponse(result.response);
+      }
+    } catch (err: any) {
+      toast.error("Failed to analyze proposals.");
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {postId && (
+        <>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100]"
+          />
+          <div className="fixed inset-0 z-[101] flex items-center justify-center p-4 sm:p-6 pointer-events-none">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="w-full max-w-2xl max-h-[90vh] bg-[#0A0A0A] border border-white/10 rounded-[16px] flex flex-col pointer-events-auto overflow-hidden shadow-2xl"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between p-4 md:p-6 border-b border-white/10 shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-brand-cyan/10 flex items-center justify-center border border-brand-cyan/20">
+                    <Bot className="w-5 h-5 text-brand-cyan" />
+                  </div>
+                  <div>
+                    <h2 className="font-lexend font-bold text-[18px] text-white">Gemini AI Analyst</h2>
+                    <p className="font-mona text-[13px] text-[#A0A0A0]">Ask questions about your proposals</p>
+                  </div>
+                </div>
+                <button
+                  onClick={onClose}
+                  className="w-8 h-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-[#A0A0A0] hover:text-white transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Scrollable Content */}
+              <div className="flex-1 overflow-y-auto p-4 md:p-6 custom-scrollbar">
+                {!response ? (
+                  <div className="flex flex-col items-center justify-center py-10 text-center">
+                    <div className="w-16 h-16 mb-4 rounded-full bg-brand-cyan/5 border border-brand-cyan/10 flex items-center justify-center">
+                      <Bot className="w-8 h-8 text-brand-cyan/50" />
+                    </div>
+                    <h3 className="font-lexend text-[16px] text-white mb-2">How can AI help you?</h3>
+                    <p className="font-mona text-[14px] text-[#A0A0A0] max-w-sm mb-6">
+                      Examples: "Who has the most React experience?", "Find me the fastest developer within a $500 budget."
+                    </p>
+                  </div>
+                ) : (
+                  <div className="prose prose-invert max-w-none font-mona text-[14px] text-[#D0D0D0] leading-relaxed prose-headings:font-lexend prose-a:text-brand-cyan prose-strong:text-white">
+                    <ReactMarkdown>{response}</ReactMarkdown>
+                  </div>
+                )}
+              </div>
+
+              {/* Footer / Input */}
+              <div className="p-4 md:p-6 border-t border-white/10 bg-[#0F0F0F] shrink-0">
+                <form onSubmit={handleAnalyze} className="relative">
+                  <input
+                    type="text"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Ask Gemini to filter or analyze..."
+                    disabled={isAnalyzing}
+                    className="w-full bg-black border border-white/10 rounded-xl py-3.5 pl-4 pr-32 font-mona text-[14px] text-white focus:outline-none focus:border-brand-cyan/50 transition-colors placeholder:text-[#555]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isAnalyzing || !query.trim()}
+                    className="absolute right-2 top-2 bottom-2 px-4 rounded-lg bg-brand-cyan/10 hover:bg-brand-cyan/20 text-brand-cyan font-lexend font-medium text-[13px] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                  >
+                    {isAnalyzing ? (
+                      <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Analyzing...</>
+                    ) : (
+                      'Analyze'
+                    )}
+                  </button>
+                </form>
+              </div>
             </motion.div>
           </div>
         </>

@@ -2,119 +2,60 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useUser } from "@clerk/nextjs";
+import { formatDistanceToNow } from "date-fns";
+import { useHiringPosts } from "@/lib/realtime/useHiringPosts";
 import { 
   Search, X, Heart, DollarSign, Calendar, ChevronRight, 
-  FileX, BadgeCheck, CheckCircle2, AlertCircle 
+  FileX, BadgeCheck, CheckCircle2, Loader2
 } from "lucide-react";
+import { toggleHiringPostLike } from "@/app/actions/hiring-posts";
+import { toast } from "sonner";
 
-// --- MOCK DATA FOR UI DEMONSTRATION ---
-// In a real app, this data would come from Supabase `hiring_posts` joined with `client_profiles`
-type PostStatus = "open" | "approved" | "expired" | "closed";
-
-interface HiringPost {
-  id: string;
-  client_id: string;
-  client_name: string;
-  client_avatar?: string;
-  client_verified: boolean;
-  company_name: string;
-  title: string;
-  short_summary: string;
-  required_skills: string[];
-  budget_range?: string;
-  deadline?: string;
-  status: PostStatus;
-  proposal_count: number;
-  like_count: number;
-  is_liked_by_me: boolean;
-  has_submitted_proposal: boolean;
-  created_at: string;
-  approved_developer_name?: string;
-}
-
-const MOCK_POSTS: HiringPost[] = [
-  {
-    id: "post-1",
-    client_id: "client-1",
-    client_name: "Sarah Chen",
-    client_avatar: "https://i.pravatar.cc/150?u=sarah",
-    client_verified: true,
-    company_name: "Acme Corp",
-    title: "Senior React Native Engineer for FinTech Migration",
-    short_summary: "We are migrating our legacy web app to a mobile-first experience using React Native and Expo. Looking for a senior engineer to lead the frontend architecture.",
-    required_skills: ["React Native", "TypeScript", "Redux", "Expo", "iOS"],
-    budget_range: "$80 - $120/hr",
-    deadline: "Dec 15, 2026",
-    status: "open",
-    proposal_count: 47,
-    like_count: 12,
-    is_liked_by_me: true,
-    has_submitted_proposal: false,
-    created_at: "2 hours ago",
-  },
-  {
-    id: "post-2",
-    client_id: "client-2",
-    client_name: "Marcus Johnson",
-    client_verified: false,
-    company_name: "StartupX",
-    title: "Fullstack Web3 Developer needed for NFT Marketplace launch and smart contract deployment",
-    short_summary: "Need someone to finish our NFT marketplace frontend (Next.js) and integrate with our existing Solidity smart contracts on Polygon.",
-    required_skills: ["Next.js", "Solidity", "Ethers.js", "Tailwind"],
-    budget_range: "$15k Fixed",
-    status: "open",
-    proposal_count: 100, // Reached limit
-    like_count: 34,
-    is_liked_by_me: false,
-    has_submitted_proposal: false,
-    created_at: "1 day ago",
-  },
-  {
-    id: "post-3",
-    client_id: "client-3",
-    client_name: "Elena Rodriguez",
-    client_avatar: "https://i.pravatar.cc/150?u=elena",
-    client_verified: true,
-    company_name: "GlobalData",
-    title: "Data Engineer to optimize PostgreSQL pipelines",
-    short_summary: "Our Supabase instance is hitting bottlenecks. Need a database expert to optimize queries, set up correct indexes, and improve RLS performance.",
-    required_skills: ["PostgreSQL", "Supabase", "Performance"],
-    status: "approved",
-    proposal_count: 23,
-    like_count: 8,
-    is_liked_by_me: false,
-    has_submitted_proposal: true,
-    created_at: "3 days ago",
-    approved_developer_name: "Alex Dev",
-  },
-  {
-    id: "post-4",
-    client_id: "client-4",
-    client_name: "David Kim",
-    client_verified: true,
-    company_name: "AI Solutions",
-    title: "Prompt Engineer for LLM orchestration tool",
-    short_summary: "Looking for an AI engineer to help fine-tune our prompts and build an orchestration layer using LangChain and OpenAI APIs.",
-    required_skills: ["AI", "Python", "LangChain", "OpenAI"],
-    budget_range: "$50 - $90/hr",
-    deadline: "Nov 30, 2026",
-    status: "expired",
-    proposal_count: 15,
-    like_count: 5,
-    is_liked_by_me: false,
-    has_submitted_proposal: false,
-    created_at: "1 month ago",
-  }
-];
+import { RoleGuard } from "@/components/providers/RoleGuard";
+import { createClient } from "@/lib/supabase/client";
 
 type FilterType = "all" | "recent" | "liked" | "approved" | "open";
 
 export default function ClientReachPage() {
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [posts, setPosts] = useState<HiringPost[]>(MOCK_POSTS);
+  const [stats, setStats] = useState({ openPosts: 0, hiringThisWeek: 0, proposalsToday: 0 });
+  const { user } = useUser();
+  const { posts, isLoading } = useHiringPosts({ 
+    openOnly: true,
+    currentUserId: user?.id
+  });
 
-  // Filter and Search Logic
+  // Fetch real stats
+  React.useEffect(() => {
+    const supabase = createClient();
+    const fetchStats = async () => {
+      try {
+        const today = new Date();
+        today.setHours(0,0,0,0);
+        
+        const lastWeek = new Date();
+        lastWeek.setDate(lastWeek.getDate() - 7);
+
+        const [openRes, weekRes, propRes] = await Promise.all([
+          supabase.from("hiring_posts").select("id", { count: "exact", head: true }).eq("status", "open"),
+          supabase.from("hiring_posts").select("id", { count: "exact", head: true }).gte("created_at", lastWeek.toISOString()),
+          supabase.from("developer_proposals").select("id", { count: "exact", head: true }).gte("created_at", today.toISOString())
+        ]);
+
+        setStats({
+          openPosts: openRes.count || 0,
+          hiringThisWeek: weekRes.count || 0,
+          proposalsToday: propRes.count || 0
+        });
+      } catch (err) {
+        console.error("Error fetching stats:", err);
+      }
+    };
+    fetchStats();
+  }, []);
+
   const filteredPosts = posts.filter(post => {
     // Search
     if (searchQuery) {
@@ -129,32 +70,38 @@ export default function ClientReachPage() {
     // Filter Pills
     if (activeFilter === "approved" && post.status !== "approved") return false;
     if (activeFilter === "open" && post.status !== "open") return false;
-    // Note: "liked" and "recent" would technically be ORDER BY clauses in a real DB query.
-    // Here we handle "liked" as filtering strictly by liked for demo purposes, 
-    // though standard behavior might just sort them to top.
     if (activeFilter === "liked" && !post.is_liked_by_me) return false;
 
     return true;
   }).sort((a, b) => {
+    if (activeFilter === "liked") {
+      return b.like_count - a.like_count;
+    }
     if (activeFilter === "recent") {
-      // Mock sorting (in reality, sort by Date(created_at))
-      return 0; // Keeping original mock order
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     }
     return 0;
   });
 
-  const toggleLike = (postId: string) => {
-    setPosts(posts.map(p => 
-      p.id === postId 
-        ? { ...p, is_liked_by_me: !p.is_liked_by_me, like_count: p.is_liked_by_me ? p.like_count - 1 : p.like_count + 1 }
-        : p
-    ));
+  const toggleLike = async (postId: string) => {
+    if (!user) {
+      toast.error("Please sign in to like posts");
+      return;
+    }
+    
+    // Optimistic UI would be nice but requires local state management for the whole list
+    // For now, let's just call the action. useHiringPosts will re-fetch on change.
+    const result = await toggleHiringPostLike(postId);
+    if (result.error) {
+      toast.error(result.error);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-black text-white pb-24">
+    <RoleGuard allowedRole={["developer", "admin"]} redirectTo="/client-portal">
+      <div className="min-h-screen bg-black text-white pb-24 pt-[80px]">
       {/* ═══ HEADER SECTION ═══ */}
-      <div className="bg-[#0A0A0A] border-b border-white/5 pt-8 pb-8 px-4 sm:px-6 lg:px-8">
+      <div className="bg-[#0A0A0A] border-b border-white/5 pt-12 pb-8 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
             <div>
@@ -168,16 +115,16 @@ export default function ClientReachPage() {
             
             {/* Stats Row */}
             <div className="flex gap-3 overflow-x-auto pb-2 md:pb-0 hide-scrollbar">
-              <div className="min-w-[140px] p-3 rounded-xl bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center shrink-0">
-                <div className="font-lexend font-bold text-2xl text-brand-cyan mb-0.5">245</div>
+              <div className="min-w-[140px] p-4 rounded-xl bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center shrink-0">
+                <div className="font-lexend font-bold text-2xl text-brand-cyan mb-0.5">{stats.openPosts}</div>
                 <div className="font-mona text-[11px] text-[#A0A0A0]">Open Posts</div>
               </div>
-              <div className="min-w-[140px] p-3 rounded-xl bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center shrink-0">
-                <div className="font-lexend font-bold text-2xl text-brand-purple mb-0.5">38</div>
+              <div className="min-w-[140px] p-4 rounded-xl bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center shrink-0">
+                <div className="font-lexend font-bold text-2xl text-brand-purple mb-0.5">{stats.hiringThisWeek}</div>
                 <div className="font-mona text-[11px] text-[#A0A0A0]">Hiring This Week</div>
               </div>
-              <div className="min-w-[140px] p-3 rounded-xl bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center shrink-0">
-                <div className="font-lexend font-bold text-2xl text-white mb-0.5">1.2k</div>
+              <div className="min-w-[140px] p-4 rounded-xl bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center shrink-0">
+                <div className="font-lexend font-bold text-2xl text-white mb-0.5">{stats.proposalsToday}</div>
                 <div className="font-mona text-[11px] text-[#A0A0A0]">Proposals Today</div>
               </div>
             </div>
@@ -233,7 +180,11 @@ export default function ClientReachPage() {
 
       {/* ═══ POST GRID ═══ */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-        {filteredPosts.length > 0 ? (
+        {isLoading ? (
+           <div className="py-20 text-center font-mono text-[#A0A0A0] flex items-center justify-center">
+             <Loader2 className="w-5 h-5 animate-spin mr-3"/> Loading open opportunities...
+           </div>
+        ) : filteredPosts.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6">
             {filteredPosts.map((post) => (
               <div 
@@ -266,11 +217,13 @@ export default function ClientReachPage() {
                 {/* Top Row: Client Info */}
                 <div className="flex items-center gap-3 mb-4 pr-24">
                   <div className="relative">
-                    <div className="w-9 h-9 rounded-full overflow-hidden bg-brand-purple/20 flex items-center justify-center">
-                      {post.client_avatar ? (
-                        <img src={post.client_avatar} alt={post.client_name} className="w-full h-full object-cover" />
+                    <div className="w-9 h-9 rounded-full overflow-hidden bg-brand-cyan/20 border border-brand-cyan/30 flex items-center justify-center">
+                      {post.client_profiles?.avatar_url ? (
+                        <img src={post.client_profiles.avatar_url} alt="Client" className="w-full h-full object-cover" />
                       ) : (
-                        <span className="text-brand-purple font-lexend font-bold text-sm">{post.client_name.charAt(0)}</span>
+                        <span className="font-lexend font-bold text-brand-cyan">
+                          {post.client_profiles?.display_name?.charAt(0) || "C"}
+                        </span>
                       )}
                     </div>
                     <div className="absolute -bottom-1 -left-1 bg-brand-green text-black font-lexend font-bold text-[8px] uppercase px-1 py-0.5 rounded shadow">
@@ -280,15 +233,15 @@ export default function ClientReachPage() {
                   <div>
                     <div className="flex items-center gap-1.5">
                       <Link href={`/profile/client/${post.client_id}`} className="font-lexend font-medium text-[14px] text-white hover:underline">
-                        {post.client_name}
+                        {post.client_profiles?.display_name || "Unknown Client"}
                       </Link>
-                      {post.client_verified && <BadgeCheck className="w-4 h-4 text-brand-electricBlue fill-brand-electricBlue/20" />}
+                      {post.client_profiles?.is_verified && <BadgeCheck className="w-4 h-4 text-brand-electricBlue fill-brand-electricBlue/20" />}
                       <span className="font-mono text-[10px] text-[#555555] ml-2 hidden sm:inline-block">
-                        {post.created_at}
+                        {formatDistanceToNow(new Date(post.created_at))} ago
                       </span>
                     </div>
                     <div className="font-mona text-[12px] text-[#A0A0A0]">
-                      {post.company_name}
+                      {post.client_profiles?.company_name}
                     </div>
                   </div>
                 </div>
@@ -303,14 +256,17 @@ export default function ClientReachPage() {
 
                 {/* Metadata Row */}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5">
-                  {post.budget_range && (
+                  {(post.budget_min || post.budget_max) && (
                     <div className="flex items-center gap-1 font-mona text-[13px] text-brand-amber">
-                      <DollarSign className="w-3.5 h-3.5" /> {post.budget_range}
+                      <DollarSign className="w-3.5 h-3.5" /> 
+                      {post.budget_min && post.budget_max 
+                        ? `${post.budget_currency || '$'}${post.budget_min} - ${post.budget_max}${post.budget_type === 'hourly' ? '/hr' : ''}`
+                        : 'Budget Open'}
                     </div>
                   )}
-                  {post.deadline && (
+                  {post.project_deadline && (
                     <div className="flex items-center gap-1 font-mona text-[13px] text-brand-electricBlue">
-                      <Calendar className="w-3.5 h-3.5" /> {post.deadline}
+                      <Calendar className="w-3.5 h-3.5" /> {post.project_deadline}
                     </div>
                   )}
                   <div className="flex flex-wrap gap-1.5 items-center w-full sm:w-auto mt-1 sm:mt-0">
@@ -329,8 +285,10 @@ export default function ClientReachPage() {
                 <div className="mt-auto flex flex-col gap-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 text-sm">
-                      <Heart className={`w-4 h-4 ${post.is_liked_by_me ? 'fill-brand-red text-brand-red' : 'text-[#555555]'}`} />
-                      <span className="font-mono text-[11px] text-[#A0A0A0]">{post.like_count}</span>
+                      <Heart className={`w-4 h-4 ${post.is_liked_by_me ? 'text-brand-red fill-brand-red' : 'text-[#555555]'}`} />
+                      <span className={`font-mono text-[11px] ${post.is_liked_by_me ? 'text-brand-red' : 'text-[#A0A0A0]'}`}>
+                        {post.like_count}
+                      </span>
                     </div>
                     
                     <div className="flex items-center gap-2 flex-1 max-w-[200px] ml-auto">
@@ -346,10 +304,10 @@ export default function ClientReachPage() {
                     </div>
                   </div>
 
-                  {post.status === 'approved' && post.approved_developer_name && (
+                  {post.status === 'approved' && post.approved_developer_id && (
                     <div className="w-full px-3 py-2 bg-brand-green/5 border border-brand-green/20 rounded text-center">
                       <span className="font-mona text-[12px] text-brand-green">
-                        Project awarded to <strong>{post.approved_developer_name}</strong>
+                        Project awarded to developer
                       </span>
                     </div>
                   )}
@@ -358,9 +316,11 @@ export default function ClientReachPage() {
                   <div className="flex items-center gap-2 pt-4 border-t border-white/5 mt-1">
                     <button 
                       onClick={() => toggleLike(post.id)}
-                      className="p-2 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-[#A0A0A0] hover:text-white transition-colors"
+                      className={`p-2 rounded bg-white/5 hover:bg-white/10 border border-white/10 transition-colors ${
+                        post.is_liked_by_me ? 'text-brand-red border-brand-red/30 bg-brand-red/5' : 'text-[#A0A0A0] hover:text-white'
+                      }`}
                     >
-                      <Heart className={`w-4 h-4 ${post.is_liked_by_me ? 'fill-brand-red text-brand-red' : ''}`} />
+                      <Heart className={`w-4 h-4 ${post.is_liked_by_me ? 'fill-brand-red' : ''}`} />
                     </button>
                     
                     <Link 
@@ -370,16 +330,10 @@ export default function ClientReachPage() {
                       View Proposal →
                     </Link>
 
-                    {post.status === 'open' && post.proposal_count < 100 && !post.has_submitted_proposal && (
-                      <button className="px-4 py-2 rounded bg-brand-cyan hover:bg-brand-cyan/80 text-black font-lexend font-medium text-sm transition-colors shadow-glow-cyan">
+                    {post.status === 'open' && post.proposal_count < 100 && (
+                      <Link href={`/client-reach/${post.id}`} className="px-4 py-2 rounded bg-brand-cyan hover:bg-brand-cyan/80 text-black font-lexend font-medium text-sm transition-colors shadow-glow-cyan text-center block w-full">
                         Submit Proposal
-                      </button>
-                    )}
-                    
-                    {post.has_submitted_proposal && (
-                      <div className="px-4 py-2 rounded bg-white/5 border border-white/10 font-mona text-sm text-[#A0A0A0] flex items-center justify-center gap-1">
-                        <CheckCircle2 className="w-4 h-4 text-brand-green" /> Submitted
-                      </div>
+                      </Link>
                     )}
                   </div>
                 </div>
@@ -411,6 +365,7 @@ export default function ClientReachPage() {
           </div>
         )}
       </div>
-    </div>
+      </div>
+    </RoleGuard>
   );
 }

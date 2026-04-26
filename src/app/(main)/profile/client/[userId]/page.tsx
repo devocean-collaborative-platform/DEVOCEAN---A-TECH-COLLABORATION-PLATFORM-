@@ -5,6 +5,9 @@ import {
   Info, Star, Briefcase, Clock, CheckCircle2, ShieldCheck, 
   AlertCircle, ChevronRight 
 } from "lucide-react";
+import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
+import { getServerUserRole } from "@/lib/auth-utils";
 
 // In a real application, fetch this data from Supabase using the userId
 // Example: const { data: profile } = await supabase.from('client_profiles').select('*').eq('user_id', params.userId).single();
@@ -110,6 +113,14 @@ const MOCK_REVIEWS = [
 ];
 
 export default async function ClientProfilePage({ params }: { params: { userId: string } }) {
+  const { userId: currentUserId } = await auth();
+  const role = await getServerUserRole();
+
+  // Enforce privacy: Clients cannot view other clients' profiles
+  if (role === "client" && params.userId !== currentUserId) {
+    redirect("/client-portal");
+  }
+
   // const profile = await fetchClientProfile(params.userId);
   const profile = MOCK_PROFILE;
 

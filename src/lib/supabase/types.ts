@@ -14,6 +14,302 @@ export type Database = {
   }
   public: {
     Tables: {
+      client_profiles: {
+        Row: {
+          about: string | null
+          avatar_url: string | null
+          avg_developer_rating: number | null
+          banner_url: string | null
+          company_name: string | null
+          company_size: string | null
+          company_website: string | null
+          created_at: string
+          display_name: string
+          github_url: string | null
+          id: string
+          industry: string | null
+          is_hiring: boolean
+          is_verified: boolean
+          linkedin_url: string | null
+          location: string | null
+          position_in_company: string | null
+          profile_visibility: string
+          tagline: string | null
+          timezone: string
+          total_approved: number
+          total_completed: number
+          total_posts: number
+          twitter_url: string | null
+          updated_at: string
+          user_id: string
+          verification_type: string | null
+          verified_at: string | null
+        }
+        Insert: {
+          about?: string | null
+          avatar_url?: string | null
+          avg_developer_rating?: number | null
+          banner_url?: string | null
+          company_name?: string | null
+          company_size?: string | null
+          company_website?: string | null
+          created_at?: string
+          display_name: string
+          github_url?: string | null
+          id?: string
+          industry?: string | null
+          is_hiring?: boolean
+          is_verified?: boolean
+          linkedin_url?: string | null
+          location?: string | null
+          position_in_company?: string | null
+          profile_visibility?: string
+          tagline?: string | null
+          timezone?: string
+          total_approved?: number
+          total_completed?: number
+          total_posts?: number
+          twitter_url?: string | null
+          updated_at?: string
+          user_id: string
+          verification_type?: string | null
+          verified_at?: string | null
+        }
+        Update: {
+          about?: string | null
+          avatar_url?: string | null
+          avg_developer_rating?: number | null
+          banner_url?: string | null
+          company_name?: string | null
+          company_size?: string | null
+          company_website?: string | null
+          created_at?: string
+          display_name?: string
+          github_url?: string | null
+          id?: string
+          industry?: string | null
+          is_hiring?: boolean
+          is_verified?: boolean
+          linkedin_url?: string | null
+          location?: string | null
+          position_in_company?: string | null
+          profile_visibility?: string
+          tagline?: string | null
+          timezone?: string
+          total_approved?: number
+          total_completed?: number
+          total_posts?: number
+          twitter_url?: string | null
+          updated_at?: string
+          user_id?: string
+          verification_type?: string | null
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_profiles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      hiring_posts: {
+        Row: {
+          approved_at: string | null
+          approved_developer_id: string | null
+          approved_proposal_id: string | null
+          budget_currency: string
+          budget_max: number | null
+          budget_min: number | null
+          budget_type: string | null
+          client_id: string
+          created_at: string
+          expires_at: string
+          full_description: string | null
+          id: string
+          like_count: number
+          proposal_count: number
+          proposals_auto_delete_at: string | null
+          required_skills: string[]
+          short_summary: string
+          status: string
+          title: string
+          updated_at: string
+          view_count: number
+          project_deadline: string | null
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_developer_id?: string | null
+          approved_proposal_id?: string | null
+          budget_currency?: string
+          budget_max?: number | null
+          budget_min?: number | null
+          budget_type?: string | null
+          client_id: string
+          created_at?: string
+          expires_at: string
+          full_description?: string | null
+          id?: string
+          like_count?: number
+          proposal_count?: number
+          proposals_auto_delete_at?: string | null
+          required_skills?: string[] | null
+          short_summary: string
+          status?: string
+          title: string
+          updated_at?: string
+          view_count?: number
+          project_deadline?: string | null
+        }
+        Update: {
+          approved_at?: string | null
+          approved_developer_id?: string | null
+          approved_proposal_id?: string | null
+          budget_currency?: string
+          budget_max?: number | null
+          budget_min?: number | null
+          budget_type?: string | null
+          client_id?: string
+          created_at?: string
+          expires_at?: string
+          full_description?: string | null
+          id?: string
+          like_count?: number
+          proposal_count?: number
+          proposals_auto_delete_at?: string | null
+          required_skills?: string[] | null
+          short_summary?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          view_count?: number
+          project_deadline?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hiring_posts_approved_developer_id_fkey"
+            columns: ["approved_developer_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hiring_posts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      developer_proposals: {
+        Row: {
+          id: string
+          post_id: string
+          developer_id: string
+          expertise_summary: string
+          what_i_will_build: string
+          relevant_experience: string | null
+          timeline_days: number
+          budget_expectation: number | null
+          budget_currency: string
+          budget_notes: string | null
+          tech_stack_for_this: string[] | null
+          status: string
+          client_note: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          post_id: string
+          developer_id: string
+          expertise_summary: string
+          what_i_will_build: string
+          relevant_experience?: string | null
+          timeline_days: number
+          budget_expectation?: number | null
+          budget_currency?: string
+          budget_notes?: string | null
+          tech_stack_for_this?: string[] | null
+          status?: string
+          client_note?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          post_id?: string
+          developer_id?: string
+          expertise_summary?: string
+          what_i_will_build?: string
+          relevant_experience?: string | null
+          timeline_days?: number
+          budget_expectation?: number | null
+          budget_currency?: string
+          budget_notes?: string | null
+          tech_stack_for_this?: string[] | null
+          status?: string
+          client_note?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "developer_proposals_developer_id_fkey"
+            columns: ["developer_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "developer_proposals_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "hiring_posts"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      hiring_post_likes: {
+        Row: {
+          id: string
+          post_id: string
+          user_id: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          post_id: string
+          user_id: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          post_id?: string
+          user_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hiring_post_likes_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "hiring_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hiring_post_likes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       event_responses: {
         Row: {
           created_at: string | null
@@ -1555,6 +1851,9 @@ export type Database = {
           twitter_url: string | null
           updated_at: string | null
           username: string
+          user_role: string
+          role_selected_at: string | null
+          role_locked: boolean
         }
         Insert: {
           about?: string | null
@@ -1590,6 +1889,9 @@ export type Database = {
           twitter_url?: string | null
           updated_at?: string | null
           username: string
+          user_role?: string
+          role_selected_at?: string | null
+          role_locked?: boolean
         }
         Update: {
           about?: string | null
@@ -1625,6 +1927,9 @@ export type Database = {
           twitter_url?: string | null
           updated_at?: string | null
           username?: string
+          user_role?: string
+          role_selected_at?: string | null
+          role_locked?: boolean
         }
         Relationships: []
       }
