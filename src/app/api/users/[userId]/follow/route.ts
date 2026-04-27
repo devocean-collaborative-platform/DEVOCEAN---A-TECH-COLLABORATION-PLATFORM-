@@ -107,11 +107,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       console.warn('[follow/POST] manual follower_count update failed (trigger fallback):', countError.message)
     }
 
-    // 7. Insert notification — fire-and-forget (never blocks the response)
-    supabase
+    // 7. Insert notification
+    const { error: notifError } = await supabase
       .from('notifications' as any)
       .insert({
         user_id: target.id,
+        sender_id: caller.id, // Explicitly add sender_id just in case
         type: 'new_follower',
         reference_type: 'users',
         reference_id: callerClerkId,
@@ -132,9 +133,11 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         },
         is_read: false,
       })
-      .then(({ error }) => {
-        if (error) console.warn('[follow/POST] notification insert failed (non-fatal):', error.message)
-      })
+
+    if (notifError) {
+      console.error('[follow/POST] Notification insert failed:', notifError)
+      // We still return 201 because the follow succeeded, but we log the exact error
+    }
 
     return NextResponse.json({ message: 'Followed successfully' }, { status: 201 })
   } catch (err: any) {
