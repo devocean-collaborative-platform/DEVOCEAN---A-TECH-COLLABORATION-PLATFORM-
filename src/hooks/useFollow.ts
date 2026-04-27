@@ -1,21 +1,21 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 
 // ────────────────────────────────────────────────────────────────────────────
 // useFollow — manages follow/unfollow state for a target developer.
 //
-// Follow/unfollow mutations go through the secure server-side API route
-//   POST   /api/users/[userId]/follow  (follow)
-//   DELETE /api/users/[userId]/follow  (unfollow)
+// Parameters:
+//   targetUserId  — the target user's Supabase UUID (profile.id)
+//   currentUserId — the visitor's Supabase UUID (me.id from the page)
 //
-// The API route uses Clerk auth + Supabase admin client to bypass RLS,
-// eliminating the "new row violates row level security" 42501 error that
-// occurs when the browser anon client lacks a Supabase JWT.
-//
-// Read queries (follower count + follow status) are still done via the
-// browser client with `select` — they hit the permissive SELECT policy and
-// are safe to run without a Supabase JWT.
+// How it works:
+//   1. On mount, resolve both UUIDs → clerk_ids (needed because user_follows
+//      stores clerk_ids, not UUIDs).
+//   2. Check follow status using the resolved clerk_ids.
+//   3. Subscribe to realtime follower_count updates on the users table.
+//   4. Mutations (follow/unfollow) go to the secure server API route which
+//      uses the Supabase admin client — no RLS issues ever.
 // ────────────────────────────────────────────────────────────────────────────
 
 export function useFollow(targetUserId: string, currentUserId?: string) {
@@ -24,49 +24,71 @@ export function useFollow(targetUserId: string, currentUserId?: string) {
   const [isLoading, setIsLoading] = useState(true)
   const [isActionLoading, setIsActionLoading] = useState(false)
 
-  // Browser client is only used for reads + realtime — no RLS-gated writes
+  // Resolved clerk_ids (needed for user_follows queries)
+  const targetClerkIdRef = useRef<string | null>(null)
+  const currentClerkIdRef = useRef<string | null>(null)
+
   const supabase = createClient()
 
   useEffect(() => {
     if (!targetUserId) return
 
-    const fetchFollowData = async () => {
+    let isMounted = true
+
+    const init = async () => {
       try {
-        // Fetch follower count from users table
-        const { data: rawUserData, error: userError } = await supabase
+        // Step 1: resolve target UUID → clerk_id + follower_count in one query
+        const { data: targetUser, error: targetError } = await supabase
           .from('users')
-          .select('follower_count' as any)
-          .eq('clerk_id', targetUserId)
+          .select('clerk_id, follower_count' as any)
+          .eq('id', targetUserId)
           .single()
 
-        if (userError) throw userError
-        if (rawUserData) {
-          const userData = rawUserData as any
-          setFollowerCount(userData.follower_count || 0)
+        if (targetError || !targetUser) {
+          console.error('[useFollow] target user not found:', targetError)
+          return
         }
+        const tu = targetUser as any
+        if (!isMounted) return
 
-        // Fetch follow status if logged in (SELECT policy is open — no JWT needed)
+        targetClerkIdRef.current = tu.clerk_id
+        setFollowerCount(tu.follower_count || 0)
+
+        // Step 2: resolve current visitor UUID → clerk_id (if logged in)
         if (currentUserId) {
-          const { data: followData, error: followError } = await supabase
-            .from('user_follows' as any)
-            .select('id')
-            .eq('follower_id', currentUserId)
-            .eq('following_id', targetUserId)
-            .maybeSingle()
+          const { data: meUser } = await supabase
+            .from('users')
+            .select('clerk_id' as any)
+            .eq('id', currentUserId)
+            .single()
 
-          if (followError && followError.code !== 'PGRST116') throw followError
-          setIsFollowing(!!followData)
+          if (meUser && isMounted) {
+            const mu = meUser as any
+            currentClerkIdRef.current = mu.clerk_id
+
+            // Step 3: check follow status using clerk_ids
+            if (mu.clerk_id && tu.clerk_id) {
+              const { data: followData } = await supabase
+                .from('user_follows' as any)
+                .select('id')
+                .eq('follower_id', mu.clerk_id)
+                .eq('following_id', tu.clerk_id)
+                .maybeSingle()
+
+              if (isMounted) setIsFollowing(!!followData)
+            }
+          }
         }
       } catch (err) {
-        console.error('Error fetching follow data:', err)
+        console.error('[useFollow] init error:', err)
       } finally {
-        setIsLoading(false)
+        if (isMounted) setIsLoading(false)
       }
     }
 
-    fetchFollowData()
+    init()
 
-    // Realtime subscription for live follower count changes
+    // Realtime subscription — listen for follower_count changes on the target user
     const channel = supabase
       .channel(`user-follows-${targetUserId}`)
       .on(
@@ -75,7 +97,7 @@ export function useFollow(targetUserId: string, currentUserId?: string) {
           event: 'UPDATE',
           schema: 'public',
           table: 'users',
-          filter: `clerk_id=eq.${targetUserId}`
+          filter: `id=eq.${targetUserId}`,
         },
         (payload) => {
           const newPayload = payload.new as any
@@ -87,12 +109,15 @@ export function useFollow(targetUserId: string, currentUserId?: string) {
       .subscribe()
 
     return () => {
+      isMounted = false
       supabase.removeChannel(channel)
     }
   }, [targetUserId, currentUserId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ──────────────────────────────────────────────────────────────────────────
-  // toggleFollow — calls the secure server API, NOT Supabase directly.
+  // toggleFollow — calls the secure server API route.
+  // The API route accepts the target's Supabase UUID and internally resolves
+  // it to the clerk_id for the follow record — no RLS issues.
   // ──────────────────────────────────────────────────────────────────────────
   const toggleFollow = async () => {
     if (!currentUserId) {
@@ -115,6 +140,7 @@ export function useFollow(targetUserId: string, currentUserId?: string) {
     setFollowerCount(prev => prev + (previousState ? -1 : 1))
 
     try {
+      // targetUserId is the Supabase UUID — the API route handles the clerk_id resolution
       const method = previousState ? 'DELETE' : 'POST'
       const res = await fetch(`/api/users/${targetUserId}/follow`, {
         method,

@@ -3,12 +3,17 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
 
 // ────────────────────────────────────────────────────────────────────────────
-// POST /api/users/[userId]/follow  →  Follow a developer
-// DELETE /api/users/[userId]/follow →  Unfollow a developer
+// POST   /api/users/[userId]/follow  →  Follow a developer
+// DELETE /api/users/[userId]/follow  →  Unfollow a developer
 //
-// Auth: Clerk session (server-side).  DB writes: service-role (bypasses RLS).
-// This sidesteps the Supabase JWT gap that causes the RLS 42501 error when
-// the browser anon client tries to INSERT directly with no Supabase JWT.
+// [userId] = target user's Supabase UUID (profile.id).
+//
+// Auth flow:
+//   1. Verify caller via Clerk session (server-side).
+//   2. Resolve caller's clerk_id  → caller's Supabase row  → caller's clerk_id.
+//   3. Resolve target UUID        → target's clerk_id.
+//   4. Write follow record using clerk_ids (as the table schema requires).
+//   5. All DB writes use service-role (bypasses RLS — no Supabase JWT needed).
 // ────────────────────────────────────────────────────────────────────────────
 
 interface RouteParams {
@@ -17,39 +22,44 @@ interface RouteParams {
 
 export async function POST(req: NextRequest, { params }: RouteParams) {
   try {
-    const { userId: currentClerkId } = await auth()
-    if (!currentClerkId) {
+    // 1. Verify caller identity via Clerk
+    const { userId: callerClerkId } = await auth()
+    if (!callerClerkId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { userId: targetClerkId } = await params
+    const { userId: targetSupabaseId } = await params
 
-    if (!targetClerkId) {
+    if (!targetSupabaseId) {
       return NextResponse.json({ error: 'Target user ID is required' }, { status: 400 })
-    }
-
-    if (currentClerkId === targetClerkId) {
-      return NextResponse.json({ error: 'You cannot follow yourself' }, { status: 400 })
     }
 
     const supabase = await createAdminClient()
 
-    // Verify target user exists
+    // 2. Resolve target Supabase UUID → clerk_id
     const { data: targetUser, error: targetError } = await supabase
       .from('users')
-      .select('clerk_id')
-      .eq('clerk_id', targetClerkId)
+      .select('id, clerk_id')
+      .eq('id', targetSupabaseId)   // ← look up by UUID, not clerk_id
       .single()
 
     if (targetError || !targetUser) {
+      console.error('[follow] target user lookup error:', targetError)
       return NextResponse.json({ error: 'Target user not found' }, { status: 404 })
     }
 
-    // Check if already following (idempotent guard)
+    const targetClerkId = targetUser.clerk_id
+
+    // 3. Prevent self-follow
+    if (callerClerkId === targetClerkId) {
+      return NextResponse.json({ error: 'You cannot follow yourself' }, { status: 400 })
+    }
+
+    // 4. Idempotency guard — already following?
     const { data: existing } = await supabase
       .from('user_follows' as any)
       .select('id')
-      .eq('follower_id', currentClerkId)
+      .eq('follower_id', callerClerkId)
       .eq('following_id', targetClerkId)
       .maybeSingle()
 
@@ -57,17 +67,20 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ message: 'Already following', alreadyFollowing: true }, { status: 200 })
     }
 
-    // Insert follow record — admin client bypasses RLS
+    // 5. Insert follow record (clerk_ids, as the schema requires)
     const { error: insertError } = await supabase
       .from('user_follows' as any)
       .insert({
-        follower_id: currentClerkId,
+        follower_id: callerClerkId,
         following_id: targetClerkId,
       })
 
     if (insertError) {
       console.error('[follow] insert error:', insertError)
-      return NextResponse.json({ error: 'Failed to follow user', details: insertError.message }, { status: 500 })
+      return NextResponse.json(
+        { error: 'Failed to follow user', details: insertError.message },
+        { status: 500 }
+      )
     }
 
     return NextResponse.json({ message: 'Followed successfully' }, { status: 201 })
@@ -79,29 +92,47 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   try {
-    const { userId: currentClerkId } = await auth()
-    if (!currentClerkId) {
+    // 1. Verify caller identity via Clerk
+    const { userId: callerClerkId } = await auth()
+    if (!callerClerkId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { userId: targetClerkId } = await params
+    const { userId: targetSupabaseId } = await params
 
-    if (!targetClerkId) {
+    if (!targetSupabaseId) {
       return NextResponse.json({ error: 'Target user ID is required' }, { status: 400 })
     }
 
     const supabase = await createAdminClient()
 
-    // Delete follow record — admin client bypasses RLS
+    // 2. Resolve target Supabase UUID → clerk_id
+    const { data: targetUser, error: targetError } = await supabase
+      .from('users')
+      .select('clerk_id')
+      .eq('id', targetSupabaseId)   // ← look up by UUID, not clerk_id
+      .single()
+
+    if (targetError || !targetUser) {
+      console.error('[unfollow] target user lookup error:', targetError)
+      return NextResponse.json({ error: 'Target user not found' }, { status: 404 })
+    }
+
+    const targetClerkId = targetUser.clerk_id
+
+    // 3. Delete follow record
     const { error: deleteError } = await supabase
       .from('user_follows' as any)
       .delete()
-      .eq('follower_id', currentClerkId)
+      .eq('follower_id', callerClerkId)
       .eq('following_id', targetClerkId)
 
     if (deleteError) {
       console.error('[unfollow] delete error:', deleteError)
-      return NextResponse.json({ error: 'Failed to unfollow user', details: deleteError.message }, { status: 500 })
+      return NextResponse.json(
+        { error: 'Failed to unfollow user', details: deleteError.message },
+        { status: 500 }
+      )
     }
 
     return NextResponse.json({ message: 'Unfollowed successfully' }, { status: 200 })
