@@ -495,26 +495,22 @@ export default function ProfileHeader({
               <div className="flex items-center text-gray-400 text-sm font-medium mb-6 bg-white/[0.02] rounded-2xl p-4 sm:bg-transparent sm:p-0">
                 <div className="text-center pr-4 flex-1 sm:flex-none">
                   <span className="text-foreground font-black text-base sm:text-lg block">{activeWorkspaceCount}</span>
-                  <span className="text-muted-foreground/30 text-[8px] sm:text-[9px] font-black tracking-widest uppercase block whitespace-nowrap">WORKSPACES</span>
+                  <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Workspaces</span>
                 </div>
                 <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
                   <span className="text-foreground font-black text-base sm:text-lg block">{projectCount}</span>
-                  <span className="text-muted-foreground/30 text-[8px] sm:text-[9px] font-black tracking-widest uppercase block whitespace-nowrap">PROJECTS</span>
+                  <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Projects</span>
                 </div>
                 <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
-                  <span className="text-foreground font-black text-base sm:text-lg block">{opinionCount}</span>
-                  <span className="text-muted-foreground/30 text-[8px] sm:text-[9px] font-black tracking-widest uppercase block whitespace-nowrap">OPINIONS</span>
+                  <span className="font-black text-base sm:text-lg block text-[#00e5ff]">{followerCount}</span>
+                  <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Followers</span>
                 </div>
                 {profile.github_verified && profile.github_contributions !== null && profile.github_contributions !== undefined && (
                   <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
                     <span className="text-foreground font-black text-base sm:text-lg block text-[#2ea44f]">{profile.github_contributions}</span>
-                    <span className="text-muted-foreground/30 text-[8px] sm:text-[9px] font-black tracking-widest uppercase block whitespace-nowrap text-[#2ea44f]/60">CONTRIBS</span>
+                    <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Contribs</span>
                   </div>
                 )}
-                <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
-                  <span className="text-foreground font-black text-base sm:text-lg block text-brand-purple">{followerCount}</span>
-                  <span className="text-muted-foreground/30 text-[8px] sm:text-[9px] font-black tracking-widest uppercase block whitespace-nowrap text-brand-purple/60">FOLLOWERS</span>
-                </div>
               </div>
               
               {/* Social Links — GitHub | LeetCode | Portfolio | Share */}
@@ -668,6 +664,33 @@ export default function ProfileHeader({
                   </AnimatePresence>
                 </div>
 
+                {/* ── Follow Button — next to link icons ── */}
+                {!isOwner && profile.user_role !== 'client' && !isDevViewingClient && (
+                  <button
+                    type="button"
+                    onClick={toggleFollow}
+                    disabled={isActionLoading}
+                    style={isFollowing ? {} : {
+                      background: 'linear-gradient(160deg, #1e1e1e 0%, #0a0a0a 100%)',
+                      boxShadow: '4px 4px 10px rgba(0,0,0,0.85), -2px -2px 6px rgba(255,255,255,0.06), inset 0 1px 1px rgba(255,255,255,0.12), inset 0 -1px 2px rgba(0,0,0,0.7)'
+                    }}
+                    className={cn(
+                      "h-10 px-4 rounded-xl flex items-center gap-2 text-[11px] font-bold tracking-wider uppercase transition-all duration-200 select-none border",
+                      isActionLoading && "opacity-50 cursor-not-allowed",
+                      isFollowing
+                        ? "bg-black/60 border-[#00e5ff]/30 text-[#00e5ff] shadow-[4px_4px_10px_rgba(0,0,0,0.85),-2px_-2px_6px_rgba(255,255,255,0.04),inset_0_1px_1px_rgba(0,229,255,0.08)] hover:border-[#00e5ff]/50 hover:shadow-[4px_4px_12px_rgba(0,0,0,0.9),-2px_-2px_6px_rgba(0,229,255,0.06)]"
+                        : "border-white/[0.08] text-white hover:shadow-[6px_6px_14px_rgba(0,0,0,0.9),-3px_-3px_8px_rgba(255,255,255,0.07),inset_0_1px_2px_rgba(255,255,255,0.14),inset_0_-1px_3px_rgba(0,0,0,0.8)] active:shadow-[2px_2px_5px_rgba(0,0,0,0.85),-1px_-1px_3px_rgba(255,255,255,0.04),inset_0_2px_5px_rgba(0,0,0,0.7)]"
+                    )}
+                  >
+                    {isActionLoading ? (
+                      <div className="w-3 h-3 border border-white/30 border-t-white/80 rounded-full animate-spin" />
+                    ) : isFollowing ? (
+                      <><UserCheck className="w-3.5 h-3.5" /><span>Following</span></>
+                    ) : (
+                      <><UserPlus className="w-3.5 h-3.5" /><span>Follow</span></>
+                    )}
+                  </button>
+                )}
 
               </div>
             </div>
@@ -799,38 +822,7 @@ export default function ProfileHeader({
                     >
                       {isSaving ? "..." : (isSaved ? "SAVED" : "SAVE")}
                     </ShinyButton>
-                    
-                    {/* Follow Button */}
-                    {!isDevViewingClient && profile.user_role !== 'client' && (
-                      <ShinyButton 
-                        type="button"
-                        onClick={toggleFollow}
-                        disabled={isActionLoading}
-                        variant={isFollowing ? "default" : "default"}
-                        className={cn(
-                          "flex-1 h-11 sm:h-12 !text-[10px] sm:text-[12px] font-black uppercase tracking-widest relative overflow-hidden active:scale-[0.98] hover:!translate-y-0 hover:!scale-100 transition-all",
-                          isActionLoading && "opacity-50 cursor-not-allowed",
-                          isFollowing 
-                            ? "bg-white/[0.05] border-brand-purple/40 text-brand-purple shadow-[inset_0_0_15px_rgba(163,82,255,0.15)]" 
-                            : "bg-brand-purple border-brand-purple/50 text-white hover:bg-brand-purple/90 hover:shadow-[0_0_20px_rgba(163,82,255,0.4)]"
-                        )}
-                        suppressHydrationWarning
-                      >
-                        {isActionLoading ? "..." : (
-                          isFollowing ? (
-                            <>
-                              <UserCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5 inline-block" />
-                              FOLLOWING
-                            </>
-                          ) : (
-                            <>
-                              <UserPlus className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5 inline-block" />
-                              FOLLOW
-                            </>
-                          )
-                        )}
-                      </ShinyButton>
-                    )}
+
                   </div>
                 )
               )}
