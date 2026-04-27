@@ -111,7 +111,7 @@ export default function SettingsClient({
       case 'saved':
         return <SettingsSavedProfiles userId={profile.id} />
       case 'following':
-        return <SettingsFollowing userId={profile.id} />
+        return <SettingsFollowing clerkId={profile.clerk_id} supabaseId={profile.id} />
       case 'notifications':
         return <SettingsNotifications userId={profile.id} initialSettings={profile} />
       case 'privacy':

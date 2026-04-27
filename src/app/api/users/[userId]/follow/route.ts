@@ -117,12 +117,18 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         reference_id: callerClerkId,
         message: `${caller.full_name ?? 'Someone'} started following you`,
         action_data: {
+          // Follower-specific keys (for the new_follower notification renderer)
           follower_clerk_id: callerClerkId,
           follower_uuid: caller.id,
           follower_name: caller.full_name,
           follower_avatar: caller.avatar_url,
           follower_domain: caller.primary_domain,
           follower_username: caller.username,
+          // Generic sender aliases (for mapNotificationRow in useHydrateNotifications)
+          sender_id: caller.id,
+          sender_name: caller.full_name,
+          sender_avatar: caller.avatar_url,
+          sender_role: caller.primary_domain,
         },
         is_read: false,
       })
