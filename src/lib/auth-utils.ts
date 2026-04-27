@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { createClient } from "@/lib/supabase/server";
 
-export async function getServerUserRole() {
+export async function getServerUserRole(): Promise<'developer' | 'client' | 'admin' | null> {
   const { userId } = await auth();
   if (!userId) return null;
 
@@ -13,5 +13,5 @@ export async function getServerUserRole() {
     .single();
 
   if (error || !data) return null;
-  return data.user_role;
+  return data.user_role as 'developer' | 'client' | 'admin' | null;
 }

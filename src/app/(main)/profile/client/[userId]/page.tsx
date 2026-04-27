@@ -335,12 +335,18 @@ export default async function ClientProfilePage({ params }: { params: { userId: 
                       )}
                       <span className="font-mona text-[11px] text-[#555555]">Posted {post.posted_at}</span>
                     </div>
-                    <Link 
-                      href={`/client-reach/${post.id}`}
-                      className="px-3 py-1.5 rounded bg-brand-purple hover:bg-brand-purple/80 text-white font-mona text-xs font-medium transition-colors shadow-glow-purple"
-                    >
-                      Submit Proposal
-                    </Link>
+                    {role === 'client' ? (
+                      <Link 
+                        href={`/client-reach/${post.id}`}
+                        className="px-3 py-1.5 rounded bg-brand-purple hover:bg-brand-purple/80 text-white font-mona text-xs font-medium transition-colors shadow-glow-purple"
+                      >
+                        Manage Post
+                      </Link>
+                    ) : (
+                      <div className="px-3 py-1.5 rounded bg-white/5 border border-white/10 text-white/40 font-mona text-[10px] uppercase font-bold">
+                        Client Invite Only
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}

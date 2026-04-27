@@ -1,7 +1,9 @@
 import React from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { TestimonialsList, PublicReview } from './TestimonialsList'
-import { Star } from 'lucide-react'
+import { Star, Lock, UserPlus } from 'lucide-react'
+import { auth } from '@clerk/nextjs/server'
+import Link from 'next/link'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -23,18 +25,73 @@ interface PlatformReviewStats {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export async function TestimonialsSection() {
+  const { userId } = await auth()
   const supabase = await createClient()
 
+  // ── AUTH CHECK ─────────────────────────────────────────────────────────────
+  if (!userId) {
+    return (
+      <section className="relative w-full bg-[#0A0A0A] pt-16 pb-20 px-[24px] sm:px-[32px] overflow-hidden border-t border-white/5">
+        <div className="max-w-4xl mx-auto flex flex-col items-center relative z-10">
+          <div className="w-full flex flex-col items-center justify-center py-20 text-center bg-[#111111] border border-[#7B2FFF]/20 rounded-[32px] shadow-[0_0_50px_rgba(123,47,255,0.1)] relative overflow-hidden group">
+            {/* Background elements */}
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#7B2FFF]/50 to-transparent" />
+            <div className="absolute -top-24 -right-24 w-64 h-64 bg-[#7B2FFF]/10 rounded-full blur-[80px]" />
+            
+            <div className="w-20 h-20 bg-[#7B2FFF]/20 border border-[#7B2FFF]/30 rounded-full flex items-center justify-center mb-8 relative z-10 shadow-[0_0_20px_rgba(123,47,255,0.3)] group-hover:scale-110 transition-transform duration-500">
+              <Lock className="w-9 h-9 text-[#7B2FFF]" />
+            </div>
+
+            <h2 className="text-white font-lexend font-bold text-[28px] sm:text-[36px] mb-4 tracking-tight leading-tight relative z-10">
+              YOU ARE <span className="text-[#7B2FFF]">WELCOME</span>
+            </h2>
+            
+            <p className="text-gray-300 font-mona text-[16px] sm:text-[18px] mb-10 max-w-lg leading-relaxed relative z-10 px-4">
+              To see reviews, I appreciate if you <span className="text-white font-bold underline decoration-[#7B2FFF]/50">login / register</span> first.
+            </p>
+
+            <div className="flex flex-col sm:flex-row gap-4 relative z-10">
+              <Link 
+                href="/sign-in"
+                className="px-8 py-3.5 rounded-xl bg-[#7B2FFF] text-white font-lexend font-bold text-[15px] hover:bg-[#6A25E0] transition-all hover:shadow-[0_0_25px_rgba(123,47,255,0.4)] flex items-center gap-2"
+              >
+                Login to Continue
+              </Link>
+              <Link 
+                href="/sign-up"
+                className="px-8 py-3.5 rounded-xl bg-white/5 border border-white/10 text-white font-lexend font-bold text-[15px] hover:bg-white/10 transition-all flex items-center gap-2"
+              >
+                <UserPlus className="w-4 h-4" />
+                Register Now
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  // ── FETCH USER ROLE ────────────────────────────────────────────────────────
+  const { data: profile } = await supabase
+    .from('users')
+    .select('user_role')
+    .eq('clerk_id', userId)
+    .single()
+
+  const role = profile?.user_role || 'client'
+
+  // ── FETCH REVIEWS BY ROLE ──────────────────────────────────────────────────
   const reviewsRes = await supabase
     .from('public_platform_reviews' as any)
     .select('*')
+    .eq('user_role', role)
     .limit(50)
     .order('is_featured', { ascending: false })
     .order('created_at', { ascending: false })
 
   const reviews = (reviewsRes.data || []) as any[] as PublicReview[]
 
-  // Dynamic calculation for real-time accuracy and zero-sync issues
+  // Dynamic calculation for real-time accuracy
   const totalApproved = reviews.length
   const averageRating = totalApproved > 0 
     ? reviews.reduce((acc, r) => acc + r.rating, 0) / totalApproved 
@@ -47,6 +104,10 @@ export async function TestimonialsSection() {
     const percent = totalApproved > 0 ? (count / totalApproved) * 100 : 0
     return { label: star.toString(), count, percent }
   })
+
+  const sectionHeading = role === 'developer' 
+    ? "WHAT USER SAY ABOUT DEVSYNQ" 
+    : "WHAT OTHER CLIENT SAYS ABOUT DEVSYNQ"
 
   return (
     <section className="relative w-full bg-[#0A0A0A] pt-16 pb-20 px-[24px] sm:px-[32px] overflow-hidden border-t border-white/5">
@@ -71,8 +132,12 @@ export async function TestimonialsSection() {
           <div className="w-full flex flex-col items-center">
             
             {/* Heading */}
-            <h2 className="text-white font-lexend font-bold text-[26px] sm:text-[32px] text-center mb-10 tracking-tight uppercase">
-              WHAT OUR <span className="text-[#00F5FF] drop-shadow-[0_0_15px_rgba(0,245,255,0.4)]">CLIENTS</span> SAY
+            <h2 className="text-white font-lexend font-bold text-[24px] sm:text-[30px] text-center mb-10 tracking-tight uppercase max-w-2xl">
+              {sectionHeading.split(' ').map((word, i) => (
+                <span key={i} className={word === 'DEVSYNQ' ? 'text-[#00F5FF] drop-shadow-[0_0_15px_rgba(0,245,255,0.4)]' : ''}>
+                  {word}{' '}
+                </span>
+              ))}
             </h2>
 
             {/* Stats Dashboard */}

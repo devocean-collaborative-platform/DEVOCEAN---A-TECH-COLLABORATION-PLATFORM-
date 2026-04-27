@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { cn } from '@/lib/utils/cn'
-import { User, Share2, Cpu, Briefcase, GitBranch, Bookmark, CreditCard, Bell, Shield, HelpCircle, Palette, ChevronRight, ChevronLeft } from 'lucide-react'
+import { User, Share2, Cpu, Briefcase, GitBranch, Bookmark, CreditCard, Bell, Shield, HelpCircle, Palette, ChevronRight, ChevronLeft, UserCheck } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 import SettingsIdentityForm from '@/components/settings/SettingsIdentityForm'
@@ -19,6 +19,7 @@ import SettingsNotifications from '@/components/settings/SettingsNotifications'
 import SettingsPrivacy from '@/components/settings/SettingsPrivacy'
 import SettingsSecurity from '@/components/settings/SettingsSecurity'
 import SettingsHelp from '@/components/settings/SettingsHelp'
+import SettingsFollowing from '@/components/settings/SettingsFollowing'
 
 const NAV_ITEMS = [
   { id: 'identity',    label: 'Identity',              icon: User },
@@ -26,6 +27,7 @@ const NAV_ITEMS = [
   { id: 'opensource',  label: 'Open Source',           icon: GitBranch },
   { id: 'links',       label: 'External Links',        icon: Share2 },
   { id: 'saved',       label: 'Saved Profiles',        icon: Bookmark },
+  { id: 'following',   label: 'Following',             icon: UserCheck },
   { id: 'notifications', label: 'Notifications',       icon: Bell },
   { id: 'privacy',     label: 'Privacy',               icon: Shield },
   { id: 'appearance',  label: 'Appearance',            icon: Palette },
@@ -108,6 +110,8 @@ export default function SettingsClient({
         return <SettingsSocialForm profile={profile} />
       case 'saved':
         return <SettingsSavedProfiles userId={profile.id} />
+      case 'following':
+        return <SettingsFollowing userId={profile.id} />
       case 'notifications':
         return <SettingsNotifications userId={profile.id} initialSettings={profile} />
       case 'privacy':

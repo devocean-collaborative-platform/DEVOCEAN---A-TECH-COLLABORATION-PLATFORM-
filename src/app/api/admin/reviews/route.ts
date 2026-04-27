@@ -43,7 +43,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         users!platform_reviews_user_id_fkey (
           full_name,
           avatar_url,
-          primary_domain
+          primary_domain,
+          user_role
         )
       `, { count: 'exact' })
 

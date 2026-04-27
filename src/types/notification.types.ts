@@ -27,6 +27,7 @@ export type NotificationType =
   // ── Misc ──────────────────────────────────────────────────────────────────
   | 'review_received'         // "You have a new review"
   | 'direct_message'          // "New private message"
+  | 'new_follower'            // "X started following you"
 
 export interface Notification {
   id: string

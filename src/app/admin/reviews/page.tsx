@@ -16,10 +16,12 @@ interface Review {
     full_name: string
     avatar_url: string
     primary_domain: string
+    user_role: string
   }[] | {
     full_name: string
     avatar_url: string
     primary_domain: string
+    user_role: string
   }
 }
 
@@ -211,6 +213,7 @@ export default function AdminReviewsPage() {
                   <div className="flex items-center gap-2">Date {sortField === 'created_at' && <ArrowUpDown className="w-3 h-3" />}</div>
                 </th>
                 <th className="px-5 py-4 font-mono text-[12px] uppercase text-[#888] font-medium tracking-wider">User</th>
+                <th className="px-5 py-4 font-mono text-[12px] uppercase text-[#888] font-medium tracking-wider">Role</th>
                 <th className="px-5 py-4 font-mono text-[12px] uppercase text-[#888] font-medium tracking-wider cursor-pointer hover:text-white" onClick={() => toggleSort('rating')}>
                   <div className="flex items-center gap-2">Rating {sortField === 'rating' && <ArrowUpDown className="w-3 h-3" />}</div>
                 </th>
@@ -261,6 +264,15 @@ export default function AdminReviewsPage() {
                             <span className="text-[12px] text-[#A0A0A0]">{user?.primary_domain || 'N/A'}</span>
                           </div>
                         </div>
+                      </td>
+                      <td className="px-5 py-4 whitespace-nowrap">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider ${
+                          user?.user_role === 'developer' 
+                            ? 'bg-purple-500/10 text-purple-400' 
+                            : 'bg-blue-500/10 text-blue-400'
+                        }`}>
+                          {user?.user_role || 'N/A'}
+                        </span>
                       </td>
                       <td className="px-5 py-4 whitespace-nowrap">
                         <div className="flex gap-0.5 text-[#F59E0B]">

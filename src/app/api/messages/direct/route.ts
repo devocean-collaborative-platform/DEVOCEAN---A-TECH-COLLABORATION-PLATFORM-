@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
     // Resolve sender
     const { data: sender, error: senderError } = await adminClient
       .from('users')
-      .select('id, full_name, avatar_url, primary_domain, username, is_suspended, is_banned')
+      .select('id, full_name, avatar_url, primary_domain, username, is_suspended, is_banned, user_role')
       .eq('clerk_id', clerkId)
       .single()
 
@@ -67,12 +67,23 @@ export async function POST(request: NextRequest) {
     // Resolve receiver (just to ensure they exist and aren't suspended)
     const { data: receiver, error: receiverError } = await adminClient
       .from('users')
-      .select('id, is_active, is_suspended, is_banned')
+      .select('id, is_active, is_suspended, is_banned, user_role')
       .eq('id', receiver_id)
       .single()
 
     if (receiverError || !receiver) {
       return Response.json({ error: 'Receiver not found' }, { status: 404 })
+    }
+
+    // ─── ROLE-BASED RESTRICTION ───
+    if (sender.user_role === 'developer' && receiver.user_role === 'client') {
+      return Response.json(
+        { 
+          error: 'Action restricted', 
+          message: 'As a developer, you cannot initiate messages to clients. They must message you first.' 
+        },
+        { status: 403 }
+      )
     }
 
     if (!receiver.is_active || !!receiver.is_suspended || !!receiver.is_banned) {

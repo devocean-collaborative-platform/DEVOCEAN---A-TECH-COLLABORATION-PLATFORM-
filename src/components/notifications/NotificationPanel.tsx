@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Heart, MessageCircle, FileText, Search, Loader2, CheckCircle } from 'lucide-react'
+import { Heart, MessageCircle, FileText, Search, Loader2, CheckCircle, UserPlus } from 'lucide-react'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { Avatar } from '@/components/ui/Avatar'
 import { ShinyButton } from '@/components/ui/ShinyButton'
@@ -32,6 +32,7 @@ export type EnrichedNotificationType =
   | 'team_member_removed'
   | 'ownership_transferred'
   | 'removal_scheduled'
+  | 'new_follower'
 
 export interface EnrichedNotification {
   id: string
@@ -173,7 +174,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
     'collab_rejected', 'collab_cancelled', 'legal_document_uploaded', 
     'workspace_completed', 'team_leave_request', 'team_leave_response', 
     'direct_message', 'team_member_joined', 'team_member_removed',
-    'ownership_transferred', 'removal_scheduled'
+    'ownership_transferred', 'removal_scheduled', 'new_follower'
   ]
   const isHandledType = handledTypes.includes(type)
 
@@ -997,6 +998,33 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* new_follower */}
+      {type === 'new_follower' && (
+        <div className="flex items-start gap-4 mt-2 mb-1">
+          <Link href={`/profile/${action_data?.follower_id}`} className="relative cursor-pointer hover:opacity-80 transition-opacity">
+             <Avatar src={action_data?.follower_avatar} fallback={action_data?.follower_name?.[0] || '?'} size="sm" className="w-[40px] h-[40px] shrink-0 border border-white/10" />
+             <div className="absolute -bottom-1 -right-1 bg-[#1A1A1A] rounded-full p-0.5">
+               <div className="w-[18px] h-[18px] rounded-full bg-[#7B2FFF]/10 flex items-center justify-center border border-[#7B2FFF]/30">
+                 <UserPlus className="w-[10px] h-[10px] text-[#7B2FFF]" />
+               </div>
+             </div>
+          </Link>
+          <div className="flex-1">
+            <div className="flex justify-between items-start mb-1">
+              <p className="font-lexend font-bold text-[14px] text-white">
+                <Link href={`/profile/${action_data?.follower_id}`} className="hover:underline flex items-center gap-1">
+                  {action_data?.follower_name || 'Someone'}
+                </Link>
+              </p>
+              <span className="font-jetbrains text-[10px] text-[#555]">{timestampStr}</span>
+            </div>
+            <p className="font-mona text-[13px] text-[#A0A0A0] mt-1 leading-relaxed">
+              started following you
+            </p>
           </div>
         </div>
       )}

@@ -15,6 +15,7 @@ import QualificationsSection from '@/components/profile/QualificationsSection'
 import ExperienceSection from '@/components/profile/ExperienceSection'
 import OpenSourceSection from '@/components/profile/OpenSourceSection'
 import CollaborationVision from '@/components/profile/CollaborationVision'
+import { getServerUserRole } from '@/lib/auth-utils'
 
 interface Props {
   params: Promise<{ userId: string }>
@@ -209,6 +210,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   ])
 
   const isOwner = currentUserId === userId
+  const viewerRole = await getServerUserRole()
 
   return (
     <div className="min-h-screen bg-[#060606] pt-24 pb-20 font-lexend">
@@ -224,6 +226,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           } as any}
           isOwner={isOwner}
           currentUserId={currentUserId}
+          currentUserRole={(viewerRole as "developer" | "client" | "admin") || undefined}
           activeWorkspaceCount={activeWorkspaces?.length || 0}
           projectCount={totalProjectsCount || 0}
           opinionCount={totalOpinionsCount || 0}

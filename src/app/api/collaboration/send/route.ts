@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
 
     const { data: currentUser, error: currentUserError } = await adminClient
       .from('users')
-      .select('id, full_name, avatar_url, primary_domain, username, is_suspended, is_banned')
+      .select('id, full_name, avatar_url, primary_domain, username, is_suspended, is_banned, user_role')
       .eq('clerk_id', clerkId)
       .single()
 
@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
 
     const { data: receiver, error: receiverError } = await adminClient
       .from('users')
-      .select('id, full_name, primary_domain, is_active, is_suspended, is_banned')
+      .select('id, full_name, primary_domain, is_active, is_suspended, is_banned, user_role')
       .eq('id', data.receiver_id)
       .single()
 
@@ -122,6 +122,18 @@ export async function POST(request: NextRequest) {
       return Response.json(
         { error: 'Receiver not found', message: 'The user you are trying to reach does not exist.' },
         { status: 404 },
+      )
+    }
+
+    // ─── ROLE-BASED RESTRICTION ───
+    // Requirement: Developers cannot send requests to Clients.
+    if (currentUser.user_role === 'developer' && receiver.user_role === 'client') {
+      return Response.json(
+        { 
+          error: 'Action restricted', 
+          message: 'As a developer, you cannot initiate requests to clients. Clients must reach out to you first.' 
+        },
+        { status: 403 },
       )
     }
 

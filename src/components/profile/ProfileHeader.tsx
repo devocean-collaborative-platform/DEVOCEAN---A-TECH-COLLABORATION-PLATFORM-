@@ -19,6 +19,8 @@ import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 import { DirectMessageModal } from './DirectMessageModal'
 import { useSearchParams } from 'next/navigation'
 import { ProfileImageOverlay } from './ProfileImageOverlay'
+import { useFollow } from '@/hooks/useFollow'
+import { UserPlus, UserCheck } from 'lucide-react'
 
 interface SubRating {
   label: string
@@ -52,9 +54,11 @@ interface ProfileHeaderProps {
     github_verified?: boolean
     github_stars?: number
     github_contributions?: number
+    user_role?: 'developer' | 'client' | 'admin'
   }
   isOwner: boolean
   currentUserId: string | undefined
+  currentUserRole?: 'developer' | 'client' | 'admin'
   activeWorkspaceCount: number
   projectCount: number
   opinionCount: number
@@ -170,10 +174,12 @@ export default function ProfileHeader({
   profile, 
   isOwner, 
   currentUserId, 
+  currentUserRole,
   activeWorkspaceCount: initialWsCount, 
   projectCount: initialProjCount, 
   opinionCount: initialOpCount 
 }: ProfileHeaderProps) {
+  const isDevViewingClient = currentUserRole === 'developer' && profile.user_role === 'client'
   const domain = getDomainBySlug(profile.primary_domain || '')
   const accentColor = domain?.accentColor || '#8B5CF6'
   const status = STATUS_CONFIG[profile.current_status] || STATUS_CONFIG.open
@@ -188,6 +194,8 @@ export default function ProfileHeader({
   const [localStatus, setLocalStatus] = useState(profile.current_status)
   const [imgError, setImgError] = useState(false)
   const defaultAvatar = "https://api.dicebear.com/7.x/avataaars/svg?seed=" + (profile.id || "default")
+
+  const { isFollowing, followerCount, isActionLoading, toggleFollow } = useFollow(profile.id, currentUserId)
 
   const supabase = createClient()
 
@@ -503,6 +511,10 @@ export default function ProfileHeader({
                     <span className="text-muted-foreground/30 text-[8px] sm:text-[9px] font-black tracking-widest uppercase block whitespace-nowrap text-[#2ea44f]/60">CONTRIBS</span>
                   </div>
                 )}
+                <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
+                  <span className="text-foreground font-black text-base sm:text-lg block text-brand-purple">{followerCount}</span>
+                  <span className="text-muted-foreground/30 text-[8px] sm:text-[9px] font-black tracking-widest uppercase block whitespace-nowrap text-brand-purple/60">FOLLOWERS</span>
+                </div>
               </div>
               
               {/* Social Links — GitHub | LeetCode | Portfolio | Share */}
@@ -711,7 +723,7 @@ export default function ProfileHeader({
             </div>
 
             {/* Main Action Button */}
-            {!isOwner && (
+            {!isOwner && !isDevViewingClient && (
               <div className="w-full relative overflow-hidden group rounded-lg mt-3">
                 <CollaborationButton
                   receiver={receiverData}
@@ -721,6 +733,14 @@ export default function ProfileHeader({
                   <div className="absolute inset-0 opacity-5 transition-colors"></div>
                   REQUEST COLLABORATION
                 </CollaborationButton>
+              </div>
+            )}
+
+            {isDevViewingClient && (
+              <div className="w-full mt-3 p-4 rounded-xl bg-white/[0.03] border border-white/10 text-center">
+                <span className="text-[10px] font-black text-white/40 uppercase tracking-[0.2em]">
+                  Direct contact restricted. Clients will reach out to you if interested.
+                </span>
               </div>
             )}
 
@@ -752,21 +772,24 @@ export default function ProfileHeader({
                   </div>
                 ) : (
                   <div className="flex-1 flex gap-3">
-                    <ShinyButton 
-                      type="button"
-                      onClick={() => setIsDMOpen(true)}
-                      className="flex-[2] h-11 sm:h-12 !text-[10px] uppercase tracking-widest relative overflow-hidden active:scale-[0.98] hover:!translate-y-0 hover:!scale-100 hover:!shadow-[8px_8px_16px_rgba(0,0,0,0.6),-4px_-4px_12px_rgba(255,255,255,0.02),inset_0_1px_2px_rgba(255,255,255,0.1),inset_0_-2px_4px_rgba(0,0,0,0.8)]"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                      MESSAGE
-                    </ShinyButton>
+                    {!isDevViewingClient && (
+                      <ShinyButton 
+                        type="button"
+                        onClick={() => setIsDMOpen(true)}
+                        className="flex-[2] h-11 sm:h-12 !text-[10px] uppercase tracking-widest relative overflow-hidden active:scale-[0.98] hover:!translate-y-0 hover:!scale-100 hover:!shadow-[8px_8px_16px_rgba(0,0,0,0.6),-4px_-4px_12px_rgba(255,255,255,0.02),inset_0_1px_2px_rgba(255,255,255,0.1),inset_0_-2px_4px_rgba(0,0,0,0.8)]"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                        MESSAGE
+                      </ShinyButton>
+                    )}
                     <ShinyButton 
                       type="button"
                       onClick={handleToggleSave}
                       disabled={isSaving}
                       variant={isSaved ? "default" : "success"}
                       className={cn(
-                        "flex-1 h-11 sm:h-12 !text-[10px] sm:text-[12px] font-black uppercase tracking-widest relative overflow-hidden active:scale-[0.98] hover:!translate-y-0 hover:!scale-100",
+                        isDevViewingClient ? "flex-1" : "flex-1",
+                        "h-11 sm:h-12 !text-[10px] sm:text-[12px] font-black uppercase tracking-widest relative overflow-hidden active:scale-[0.98] hover:!translate-y-0 hover:!scale-100",
                         isSaving && "opacity-50 cursor-not-allowed",
                         isSaved 
                           ? "shadow-[inset_4px_4px_8px_rgba(0,0,0,0.5)] border-green-500/30 text-green-400" 
@@ -776,6 +799,38 @@ export default function ProfileHeader({
                     >
                       {isSaving ? "..." : (isSaved ? "SAVED" : "SAVE")}
                     </ShinyButton>
+                    
+                    {/* Follow Button */}
+                    {!isDevViewingClient && profile.user_role !== 'client' && (
+                      <ShinyButton 
+                        type="button"
+                        onClick={toggleFollow}
+                        disabled={isActionLoading}
+                        variant={isFollowing ? "default" : "default"}
+                        className={cn(
+                          "flex-1 h-11 sm:h-12 !text-[10px] sm:text-[12px] font-black uppercase tracking-widest relative overflow-hidden active:scale-[0.98] hover:!translate-y-0 hover:!scale-100 transition-all",
+                          isActionLoading && "opacity-50 cursor-not-allowed",
+                          isFollowing 
+                            ? "bg-white/[0.05] border-brand-purple/40 text-brand-purple shadow-[inset_0_0_15px_rgba(163,82,255,0.15)]" 
+                            : "bg-brand-purple border-brand-purple/50 text-white hover:bg-brand-purple/90 hover:shadow-[0_0_20px_rgba(163,82,255,0.4)]"
+                        )}
+                        suppressHydrationWarning
+                      >
+                        {isActionLoading ? "..." : (
+                          isFollowing ? (
+                            <>
+                              <UserCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5 inline-block" />
+                              FOLLOWING
+                            </>
+                          ) : (
+                            <>
+                              <UserPlus className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5 inline-block" />
+                              FOLLOW
+                            </>
+                          )
+                        )}
+                      </ShinyButton>
+                    )}
                   </div>
                 )
               )}

@@ -58,7 +58,7 @@ export function useHiringPosts(options: UseHiringPostsOptions = {}) {
       try {
         let selectQuery = "*";
         if (optionsRef.current.currentUserId) {
-          selectQuery += ", hiring_post_likes!left(id)";
+          selectQuery += ", hiring_post_likes(id)";
         }
 
         let query = supabase
@@ -67,7 +67,8 @@ export function useHiringPosts(options: UseHiringPostsOptions = {}) {
           .order("created_at", { ascending: false });
 
         if (optionsRef.current.currentUserId) {
-          query = query.eq("hiring_post_likes.user_id", optionsRef.current.currentUserId);
+          // This filters the joined hiring_post_likes table to only include the current user's like
+          query = query.filter("hiring_post_likes.user_id", "eq", optionsRef.current.currentUserId);
         }
 
         if (optionsRef.current.clientId) {
