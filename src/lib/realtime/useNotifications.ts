@@ -257,6 +257,18 @@ export function useNotifications({
           })
           break
 
+        case 'new_follower':
+          toast.success(`👤 ${a.sender_name || 'Someone'} started following you!`, {
+            duration: 6000,
+            action: a.sender_id
+              ? {
+                label: 'View Profile',
+                onClick: () => router.push(`/profile/${a.sender_id}`),
+              }
+              : undefined,
+          })
+          break
+
         default:
           toast(message, {
             duration: 5000,
