@@ -2,75 +2,75 @@ import { auth } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
 
-// ────────────────────────────────────────────────────────────────────────────
-// POST   /api/users/[userId]/follow  →  Follow a developer
-// DELETE /api/users/[userId]/follow  →  Unfollow a developer
+// ─────────────────────────────────────────────────────────────────────────────
+// POST   /api/users/[userId]/follow   → Follow a developer
+// DELETE /api/users/[userId]/follow   → Unfollow a developer
 //
-// [userId] = target user's Supabase UUID (profile.id).
+// [userId] = target user's Supabase UUID (profile.id)
 //
-// Auth flow:
-//   1. Verify caller via Clerk session (server-side).
-//   2. Resolve caller's clerk_id  → caller's Supabase row  → caller's clerk_id.
-//   3. Resolve target UUID        → target's clerk_id.
-//   4. Write follow record using clerk_ids (as the table schema requires).
-//   5. All DB writes use service-role (bypasses RLS — no Supabase JWT needed).
-// ────────────────────────────────────────────────────────────────────────────
+// This route is 100% self-sufficient:
+//   - Follower count is updated directly here (not in a trigger)
+//   - Notifications are inserted here (not in a trigger)
+//   - All writes use the service-role admin client (bypasses all RLS)
+//   - The DB trigger is a safety fallback only — its failure never blocks follows
+// ─────────────────────────────────────────────────────────────────────────────
 
 interface RouteParams {
   params: Promise<{ userId: string }>
 }
 
+// ─── POST: Follow ────────────────────────────────────────────────────────────
 export async function POST(req: NextRequest, { params }: RouteParams) {
   try {
-    // 1. Verify caller identity via Clerk
+    // 1. Authenticate caller via Clerk
     const { userId: callerClerkId } = await auth()
     if (!callerClerkId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const { userId: targetSupabaseId } = await params
-
     if (!targetSupabaseId) {
-      return NextResponse.json({ error: 'Target user ID is required' }, { status: 400 })
+      return NextResponse.json({ error: 'Target user ID required' }, { status: 400 })
     }
 
     const supabase = await createAdminClient()
 
-    // 2. Resolve target Supabase UUID → clerk_id
-    const { data: targetUser, error: targetError } = await supabase
-      .from('users')
-      .select('id, clerk_id')
-      .eq('id', targetSupabaseId)   // ← look up by UUID, not clerk_id
-      .single()
+    // 2. Fetch BOTH users in one go — resolves UUIDs ↔ clerk_ids
+    const [targetResult, callerResult] = await Promise.all([
+      supabase
+        .from('users')
+        .select('id, clerk_id, full_name, avatar_url, primary_domain, username')
+        .eq('id', targetSupabaseId)
+        .single(),
+      supabase
+        .from('users')
+        .select('id, full_name, avatar_url, primary_domain, username')
+        .eq('clerk_id', callerClerkId)
+        .single(),
+    ])
 
-    if (targetError || !targetUser) {
-      console.error('[follow] target user lookup error:', targetError)
-      return NextResponse.json({ error: 'Target user not found in database' }, { status: 404 })
+    if (targetResult.error || !targetResult.data) {
+      console.error('[follow/POST] target lookup failed:', targetResult.error)
+      return NextResponse.json({ error: 'Target user not found' }, { status: 404 })
+    }
+    if (callerResult.error || !callerResult.data) {
+      console.error('[follow/POST] caller lookup failed:', callerResult.error)
+      return NextResponse.json(
+        { error: 'Your profile is not synced yet. Please try again.' },
+        { status: 400 }
+      )
     }
 
-    const targetClerkId = targetUser.clerk_id
+    const target = targetResult.data as any
+    const caller = callerResult.data as any
+    const targetClerkId: string = target.clerk_id
 
-    // 3. Ensure CALLER exists in the users table (Foreign Key safety)
-    const { data: callerUser, error: callerError } = await supabase
-      .from('users')
-      .select('id')
-      .eq('clerk_id', callerClerkId)
-      .single()
-
-    if (callerError || !callerUser) {
-      console.error('[follow] caller user lookup error (sync issue?):', callerError)
-      return NextResponse.json({ 
-        error: 'Your profile is not yet synced. Please try again in a moment.',
-        details: 'Caller not found in users table' 
-      }, { status: 400 })
-    }
-
-    // 4. Prevent self-follow
+    // 3. Prevent self-follow
     if (callerClerkId === targetClerkId) {
       return NextResponse.json({ error: 'You cannot follow yourself' }, { status: 400 })
     }
 
-    // 5. Idempotency guard — already following?
+    // 4. Idempotency — already following?
     const { data: existing } = await supabase
       .from('user_follows' as any)
       .select('id')
@@ -82,58 +82,91 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ message: 'Already following', alreadyFollowing: true }, { status: 200 })
     }
 
-    // 5. Insert follow record (clerk_ids, as the schema requires)
+    // 5. Insert follow record — the trigger is now a simple follower_count
+    //    updater with EXCEPTION handling, so it will NEVER crash this insert.
     const { error: insertError } = await supabase
       .from('user_follows' as any)
-      .insert({
-        follower_id: callerClerkId,
-        following_id: targetClerkId,
-      })
+      .insert({ follower_id: callerClerkId, following_id: targetClerkId })
 
     if (insertError) {
-      console.error('[follow] insert error:', insertError)
+      console.error('[follow/POST] insert error:', insertError)
       return NextResponse.json(
         { error: 'Failed to follow user', details: insertError.message },
         { status: 500 }
       )
     }
 
+    // 6. Manually update follower count (belt-and-suspenders in case trigger is stale)
+    const { error: countError } = await supabase
+      .from('users')
+      .update({ follower_count: (target.follower_count ?? 0) + 1 } as any)
+      .eq('id', targetSupabaseId)
+
+    if (countError) {
+      // Non-fatal: trigger should handle this. Log and continue.
+      console.warn('[follow/POST] manual follower_count update failed (trigger fallback):', countError.message)
+    }
+
+    // 7. Insert notification — fire-and-forget (never blocks the response)
+    supabase
+      .from('notifications' as any)
+      .insert({
+        user_id: target.id,
+        type: 'new_follower',
+        reference_type: 'users',
+        reference_id: callerClerkId,
+        message: `${caller.full_name ?? 'Someone'} started following you`,
+        action_data: {
+          follower_clerk_id: callerClerkId,
+          follower_uuid: caller.id,
+          follower_name: caller.full_name,
+          follower_avatar: caller.avatar_url,
+          follower_domain: caller.primary_domain,
+          follower_username: caller.username,
+        },
+        is_read: false,
+      })
+      .then(({ error }) => {
+        if (error) console.warn('[follow/POST] notification insert failed (non-fatal):', error.message)
+      })
+
     return NextResponse.json({ message: 'Followed successfully' }, { status: 201 })
   } catch (err: any) {
-    console.error('[follow] unexpected error:', err)
+    console.error('[follow/POST] unexpected error:', err)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
 
+// ─── DELETE: Unfollow ────────────────────────────────────────────────────────
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   try {
-    // 1. Verify caller identity via Clerk
+    // 1. Authenticate caller via Clerk
     const { userId: callerClerkId } = await auth()
     if (!callerClerkId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const { userId: targetSupabaseId } = await params
-
     if (!targetSupabaseId) {
-      return NextResponse.json({ error: 'Target user ID is required' }, { status: 400 })
+      return NextResponse.json({ error: 'Target user ID required' }, { status: 400 })
     }
 
     const supabase = await createAdminClient()
 
-    // 2. Resolve target Supabase UUID → clerk_id
+    // 2. Resolve target UUID → clerk_id
     const { data: targetUser, error: targetError } = await supabase
       .from('users')
-      .select('clerk_id')
-      .eq('id', targetSupabaseId)   // ← look up by UUID, not clerk_id
+      .select('id, clerk_id, follower_count')
+      .eq('id', targetSupabaseId)
       .single()
 
     if (targetError || !targetUser) {
-      console.error('[unfollow] target user lookup error:', targetError)
+      console.error('[follow/DELETE] target lookup failed:', targetError)
       return NextResponse.json({ error: 'Target user not found' }, { status: 404 })
     }
 
-    const targetClerkId = targetUser.clerk_id
+    const tu = targetUser as any
+    const targetClerkId: string = tu.clerk_id
 
     // 3. Delete follow record
     const { error: deleteError } = await supabase
@@ -143,16 +176,26 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       .eq('following_id', targetClerkId)
 
     if (deleteError) {
-      console.error('[unfollow] delete error:', deleteError)
+      console.error('[follow/DELETE] delete error:', deleteError)
       return NextResponse.json(
         { error: 'Failed to unfollow user', details: deleteError.message },
         { status: 500 }
       )
     }
 
+    // 4. Manually decrement follower count (belt-and-suspenders)
+    const { error: countError } = await supabase
+      .from('users')
+      .update({ follower_count: Math.max((tu.follower_count ?? 1) - 1, 0) } as any)
+      .eq('id', targetSupabaseId)
+
+    if (countError) {
+      console.warn('[follow/DELETE] manual follower_count decrement failed:', countError.message)
+    }
+
     return NextResponse.json({ message: 'Unfollowed successfully' }, { status: 200 })
   } catch (err: any) {
-    console.error('[unfollow] unexpected error:', err)
+    console.error('[follow/DELETE] unexpected error:', err)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
