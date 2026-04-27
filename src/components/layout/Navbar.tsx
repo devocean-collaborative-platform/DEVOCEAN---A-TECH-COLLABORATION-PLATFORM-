@@ -137,9 +137,9 @@ export function Navbar() {
           </Link>
 
           {/* DESKTOP & TABLET 12" NAVBAR ITEMS */}
-          <div className="hidden lg:flex flex-1 justify-center px-8">
+          <div className="hidden lg:flex flex-1 justify-center px-2">
             <motion.nav 
-              className="flex items-center gap-1 xl:gap-6"
+              className="flex items-center gap-1 xl:gap-2"
             >
             {navigation.map((item) => {
               const isActive = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href))
@@ -159,7 +159,7 @@ export function Navbar() {
                   <Link 
                     href={item.href}
                     className={cn(
-                      'relative font-lexend font-medium text-[13px] xl:text-[14px] transition-all py-1.5 px-4 rounded-full flex items-center gap-1.5 z-10',
+                      'relative font-lexend font-medium text-[13px] xl:text-[14px] transition-all py-1.5 px-2.5 rounded-full flex items-center gap-1.5 z-10 whitespace-nowrap',
                       isActive ? 'text-white' : 'text-white/50 hover:text-white'
                     )}
                   >
