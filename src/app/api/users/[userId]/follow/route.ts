@@ -45,17 +45,32 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     if (targetError || !targetUser) {
       console.error('[follow] target user lookup error:', targetError)
-      return NextResponse.json({ error: 'Target user not found' }, { status: 404 })
+      return NextResponse.json({ error: 'Target user not found in database' }, { status: 404 })
     }
 
     const targetClerkId = targetUser.clerk_id
 
-    // 3. Prevent self-follow
+    // 3. Ensure CALLER exists in the users table (Foreign Key safety)
+    const { data: callerUser, error: callerError } = await supabase
+      .from('users')
+      .select('id')
+      .eq('clerk_id', callerClerkId)
+      .single()
+
+    if (callerError || !callerUser) {
+      console.error('[follow] caller user lookup error (sync issue?):', callerError)
+      return NextResponse.json({ 
+        error: 'Your profile is not yet synced. Please try again in a moment.',
+        details: 'Caller not found in users table' 
+      }, { status: 400 })
+    }
+
+    // 4. Prevent self-follow
     if (callerClerkId === targetClerkId) {
       return NextResponse.json({ error: 'You cannot follow yourself' }, { status: 400 })
     }
 
-    // 4. Idempotency guard — already following?
+    // 5. Idempotency guard — already following?
     const { data: existing } = await supabase
       .from('user_follows' as any)
       .select('id')
