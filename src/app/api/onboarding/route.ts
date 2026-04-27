@@ -7,6 +7,7 @@ const onboardingSchema = z.object({
   full_name:          z.string().min(2).max(60),
   username:           z.string().min(3).max(30).regex(/^[a-z0-9_-]+$/, 'Only lowercase, numbers, _ or -'),
   current_status:     z.enum(['open', 'in_team', 'busy']),
+  user_role:          z.enum(['developer', 'client']),
   primary_domain:     z.string().min(1),
   primary_profession: z.string().min(1),
   tagline:            z.string().max(120).optional(),

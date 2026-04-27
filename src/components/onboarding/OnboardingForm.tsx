@@ -19,6 +19,7 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
   const [formData, setFormData] = useState({
     full_name: initialName,
     username: initialUsername,
+    user_role: '',
     current_status: 'open',
     primary_domain: '',
     primary_profession: '',
@@ -165,6 +166,23 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
 
       {/* Row 3 */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="space-y-2">
+          <label className="text-sm font-medium text-gray-300">Your Role</label>
+          <select
+            name="user_role"
+            value={formData.user_role}
+            onChange={handleChange}
+            required
+            className={`w-full bg-[#111111] border ${fieldErrors.user_role ? 'border-red-500/50' : 'border-white/10'} text-white rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all appearance-none`}
+          >
+            <option value="" disabled>Select your role</option>
+            <option value="developer">Developer / Creator</option>
+            <option value="client">Client / Hiring</option>
+          </select>
+          {fieldErrors.user_role && (
+            <p className="text-xs text-red-500 mt-1">{fieldErrors.user_role[0]}</p>
+          )}
+        </div>
         <div className="space-y-2">
           <label className="text-sm font-medium text-gray-300">Current Status</label>
           <select
