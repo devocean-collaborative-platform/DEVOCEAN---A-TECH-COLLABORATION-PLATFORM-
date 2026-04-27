@@ -12,16 +12,18 @@ import { toast } from 'sonner'
 // SettingsFollowing
 //
 // Props:
-//   clerkId   — the current user's Clerk ID (matches user_follows.follower_id)
-//   supabaseId — the current user's Supabase UUID  (used for realtime filter)
+//   clerkId    — the current user's Clerk ID (matches user_follows.follower_id)
+//   supabaseId — the current user's Supabase UUID (for realtime filter)
 //
 // Bugs fixed:
-//   - Was passing profile.id (UUID) as userId but user_follows.follower_id
-//     stores clerk_id → query always returned empty.
-//   - Unfollow was calling Supabase directly (blocked by RLS). Now uses the
-//     API route which runs under the service role.
-//   - Added Supabase Realtime subscription so the list updates live when the
-//     user follows/unfollows from another tab or device.
+//   1. Was passing profile.id (UUID) as userId, but user_follows.follower_id
+//      stores clerk_id → query always returned empty. Now uses clerkId.
+//   2. Profile image/name linked to /profile/${clerk_id} — wrong! The profile
+//      page queries users.id (UUID). Now fetches id + clerk_id and links with UUID.
+//   3. handleUnfollow was passing clerk_id to the API DELETE route which expects
+//      Supabase UUID in the URL. Fixed to pass user.id (UUID).
+//   4. Direct Supabase delete for unfollow was blocked by RLS. Now uses API route.
+//   5. Added Realtime subscription so list updates live.
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface Props {
@@ -30,7 +32,8 @@ interface Props {
 }
 
 interface FollowedUser {
-  clerk_id: string
+  id: string           // Supabase UUID — used for profile link + API calls
+  clerk_id: string     // Clerk ID — used as the key
   full_name: string | null
   avatar_url: string | null
   primary_profession: string | null
@@ -45,24 +48,25 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
 
   const fetchFollowing = useCallback(async () => {
     try {
-      // Step 1: Get all clerk_ids this user follows
+      // Step 1: Get all clerk_ids this user is following
       const { data: followRows, error: followError } = await supabase
         .from('user_follows' as any)
         .select('following_id')
-        .eq('follower_id', clerkId)   // ← clerk_id matches user_follows.follower_id
+        .eq('follower_id', clerkId)   // ← clerkId matches user_follows.follower_id
 
       if (followError) throw followError
-      if (!followRows || followRows.length === 0) {
+      if (!followRows || (followRows as any[]).length === 0) {
         setFollowing([])
+        setIsLoading(false)
         return
       }
 
       const followingClerkIds = (followRows as any[]).map((r) => r.following_id)
 
-      // Step 2: Fetch user details for those clerk_ids
+      // Step 2: Fetch full user details including both id (UUID) and clerk_id
       const { data: users, error: usersError } = await supabase
         .from('users')
-        .select('clerk_id, full_name, avatar_url, primary_profession, tagline')
+        .select('id, clerk_id, full_name, avatar_url, primary_profession, tagline')
         .in('clerk_id', followingClerkIds)
 
       if (usersError) throw usersError
@@ -103,12 +107,11 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
     }
   }, [clerkId, supabase, fetchFollowing])
 
-  const handleUnfollow = async (targetSupabaseId: string) => {
-    // targetSupabaseId is the Supabase UUID of the user to unfollow
-    // The API route accepts Supabase UUID in [userId] and resolves to clerk_id internally
-    setUnfollowingIds((prev) => new Set(prev).add(targetSupabaseId))
+  const handleUnfollow = async (targetUser: FollowedUser) => {
+    // The API DELETE route expects the target's Supabase UUID in [userId]
+    setUnfollowingIds((prev) => new Set(prev).add(targetUser.id))
     try {
-      const res = await fetch(`/api/users/${targetSupabaseId}/follow`, {
+      const res = await fetch(`/api/users/${targetUser.id}/follow`, {
         method: 'DELETE',
       })
 
@@ -117,16 +120,16 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
         throw new Error(body.error || 'Failed to unfollow')
       }
 
-      // Optimistically remove from list
-      setFollowing((prev) => prev.filter((u) => u.clerk_id !== targetSupabaseId))
-      toast.success('Unfollowed successfully')
+      // Optimistically remove from list by clerk_id (the unique key)
+      setFollowing((prev) => prev.filter((u) => u.clerk_id !== targetUser.clerk_id))
+      toast.success(`Unfollowed ${targetUser.full_name || 'user'}`)
     } catch (err: any) {
       console.error('[SettingsFollowing] unfollow error:', err)
       toast.error(err.message || 'Failed to unfollow')
     } finally {
       setUnfollowingIds((prev) => {
         const next = new Set(prev)
-        next.delete(targetSupabaseId)
+        next.delete(targetUser.id)
         return next
       })
     }
@@ -165,38 +168,43 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
         ) : (
           <div className="space-y-4">
             {following.map((user) => {
-              const isUnfollowing = unfollowingIds.has(user.clerk_id)
+              const isUnfollowing = unfollowingIds.has(user.id)
+              // Profile route expects Supabase UUID: /profile/[uuid]
+              const profileHref = `/profile/${user.id}`
+
               return (
                 <div
                   key={user.clerk_id}
                   className="flex items-center justify-between p-4 bg-white/[0.02] border border-white/5 rounded-xl hover:bg-white/[0.04] transition-colors"
                 >
-                  <Link
-                    href={`/profile/${user.clerk_id}`}
-                    className="flex items-center gap-4 flex-1 min-w-0"
-                  >
-                    <Image
-                      src={
-                        user.avatar_url ||
-                        `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.clerk_id}`
-                      }
-                      alt={user.full_name || 'User'}
-                      width={48}
-                      height={48}
-                      className="rounded-full bg-[#1b1b20] shrink-0"
-                    />
-                    <div className="min-w-0">
+                  <div className="flex items-center gap-4 flex-1 min-w-0">
+                    {/* Profile image — clicking redirects to profile */}
+                    <Link href={profileHref} className="shrink-0">
+                      <Image
+                        src={
+                          user.avatar_url ||
+                          `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.clerk_id}`
+                        }
+                        alt={user.full_name || 'User'}
+                        width={48}
+                        height={48}
+                        className="rounded-full bg-[#1b1b20] hover:ring-2 hover:ring-[var(--brand-aqua)] transition-all cursor-pointer"
+                      />
+                    </Link>
+
+                    {/* Name + profession — also links to profile */}
+                    <Link href={profileHref} className="min-w-0 hover:opacity-80 transition-opacity">
                       <h3 className="font-bold text-white text-sm truncate">
                         {user.full_name || 'Unknown User'}
                       </h3>
                       <p className="text-xs text-muted-foreground truncate">
                         {user.primary_profession || user.tagline || 'Developer'}
                       </p>
-                    </div>
-                  </Link>
+                    </Link>
+                  </div>
 
                   <button
-                    onClick={() => handleUnfollow(user.clerk_id)}
+                    onClick={() => handleUnfollow(user)}
                     disabled={isUnfollowing}
                     className="ml-4 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-widest text-red-400 bg-red-400/10 hover:bg-red-400/20 transition-colors flex items-center gap-1.5 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
