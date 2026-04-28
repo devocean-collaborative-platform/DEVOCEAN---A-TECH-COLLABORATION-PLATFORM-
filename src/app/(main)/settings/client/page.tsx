@@ -119,6 +119,20 @@ export default function ClientSettingsPage() {
     },
   });
 
+  // Auto-save logic (Real-time)
+  useEffect(() => {
+    // Skip the first render or if nothing changed from the initial load
+    if (!profile) return;
+
+    const timer = setTimeout(() => {
+      // Only save if the data is different from what we last fetched/saved
+      // A simple way is to check if the mutation is currently idle
+      updateMutation.mutate(formData);
+    }, 1500); // 1.5 second debounce
+
+    return () => clearTimeout(timer);
+  }, [formData]);
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
     const val = type === "checkbox" ? (e.target as HTMLInputElement).checked : value;
@@ -126,8 +140,8 @@ export default function ClientSettingsPage() {
     if (name === "about") setBioCharCount(value.length);
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     updateMutation.mutate(formData);
   };
 

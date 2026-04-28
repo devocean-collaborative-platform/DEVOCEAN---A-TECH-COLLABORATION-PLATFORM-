@@ -122,12 +122,24 @@ export async function PATCH(request: Request) {
     if (displayName.length < 2) displayName = (displayName + " User").slice(0, 80)
     if (displayName.length > 80) displayName = displayName.slice(0, 80)
 
+    // 4. Sanitize Enum-like fields to prevent CHECK constraint violations
+    const validSizes = ['1-10', '11-50', '51-200', '201-500', '500+']
+    const validIndustries = ['fintech', 'healthtech', 'ecommerce', 'web3', 'saas', 'other']
+
     const upsertData: Record<string, any> = {
       user_id: user.id,
       display_name: displayName,
       timezone: (profileUpdates.timezone || existingProfile?.timezone || 'Asia/Kolkata').trim().slice(0, 50),
       ...profileUpdates,
       updated_at: new Date().toISOString()
+    }
+
+    // Map empty strings or invalid values to NULL for CHECK constraints
+    if (!upsertData.company_size || !validSizes.includes(upsertData.company_size)) {
+      upsertData.company_size = null
+    }
+    if (!upsertData.industry || !validIndustries.includes(upsertData.industry)) {
+      upsertData.industry = null
     }
 
     // Truncate fields to match DB constraints
