@@ -146,8 +146,24 @@ export function useLegalDocs({
           filter: `workspace_id=eq.${workspaceId}`,
         },
         (payload) => {
-          const doc = toLegalDocument(payload.new)
-          useTeamStore.getState().addLegalDoc(workspaceId, doc)
+          const rawDoc = payload.new
+          const workspaceMembers = useTeamStore.getState().members[workspaceId] || []
+          const uploader = workspaceMembers.find(m => m.user?.id === rawDoc.uploaded_by)?.user
+
+          const doc = toLegalDocument(rawDoc)
+          
+          // Hydrate uploaded_by with the user object if found, otherwise keep the ID string
+          // This matches the structure returned by the initial fetch JOIN
+          const hydratedDoc = {
+            ...doc,
+            uploaded_by: uploader ? {
+              id:         uploader.id,
+              full_name:  uploader.full_name,
+              avatar_url: uploader.avatar_url
+            } : rawDoc.uploaded_by
+          }
+
+          useTeamStore.getState().addLegalDoc(workspaceId, hydratedDoc as any)
         },
       )
 

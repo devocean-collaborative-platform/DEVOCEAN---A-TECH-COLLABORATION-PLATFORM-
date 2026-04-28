@@ -23,6 +23,7 @@ export type EnrichedNotificationType =
   | 'collab_rejected' 
   | 'legal_document_uploaded'
   | 'workspace_completed'
+  | 'ownership_reclaim_requested'
   | 'team_leave_request'
   | 'team_leave_response'
   | 'direct_message'
@@ -60,6 +61,7 @@ export interface EnrichedNotification {
   workspace_id?: string
   meta_count?: number
   request_id?: string   // Holds the ID of the collaboration_request
+  reclaim_id?: string   // Holds the ID of the ownership_reclaim_request
   workspace_role?: string; // Real-time role in the team
   comment_id?: string   // Holds the ID of the comment (for reply flow)
   reference_type?: string;
@@ -174,7 +176,8 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
     'collab_rejected', 'collab_cancelled', 'legal_document_uploaded', 
     'workspace_completed', 'team_leave_request', 'team_leave_response', 
     'direct_message', 'team_member_joined', 'team_member_removed',
-    'ownership_transferred', 'removal_scheduled', 'new_follower'
+    'ownership_transferred', 'removal_scheduled', 'new_follower',
+    'ownership_reclaim_requested'
   ]
   const isHandledType = handledTypes.includes(type)
 
@@ -327,6 +330,56 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
       ))
 
       if (action === 'APPROVED') {
+        window.dispatchEvent(new CustomEvent('DEVSYNQ:workspace:refresh'))
+      }
+
+    } catch (err: any) {
+      toast.error(err.message || 'Something went wrong')
+    } finally {
+      setIsActioning(false)
+    }
+  }
+
+  const handleReclaimRespond = async (e: React.MouseEvent, action: 'accepted' | 'rejected') => {
+    e.preventDefault()
+    e.stopPropagation()
+
+    const rId = action_data?.reclaim_id || notification.reclaim_id
+    const wId = action_data?.workspace_id || workspace_id
+
+    if (!rId || !wId) {
+      toast.error('Missing reclaim context — please refresh the page')
+      return
+    }
+
+    setIsActioning(true)
+    try {
+      const res = await fetch(`/api/workspaces/${wId}/reclaim/respond`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reclaim_id: rId,
+          action: action === 'accepted' ? 'accepted' : 'declined'
+        })
+      })
+
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.message || err.error || 'Failed to process reclaim request')
+      }
+
+      setLocalState(action)
+      toast.success(`Ownership reclaim ${action === 'accepted' ? 'accepted' : 'declined'}.`)
+
+      // Update global store
+      const currentNotifs = useNotificationStore.getState().notifications
+      setNotifications((currentNotifs || []).map((n: any) => 
+        n.id === notification.id 
+          ? { ...n, is_read: true, handled: true, status: action } 
+          : n
+      ))
+
+      if (action === 'accepted') {
         window.dispatchEvent(new CustomEvent('DEVSYNQ:workspace:refresh'))
       }
 
@@ -795,7 +848,82 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
         </div>
       )}
 
-      {/* collab_rejected */}
+      {/* ownership_reclaim_requested (Reclaiming workspace ownership) */}
+      {type === 'ownership_reclaim_requested' && (
+        <div className="flex flex-col gap-3">
+          <div className="flex justify-between items-start">
+            <div className="flex items-center gap-3">
+              <Avatar src={sender?.avatar} fallback={sender?.name?.[0] || '?'} size="sm" className="w-[40px] h-[40px]" />
+              <div className="flex flex-col">
+                <p className="font-lexend font-bold text-[15px] text-white flex items-center gap-1.5">
+                  {sender?.name} 
+                  {(sender?.subscription_tier === 'pro' || sender?.is_admin) && (
+                    <VerifiedBadge tier={sender?.subscription_tier as 'pro'} isAdmin={sender?.is_admin} size="sm" />
+                  )}
+                </p>
+                <p className="font-mona text-[13px] text-brand-purple font-medium uppercase tracking-tighter">
+                  Ownership Reclaim
+                </p>
+              </div>
+            </div>
+            <span className="font-jetbrains text-[11px] text-[#555] whitespace-nowrap">{timestampStr}</span>
+          </div>
+          
+          <div className="bg-brand-purple/5 border border-brand-purple/10 rounded-lg p-3">
+            <p className="font-mona text-[13px] text-white/90 leading-snug mb-2">
+              Is requesting full ownership of <span className="text-white font-semibold">"{notification.workspace_name || title}"</span>
+            </p>
+            {content && (
+              <p className="font-mona text-[13px] text-[#A0A0A0] bg-white/[0.02] border border-white/10 p-2 rounded-md italic">
+                "{content}"
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 mt-1">
+             <ShinyButton 
+               onClick={(e) => handleReclaimRespond(e, 'accepted')}
+               disabled={isActioning}
+               className="flex-1 h-9 flex items-center justify-center text-[13px] bg-brand-purple/10 text-brand-purple hover:bg-brand-purple/20 border border-brand-purple/30 font-lexend font-bold"
+             >
+               {isActioning ? <Loader2 className="w-4 h-4 animate-spin" /> : 'ACCEPT'}
+             </ShinyButton>
+             <ShinyButton 
+               variant="ghost" 
+               onClick={(e) => handleReclaimRespond(e, 'rejected')}
+               disabled={isActioning}
+               className="flex-1 h-9 flex items-center justify-center text-[13px] border border-white/10 text-white/50 hover:text-white"
+             >
+               {isActioning ? <Loader2 className="w-4 h-4 animate-spin" /> : 'DECLINE'}
+             </ShinyButton>
+          </div>
+        </div>
+      )}
+
+      {/* ownership_transferred */}
+      {type === 'ownership_transferred' && (
+        <div className="border-l-4 border-brand-purple pl-4 -ml-4 p-3 rounded-r-lg bg-white/[0.02]">
+           <div className="flex justify-between items-start mb-2">
+             <p className="font-mona text-[14px] text-white/90">
+               👑 <span className="font-lexend font-medium text-white">Ownership Transferred</span>
+             </p>
+             <span className="font-jetbrains text-[11px] text-[#555] whitespace-nowrap ml-2">{timestampStr}</span>
+           </div>
+           <p className="font-mona text-[13px] text-[#A0A0A0]">
+             {content || notification.message || 'Workspace ownership has been updated.'}
+           </p>
+           <button 
+             onClick={(e) => {
+               e.preventDefault()
+               e.stopPropagation()
+               if (workspace_id) router.push(`/active-team/${workspace_id}`)
+             }}
+             className="mt-3 text-[11px] font-jetbrains text-brand-purple hover:text-brand-purple/80 uppercase tracking-widest"
+           >
+             View Workspace →
+           </button>
+        </div>
+      )}
       {type === 'collab_rejected' && (() => {
         // For realtime events, sender join data is null — use action_data as fallback
         const rejectorName = sender?.name || action_data?.sender_name || 'Someone'

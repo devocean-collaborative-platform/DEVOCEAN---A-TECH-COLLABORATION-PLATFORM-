@@ -1,11 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { 
   User, Building2, Target, CreditCard, FolderKanban, Bell, Shield,
   Upload, CheckCircle2, ChevronRight, X, AlertCircle, Menu, ExternalLink,
-  MapPin, Globe, Linkedin, Twitter, Github, Lock, Trash2, Download, Search
+  MapPin, Globe, Linkedin, Twitter, Github, Lock, Trash2, Download, Search,
+  Loader2
 } from "lucide-react";
+import { useUser } from "@clerk/nextjs";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { createClient } from "@/lib/supabase/client";
+
+import { useUserStore } from "@/store/useUserStore";
 
 // Types
 type SettingsSection = 
@@ -18,19 +25,119 @@ type SettingsSection =
   | "security";
 
 export default function ClientSettingsPage() {
+  const { user: clerkUser } = useUser();
+  const queryClient = useQueryClient();
   const [activeSection, setActiveSection] = useState<SettingsSection>("identity");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
   const [bioCharCount, setBioCharCount] = useState(0);
 
-  // Mock handling save
+  // Form State
+  const [formData, setFormData] = useState({
+    full_name: "",
+    display_name: "",
+    position_in_company: "",
+    about: "",
+    location: "",
+    timezone: "",
+    linkedin_url: "",
+    twitter_url: "",
+    github_url: "",
+    company_name: "",
+    company_website: "",
+    industry: "",
+    company_size: "",
+    company_description: "",
+    is_hiring: false,
+    avatar_url: "",
+  });
+
+  // Fetch Profile
+  const { data: profile, isLoading } = useQuery({
+    queryKey: ["client-profile"],
+    queryFn: async () => {
+      const res = await fetch("/api/users/client-profile");
+      const data = await res.json();
+      return data.data;
+    },
+    enabled: !!clerkUser,
+  });
+
+  // Initialize form when data arrives
+  useEffect(() => {
+    if (profile) {
+      setFormData({
+        full_name: clerkUser?.fullName || "",
+        display_name: profile.display_name || "",
+        position_in_company: profile.position_in_company || "",
+        about: profile.about || "",
+        location: profile.location || "",
+        timezone: profile.timezone || "",
+        linkedin_url: profile.linkedin_url || "",
+        twitter_url: profile.twitter_url || "",
+        github_url: profile.github_url || "",
+        company_name: profile.company_name || "",
+        company_website: profile.company_website || "",
+        industry: profile.industry || "",
+        company_size: profile.company_size || "",
+        company_description: profile.about || "", // Assuming description is same as about for now or separate field
+        is_hiring: profile.is_hiring || false,
+        avatar_url: profile.avatar_url || clerkUser?.imageUrl || "",
+      });
+      setBioCharCount((profile.about || "").length);
+    }
+  }, [profile, clerkUser]);
+
+  // Update Profile Mutation
+  const updateMutation = useMutation({
+    mutationFn: async (updates: Partial<typeof formData>) => {
+      const res = await fetch("/api/users/client-profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || data.error || "Failed to update profile");
+      return data;
+    },
+    onSuccess: (data) => {
+      toast.success("Profile updated successfully");
+      queryClient.invalidateQueries({ queryKey: ["client-profile"] });
+      
+      // Update global user store if role changed or data updated
+      if (data.success) {
+        // We might want to re-fetch the full user profile or just update partially
+        // For now, let's just trigger a store refresh if we had a setProfile method
+        // Or better, since we know the role might have changed to client:
+        const { profile, updateProfile } = useUserStore.getState();
+        if (profile) {
+          updateProfile({ user_role: "client" });
+        }
+      }
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value, type } = e.target;
+    const val = type === "checkbox" ? (e.target as HTMLInputElement).checked : value;
+    setFormData(prev => ({ ...prev, [name]: val }));
+    if (name === "about") setBioCharCount(value.length);
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSaving(true);
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setIsSaving(false);
+    updateMutation.mutate(formData);
   };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-brand-purple animate-spin" />
+      </div>
+    );
+  }
 
   const navItems = [
     { id: "identity", label: "Identity", icon: User },
@@ -111,17 +218,38 @@ export default function ClientSettingsPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <label className="font-mona text-sm text-[#A0A0A0]">Full Name</label>
-                      <input type="text" className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px]" placeholder="John Doe" />
+                      <input 
+                        type="text" 
+                        name="full_name"
+                        value={formData.full_name}
+                        onChange={handleInputChange}
+                        className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px]" 
+                        placeholder="John Doe" 
+                      />
                     </div>
                     <div className="space-y-1.5">
                       <label className="font-mona text-sm text-[#A0A0A0]">Display Name <span className="text-[#555555]">(Public)</span></label>
-                      <input type="text" className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px]" placeholder="johndoe" />
+                      <input 
+                        type="text" 
+                        name="display_name"
+                        value={formData.display_name}
+                        onChange={handleInputChange}
+                        className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px]" 
+                        placeholder="johndoe" 
+                      />
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
                     <label className="font-mona text-sm text-[#A0A0A0]">Position in Company</label>
-                    <input type="text" className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px]" placeholder="CTO, Founder, HR Manager..." />
+                    <input 
+                      type="text" 
+                      name="position_in_company"
+                      value={formData.position_in_company}
+                      onChange={handleInputChange}
+                      className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px]" 
+                      placeholder="CTO, Founder, HR Manager..." 
+                    />
                   </div>
 
                   <div className="space-y-1.5">
@@ -131,8 +259,10 @@ export default function ClientSettingsPage() {
                     </div>
                     <input 
                       type="text" 
+                      name="about"
+                      value={formData.about}
                       maxLength={120}
-                      onChange={(e) => setBioCharCount(e.target.value.length)}
+                      onChange={handleInputChange}
                       className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px]" 
                       placeholder="Briefly describe your role and goals..." 
                     />
@@ -143,11 +273,23 @@ export default function ClientSettingsPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
                 <div className="space-y-1.5">
                   <label className="font-mona text-sm text-[#A0A0A0] flex items-center gap-1.5"><MapPin className="w-4 h-4"/> Location</label>
-                  <input type="text" className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px]" placeholder="San Francisco, CA" />
+                  <input 
+                    type="text" 
+                    name="location"
+                    value={formData.location}
+                    onChange={handleInputChange}
+                    className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px]" 
+                    placeholder="San Francisco, CA" 
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <label className="font-mona text-sm text-[#A0A0A0] flex items-center gap-1.5"><Globe className="w-4 h-4"/> Timezone</label>
-                  <select className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px] appearance-none">
+                  <select 
+                    name="timezone"
+                    value={formData.timezone}
+                    onChange={handleInputChange}
+                    className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px] appearance-none"
+                  >
                     <option value="">Select timezone...</option>
                     <option value="utc-8">Pacific Time (UTC-8)</option>
                     <option value="utc-5">Eastern Time (UTC-5)</option>
@@ -161,23 +303,49 @@ export default function ClientSettingsPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="flex items-center bg-[#111111] border border-white/10 rounded-lg overflow-hidden min-h-[44px]">
                     <div className="px-3 border-r border-white/10"><Linkedin className="w-4 h-4 text-[#A0A0A0]"/></div>
-                    <input type="text" className="flex-1 bg-transparent px-3 py-2 text-white font-mona text-sm focus:outline-none" placeholder="linkedin.com/in/username" />
+                    <input 
+                      type="text" 
+                      name="linkedin_url"
+                      value={formData.linkedin_url}
+                      onChange={handleInputChange}
+                      className="flex-1 bg-transparent px-3 py-2 text-white font-mona text-sm focus:outline-none" 
+                      placeholder="linkedin.com/in/username" 
+                    />
                   </div>
                   <div className="flex items-center bg-[#111111] border border-white/10 rounded-lg overflow-hidden min-h-[44px]">
                     <div className="px-3 border-r border-white/10"><Twitter className="w-4 h-4 text-[#A0A0A0]"/></div>
-                    <input type="text" className="flex-1 bg-transparent px-3 py-2 text-white font-mona text-sm focus:outline-none" placeholder="twitter.com/username" />
+                    <input 
+                      type="text" 
+                      name="twitter_url"
+                      value={formData.twitter_url}
+                      onChange={handleInputChange}
+                      className="flex-1 bg-transparent px-3 py-2 text-white font-mona text-sm focus:outline-none" 
+                      placeholder="twitter.com/username" 
+                    />
                   </div>
                   <div className="flex items-center bg-[#111111] border border-white/10 rounded-lg overflow-hidden min-h-[44px]">
                     <div className="px-3 border-r border-white/10"><Github className="w-4 h-4 text-[#A0A0A0]"/></div>
-                    <input type="text" className="flex-1 bg-transparent px-3 py-2 text-white font-mona text-sm focus:outline-none" placeholder="github.com/username (Optional)" />
+                    <input 
+                      type="text" 
+                      name="github_url"
+                      value={formData.github_url}
+                      onChange={handleInputChange}
+                      className="flex-1 bg-transparent px-3 py-2 text-white font-mona text-sm focus:outline-none" 
+                      placeholder="github.com/username (Optional)" 
+                    />
                   </div>
                 </div>
               </div>
             </div>
             
             <div className="flex justify-end">
-              <button type="submit" disabled={isSaving} className="px-6 py-3 rounded-lg bg-brand-purple hover:bg-brand-purple/80 text-white font-lexend font-medium transition-colors shadow-glow-purple disabled:opacity-50">
-                {isSaving ? "Saving..." : "Save Changes"}
+              <button 
+                type="submit" 
+                disabled={updateMutation.isPending} 
+                className="px-6 py-3 rounded-lg bg-brand-purple hover:bg-brand-purple/80 text-white font-lexend font-medium transition-colors shadow-glow-purple disabled:opacity-50 flex items-center gap-2"
+              >
+                {updateMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                {updateMutation.isPending ? "Saving..." : "Save Changes"}
               </button>
             </div>
           </form>
@@ -193,18 +361,38 @@ export default function ClientSettingsPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="font-mona text-sm text-[#A0A0A0]">Company Name <span className="text-brand-cyan">*</span></label>
-                    <input type="text" required className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px]" placeholder="Acme Corp" />
+                    <input 
+                      type="text" 
+                      name="company_name"
+                      value={formData.company_name}
+                      onChange={handleInputChange}
+                      required 
+                      className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px]" 
+                      placeholder="Acme Corp" 
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <label className="font-mona text-sm text-[#A0A0A0]">Company Website</label>
-                    <input type="url" className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px]" placeholder="https://acme.com" />
+                    <input 
+                      type="url" 
+                      name="company_website"
+                      value={formData.company_website}
+                      onChange={handleInputChange}
+                      className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px]" 
+                      placeholder="https://acme.com" 
+                    />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="font-mona text-sm text-[#A0A0A0]">Industry</label>
-                    <select className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px] appearance-none">
+                    <select 
+                      name="industry"
+                      value={formData.industry}
+                      onChange={handleInputChange}
+                      className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px] appearance-none"
+                    >
                       <option value="">Select industry...</option>
                       <option value="fintech">FinTech</option>
                       <option value="healthtech">HealthTech</option>
@@ -215,7 +403,12 @@ export default function ClientSettingsPage() {
                   </div>
                   <div className="space-y-1.5">
                     <label className="font-mona text-sm text-[#A0A0A0]">Company Size</label>
-                    <select className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px] appearance-none">
+                    <select 
+                      name="company_size"
+                      value={formData.company_size}
+                      onChange={handleInputChange}
+                      className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px] appearance-none"
+                    >
                       <option value="">Select size...</option>
                       <option value="1-10">1-10 employees</option>
                       <option value="11-50">11-50 employees</option>
@@ -228,7 +421,14 @@ export default function ClientSettingsPage() {
 
                 <div className="space-y-1.5">
                   <label className="font-mona text-sm text-[#A0A0A0]">Company Description</label>
-                  <textarea rows={4} className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple resize-none" placeholder="What does your company do?" />
+                  <textarea 
+                    name="company_description"
+                    value={formData.company_description}
+                    onChange={handleInputChange}
+                    rows={4} 
+                    className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple resize-none" 
+                    placeholder="What does your company do?" 
+                  />
                 </div>
               </div>
 
@@ -270,8 +470,13 @@ export default function ClientSettingsPage() {
             </div>
 
             <div className="flex justify-end">
-              <button type="submit" disabled={isSaving} className="px-6 py-3 rounded-lg bg-brand-purple hover:bg-brand-purple/80 text-white font-lexend font-medium transition-colors shadow-glow-purple disabled:opacity-50">
-                {isSaving ? "Saving..." : "Save Changes"}
+              <button 
+                type="submit" 
+                disabled={updateMutation.isPending} 
+                className="px-6 py-3 rounded-lg bg-brand-purple hover:bg-brand-purple/80 text-white font-lexend font-medium transition-colors shadow-glow-purple disabled:opacity-50 flex items-center gap-2"
+              >
+                {updateMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                {updateMutation.isPending ? "Saving..." : "Save Changes"}
               </button>
             </div>
           </form>
@@ -291,7 +496,13 @@ export default function ClientSettingsPage() {
                     <p className="font-mona text-xs text-[#A0A0A0]">Show an "Actively Hiring" badge on your profile</p>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" defaultChecked className="sr-only peer" />
+                    <input 
+                      type="checkbox" 
+                      name="is_hiring"
+                      checked={formData.is_hiring}
+                      onChange={handleInputChange}
+                      className="sr-only peer" 
+                    />
                     <div className="w-11 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-green"></div>
                   </label>
                 </div>
@@ -376,8 +587,13 @@ export default function ClientSettingsPage() {
             </div>
 
             <div className="flex justify-end">
-              <button type="submit" disabled={isSaving} className="px-6 py-3 rounded-lg bg-brand-purple hover:bg-brand-purple/80 text-white font-lexend font-medium transition-colors shadow-glow-purple disabled:opacity-50">
-                {isSaving ? "Saving..." : "Save Changes"}
+              <button 
+                type="submit" 
+                disabled={updateMutation.isPending} 
+                className="px-6 py-3 rounded-lg bg-brand-purple hover:bg-brand-purple/80 text-white font-lexend font-medium transition-colors shadow-glow-purple disabled:opacity-50 flex items-center gap-2"
+              >
+                {updateMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                {updateMutation.isPending ? "Saving..." : "Save Changes"}
               </button>
             </div>
           </form>
@@ -570,8 +786,13 @@ export default function ClientSettingsPage() {
             </div>
 
             <div className="flex justify-end">
-              <button type="submit" disabled={isSaving} className="px-6 py-3 rounded-lg bg-brand-purple hover:bg-brand-purple/80 text-white font-lexend font-medium transition-colors shadow-glow-purple disabled:opacity-50">
-                {isSaving ? "Saving..." : "Save Changes"}
+              <button 
+                type="submit" 
+                disabled={updateMutation.isPending} 
+                className="px-6 py-3 rounded-lg bg-brand-purple hover:bg-brand-purple/80 text-white font-lexend font-medium transition-colors shadow-glow-purple disabled:opacity-50 flex items-center gap-2"
+              >
+                {updateMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                {updateMutation.isPending ? "Saving..." : "Save Changes"}
               </button>
             </div>
           </form>

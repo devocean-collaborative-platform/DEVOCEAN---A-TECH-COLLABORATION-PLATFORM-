@@ -56,6 +56,7 @@ function mapNotificationRow(n: any) {
     workspace_role:  actionData.workspace_role,
     meta_count:      actionData.meta_count,
     request_id:      actionData.request_id      || (n.reference_type === 'collaboration_requests' ? n.reference_id : null),
+    reclaim_id:      actionData.reclaim_id      || (n.reference_type === 'ownership_reclaim_requests' ? n.reference_id : null),
     comment_id:      actionData.comment_id,
     handled:         n.handled,
     status:          n.status,

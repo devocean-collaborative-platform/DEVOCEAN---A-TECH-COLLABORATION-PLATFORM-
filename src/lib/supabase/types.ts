@@ -1165,6 +1165,7 @@ export type Database = {
           id: string
           to_user_id: string
           transfer_reason: string | null
+          transfer_type: string
           transferred_at: string | null
           workspace_id: string
         }
@@ -1173,6 +1174,7 @@ export type Database = {
           id?: string
           to_user_id: string
           transfer_reason?: string | null
+          transfer_type?: string
           transferred_at?: string | null
           workspace_id: string
         }
@@ -1181,6 +1183,7 @@ export type Database = {
           id?: string
           to_user_id?: string
           transfer_reason?: string | null
+          transfer_type?: string
           transferred_at?: string | null
           workspace_id?: string
         }
@@ -1201,6 +1204,61 @@ export type Database = {
           },
           {
             foreignKeyName: "ownership_transfers_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ownership_reclaim_requests: {
+        Row: {
+          created_at: string
+          current_owner_id: string
+          id: string
+          message: string | null
+          requester_id: string
+          responded_at: string | null
+          status: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          current_owner_id: string
+          id?: string
+          message?: string | null
+          requester_id: string
+          responded_at?: string | null
+          status?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          current_owner_id?: string
+          id?: string
+          message?: string | null
+          requester_id?: string
+          responded_at?: string | null
+          status?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ownership_reclaim_requests_current_owner_id_fkey"
+            columns: ["current_owner_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ownership_reclaim_requests_requester_id_fkey"
+            columns: ["requester_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ownership_reclaim_requests_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"

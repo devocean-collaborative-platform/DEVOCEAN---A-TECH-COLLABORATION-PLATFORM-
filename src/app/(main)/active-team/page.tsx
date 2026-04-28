@@ -12,6 +12,7 @@ import { useUser } from '@clerk/nextjs'
 import { toast } from 'sonner'
 import { CreateWorkspaceModal } from '@/components/active-team/CreateWorkspaceModal'
 import { WorkspaceGuidanceModal } from '@/components/active-team/WorkspaceGuidanceModal'
+import { useUserStore } from '@/store/useUserStore'
 
 export default function ActiveTeamPage() {
   const router = useRouter()
@@ -218,6 +219,9 @@ export default function ActiveTeamPage() {
   })
 
 
+  const { profile: userStoreProfile } = useUserStore()
+  const isClient = userStoreProfile?.user_role === 'client'
+
   return (
     <div className="min-h-screen bg-background pt-24 pb-32 px-4 md:px-6 lg:px-12 flex flex-col relative overflow-hidden">
       {/* Optional Top Right Glow */}
@@ -227,7 +231,9 @@ export default function ActiveTeamPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 relative z-10 w-full max-w-[1400px] mx-auto">
         <div>
           <div className="flex items-center gap-3 mb-2">
-            <h1 className="font-lexend font-bold text-4xl text-foreground">Active Teams</h1>
+            <h1 className="font-lexend font-bold text-4xl text-foreground">
+              {isClient ? 'Managed Projects' : 'Active Teams'}
+            </h1>
             {pendingCount > 0 && (
               <Badge variant="outline" className="bg-[#F59E0B]/10 border-[#F59E0B]/30 text-[#F59E0B] font-jetbrains text-xs flex items-center gap-1.5 px-3 py-1">
                 <Clock className="w-3.5 h-3.5" />
@@ -236,7 +242,10 @@ export default function ActiveTeamPage() {
             )}
           </div>
           <p className="font-mona text-[15px] text-muted-foreground max-w-xl">
-            Your private collaboration workspaces — only you and your team can see these.
+            {isClient 
+              ? 'Your active collaboration hubs with technical partners. Manage discussions, milestones and team members.'
+              : 'Your private collaboration workspaces — only you and your team can see these.'
+            }
           </p>
         </div>
 

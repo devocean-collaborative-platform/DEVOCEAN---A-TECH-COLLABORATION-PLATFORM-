@@ -38,17 +38,19 @@ export default async function ProfessionDomainPage({ params }: Props) {
 
   // Authenticate current user to pass down
   let currentUserId: string | undefined = undefined
+  let userRole: string | undefined = undefined
   const { userId: clerkId } = await auth()
   
   if (clerkId) {
     const { data: user } = await supabase
       .from('users')
-      .select('id')
+      .select('id, user_role')
       .eq('clerk_id', clerkId)
       .single()
       
     if (user) {
       currentUserId = user.id
+      userRole = user.user_role
     }
   }
 
@@ -113,6 +115,7 @@ export default async function ProfessionDomainPage({ params }: Props) {
           usersCount: usersCount || 0
         }}
         currentUserId={currentUserId}
+        userRole={userRole}
       />
     </div>
   )

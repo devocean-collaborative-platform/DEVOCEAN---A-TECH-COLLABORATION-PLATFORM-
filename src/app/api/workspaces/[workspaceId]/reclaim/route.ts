@@ -162,7 +162,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     const adminClient = await createAdminClient()
 
     const { data: existingReclaim, error: existingError } = await adminClient
-      .from('ownership_reclaim_requests' as never)
+      .from('ownership_reclaim_requests')
       .select('id')
       .eq('workspace_id', workspaceId)
       .eq('requester_id', currentUser.id)
@@ -185,14 +185,14 @@ export async function POST(request: NextRequest, context: RouteContext) {
     // ═══════════════════════════════════════════════════════════════════════
 
     const { data: reclaimRow, error: reclaimError } = await adminClient
-      .from('ownership_reclaim_requests' as never)
+      .from('ownership_reclaim_requests')
       .insert({
         workspace_id:     workspaceId,
         requester_id:     currentUser.id,
         current_owner_id: currentOwnerId,
         status:           'pending',
         message:          reclaimMessage ?? null,
-      } as never)
+      })
       .select('id')
       .single()
 
@@ -220,8 +220,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
       .from('notifications')
       .insert({
         user_id:        currentOwnerId,
-        type:           'ownership_transferred',
-        reference_id:   (reclaimRow as { id: string }).id,
+        type:           'ownership_reclaim_requested',
+        reference_id:   reclaimRow.id,
         reference_type: 'workspace',
         message:        `${currentUser.full_name} is requesting ownership of ${workspaceName}`,
         action_data: {
@@ -230,9 +230,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
           requester_id:    currentUser.id,
           requester_name:  currentUser.full_name,
           requester_avatar: currentUser.avatar_url,
-          reclaim_id:      (reclaimRow as { id: string }).id,
+          reclaim_id:      reclaimRow.id,
         },
-      } as never)
+      } as any)
 
     if (notifError) {
       console.warn('[reclaim] notification INSERT warn:', notifError)

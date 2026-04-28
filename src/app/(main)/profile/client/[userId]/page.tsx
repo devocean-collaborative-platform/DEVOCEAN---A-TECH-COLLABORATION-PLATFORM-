@@ -8,6 +8,7 @@ import {
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { getServerUserRole } from "@/lib/auth-utils";
+import { createClient } from "@/lib/supabase/server";
 
 // In a real application, fetch this data from Supabase using the userId
 // Example: const { data: profile } = await supabase.from('client_profiles').select('*').eq('user_id', params.userId).single();
@@ -39,90 +40,126 @@ interface ClientProfileData {
   };
 }
 
-// Mock Data for the UI
-const MOCK_PROFILE: ClientProfileData = {
-  id: "client-123",
-  display_name: "Sarah Chen",
-  position: "CTO",
-  company_name: "Acme Corp",
-  company_website: "https://acme.example.com",
-  industry: "FinTech",
-  company_size: "50-200",
-  location: "San Francisco, CA",
-  timezone: "PST (UTC-8)",
-  bio: "We are building the next generation of decentralized financial infrastructure. Looking for senior protocol engineers, frontend specialists, and security auditors to join us on contract basis.",
-  is_verified: true,
-  verified_at: "2024-01-15T00:00:00Z",
-  is_hiring: true,
-  avatar_url: "https://i.pravatar.cc/150?u=sarah",
-  total_posts: 12,
-  total_approved: 8,
-  total_completed: 6,
-  avg_developer_rating: 4.8,
-  social_links: {
-    linkedin: "https://linkedin.com",
-    twitter: "https://twitter.com",
-  }
-};
+export default async function ClientProfilePage({ params: paramsPromise }: { params: Promise<{ userId: string }> }) {
+  const params = await paramsPromise;
+  const { userId: clerkId } = await auth();
+  if (!clerkId) redirect("/sign-in");
 
-const MOCK_ACTIVE_POSTS = [
-  {
-    id: "post-1",
-    title: "Senior Smart Contract Auditor",
-    summary: "Need an experienced auditor for a new DeFi protocol launch.",
-    skills: ["Solidity", "Security", "DeFi"],
-    budget: "$5k - $10k",
-    posted_at: "2 days ago"
-  },
-  {
-    id: "post-2",
-    title: "React Native Mobile Developer",
-    summary: "Looking for a mobile developer to migrate our existing web app.",
-    skills: ["React Native", "TypeScript", "Redux"],
-    budget: "$80 - $120/hr",
-    posted_at: "1 week ago"
-  }
-];
-
-const MOCK_COMPLETED_PROJECTS = [
-  {
-    id: "proj-1",
-    title: "DeFi Yield Aggregator Dashboard",
-    developer_name: "Alex Dev",
-    completed_at: "Mar 2024",
-    rating: 5
-  },
-  {
-    id: "proj-2",
-    title: "Smart Contract Optimization",
-    developer_name: "Byte Ninja",
-    completed_at: "Jan 2024",
-    rating: 4
-  }
-];
-
-const MOCK_REVIEWS = [
-  {
-    id: "rev-1",
-    author: "Alex Dev",
-    rating: 5,
-    date: "Mar 15, 2024",
-    text: "Great client to work with. Clear requirements, prompt communication, and paid exactly on schedule. Would love to collaborate again.",
-    metrics: { communication: 5, clarity: 5, payment: 5 }
-  }
-];
-
-export default async function ClientProfilePage({ params }: { params: { userId: string } }) {
-  const { userId: currentUserId } = await auth();
   const role = await getServerUserRole();
+  const supabase = await createClient();
+
+  // Resolve IDs: We need both Clerk ID (for client_profiles/hiring_posts) and UUID (for workspaces)
+  let clerkIdForLookup = params.userId;
+  let uuidForLookup = params.userId;
+
+  // 1. Determine if params.userId is a Clerk ID or UUID
+  if (params.userId.startsWith('user_')) {
+    // It's a Clerk ID, find the UUID
+    const { data: u } = await supabase.from('users').select('id').eq('clerk_id', params.userId).single();
+    if (u) uuidForLookup = u.id;
+  } else {
+    // It's likely a UUID, find the Clerk ID
+    const { data: u } = await supabase.from('users').select('clerk_id').eq('id', params.userId).single();
+    if (u) clerkIdForLookup = u.clerk_id;
+  }
 
   // Enforce privacy: Clients cannot view other clients' profiles
-  if (role === "client" && params.userId !== currentUserId) {
+  // We compare against current user's UUID
+  const { data: me } = await supabase.from('users').select('id').eq('clerk_id', clerkId).single();
+  if (role === "client" && uuidForLookup !== me?.id) {
     redirect("/client-portal");
   }
 
-  // const profile = await fetchClientProfile(params.userId);
-  const profile = MOCK_PROFILE;
+  // Fetch client profile and associated user data (using clerk_id)
+  const { data: profileData, error: profileError } = await supabase
+    .from('client_profiles')
+    .select(`
+      *,
+      users:user_id (
+        full_name,
+        avatar_url,
+        clerk_id
+      )
+    `)
+    .eq('user_id', clerkIdForLookup)
+    .single();
+
+  if (profileError || !profileData) {
+    // Fallback: check if the user is a client but has no profile row yet
+    const { data: userData } = await supabase
+      .from('users')
+      .select('user_role')
+      .eq('id', uuidForLookup)
+      .single();
+    
+    if (userData?.user_role !== 'client') {
+      redirect(`/profile/${uuidForLookup}`);
+    }
+    redirect("/client-portal");
+  }
+
+  // Fetch active hiring posts (using clerk_id)
+  const { data: activePosts } = await supabase
+    .from('hiring_posts')
+    .select('*')
+    .eq('client_id', clerkIdForLookup)
+    .eq('status', 'open')
+    .order('created_at', { ascending: false })
+    .limit(3);
+
+  // Map the DB data to our UI structure
+  const profile: ClientProfileData = {
+    id: profileData.id,
+    display_name: profileData.display_name,
+    position: profileData.position_in_company || "Company Representative",
+    company_name: profileData.company_name || "Confidential Company",
+    company_website: profileData.company_website || undefined,
+    industry: profileData.industry || "Technology",
+    company_size: profileData.company_size || "1-10",
+    location: profileData.location || "Remote",
+    timezone: profileData.timezone || "UTC",
+    bio: profileData.about || "No bio provided.",
+    is_verified: profileData.is_verified,
+    verified_at: profileData.verified_at || undefined,
+    is_hiring: profileData.is_hiring,
+    avatar_url: profileData.avatar_url || profileData.users?.avatar_url || undefined,
+    banner_url: profileData.banner_url || undefined,
+    total_posts: profileData.total_posts || 0,
+    total_approved: profileData.total_approved || 0,
+    total_completed: profileData.total_completed || 0,
+    avg_developer_rating: Number(profileData.avg_developer_rating) || 0,
+    social_links: {
+      linkedin: profileData.linkedin_url || undefined,
+      twitter: profileData.twitter_url || undefined,
+      github: profileData.github_url || undefined,
+    }
+  };
+
+  const activeHiringPosts = (activePosts || []).map(post => ({
+    id: post.id,
+    title: post.title,
+    summary: post.short_summary,
+    skills: post.required_skills || [],
+    budget: post.budget_max ? `${post.budget_currency} ${post.budget_min}-${post.budget_max}` : (post.budget_type || "Negotiable"),
+    posted_at: new Date(post.created_at).toLocaleDateString()
+  }));
+
+  // Fetch completed projects
+  const { data: completedWorkspaces } = await supabase
+    .from('workspaces')
+    .select(`id, name, created_at`)
+    .eq('created_by', uuidForLookup)
+    .eq('workspace_status', 'completed')
+    .limit(5);
+
+  const completedProjects = (completedWorkspaces || []).map(w => ({
+    id: w.id,
+    title: w.name,
+    developer_name: "Team Member",
+    completed_at: w.created_at ? new Date(w.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Recently',
+    rating: 5
+  }));
+
 
   return (
     <div className="min-h-screen bg-black text-white pb-24">
@@ -305,19 +342,19 @@ export default async function ClientProfilePage({ params }: { params: { userId: 
             <div className="flex items-center gap-3">
               <h2 className="font-lexend font-bold text-[20px] text-white">Active Hiring</h2>
               <span className="px-2 py-0.5 rounded-full bg-brand-amber/20 text-brand-amber font-mono text-[10px] uppercase font-bold tracking-wider">
-                {MOCK_ACTIVE_POSTS.length} Open
+                {activeHiringPosts.length} Open
               </span>
             </div>
-            {MOCK_ACTIVE_POSTS.length > 3 && (
+            {activeHiringPosts.length > 3 && (
               <button className="text-brand-cyan font-mona text-sm hover:underline flex items-center gap-1">
                 View All <ChevronRight className="w-4 h-4" />
               </button>
             )}
           </div>
 
-          {MOCK_ACTIVE_POSTS.length > 0 ? (
+          {activeHiringPosts.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {MOCK_ACTIVE_POSTS.slice(0, 3).map((post) => (
+              {activeHiringPosts.slice(0, 3).map((post) => (
                 <div key={post.id} className="rounded-xl p-5 bg-shiny-card border border-brand-purple/20 shadow-shiny-card flex flex-col hover:border-brand-purple/50 transition-colors">
                   <h3 className="font-lexend font-bold text-[15px] text-white mb-2 line-clamp-1">{post.title}</h3>
                   <p className="font-mona text-[13px] text-[#A0A0A0] line-clamp-1 mb-4">{post.summary}</p>
@@ -364,8 +401,8 @@ export default async function ClientProfilePage({ params }: { params: { userId: 
           <div className="w-full">
             <h2 className="font-lexend font-bold text-[20px] text-white mb-4">Completed Projects</h2>
             <div className="space-y-3">
-              {MOCK_COMPLETED_PROJECTS.length > 0 ? (
-                MOCK_COMPLETED_PROJECTS.map((proj) => (
+              {completedProjects.length > 0 ? (
+                completedProjects.map((proj) => (
                   <div key={proj.id} className="rounded-xl p-4 bg-shiny-card border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <h4 className="font-lexend font-bold text-[14px] text-white">{proj.title}</h4>
@@ -399,8 +436,8 @@ export default async function ClientProfilePage({ params }: { params: { userId: 
           <div className="w-full">
             <h2 className="font-lexend font-bold text-[20px] text-white mb-4">Developer Reviews</h2>
             <div className="space-y-4">
-              {MOCK_REVIEWS.length > 0 ? (
-                MOCK_REVIEWS.map((review) => (
+              {[] /* Real reviews integration needed later */.length > 0 ? (
+                [].map((review: any) => (
                   <div key={review.id} className="rounded-xl p-5 bg-shiny-card border border-white/10 shadow-shiny-card">
                     <div className="flex items-start justify-between mb-3">
                       <div>

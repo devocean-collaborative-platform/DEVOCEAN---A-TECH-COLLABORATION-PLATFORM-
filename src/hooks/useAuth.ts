@@ -91,8 +91,13 @@ export function useAuth(): UseAuthReturn {
         throw new Error(body.error ?? `Profile fetch failed: ${response.status}`)
       }
 
-      const data = (await response.json()) as { data: FullUserProfile }
-      setProfile(data.data)
+      const data = (await response.json()) as { data: FullUserProfile | null }
+
+      if (data.data) {
+        setProfile(data.data)
+      }
+      // If data.data is null (new user, webhook not fired yet), leave profile
+      // as null — the component loading state handles this gracefully.
       setAuthStatus('authenticated')
       lastFetchedClerkIdRef.current = cid
     } catch (err) {
@@ -118,11 +123,16 @@ export function useAuth(): UseAuthReturn {
     if (isSignedIn && clerkId) {
       setClerkId(clerkId)
 
-      // Only fetch if we don't already have this user's profile loaded
-      if (lastFetchedClerkIdRef.current !== clerkId || profile === null) {
+      // FIX: Only fetch if we haven't successfully fetched for THIS clerkId yet.
+      // This prevents the infinite loop when a profile is null (new user).
+      if (lastFetchedClerkIdRef.current !== clerkId) {
         void fetchProfile(clerkId)
+      } else if (profile !== null) {
+        // Profile already in store from previous fetch or persist
+        setAuthStatus('authenticated')
       } else {
-        // Profile already in store from persist, still mark as authenticated
+        // We've already tried fetching for this clerkId and got null (new user state)
+        // or it's still loading. We stay in 'authenticated' status but with null profile.
         setAuthStatus('authenticated')
       }
     } else {

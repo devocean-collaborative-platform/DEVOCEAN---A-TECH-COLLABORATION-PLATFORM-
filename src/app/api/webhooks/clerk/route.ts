@@ -171,21 +171,18 @@ export async function POST(request: Request) {
   if (event.type === 'user.deleted') {
     const { data } = event
 
-    // Soft delete — keeps all their data intact, removes public visibility
+    // HARD DELETE — Removes the user and all cascading data (profiles, projects, posts, etc.)
     const { error } = await supabase
       .from('users')
-      .update({
-        is_active:    false,
-        is_suspended: true,
-      })
+      .delete()
       .eq('clerk_id', data.id)
 
     if (error) {
-      console.error('[webhook] user.deleted — UPDATE users failed:', error)
-      return NextResponse.json({ error: 'DB update failed' }, { status: 500 })
+      console.error('[webhook] user.deleted — DELETE users failed:', error)
+      return NextResponse.json({ error: 'DB delete failed' }, { status: 500 })
     }
 
-    console.log(`[webhook] user.deleted → soft-deleted (clerk_id: ${data.id})`)
+    console.log(`[webhook] user.deleted → HARD DELETED (clerk_id: ${data.id})`)
     return NextResponse.json({ ok: true }, { status: 200 })
   }
 

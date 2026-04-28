@@ -27,7 +27,9 @@ const isProtectedRoute = createRouteMatcher([
   '/profile/edit(.*)',        // Profile editing
   '/notifications(.*)',       // Notifications page
   '/saved(.*)',               // Saved profiles
-  '/client-reach(.*)',        // Hiring / Job board
+  '/client-reach(.*)',        // Hiring / Job board (developer role)
+  '/client-portal(.*)',       // Client dashboard (client role) — was missing!
+  '/settings(.*)',            // Settings pages
   '/admin(.*)',               // Admin dashboard and management
 ])
 

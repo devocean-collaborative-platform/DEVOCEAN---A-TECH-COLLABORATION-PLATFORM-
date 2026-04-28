@@ -12,6 +12,7 @@ import { TestimonialsSection } from '@/components/home/TestimonialsSection'
 import { PricingSection } from '@/components/home/PricingSection'
 import { FAQSection } from '@/components/home/FAQSection'
 import { FinalCTA } from '@/components/home/FinalCTA'
+import ClientHomeDashboard from '@/components/home/ClientHomeDashboard'
 
 export const metadata: Metadata = {
   title: 'Home | DEVSYNQ',
@@ -20,19 +21,26 @@ export const metadata: Metadata = {
 
 export default async function HomePage() {
   const { userId: clerkId } = await auth()
+  
+  const supabase = await createClient()
 
+  let user = null
   if (clerkId) {
-    // If the user hasn't finished onboarding, send them there
-    const supabase = await createClient()
-    const { data: user } = await supabase
+    const { data } = await supabase
       .from('users')
-      .select('onboarding_done')
+      .select('*')
       .eq('clerk_id', clerkId)
       .single()
+    user = data
+  }
 
-    if (user && !user.onboarding_done) {
-      redirect('/onboarding')
-    }
+  if (clerkId && !user) {
+    redirect('/onboarding')
+  }
+
+  // Handle Client Role - Show Dashboard instead of Landing Page
+  if (user?.user_role === 'client') {
+    return <ClientHomeDashboard profile={user} />
   }
 
   // Fetch live stats for the landing page in parallel using Admin client for accurate global counts

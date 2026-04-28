@@ -181,13 +181,17 @@ export default function OpinionsPage() {
                 ))}
               </div>
             )}
-            {user ? (
+            {user && myProfile?.user_role !== 'client' ? (
               <button 
                 onClick={() => setIsModalOpen(true)}
                 className="w-full py-3 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold flex items-center justify-center gap-2 border border-white/5 text-[10px] tracking-widest uppercase h-11 transition-colors"
               >
                 <Plus className="w-4 h-4 text-purple-400" /> Share Opinion
               </button>
+            ) : user ? (
+              <div className="w-full py-3 bg-white/5 text-white/40 rounded-xl font-bold flex items-center justify-center gap-2 border border-white/5 text-[10px] tracking-widest uppercase h-11 cursor-default">
+                Developer Exclusive
+              </div>
             ) : (
               <SignInButton mode="modal">
                 <button className="w-full py-3 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold flex items-center justify-center gap-2 border border-white/5 text-[10px] tracking-widest h-11 transition-colors">

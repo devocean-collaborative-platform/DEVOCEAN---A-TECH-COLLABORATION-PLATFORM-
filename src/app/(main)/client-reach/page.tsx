@@ -17,14 +17,17 @@ import { createClient } from "@/lib/supabase/client";
 
 type FilterType = "all" | "recent" | "liked" | "approved" | "open";
 
+import { useUserStore } from "@/store/useUserStore";
+
 export default function ClientReachPage() {
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [stats, setStats] = useState({ openPosts: 0, hiringThisWeek: 0, proposalsToday: 0 });
   const { user } = useUser();
+  const { profile } = useUserStore();
   const { posts, isLoading } = useHiringPosts({ 
     openOnly: true,
-    currentUserId: user?.id
+    currentUserId: profile?.id
   });
 
   // Fetch real stats

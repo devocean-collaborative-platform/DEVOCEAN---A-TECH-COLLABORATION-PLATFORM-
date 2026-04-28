@@ -37,11 +37,24 @@ export async function createHiringPost(params: CreateHiringPostParams) {
 
   const supabase = await createClient();
 
+  // Resolve Clerk ID to Supabase UUID
+  const { data: userData, error: userError } = await supabase
+    .from("users")
+    .select("id")
+    .eq("clerk_id", userId)
+    .single();
+
+  if (userError || !userData) {
+    return { error: "User record not found. Please complete onboarding." };
+  }
+
+  const dbUserId = userData.id;
+
   // Insert the post
   const { data, error } = await (supabase as any)
     .from("hiring_posts")
     .insert({
-      client_id: userId,
+      client_id: userId, // Use Clerk ID for consistency with schema
       title: params.title,
       short_summary: params.short_summary,
       full_description: params.full_description || null,
@@ -57,7 +70,7 @@ export async function createHiringPost(params: CreateHiringPostParams) {
 
   if (error) {
     console.error("Error creating hiring post:", error);
-    return { error: "Failed to create hiring post. Ensure you are registered as a client." };
+    return { error: "Failed to create hiring post." };
   }
 
   revalidatePath("/client-portal");
@@ -78,6 +91,15 @@ export async function closeHiringPost(postId: string) {
   }
 
   const supabase = await createClient();
+
+  // Resolve Clerk ID to Supabase UUID
+  const { data: userData, error: userError } = await supabase
+    .from("users")
+    .select("id")
+    .eq("clerk_id", userId)
+    .single();
+
+  if (userError || !userData) return { error: "User not found" };
 
   // RLS will enforce that the user owns the post
   const { error } = await (supabase as any)
@@ -101,12 +123,22 @@ export async function toggleHiringPostLike(postId: string) {
 
   const supabase = await createClient();
 
+  // Resolve Clerk ID to Supabase UUID
+  const { data: userData, error: userError } = await supabase
+    .from("users")
+    .select("id")
+    .eq("clerk_id", userId)
+    .single();
+
+  if (userError || !userData) return { error: "User not found" };
+  const dbUserId = userData.id;
+
   // Check if already liked
   const { data: existingLike } = await supabase
     .from("hiring_post_likes")
     .select("post_id")
     .eq("post_id", postId)
-    .eq("user_id", userId)
+    .eq("user_id", dbUserId)
     .single();
 
   if (existingLike) {

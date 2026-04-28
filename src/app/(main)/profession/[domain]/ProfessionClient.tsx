@@ -21,9 +21,10 @@ interface ProfessionClientProps {
     usersCount: number
   }
   currentUserId: string | undefined
+  userRole: string | undefined
 }
 
-export default function ProfessionClient({ domain, initialProjects, users, stats, currentUserId }: ProfessionClientProps) {
+export default function ProfessionClient({ domain, initialProjects, users, stats, currentUserId, userRole }: ProfessionClientProps) {
   const [activeSubdomain, setActiveSubdomain] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'projects' | 'professionals'>('projects')
   const [searchQuery, setSearchQuery] = useState('')
@@ -349,17 +350,19 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
         </div>
       </div>
 
-      {/* Floating Share Projects Button */}
-      <button
-        onClick={() => setIsModalOpen(true)}
-        className="fixed bottom-10 right-10 z-50 w-16 h-16 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 hover:-translate-y-2 group bg-[#8B5CF6]"
-        style={{
-          boxShadow: '0 10px 40px rgba(139, 92, 246, 0.6), inset 0 2px 20px rgba(255, 255, 255, 0.3)'
-        }}
-        title="Share Projects"
-      >
-        <span className="text-[32px] font-light text-white drop-shadow-md transition-transform group-hover:rotate-90">+</span>
-      </button>
+      {/* Floating Share Projects Button - Hidden for Clients */}
+      {userRole !== 'client' && (
+        <button
+          onClick={() => setIsModalOpen(true)}
+          className="fixed bottom-10 right-10 z-50 w-16 h-16 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 hover:-translate-y-2 group bg-[#8B5CF6]"
+          style={{
+            boxShadow: '0 10px 40px rgba(139, 92, 246, 0.6), inset 0 2px 20px rgba(255, 255, 255, 0.3)'
+          }}
+          title="Share Projects"
+        >
+          <span className="text-[32px] font-light text-white drop-shadow-md transition-transform group-hover:rotate-90">+</span>
+        </button>
+      )}
 
       <SubmitProjectModal 
         isOpen={isModalOpen}

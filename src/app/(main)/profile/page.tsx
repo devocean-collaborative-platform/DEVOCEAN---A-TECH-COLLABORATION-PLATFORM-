@@ -15,19 +15,21 @@ export default async function ProfileRedirect() {
 
   const supabase = await createClient()
 
-  // Look up the Supabase UUID for this Clerk user
+  // Look up the Supabase UUID and role for this Clerk user
   const { data: user } = await supabase
     .from('users')
-    .select('id')
+    .select('id, user_role')
     .eq('clerk_id', clerkId)
     .single()
-
-  // If user hasn't completed onboarding yet, send them there
+  
   if (!user) {
     redirect('/onboarding')
   }
 
-  // Redirect to their profile using the Supabase UUID
+  // Redirect to their profile based on role
+  if (user.user_role === 'client') {
+    redirect(`/profile/client/${user.id}`)
+  }
+  
   redirect(`/profile/${user.id}`)
 }
-

@@ -2,7 +2,8 @@
 
 import { usePathname } from 'next/navigation'
 import { useState, useEffect, useRef } from 'react'
-import { useAuth } from '@clerk/nextjs'
+import { useAuth as useClerkAuth } from '@clerk/nextjs'
+import { useAuth } from '@/hooks/useAuth'
 import { Navbar } from '@/components/layout/Navbar'
 import { Footer } from '@/components/layout/Footer'
 import { PlatformReviewPopup } from '@/components/reviews/PlatformReviewPopup'
@@ -11,7 +12,12 @@ import { useUpgradeRequired } from '@/hooks/useUpgradeRequired'
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const { isLoaded, userId } = useAuth()
+  // ─── Critical: Mount the custom useAuth hook here so it fetches the user
+  // profile from Supabase and populates the Zustand store on EVERY main page.
+  // Without this, components (Navbar, RoleGuard, etc.) read stale persisted
+  // data and all users incorrectly appear as 'developer'.
+  useAuth()
+  const { isLoaded, userId } = useClerkAuth()
   
   // Platform Review State
   const [showReviewPopup, setShowReviewPopup] = useState(false)

@@ -92,15 +92,30 @@ export function Navbar() {
     { name: 'Active Teams', href: '/active-team' },
   ]
 
-  const roleNavigation = profile?.user_role === 'client'
-    ? { name: 'Client Portal', href: '/client-portal' }
-    : { name: 'Client Reach', href: '/client-reach' }
+  let navigation = [...baseNavigation]
 
-  const navigation = [
-    ...baseNavigation,
-    roleNavigation,
-    { name: 'Profile', href: '/profile' },
-  ]
+  if (profile?.user_role === 'client') {
+    navigation = [
+      { name: 'Home', href: '/' },
+      { name: 'Profession', href: '/profession', hasDropdown: true },
+      { name: 'Opinions', href: '/opinions' },
+      { name: 'Active Teams', href: '/active-team' },
+      { name: 'Client Portal', href: '/client-portal' },
+      { name: 'Client Profile', href: '/profile' },
+    ]
+  } else {
+    // Developer navigation
+    navigation = [
+      ...baseNavigation,
+      { name: 'Client Reach', href: '/client-reach' },
+      { name: 'Profile', href: '/profile' },
+    ]
+  }
+
+  // Add Admin Portal to navigation if user is admin
+  if (isAdmin) {
+    navigation.splice(1, 0, { name: 'Admin Portal', href: '/admin' })
+  }
 
   const userDomainId = profile?.primary_domain || (user?.publicMetadata?.primary_domain as string)
   

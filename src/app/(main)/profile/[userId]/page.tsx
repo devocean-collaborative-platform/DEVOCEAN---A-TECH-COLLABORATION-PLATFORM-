@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { Metadata } from 'next'
 import Link from 'next/link'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
@@ -71,6 +71,11 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     .single()
 
   if (!profile) notFound()
+  
+  // Clients have a different profile layout
+  if (profile.user_role === 'client') {
+    redirect(`/profile/client/${userId}`)
+  }
 
   // --- FETCH PERMISSIONS & TIER ---
   // Note: profile.subscription_tier is already synced by DB trigger (trg_sync_subscription_tier).

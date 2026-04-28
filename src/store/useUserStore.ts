@@ -55,6 +55,7 @@ interface UserActions {
   setProfile: (profile: FullUserProfile) => void
   updateProfile: (partial: Partial<FullUserProfile>) => void
   clearProfile: () => void
+  resetProfile: () => void
 
   // Granular setters
   setSkills: (skills: UserSkill[]) => void
@@ -141,6 +142,15 @@ export const useUserStore = create<UserState & UserActions>()(
             },
             false,
             'user/clearProfile',
+          ),
+
+        // Reset only the profile (force re-fetch) without logging out.
+        // Use after onboarding or role changes to get fresh server data.
+        resetProfile: () =>
+          set(
+            { profile: null },
+            false,
+            'user/resetProfile',
           ),
 
         // ── Granular Setters ───────────────────────────────────────────────────

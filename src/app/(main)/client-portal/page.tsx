@@ -3,20 +3,23 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Eye, Heart, Users, Bot, ChevronDown, ChevronUp, X, AlertCircle, CheckCircle2, BadgeCheck, Clock, Edit2, Loader2 } from "lucide-react";
+import { Plus, Eye, Heart, Users, Bot, ChevronDown, ChevronUp, X, Clock, Edit2, Loader2 } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
 import { useHiringPosts, HiringPostDetailed } from "@/lib/realtime/useHiringPosts";
 import { useProposals, DeveloperProposalDetailed } from "@/lib/realtime/useProposals";
-import { createHiringPost, closeHiringPost } from "@/app/actions/hiring-posts";
+import { closeHiringPost } from "@/app/actions/hiring-posts";
 import { analyzeProposalsWithAI } from "@/app/actions/ai-analyzer";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import ReactMarkdown from "react-markdown";
 import { RoleGuard } from "@/components/providers/RoleGuard";
+import { useUserStore } from "@/store/useUserStore";
+import { HiringPostForm } from "@/components/client/HiringPostForm";
 
 export default function ClientPortalPage() {
   const { user, isLoaded } = useUser();
-  const { posts, isLoading } = useHiringPosts({ clientId: user?.id });
+  const { profile } = useUserStore();
+  const { posts, isLoading } = useHiringPosts({ clientId: profile?.clerk_id });
   
   const [expandedPostId, setExpandedPostId] = useState<string | null>(null);
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
@@ -318,17 +321,6 @@ function ProposalsList({ postId }: { postId: string }) {
 
 function PostHiringModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const [isMobile, setIsMobile] = useState(false);
-  const [title, setTitle] = useState("");
-  const [summary, setSummary] = useState("");
-  const [description, setDescription] = useState("");
-  const [techInput, setTechInput] = useState("");
-  const [skills, setSkills] = useState<string[]>([]);
-  const [deadline, setDeadline] = useState("");
-  const [budgetType, setBudgetType] = useState("");
-  const [budgetMin, setBudgetMin] = useState("");
-  const [budgetMax, setBudgetMax] = useState("");
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -347,58 +339,6 @@ function PostHiringModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
       document.body.style.overflow = "unset";
     };
   }, [isOpen]);
-
-  const handleAddTech = (e: React.KeyboardEvent<HTMLInputElement> | React.MouseEvent) => {
-    if ('key' in e && e.key !== 'Enter') return;
-    e.preventDefault();
-    const cleanTech = techInput.trim();
-    if (cleanTech && !skills.includes(cleanTech)) {
-      setSkills([...skills, cleanTech]);
-    }
-    setTechInput("");
-  };
-
-  const removeTech = (techToRemove: string) => {
-    setSkills(skills.filter(t => t !== techToRemove));
-  };
-
-  const isFormValid = title.length >= 5 && summary.length >= 20;
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isFormValid) return;
-
-    setIsSubmitting(true);
-    
-    const res = await createHiringPost({
-      title,
-      short_summary: summary,
-      full_description: description,
-      required_skills: skills,
-      project_deadline: deadline || undefined,
-      budget_type: budgetType || undefined,
-      budget_min: budgetMin ? parseFloat(budgetMin) : undefined,
-      budget_max: budgetMax ? parseFloat(budgetMax) : undefined,
-    });
-
-    setIsSubmitting(false);
-    
-    if (res.error) {
-      toast.error(res.error);
-    } else {
-      toast.success("Hiring post created successfully!");
-      // Reset and close
-      setTitle("");
-      setSummary("");
-      setDescription("");
-      setSkills([]);
-      setDeadline("");
-      setBudgetType("");
-      setBudgetMin("");
-      setBudgetMax("");
-      onClose();
-    }
-  };
 
   return (
     <AnimatePresence>
@@ -429,7 +369,10 @@ function PostHiringModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
             >
               {/* Header */}
               <div className="flex-shrink-0 border-b border-white/10 px-4 py-4 md:px-6 md:py-5 flex items-center justify-between sticky top-0 bg-[#0A0A0A]/80 backdrop-blur-md z-10 rounded-t-[16px]">
-                <h2 className="font-lexend font-bold text-[20px] text-white">Post New Opportunity</h2>
+                <div>
+                  <h2 className="font-lexend font-bold text-[20px] text-white">Post New Opportunity</h2>
+                  <Link href="/client-portal/create-post" className="text-[11px] text-brand-purple hover:underline font-mona">Open in full page →</Link>
+                </div>
                 <button onClick={onClose} className="p-2 text-[#A0A0A0] hover:text-white rounded-lg hover:bg-white/5 transition-colors">
                   <X className="w-5 h-5" />
                 </button>
@@ -437,158 +380,8 @@ function PostHiringModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
 
               {/* Scrollable Form */}
               <div className="flex-1 overflow-y-auto p-4 md:p-6 custom-scrollbar">
-                <form id="post-hiring-form" onSubmit={handleSubmit} className="flex flex-col gap-6">
-                  
-                  {/* 1. Title */}
-                  <div className="flex flex-col gap-2">
-                    <div className="flex justify-between items-end">
-                      <label className="font-lexend font-bold text-[14px] text-white">Hiring Post Title <span className="text-brand-red">*</span></label>
-                      <span className={`font-mono text-[11px] ${title.length > 150 ? 'text-brand-red' : 'text-[#555]'}`}>{title.length}/150</span>
-                    </div>
-                    <input
-                      type="text"
-                      value={title}
-                      onChange={e => setTitle(e.target.value)}
-                      placeholder="e.g. Senior React Native Engineer for FinTech Migration"
-                      className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white placeholder-[#555] focus:outline-none focus:border-brand-cyan"
-                      maxLength={150}
-                    />
-                  </div>
-
-                  {/* 2. Short Summary */}
-                  <div className="flex flex-col gap-2">
-                    <div className="flex justify-between items-end">
-                      <label className="font-lexend font-bold text-[14px] text-white">Short Project Summary <span className="text-brand-red">*</span></label>
-                      <span className={`font-mono text-[11px] ${summary.length > 300 ? 'text-brand-red' : 'text-[#555]'}`}>{summary.length}/300</span>
-                    </div>
-                    <textarea
-                      value={summary}
-                      onChange={e => setSummary(e.target.value)}
-                      placeholder="Briefly describe what you need built and the core objective..."
-                      className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white placeholder-[#555] min-h-[80px] focus:outline-none focus:border-brand-cyan"
-                      maxLength={300}
-                    />
-                  </div>
-
-                  {/* 3. Full Description */}
-                  <div className="flex flex-col gap-2">
-                    <div className="flex justify-between items-end">
-                      <label className="font-lexend font-bold text-[14px] text-white">Full Project Description <span className="font-mona font-normal text-[12px] text-[#A0A0A0]">(optional)</span></label>
-                      <span className={`font-mono text-[11px] ${description.length > 5000 ? 'text-brand-red' : 'text-[#555]'}`}>{description.length}/5000</span>
-                    </div>
-                    <textarea
-                      value={description}
-                      onChange={e => setDescription(e.target.value)}
-                      placeholder="Provide full details, responsibilities, architectural needs, etc."
-                      className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white placeholder-[#555] min-h-[150px] focus:outline-none focus:border-brand-cyan"
-                      maxLength={5000}
-                    />
-                  </div>
-
-                  {/* 4. Required Skills */}
-                  <div className="flex flex-col gap-2">
-                    <label className="font-lexend font-bold text-[14px] text-white">Required Skills <span className="font-mona font-normal text-[12px] text-[#A0A0A0]">(optional)</span></label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={techInput}
-                        onChange={(e) => setTechInput(e.target.value)}
-                        onKeyDown={handleAddTech}
-                        placeholder="e.g. Next.js, PostgreSQL"
-                        className="flex-1 bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white placeholder-[#555] focus:outline-none focus:border-brand-cyan"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAddTech}
-                        className="px-4 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl transition-colors text-white"
-                      >
-                        <Plus className="w-5 h-5" />
-                      </button>
-                    </div>
-                    {skills.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {skills.map(tech => (
-                          <div key={tech} className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-cyan/10 border border-brand-cyan/20 rounded-lg">
-                            <span className="font-mono text-[12px] text-brand-cyan">{tech}</span>
-                            <button type="button" onClick={() => removeTech(tech)} className="text-brand-cyan/60 hover:text-brand-cyan">
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 5. Project Deadline */}
-                  <div className="flex flex-col gap-2">
-                    <label className="font-lexend font-bold text-[14px] text-white">Project Deadline <span className="font-mona font-normal text-[12px] text-[#A0A0A0]">(optional)</span></label>
-                    <input
-                      type="date"
-                      value={deadline}
-                      onChange={e => setDeadline(e.target.value)}
-                      className="w-full sm:w-1/2 bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white focus:outline-none focus:border-brand-cyan"
-                    />
-                  </div>
-
-                  {/* 6 & 7. Budget */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="flex flex-col gap-2">
-                      <label className="font-lexend font-bold text-[14px] text-white">Budget Type <span className="font-mona font-normal text-[12px] text-[#A0A0A0]">(optional)</span></label>
-                      <select
-                        value={budgetType}
-                        onChange={e => setBudgetType(e.target.value)}
-                        className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white focus:outline-none focus:border-brand-cyan"
-                      >
-                        <option value="">Select type...</option>
-                        <option value="hourly">Hourly Rate</option>
-                        <option value="fixed">Fixed Price</option>
-                      </select>
-                    </div>
-                    
-                    {budgetType && (
-                      <div className="flex flex-col gap-2">
-                        <label className="font-lexend font-bold text-[14px] text-white">Budget Range <span className="font-mona font-normal text-[12px] text-[#A0A0A0]">(optional)</span></label>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="number"
-                            value={budgetMin}
-                            onChange={e => setBudgetMin(e.target.value)}
-                            placeholder="Min"
-                            className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white focus:outline-none focus:border-brand-cyan"
-                          />
-                          <span className="text-[#555]">-</span>
-                          <input
-                            type="number"
-                            value={budgetMax}
-                            onChange={e => setBudgetMax(e.target.value)}
-                            placeholder="Max"
-                            className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white focus:outline-none focus:border-brand-cyan"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                </form>
+                <HiringPostForm onSuccess={onClose} />
               </div>
-
-              {/* Footer */}
-              <div className="flex-shrink-0 border-t border-white/10 p-4 md:p-6 bg-[#0A0A0A]/80 backdrop-blur-md rounded-b-[16px]">
-                <button
-                  form="post-hiring-form"
-                  type="submit"
-                  disabled={!isFormValid || isSubmitting}
-                  className={`w-full h-[52px] rounded-xl font-lexend font-medium text-[15px] flex items-center justify-center gap-2 transition-all
-                    ${isFormValid && !isSubmitting
-                      ? "bg-brand-cyan hover:bg-brand-cyan/90 text-black shadow-glow-cyan"
-                      : "bg-white/5 text-[#555555] cursor-not-allowed border border-white/5"
-                    }
-                  `}
-                >
-                  {isSubmitting ? "Posting..." : "Submit Hiring Post"}
-                </button>
-              </div>
-
             </motion.div>
           </div>
         </>

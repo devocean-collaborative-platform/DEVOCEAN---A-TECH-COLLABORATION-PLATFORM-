@@ -63,6 +63,9 @@ export default async function SettingsPage() {
 
   if (!profile) redirect('/onboarding')
 
+  // Clients have a completely different settings page
+  if (profile.user_role === 'client') redirect('/settings/client')
+
   return (
     <div className="min-h-screen pt-24 pb-16">
       <div className="container mx-auto max-w-5xl px-4">
