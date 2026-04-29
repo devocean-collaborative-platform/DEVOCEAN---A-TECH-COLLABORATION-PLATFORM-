@@ -17,7 +17,8 @@ import {
   ChevronRight,
   ArrowLeft,
   ScrollText,
-  LifeBuoy
+  LifeBuoy,
+  ShieldCheck
 } from 'lucide-react'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -32,6 +33,7 @@ const ADMIN_NAVIGATION = [
   { label: 'Users',        href: '/admin/users',        icon: Users },
   { label: 'Teams',        href: '/admin/workspaces',   icon: Building2 },
   { label: 'Feedback',     href: '/admin/feedback',     icon: LifeBuoy },
+  { label: 'Verifications', href: '/admin/verifications', icon: ShieldCheck },
   { label: 'Engagement',   href: '/admin/engagement',   icon: Activity },
   { label: 'Activity Log', href: '/admin/activity-log', icon: ScrollText },
 ]

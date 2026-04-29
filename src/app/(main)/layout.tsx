@@ -6,9 +6,11 @@ import { useAuth as useClerkAuth } from '@clerk/nextjs'
 import { useAuth } from '@/hooks/useAuth'
 import { Navbar } from '@/components/layout/Navbar'
 import { Footer } from '@/components/layout/Footer'
-import { PlatformReviewPopup } from '@/components/reviews/PlatformReviewPopup'
-import { UpgradePromptPopup } from '@/components/subscription/UpgradePromptPopup'
+import dynamic from 'next/dynamic'
 import { useUpgradeRequired } from '@/hooks/useUpgradeRequired'
+
+const PlatformReviewPopup = dynamic(() => import('@/components/reviews/PlatformReviewPopup').then(mod => mod.PlatformReviewPopup), { ssr: false })
+const UpgradePromptPopup = dynamic(() => import('@/components/subscription/UpgradePromptPopup').then(mod => mod.UpgradePromptPopup), { ssr: false })
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -32,12 +34,14 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   
   // Hide footer inside specific workspace interiors and on profile/profession/project pages
   const isWorkspaceInterior = pathname?.startsWith('/active-team/') && pathname?.split('/').filter(Boolean).length > 1
+  const isAIAnalysisPage = pathname?.includes('/analyze/')
   const isProfilePage = pathname?.startsWith('/profile')
   const isOpinionsPage = pathname?.startsWith('/opinions')
   const isProfessionPage = pathname?.startsWith('/profession')
   const isProjectDetailPage = pathname?.startsWith('/projects/')
-  const shouldHideFooter = isWorkspaceInterior || isProfilePage || isOpinionsPage || isProfessionPage || isProjectDetailPage
-  const shouldHideNavbar = isWorkspaceInterior
+  
+  const shouldHideFooter = isWorkspaceInterior || isProfilePage || isOpinionsPage || isProfessionPage || isProjectDetailPage || isAIAnalysisPage
+  const shouldHideNavbar = isWorkspaceInterior || isAIAnalysisPage
 
   useEffect(() => {
     // Wait for auth to be ready

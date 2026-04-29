@@ -21,14 +21,16 @@ import { SignInButton, UserButton, useAuth, useUser } from '@clerk/nextjs'
 import { cn } from '@/lib/utils/cn'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ProfessionDropdown } from './ProfessionDropdown'
-import { NotificationBell } from '@/components/notifications/NotificationBell'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
 import { useHydrateNotifications } from '@/lib/realtime/useHydrateNotifications'
 import { useNotifications } from '@/lib/realtime/useNotifications'
-import { SearchBar } from './SearchBar'
 import { DOMAINS } from '@/constants/domains'
-import { FeedbackModal } from '@/components/feedback/FeedbackModal'
+import dynamic from 'next/dynamic'
+
+const SearchBar = dynamic(() => import('./SearchBar').then(mod => mod.SearchBar), { ssr: false })
+const NotificationBell = dynamic(() => import('@/components/notifications/NotificationBell').then(mod => mod.NotificationBell), { ssr: false })
+const FeedbackModal = dynamic(() => import('@/components/feedback/FeedbackModal').then(mod => mod.FeedbackModal), { ssr: false })
 
 export function Navbar() {
   const pathname = usePathname()
@@ -40,12 +42,11 @@ export function Navbar() {
   const [isSearchExpanded, setIsSearchExpanded] = useState(false)
   const [isProfessionHovered, setIsProfessionHovered] = useState(false)
   const [isProfessionExpanded, setIsProfessionExpanded] = useState(false)
-  const [isAdmin, setIsAdmin] = useState(false)
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false)
   const [isSearchFocused, setIsSearchFocused] = useState(false)
-
-  // User profile from store
-  const { profile } = useUserStore()
+  
+  // User profile and admin status from store
+  const { profile, isAdmin, adminLevel } = useUserStore()
 
   // Real-time notifications setup
   const { notifications } = useNotificationStore()
@@ -58,26 +59,6 @@ export function Navbar() {
     window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
-
-  // Check admin status
-  useEffect(() => {
-    if (!isSignedIn) {
-      setIsAdmin(false)
-      return
-    }
-    const checkAdmin = async () => {
-      try {
-        const res = await fetch('/api/admin/check')
-        if (res.ok) {
-          const data = await res.json()
-          setIsAdmin(data.isAdmin)
-        }
-      } catch (err) {
-        console.warn('Admin check failed:', err)
-      }
-    }
-    checkAdmin()
-  }, [isSignedIn])
 
   // Lock body scroll when menu is open
   useEffect(() => {
@@ -126,6 +107,7 @@ export function Navbar() {
   return (
     <>
       <header
+        suppressHydrationWarning
         className={cn(
           'fixed top-0 left-0 right-0 z-50 transition-all duration-300 border-b',
           isScrolled 

@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { auth } from '@clerk/nextjs/server'
 import { z } from 'zod'
 import type { NextRequest } from 'next/server'
 
@@ -127,7 +128,23 @@ export async function GET(request: NextRequest) {
 
     const { q, type, domain, limit } = parsed.data
 
+    const { userId: currentClerkId } = await auth()
     const supabase = await createClient()
+
+    let currentRole: string | null = null
+    let currentInternalId: string | null = null
+
+    if (currentClerkId) {
+      const { data: currentUser } = await supabase
+        .from('users')
+        .select('id, user_role')
+        .eq('clerk_id', currentClerkId)
+        .maybeSingle()
+      if (currentUser) {
+        currentRole = currentUser.user_role
+        currentInternalId = currentUser.id
+      }
+    }
 
     const wantsUsers    = type === 'all' || type === 'users'
     const wantsProjects = type === 'all' || type === 'projects'
@@ -182,7 +199,13 @@ export async function GET(request: NextRequest) {
       ? (async () => {
           const { data, error } = await supabase
             .from('users')
-            .select('id, full_name, username, avatar_url, primary_domain, tagline, is_verified, is_suspended, is_banned, is_active, collab_count, subscription_tier, overall_rating, search_appearances, github_verified, github_stars')
+            .select(`
+              id, full_name, username, avatar_url, primary_domain, tagline, 
+              is_verified, is_suspended, is_banned, is_active, collab_count, 
+              subscription_tier, overall_rating, search_appearances, 
+              github_verified, github_stars, user_role,
+              client_profiles(profile_visibility)
+            `)
             .in('id', userIds.slice(0, limit))
             .eq('is_active', true)
 
@@ -191,8 +214,26 @@ export async function GET(request: NextRequest) {
             return []
           }
 
+          // Filter by visibility
+          const filtered = (data ?? []).filter((u: any) => {
+            // Owners can always see themselves
+            if (currentInternalId && u.id === currentInternalId) return true
+            
+            // If it's a client, check visibility
+            if (u.user_role === 'client') {
+              // Handle single object or array (supabase returns single for 1:1 usually but sometimes array)
+              const profile = Array.isArray(u.client_profiles) ? u.client_profiles[0] : u.client_profiles
+              const visibility = profile?.profile_visibility || 'developers_only'
+              
+              if (visibility === 'private') return false
+              if (visibility === 'developers_only' && currentRole !== 'developer' && currentRole !== 'admin') return false
+            }
+            
+            return true
+          })
+
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const mapped = ((data ?? []) as any[]).map((u) => {
+          const mapped = (filtered as any[]).map((u) => {
             const tier = (u.subscription_tier as string | null) ?? 'free'
             // Ranking Logic:
             // Priority 1: Paid (Pro/Enterprise)

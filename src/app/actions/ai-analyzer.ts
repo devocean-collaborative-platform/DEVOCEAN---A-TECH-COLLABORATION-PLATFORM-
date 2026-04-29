@@ -1,7 +1,7 @@
 "use server";
 
 import { auth } from "@clerk/nextjs/server";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 export async function analyzeProposalsWithAI(postId: string, userQuery: string) {
@@ -11,7 +11,7 @@ export async function analyzeProposalsWithAI(postId: string, userQuery: string) 
   }
 
   try {
-    const supabase = await createClient();
+    const supabase = await createAdminClient();
 
     // 1. Verify that the user owns the post
     const { data: post, error: postError } = await (supabase as any)
@@ -24,11 +24,20 @@ export async function analyzeProposalsWithAI(postId: string, userQuery: string) 
       return { error: "Failed to verify post ownership or post not found." };
     }
 
-    if (post.client_id !== userId) {
+    // Resolve internal user UUID for robust comparison
+    const { data: userData } = await supabase
+      .from('users')
+      .select('id')
+      .eq('clerk_id', userId)
+      .single();
+
+    const isOwner = (post.client_id === userId) || (post.client_id === userData?.id);
+
+    if (!isOwner) {
       return { error: "You are not authorized to analyze proposals for this post." };
     }
 
-    // 2. Fetch the proposals
+    // 2. Fetch the "Best" 10 proposals based on developer reputation
     const { data: proposals, error: proposalsError } = await (supabase as any)
       .from("developer_proposals")
       .select(`
@@ -41,27 +50,28 @@ export async function analyzeProposalsWithAI(postId: string, userQuery: string) 
         budget_expectation,
         budget_currency,
         status,
-        developer_profile:developer_profiles (
-          display_name
+        developer_profile:users (
+          full_name,
+          overall_rating,
+          collab_count
         )
       `)
       .eq("post_id", postId)
       .eq("status", "pending")
-      .order("created_at", { ascending: false });
+      .order("developer_profile(overall_rating)", { ascending: false, nullsFirst: false })
+      .limit(10);
 
     if (proposalsError) {
       return { error: "Failed to fetch proposals for analysis." };
     }
 
-    if (!proposals || proposals.length === 0) {
-      return { response: "No pending proposals found for this post." };
-    }
-
     // 3. Format proposals for the AI
-    const formattedProposals = proposals.map((p: any, index: number) => {
+    const formattedProposals = (proposals || []).map((p: any, index: number) => {
+      const dev = p.developer_profile;
       return `
 Proposal #${index + 1}
-Developer Name: ${p.developer_profile?.display_name || "Unknown"}
+Developer Name: ${dev?.full_name || "Unknown"}
+Reputation: ${dev?.overall_rating || 0}/5 Stars | ${dev?.collab_count || 0} Successful Collaborations
 Expertise: ${p.expertise_summary}
 What they will build: ${p.what_i_will_build}
 Experience: ${p.relevant_experience || "N/A"}
@@ -72,22 +82,33 @@ Budget Expectation: ${p.budget_expectation ? `${p.budget_currency || "$"}${p.bud
     }).join("\n\n-----------------\n\n");
 
     const prompt = `
-You are an expert technical recruiter and AI assistant for the NEBULA platform.
-A client has posted a hiring post titled: "${post.title}" (${post.short_summary}).
+You are Nebula Analyst, an expert technical recruiter and specialized AI assistant for the NEBULA platform.
+Your goal is to help the client (the user) navigate their hiring process and analyze candidate proposals for their project.
 
-They have received ${proposals.length} pending proposals.
-The client has a specific query about these proposals:
+CONTEXT:
+Project Title: "${post.title}"
+Project Summary: "${post.short_summary || "No summary provided."}"
+
+PROPOSALS DATA:
+${proposals && proposals.length > 0 
+  ? `There are ${proposals.length} pending proposals:\n${formattedProposals}`
+  : "No pending proposals have been received for this project yet."
+}
+
+USER QUERY:
 "${userQuery}"
 
-Here are the proposals:
-${formattedProposals}
-
-Please analyze the proposals and answer the client's query. Provide specific recommendations, highlighting which developers are the best fit for their query. Be concise, objective, and reference the developers by name or Proposal number. Format your response in clean markdown.
+INSTRUCTIONS:
+1. If the query is a greeting (e.g., "Hi", "Hello"), respond warmly as Nebula Analyst, introduce yourself, and briefly mention the status of their project (e.g., how many proposals they have).
+2. If the query is about analyzing proposals, use the provided data to give specific, objective recommendations. Reference developers by name or Proposal number.
+3. If the user asks general questions, "yes/no" questions, or for suggestions, answer them helpfully in the context of NEBULA and this project.
+4. If there are no proposals and the user asks about them, explain that none have arrived yet and perhaps offer advice on the project description to attract developers.
+5. Be concise, professional, and friendly. Use clean markdown for formatting.
     `.trim();
 
     // 4. Send to Gemini
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
     const result = await model.generateContent(prompt);
     const responseText = result.response.text();
@@ -96,6 +117,9 @@ Please analyze the proposals and answer the client's query. Provide specific rec
 
   } catch (error: any) {
     console.error("AI Analysis Error:", error);
+    if (error.message?.includes("429") || error.message?.includes("quota") || error.message?.includes("Quota")) {
+      return { error: "The AI Analyst is temporarily busy (Quota Exceeded). Please try again in 60 seconds." };
+    }
     return { error: error.message || "An unexpected error occurred during AI analysis." };
   }
 }

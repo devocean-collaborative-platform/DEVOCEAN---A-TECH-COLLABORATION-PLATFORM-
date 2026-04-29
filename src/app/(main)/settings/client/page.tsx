@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { 
   User, Building2, Target, CreditCard, FolderKanban, Bell, Shield,
   Upload, CheckCircle2, ChevronRight, X, AlertCircle, Menu, ExternalLink,
@@ -11,6 +13,8 @@ import { useUser } from "@clerk/nextjs";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { UploadButton } from "@/utils/uploadthing";
+import Image from "next/image";
 
 import { useUserStore } from "@/store/useUserStore";
 
@@ -26,6 +30,7 @@ type SettingsSection =
 
 export default function ClientSettingsPage() {
   const { user: clerkUser } = useUser();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [activeSection, setActiveSection] = useState<SettingsSection>("identity");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -47,24 +52,54 @@ export default function ClientSettingsPage() {
     industry: "",
     company_size: "",
     company_description: "",
+    tagline: "",
     is_hiring: false,
+    visibility: "public",
+    project_types: [] as string[],
+    tech_domains: [] as string[],
+    budget_min: 0,
+    budget_max: 0,
+    auto_archive_days: 30,
+    email_notif: true,
+    collab_notif: true,
+    message_notif: true,
+    show_status: true,
+    show_email: false,
     avatar_url: "",
+    billing_email: "",
+    billing_currency: "USD",
   });
 
-  // Fetch Profile
-  const { data: profile, isLoading } = useQuery({
-    queryKey: ["client-profile"],
+  // Fetch Hiring Posts for the "Projects" section
+  const { data: hiringPosts } = useQuery({
+    queryKey: ["client-hiring-posts"],
     queryFn: async () => {
-      const res = await fetch("/api/users/client-profile");
+      const res = await fetch("/api/users/client-hiring-posts"); // I'll need to create this or use existing
       const data = await res.json();
-      return data.data;
+      return data.data || [];
     },
     enabled: !!clerkUser,
   });
 
+  // Fetch Profile and Settings
+  const { data: profileResponse, isLoading } = useQuery({
+    queryKey: ["client-profile"],
+    queryFn: async () => {
+      const res = await fetch("/api/users/client-profile");
+      const data = await res.json();
+      return data; // Returns { data: profile, settings: settings }
+    },
+    enabled: !!clerkUser,
+  });
+
+  const profile = profileResponse?.data;
+  const settings = profileResponse?.settings;
+
+  const [isInitialized, setIsInitialized] = useState(false);
+
   // Initialize form when data arrives
   useEffect(() => {
-    if (profile) {
+    if (profile && !isInitialized) {
       setFormData({
         full_name: clerkUser?.fullName || "",
         display_name: profile.display_name || "",
@@ -79,13 +114,28 @@ export default function ClientSettingsPage() {
         company_website: profile.company_website || "",
         industry: profile.industry || "",
         company_size: profile.company_size || "",
-        company_description: profile.about || "", // Assuming description is same as about for now or separate field
+        company_description: profile.company_description || profile.about || "",
+        tagline: profile.tagline || "",
         is_hiring: profile.is_hiring || false,
+        visibility: profile.profile_visibility || "public",
+        project_types: profile.project_types || [],
+        tech_domains: profile.tech_domains || [],
+        budget_min: profile.budget_min || 0,
+        budget_max: profile.budget_max || 0,
+        auto_archive_days: profile.auto_archive_days || 30,
+        email_notif: settings?.email_notif ?? true,
+        collab_notif: settings?.collab_notif ?? true,
+        message_notif: settings?.message_notif ?? true,
+        show_status: settings?.show_status ?? true,
+        show_email: settings?.show_email ?? false,
         avatar_url: profile.avatar_url || clerkUser?.imageUrl || "",
+        billing_email: profile.billing_email || clerkUser?.emailAddresses[0]?.emailAddress || "",
+        billing_currency: profile.billing_currency || "USD",
       });
-      setBioCharCount((profile.about || "").length);
+      setBioCharCount((profile.tagline || "").length);
+      setIsInitialized(true);
     }
-  }, [profile, clerkUser]);
+  }, [profile, settings, clerkUser, isInitialized]);
 
   // Update Profile Mutation
   const updateMutation = useMutation({
@@ -121,23 +171,64 @@ export default function ClientSettingsPage() {
 
   // Auto-save logic (Real-time)
   useEffect(() => {
-    // Skip the first render or if nothing changed from the initial load
-    if (!profile) return;
+    // Skip if profile not loaded or still loading initial data
+    if (!profile || isLoading) return;
+
+    // Check if formData is actually different from profile/settings
+    // This prevents the loop: fetch -> setFormData -> useEffect -> mutate -> fetch
+    const isDirty = 
+      formData.display_name !== (profile.display_name || "") ||
+      formData.about !== (profile.about || "") ||
+      formData.tagline !== (profile.tagline || "") ||
+      formData.company_name !== (profile.company_name || "") ||
+      formData.company_website !== (profile.company_website || "") ||
+      formData.industry !== (profile.industry || "") ||
+      formData.company_size !== (profile.company_size || "") ||
+      formData.location !== (profile.location || "") ||
+      formData.timezone !== (profile.timezone || "") ||
+      formData.position_in_company !== (profile.position_in_company || "") ||
+      formData.is_hiring !== (profile.is_hiring || false) ||
+      formData.visibility !== (profile.profile_visibility || "public") ||
+      formData.budget_min !== (profile.budget_min || 0) ||
+      formData.budget_max !== (profile.budget_max || 0) ||
+      formData.auto_archive_days !== (profile.auto_archive_days || 30) ||
+      formData.email_notif !== (settings?.email_notif ?? true) ||
+      formData.collab_notif !== (settings?.collab_notif ?? true) ||
+      formData.message_notif !== (settings?.message_notif ?? true) ||
+      formData.show_status !== (settings?.show_status ?? true) ||
+      formData.show_email !== (settings?.show_email ?? false) ||
+      formData.billing_email !== (profile.billing_email || "") ||
+      formData.billing_currency !== (profile.billing_currency || "USD") ||
+      JSON.stringify(formData.project_types) !== JSON.stringify(profile.project_types || []) ||
+      JSON.stringify(formData.tech_domains) !== JSON.stringify(profile.tech_domains || []);
+
+    if (!isDirty) return;
 
     const timer = setTimeout(() => {
-      // Only save if the data is different from what we last fetched/saved
-      // A simple way is to check if the mutation is currently idle
-      updateMutation.mutate(formData);
-    }, 1500); // 1.5 second debounce
+      const updates = { ...formData };
+      if (updates.company_size === "") (updates as any).company_size = null;
+      if (updates.industry === "") (updates as any).industry = null;
+      updateMutation.mutate(updates);
+    }, 1500); // Slightly faster debounce for better UX
 
     return () => clearTimeout(timer);
-  }, [formData]);
+  }, [formData, profile, settings, isLoading]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
     const val = type === "checkbox" ? (e.target as HTMLInputElement).checked : value;
     setFormData(prev => ({ ...prev, [name]: val }));
-    if (name === "about") setBioCharCount(value.length);
+    if (name === "tagline") setBioCharCount(value.length);
+  };
+
+  const toggleArrayField = (field: 'project_types' | 'tech_domains', value: string) => {
+    setFormData(prev => {
+      const current = prev[field] as string[];
+      const updated = current.includes(value)
+        ? current.filter(t => t !== value)
+        : [...current, value];
+      return { ...prev, [field]: updated };
+    });
   };
 
   const handleSave = async (e?: React.FormEvent) => {
@@ -145,12 +236,51 @@ export default function ClientSettingsPage() {
     updateMutation.mutate(formData);
   };
 
+  const handleRequestVerification = async () => {
+    try {
+      const res = await fetch("/api/users/client-verification", {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to request verification");
+      toast.success("Verification request sent to admin portal");
+      queryClient.invalidateQueries({ queryKey: ["client-profile"] });
+    } catch (error: any) {
+      toast.error(error.message);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (hiringPosts && hiringPosts.length > 0) {
+      toast.error("Cannot delete account while you have active hiring posts. Please archive or delete them first.");
+      return;
+    }
+
+    if (window.confirm("ARE YOU SURE? This action is permanent and will delete all your data, including company history and projects.")) {
+      try {
+        const res = await fetch("/api/users/client-delete", { method: "DELETE" });
+        if (res.ok) {
+          toast.success("Account deleted. Redirecting...");
+          router.push("/");
+        } else {
+          const data = await res.json();
+          throw new Error(data.error || "Failed to delete account");
+        }
+      } catch (error: any) {
+        toast.error(error.message);
+      }
+    }
+  };
+
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center">
-        <Loader2 className="w-8 h-8 text-brand-purple animate-spin" />
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <Loader2 className="w-8 h-8 text-brand-purple animate-spin mx-auto" />
+          <p className="font-lexend text-[#A0A0A0] text-sm animate-pulse">Initializing settings portal...</p>
+        </div>
       </div>
-    );
+    )
   }
 
   const navItems = [
@@ -166,7 +296,7 @@ export default function ClientSettingsPage() {
   // Render Sidebar
   const renderSidebar = () => (
     <div className={`
-      fixed inset-y-0 left-0 z-40 w-[260px] bg-[#0A0A0A] border-r border-white/10 
+      fixed inset-y-0 left-0 z-40 w-[260px] bg-[#0A0A0A] border-r border-white/10 pt-24
       transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static
       flex flex-col
       ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"}
@@ -218,14 +348,34 @@ export default function ClientSettingsPage() {
               <div className="flex flex-col md:flex-row gap-8 items-start mb-8">
                 <div className="flex flex-col items-center gap-4">
                   <div className="w-[120px] h-[120px] rounded-full bg-surface-dark border-2 border-dashed border-white/20 flex items-center justify-center overflow-hidden relative group">
-                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
-                      <Upload className="w-6 h-6 text-white" />
-                    </div>
-                    <User className="w-12 h-12 text-[#555555]" />
+                    {formData.avatar_url ? (
+                      <Image src={formData.avatar_url} alt="Profile" fill className="object-cover" />
+                    ) : (
+                      <User className="w-12 h-12 text-[#555555]" />
+                    )}
                   </div>
-                  <button type="button" className="font-mona text-sm text-brand-cyan hover:underline">
-                    Upload Photo
-                  </button>
+                  <UploadButton
+                    endpoint="avatarUploader"
+                    onClientUploadComplete={(res) => {
+                      if (res?.[0]) {
+                        setFormData((prev) => ({ ...prev, avatar_url: res[0].url }));
+                        updateMutation.mutate({ ...formData, avatar_url: res[0].url });
+                      }
+                    }}
+                    onUploadError={(error: Error) => {
+                      toast.error(`Error uploading: ${error.message}`);
+                    }}
+                    appearance={{
+                      button: "bg-brand-cyan/20 border border-brand-cyan/50 text-brand-cyan text-sm font-mona hover:bg-brand-cyan/30 px-4 py-2",
+                      allowedContent: "hidden",
+                    }}
+                    content={{
+                      button({ ready }) {
+                        if (ready) return "Upload Photo";
+                        return "Loading...";
+                      },
+                    }}
+                  />
                 </div>
 
                 <div className="flex-1 w-full space-y-4">
@@ -273,8 +423,8 @@ export default function ClientSettingsPage() {
                     </div>
                     <input 
                       type="text" 
-                      name="about"
-                      value={formData.about}
+                      name="tagline"
+                      value={formData.tagline}
                       maxLength={120}
                       onChange={handleInputChange}
                       className="w-full bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple min-h-[44px]" 
@@ -453,16 +603,40 @@ export default function ClientSettingsPage() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full bg-surface-dark border border-white/10 flex items-center justify-center">
-                        <AlertCircle className="w-5 h-5 text-brand-amber" />
+                        {profile?.is_verified ? (
+                          <div className="w-10 h-10 rounded-full bg-brand-green/10 flex items-center justify-center border border-brand-green/30">
+                            <CheckCircle2 className="w-5 h-5 text-brand-green" />
+                          </div>
+                        ) : profile?.verification_status === 'pending' ? (
+                          <div className="w-10 h-10 rounded-full bg-brand-cyan/10 flex items-center justify-center border border-brand-cyan/30">
+                            <Loader2 className="w-5 h-5 text-brand-cyan animate-spin" />
+                          </div>
+                        ) : (
+                          <AlertCircle className="w-5 h-5 text-brand-amber" />
+                        )}
                       </div>
                       <div>
-                        <div className="font-lexend font-bold text-white text-sm">Not Verified</div>
-                        <div className="font-mona text-xs text-[#A0A0A0]">Verification builds trust with top developers.</div>
+                        <div className="font-lexend font-bold text-white text-sm">
+                          {profile?.is_verified ? "Fully Verified" : 
+                           profile?.verification_status === 'pending' ? "Verification Pending" : 
+                           "Not Verified"}
+                        </div>
+                        <div className="font-mona text-xs text-[#A0A0A0]">
+                          {profile?.is_verified ? "Your profile is verified and trusted." : 
+                           profile?.verification_status === 'pending' ? "Admin is reviewing your details." : 
+                           "Verification builds trust with top developers."}
+                        </div>
                       </div>
                     </div>
-                    <button type="button" className="px-4 py-2 rounded bg-brand-cyan/20 border border-brand-cyan/50 text-brand-cyan font-mona font-medium text-sm hover:bg-brand-cyan/30 transition-colors shadow-glow-cyan">
-                      Request Verification
-                    </button>
+                    {!profile?.is_verified && profile?.verification_status !== 'pending' && (
+                      <button 
+                        type="button" 
+                        onClick={handleRequestVerification}
+                        className="px-4 py-2 rounded bg-brand-cyan/20 border border-brand-cyan/50 text-brand-cyan font-mona font-medium text-sm hover:bg-brand-cyan/30 transition-colors shadow-glow-cyan"
+                      >
+                        Request Verification
+                      </button>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -525,22 +699,43 @@ export default function ClientSettingsPage() {
                 <div className="space-y-3">
                   <h3 className="font-lexend font-bold text-white text-sm">Profile Visibility</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <label className="flex items-start gap-3 p-3 bg-[#111111] rounded-lg border border-brand-purple bg-brand-purple/5 cursor-pointer">
-                      <input type="radio" name="visibility" value="public" defaultChecked className="mt-1 accent-brand-purple" />
+                    <label className={`flex items-start gap-3 p-3 bg-[#111111] rounded-lg border cursor-pointer transition-colors ${formData.visibility === "public" ? "border-brand-purple bg-brand-purple/5" : "border-white/10 hover:border-white/20"}`}>
+                      <input 
+                        type="radio" 
+                        name="visibility" 
+                        value="public" 
+                        checked={formData.visibility === "public"} 
+                        onChange={handleInputChange}
+                        className="mt-1 accent-brand-purple" 
+                      />
                       <div>
                         <div className="font-mona text-sm font-bold text-white">Public</div>
                         <div className="font-mona text-[11px] text-[#A0A0A0]">Anyone can view</div>
                       </div>
                     </label>
-                    <label className="flex items-start gap-3 p-3 bg-[#111111] rounded-lg border border-white/10 cursor-pointer">
-                      <input type="radio" name="visibility" value="developers_only" className="mt-1 accent-brand-purple" />
+                    <label className={`flex items-start gap-3 p-3 bg-[#111111] rounded-lg border cursor-pointer transition-colors ${formData.visibility === "developers_only" ? "border-brand-purple bg-brand-purple/5" : "border-white/10 hover:border-white/20"}`}>
+                      <input 
+                        type="radio" 
+                        name="visibility" 
+                        value="developers_only" 
+                        checked={formData.visibility === "developers_only"} 
+                        onChange={handleInputChange}
+                        className="mt-1 accent-brand-purple" 
+                      />
                       <div>
                         <div className="font-mona text-sm font-bold text-white">Developers Only</div>
                         <div className="font-mona text-[11px] text-[#A0A0A0]">Registered devs only</div>
                       </div>
                     </label>
-                    <label className="flex items-start gap-3 p-3 bg-[#111111] rounded-lg border border-white/10 cursor-pointer">
-                      <input type="radio" name="visibility" value="private" className="mt-1 accent-brand-purple" />
+                    <label className={`flex items-start gap-3 p-3 bg-[#111111] rounded-lg border cursor-pointer transition-colors ${formData.visibility === "private" ? "border-brand-purple bg-brand-purple/5" : "border-white/10 hover:border-white/20"}`}>
+                      <input 
+                        type="radio" 
+                        name="visibility" 
+                        value="private" 
+                        checked={formData.visibility === "private"} 
+                        onChange={handleInputChange}
+                        className="mt-1 accent-brand-purple" 
+                      />
                       <div>
                         <div className="font-mona text-sm font-bold text-white">Private</div>
                         <div className="font-mona text-[11px] text-[#A0A0A0]">Hidden from search</div>
@@ -554,7 +749,16 @@ export default function ClientSettingsPage() {
                   <h3 className="font-lexend font-bold text-white text-sm">Preferred Project Types</h3>
                   <div className="flex flex-wrap gap-2">
                     {["Startup", "Freelance", "Long-term", "Short-term", "Contract"].map(type => (
-                      <button key={type} type="button" className={`px-3 py-1.5 rounded-full font-mona text-xs border transition-colors ${type === "Contract" || type === "Startup" ? "bg-brand-cyan/10 border-brand-cyan text-brand-cyan" : "bg-transparent border-white/20 text-[#A0A0A0] hover:border-white/50 hover:text-white"}`}>
+                      <button 
+                        key={type} 
+                        type="button" 
+                        onClick={() => toggleArrayField('project_types', type)}
+                        className={`px-3 py-1.5 rounded-full font-mona text-xs border transition-all ${
+                          formData.project_types.includes(type) 
+                            ? "bg-brand-purple/20 border-brand-purple text-brand-purple shadow-glow-purple/20 scale-105" 
+                            : "bg-transparent border-white/20 text-[#A0A0A0] hover:border-white/50 hover:text-white"
+                        }`}
+                      >
                         {type}
                       </button>
                     ))}
@@ -567,13 +771,19 @@ export default function ClientSettingsPage() {
                   <p className="font-mona text-xs text-[#A0A0A0] mb-2">Select areas you frequently hire for</p>
                   <div className="flex flex-wrap gap-2">
                     {["Frontend", "Backend", "Fullstack", "UI/UX", "Mobile", "Cloud", "DevOps", "AI", "Blockchain"].map(domain => (
-                      <button key={domain} type="button" className="px-3 py-1.5 rounded-full font-mona text-xs border bg-transparent border-white/20 text-[#A0A0A0] hover:border-white/50 hover:text-white transition-colors">
+                      <button 
+                        key={domain} 
+                        type="button" 
+                        onClick={() => toggleArrayField('tech_domains', domain)}
+                        className={`px-3 py-1.5 rounded-full font-mona text-xs border transition-all ${
+                          formData.tech_domains.includes(domain)
+                            ? "bg-brand-cyan/20 border-brand-cyan text-brand-cyan shadow-glow-cyan/20 scale-105"
+                            : "bg-transparent border-white/20 text-[#A0A0A0] hover:border-white/50 hover:text-white"
+                        }`}
+                      >
                         {domain}
                       </button>
                     ))}
-                    <button type="button" className="px-3 py-1.5 rounded-full font-mona text-xs border border-dashed border-white/20 text-[#555555] hover:text-white hover:border-white/50 transition-colors">
-                      + View all 27 domains
-                    </button>
                   </div>
                 </div>
 
@@ -581,18 +791,37 @@ export default function ClientSettingsPage() {
                 <div className="space-y-3">
                   <h3 className="font-lexend font-bold text-white text-sm">Typical Budget Range</h3>
                   <div className="flex items-center gap-4">
-                    <input type="text" className="w-1/3 bg-[#111111] border border-white/10 rounded-lg px-4 py-2 text-white font-mona min-h-[44px]" placeholder="$ Min" />
+                    <input 
+                      type="number" 
+                      name="budget_min"
+                      value={formData.budget_min}
+                      onChange={handleInputChange}
+                      className="w-1/3 bg-[#111111] border border-white/10 rounded-lg px-4 py-2 text-white font-mona min-h-[44px]" 
+                      placeholder="$ Min" 
+                    />
                     <span className="text-[#555555]">-</span>
-                    <input type="text" className="w-1/3 bg-[#111111] border border-white/10 rounded-lg px-4 py-2 text-white font-mona min-h-[44px]" placeholder="$ Max" />
+                    <input 
+                      type="number" 
+                      name="budget_max"
+                      value={formData.budget_max}
+                      onChange={handleInputChange}
+                      className="w-1/3 bg-[#111111] border border-white/10 rounded-lg px-4 py-2 text-white font-mona min-h-[44px]" 
+                      placeholder="$ Max" 
+                    />
                   </div>
                 </div>
 
                 {/* Auto Archive */}
                 <div className="space-y-3">
                   <h3 className="font-lexend font-bold text-white text-sm">Auto-archive Posts</h3>
-                  <select className="w-full sm:w-1/2 bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona min-h-[44px] appearance-none focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple">
+                  <select 
+                    name="auto_archive_days"
+                    value={formData.auto_archive_days}
+                    onChange={handleInputChange}
+                    className="w-full sm:w-1/2 bg-[#111111] border border-white/10 rounded-lg px-4 py-2.5 text-white font-mona min-h-[44px] appearance-none focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple"
+                  >
                     <option value="15">After 15 days</option>
-                    <option value="30" defaultValue="30">After 30 days (Default)</option>
+                    <option value="30">After 30 days (Default)</option>
                     <option value="60">After 60 days</option>
                     <option value="90">After 90 days</option>
                   </select>
@@ -612,73 +841,53 @@ export default function ClientSettingsPage() {
             </div>
           </form>
         );
-
       case "payment":
         return (
           <div className="space-y-8 animate-fade-up">
             <div className="bg-shiny-card border border-white/10 rounded-xl p-6 shadow-shiny-card">
               <div className="flex items-center justify-between mb-6">
-                <h2 className="font-lexend font-bold text-xl text-white">Current Plan</h2>
-                <span className="px-3 py-1 rounded bg-brand-cyan/20 text-brand-cyan font-mono text-xs border border-brand-cyan/50">PRO TIER</span>
+                <h2 className="font-lexend font-bold text-xl text-white">Billing Information</h2>
+                <span className="px-3 py-1 rounded bg-brand-cyan/20 text-brand-cyan font-mono text-xs border border-brand-cyan/50 uppercase">{profile?.verification_type || "Standard"} Client</span>
               </div>
-              <p className="font-mona text-sm text-[#A0A0A0] mb-6">
-                You are currently on the Professional Client Tier. This allows unlimited hiring posts and AI proposal analysis.
-              </p>
-              <button className="px-4 py-2 rounded bg-white/5 hover:bg-white/10 border border-white/10 font-mona text-sm text-white transition-colors">
-                Manage Subscription
-              </button>
-            </div>
-
-            <div className="bg-shiny-card border border-white/10 rounded-xl p-6 shadow-shiny-card">
-              <h2 className="font-lexend font-bold text-xl text-white mb-6">Saved Payment Methods</h2>
-              <div className="flex items-center justify-between p-4 bg-[#111111] border border-white/10 rounded-lg mb-4">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-8 bg-white/10 rounded flex items-center justify-center">
-                    <CreditCard className="w-5 h-5 text-white/50" />
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                <div className="space-y-2">
+                  <label className="font-lexend font-medium text-white text-sm">Billing Email</label>
+                  <div className="w-full bg-[#111111]/50 border border-white/5 rounded-lg px-4 py-2.5 text-[#A0A0A0] font-mona">
+                    {clerkUser?.emailAddresses[0]?.emailAddress}
                   </div>
-                  <div>
-                    <div className="font-mona text-sm font-bold text-white">•••• •••• •••• 4242</div>
-                    <div className="font-mona text-xs text-[#555555]">Expires 12/26</div>
+                  <p className="text-[10px] text-[#555555]">Primary account email used for invoices.</p>
+                </div>
+                <div className="space-y-2">
+                  <label className="font-lexend font-medium text-white text-sm">Currency</label>
+                  <div className="w-full bg-[#111111]/50 border border-white/5 rounded-lg px-4 py-2.5 text-[#A0A0A0] font-mona">
+                    USD - US Dollar
                   </div>
                 </div>
-                <button className="p-2 text-[#A0A0A0] hover:text-brand-red transition-colors">
-                  <Trash2 className="w-4 h-4" />
+              </div>
+
+              <div className="p-4 bg-brand-purple/5 border border-brand-purple/20 rounded-lg flex items-center justify-between">
+                <div>
+                  <h4 className="font-lexend font-bold text-white text-sm">Subscription Management</h4>
+                  <p className="font-mona text-xs text-[#A0A0A0]">Manage your plan and payment methods via Stripe portal.</p>
+                </div>
+                <button className="px-4 py-2 rounded bg-brand-purple hover:bg-brand-purple/80 text-white font-lexend text-xs transition-colors shadow-glow-purple">
+                  Open Portal
                 </button>
               </div>
-              <button className="font-mona text-sm text-brand-cyan hover:underline flex items-center gap-1.5">
-                + Add new payment method
-              </button>
             </div>
 
             <div className="bg-shiny-card border border-white/10 rounded-xl p-6 shadow-shiny-card">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="font-lexend font-bold text-xl text-white">Payment History</h2>
-                <button className="text-[#A0A0A0] hover:text-white"><Download className="w-4 h-4" /></button>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-white/10">
-                      <th className="py-3 px-2 font-mona text-xs text-[#555555] uppercase">Date</th>
-                      <th className="py-3 px-2 font-mona text-xs text-[#555555] uppercase">Description</th>
-                      <th className="py-3 px-2 font-mona text-xs text-[#555555] uppercase">Amount</th>
-                      <th className="py-3 px-2 font-mona text-xs text-[#555555] uppercase">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="border-b border-white/5">
-                      <td className="py-4 px-2 font-mona text-sm text-[#A0A0A0]">Oct 01, 2025</td>
-                      <td className="py-4 px-2 font-mona text-sm text-white">Pro Tier Subscription</td>
-                      <td className="py-4 px-2 font-mona text-sm text-white">$49.00</td>
-                      <td className="py-4 px-2"><span className="px-2 py-0.5 rounded text-[10px] bg-brand-green/10 text-brand-green border border-brand-green/20">PAID</span></td>
-                    </tr>
-                  </tbody>
-                </table>
+              <h2 className="font-lexend font-bold text-xl text-white mb-6">Invoices</h2>
+              <div className="text-center py-8">
+                <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-3">
+                  <Download className="w-5 h-5 text-[#333333]" />
+                </div>
+                <p className="font-mona text-xs text-[#555555]">No recent invoices to display.</p>
               </div>
             </div>
           </div>
         );
-
       case "projects":
         return (
           <div className="space-y-8 animate-fade-up">
@@ -687,50 +896,56 @@ export default function ClientSettingsPage() {
               
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
                 <div className="bg-[#111111] border border-white/10 rounded-lg p-4">
-                  <div className="font-lexend font-bold text-3xl text-brand-cyan mb-1">3</div>
+                  <div className="font-lexend font-bold text-3xl text-brand-cyan mb-1">{hiringPosts?.length || 0}</div>
                   <div className="font-mona text-xs text-[#A0A0A0]">Active Posts</div>
                 </div>
                 <div className="bg-[#111111] border border-white/10 rounded-lg p-4">
-                  <div className="font-lexend font-bold text-3xl text-white mb-1">142</div>
+                  <div className="font-lexend font-bold text-3xl text-white mb-1">
+                    {hiringPosts?.reduce((acc: number, post: any) => acc + (post.proposal_count || 0), 0) || 0}
+                  </div>
                   <div className="font-mona text-xs text-[#A0A0A0]">Proposals Received</div>
                 </div>
                 <div className="bg-[#111111] border border-white/10 rounded-lg p-4">
-                  <div className="font-lexend font-bold text-3xl text-brand-purple mb-1">12</div>
+                  <div className="font-lexend font-bold text-3xl text-brand-purple mb-1">{profile?.total_completed || 0}</div>
                   <div className="font-mona text-xs text-[#A0A0A0]">Approved Developers</div>
                 </div>
               </div>
 
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-lexend font-bold text-lg text-white">Manage Posts</h3>
-                <div className="relative w-48 hidden sm:block">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#555555]" />
-                  <input type="text" placeholder="Search..." className="w-full bg-[#111111] border border-white/10 rounded px-9 py-1.5 text-sm text-white focus:outline-none" />
-                </div>
+                <Link href="/client-portal" className="text-brand-purple font-lexend text-sm font-bold hover:underline">
+                  View Portal
+                </Link>
               </div>
 
               <div className="space-y-3">
-                {[1, 2, 3].map((post) => (
-                  <div key={post} className="bg-[#111111] border border-white/10 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <h4 className="font-lexend font-bold text-white text-sm">Senior Frontend Engineer</h4>
-                        <span className="px-2 py-0.5 rounded bg-brand-cyan/10 text-brand-cyan text-[10px] font-mono border border-brand-cyan/20">OPEN</span>
+                {hiringPosts?.length > 0 ? (
+                  hiringPosts.map((post: any) => (
+                    <div key={post.id} className="bg-[#111111] border border-white/10 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <h4 className="font-lexend font-bold text-white text-sm">{post.title}</h4>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-mono border uppercase ${post.status === 'active' ? 'bg-brand-cyan/10 text-brand-cyan border-brand-cyan/20' : 'bg-white/5 text-[#555555] border-white/10'}`}>
+                            {post.status}
+                          </span>
+                        </div>
+                        <div className="font-mona text-xs text-[#A0A0A0]">
+                          Budget: ${post.budget_min} - ${post.budget_max} • {post.proposal_count || 0} Proposals
+                        </div>
                       </div>
-                      <div className="font-mona text-xs text-[#A0A0A0]">Posted 2 days ago • 24 Proposals</div>
+                      <div className="flex items-center gap-2">
+                        <Link href={`/client-portal/edit/${post.id}`} className="px-3 py-1.5 rounded bg-white/5 hover:bg-white/10 text-white text-xs font-mona transition-colors">Edit</Link>
+                        <Link href={`/client-portal/post/${post.id}`} className="px-3 py-1.5 rounded bg-brand-purple/10 text-brand-purple text-xs font-mona border border-brand-purple/20 transition-colors">View</Link>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button className="px-3 py-1.5 rounded bg-white/5 hover:bg-white/10 text-white text-xs font-mona transition-colors">Edit</button>
-                      <button className="px-3 py-1.5 rounded bg-white/5 hover:bg-white/10 text-white text-xs font-mona transition-colors">Close</button>
-                      <button className="p-1.5 text-[#555555] hover:text-brand-red transition-colors"><Trash2 className="w-4 h-4" /></button>
-                    </div>
+                  ))
+                ) : (
+                  <div className="text-center py-12 border border-dashed border-white/10 rounded-xl">
+                    <FolderKanban className="w-10 h-10 text-[#333333] mx-auto mb-3" />
+                    <p className="font-lexend text-white text-sm font-bold">No active hiring posts</p>
+                    <p className="font-mona text-xs text-[#A0A0A0] mt-1">Start by creating your first project post.</p>
                   </div>
-                ))}
-              </div>
-
-              <div className="mt-8 pt-6 border-t border-white/5 flex justify-end">
-                <button className="flex items-center gap-2 font-mona text-sm text-brand-purple hover:underline">
-                  <Download className="w-4 h-4" /> Download Proposal Data (CSV)
-                </button>
+                )}
               </div>
             </div>
           </div>
@@ -744,55 +959,65 @@ export default function ClientSettingsPage() {
               
               <div className="space-y-8">
                 <div>
-                  <h3 className="font-lexend font-bold text-white text-sm mb-4">Push Notifications</h3>
+                  <h3 className="font-lexend font-bold text-white text-sm mb-4">Platform Notifications</h3>
                   <div className="space-y-4">
-                    <label className="flex items-center justify-between p-4 bg-[#111111] rounded-lg border border-white/10 cursor-pointer">
+                    <label className="flex items-center justify-between p-4 bg-[#111111] rounded-lg border border-white/10 cursor-pointer hover:bg-white/5 transition-colors">
                       <div>
-                        <div className="font-mona text-sm font-bold text-white">New proposal received</div>
-                        <div className="font-mona text-xs text-[#A0A0A0]">Get notified when a developer applies</div>
+                        <div className="font-mona text-sm font-bold text-white">Collaboration Alerts</div>
+                        <div className="font-mona text-xs text-[#A0A0A0]">Get notified about new proposals and team updates</div>
                       </div>
-                      <input type="checkbox" defaultChecked className="accent-brand-purple w-4 h-4" />
+                      <input 
+                        type="checkbox" 
+                        name="collab_notif"
+                        checked={formData.collab_notif}
+                        onChange={handleInputChange}
+                        className="accent-brand-purple w-4 h-4" 
+                      />
                     </label>
-                    <label className="flex items-center justify-between p-4 bg-[#111111] rounded-lg border border-white/10 cursor-pointer">
+                    <label className="flex items-center justify-between p-4 bg-[#111111] rounded-lg border border-white/10 cursor-pointer hover:bg-white/5 transition-colors">
                       <div>
-                        <div className="font-mona text-sm font-bold text-white">Proposal limit reached (100)</div>
-                        <div className="font-mona text-xs text-[#A0A0A0]">Alert when a post hits max capacity</div>
+                        <div className="font-mona text-sm font-bold text-white">Direct Messages</div>
+                        <div className="font-mona text-xs text-[#A0A0A0]">Real-time alerts for new messages from developers</div>
                       </div>
-                      <input type="checkbox" defaultChecked className="accent-brand-purple w-4 h-4" />
+                      <input 
+                        type="checkbox" 
+                        name="message_notif"
+                        checked={formData.message_notif}
+                        onChange={handleInputChange}
+                        className="accent-brand-purple w-4 h-4" 
+                      />
                     </label>
-                    <label className="flex items-center justify-between p-4 bg-[#111111] rounded-lg border border-white/10 cursor-pointer">
+                    <label className="flex items-center justify-between p-4 bg-[#111111] rounded-lg border border-white/10 cursor-pointer hover:bg-white/5 transition-colors">
                       <div>
-                        <div className="font-mona text-sm font-bold text-white">Post expires in 3 days</div>
-                        <div className="font-mona text-xs text-[#A0A0A0]">Reminder before auto-archive</div>
+                        <div className="font-mona text-sm font-bold text-white">Online Status</div>
+                        <div className="font-mona text-xs text-[#A0A0A0]">Show your active status to developers</div>
                       </div>
-                      <input type="checkbox" defaultChecked className="accent-brand-purple w-4 h-4" />
-                    </label>
-                    <label className="flex items-center justify-between p-4 bg-[#111111] rounded-lg border border-white/10 cursor-pointer">
-                      <div>
-                        <div className="font-mona text-sm font-bold text-white">Developer review</div>
-                        <div className="font-mona text-xs text-[#A0A0A0]">When a hired dev leaves a review</div>
-                      </div>
-                      <input type="checkbox" defaultChecked className="accent-brand-purple w-4 h-4" />
+                      <input 
+                        type="checkbox" 
+                        name="show_status"
+                        checked={formData.show_status}
+                        onChange={handleInputChange}
+                        className="accent-brand-purple w-4 h-4" 
+                      />
                     </label>
                   </div>
                 </div>
 
                 <div className="pt-6 border-t border-white/5">
-                  <h3 className="font-lexend font-bold text-white text-sm mb-4">Email Notifications</h3>
+                  <h3 className="font-lexend font-bold text-white text-sm mb-4">Email Communications</h3>
                   <div className="space-y-4">
-                    <label className="flex items-center justify-between p-4 bg-[#111111] rounded-lg border border-white/10 cursor-pointer">
+                    <label className="flex items-center justify-between p-4 bg-[#111111] rounded-lg border border-white/10 cursor-pointer hover:bg-white/5 transition-colors">
                       <div>
-                        <div className="font-mona text-sm font-bold text-white">Daily Digest</div>
-                        <div className="font-mona text-xs text-[#A0A0A0]">Summary of new proposals and activity</div>
+                        <div className="font-mona text-sm font-bold text-white">Daily Summary</div>
+                        <div className="font-mona text-xs text-[#A0A0A0]">A digest of all activity sent to your email</div>
                       </div>
-                      <input type="checkbox" defaultChecked className="accent-brand-purple w-4 h-4" />
-                    </label>
-                    <label className="flex items-center justify-between p-4 bg-[#111111] rounded-lg border border-white/10 cursor-pointer">
-                      <div>
-                        <div className="font-mona text-sm font-bold text-white">Critical Alerts</div>
-                        <div className="font-mona text-xs text-[#A0A0A0]">Billing issues, security alerts</div>
-                      </div>
-                      <input type="checkbox" defaultChecked disabled className="accent-brand-purple w-4 h-4 opacity-50 cursor-not-allowed" />
+                      <input 
+                        type="checkbox" 
+                        name="email_notif"
+                        checked={formData.email_notif}
+                        onChange={handleInputChange}
+                        className="accent-brand-purple w-4 h-4" 
+                      />
                     </label>
                   </div>
                 </div>
@@ -860,7 +1085,10 @@ export default function ClientSettingsPage() {
                   <p className="font-mona text-xs text-[#A0A0A0] mb-4">
                     Permanently delete your account and all data. You must close all active posts before deleting your account.
                   </p>
-                  <button className="px-4 py-2 rounded bg-brand-red/10 hover:bg-brand-red/20 border border-brand-red/30 font-mona text-sm text-brand-red transition-colors flex items-center gap-2">
+                  <button 
+                    onClick={handleDeleteAccount}
+                    className="px-4 py-2 rounded bg-brand-red/10 hover:bg-brand-red/20 border border-brand-red/30 font-mona text-sm text-brand-red transition-colors flex items-center gap-2"
+                  >
                     <Trash2 className="w-4 h-4" /> Delete Account
                   </button>
                 </div>
@@ -872,7 +1100,7 @@ export default function ClientSettingsPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-64px)] bg-black flex relative">
+    <div className="min-h-screen bg-black flex relative pt-20">
       {/* Mobile Menu Toggle (Visible only on mobile/tablet) */}
       <button 
         onClick={() => setIsSidebarOpen(true)}

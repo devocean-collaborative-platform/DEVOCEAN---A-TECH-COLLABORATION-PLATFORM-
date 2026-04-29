@@ -56,11 +56,19 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   if (params.userId.startsWith('user_')) {
     // It's a Clerk ID, find the UUID
     const { data: u } = await supabase.from('users').select('id').eq('clerk_id', params.userId).single();
-    if (u) uuidForLookup = u.id;
+    if (u) {
+      uuidForLookup = u.id;
+    } else {
+      redirect("/client-portal");
+    }
   } else {
     // It's likely a UUID, find the Clerk ID
     const { data: u } = await supabase.from('users').select('clerk_id').eq('id', params.userId).single();
-    if (u) clerkIdForLookup = u.clerk_id;
+    if (u) {
+      clerkIdForLookup = u.clerk_id;
+    } else {
+      redirect("/client-portal");
+    }
   }
 
   // Enforce privacy: Clients cannot view other clients' profiles
@@ -71,7 +79,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   }
 
   // Fetch client profile and associated user data (using clerk_id)
-  const { data: profileData, error: profileError } = await supabase
+  const { data: profileResponse, error: profileError } = await supabase
     .from('client_profiles')
     .select(`
       *,
@@ -81,31 +89,91 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
         clerk_id
       )
     `)
-    .eq('user_id', clerkIdForLookup)
+    .eq('user_id', uuidForLookup)
     .single();
+
+  let profileData = profileResponse;
 
   if (profileError || !profileData) {
     // Fallback: check if the user is a client but has no profile row yet
     const { data: userData } = await supabase
       .from('users')
-      .select('user_role')
+      .select('id, user_role, full_name, avatar_url')
       .eq('id', uuidForLookup)
       .single();
     
-    if (userData?.user_role !== 'client') {
+    if (!userData || userData.user_role !== 'client') {
       redirect(`/profile/${uuidForLookup}`);
     }
-    redirect("/client-portal");
+
+    // If it's a client but NO profile row, and I am the owner, allow seeing a skeleton
+    const isOwner = uuidForLookup === me?.id;
+    if (!isOwner) {
+      redirect("/client-portal");
+    }
+
+    // Construct a skeleton profile so the page doesn't crash or redirect
+    profileData = {
+      id: 'temporary',
+      user_id: userData.id,
+      display_name: userData.full_name || 'Client User',
+      tagline: null,
+      position_in_company: 'Founder / Business Owner',
+      company_name: 'Individual / Startup',
+      company_website: null,
+      industry: 'Technology',
+      company_size: '1-10',
+      location: 'Remote',
+      timezone: 'UTC',
+      about: 'No bio provided. Please update your profile in settings.',
+      is_verified: false,
+      verification_status: null,
+      verification_type: 'manual',
+      verified_at: null,
+      is_hiring: false,
+      profile_visibility: 'public',
+      avatar_url: userData.avatar_url,
+      banner_url: null,
+      total_posts: 0,
+      total_approved: 0,
+      total_completed: 0,
+      avg_developer_rating: 0,
+      linkedin_url: null,
+      twitter_url: null,
+      github_url: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      users: {
+        full_name: userData.full_name,
+        avatar_url: userData.avatar_url,
+        clerk_id: clerkId
+      }
+    };
   }
 
-  // Fetch active hiring posts (using clerk_id)
-  const { data: activePosts } = await supabase
-    .from('hiring_posts')
-    .select('*')
-    .eq('client_id', clerkIdForLookup)
-    .eq('status', 'open')
-    .order('created_at', { ascending: false })
-    .limit(3);
+  // 3. Visibility enforcement
+  const isOwner = uuidForLookup === me?.id;
+  if (!isOwner) {
+    // If private, nobody but owner can see
+    if (profileData.profile_visibility === 'private') {
+      redirect("/client-portal");
+    }
+    // If developers_only, only developers and admins can see
+    if (profileData.profile_visibility === 'developers_only' && role !== 'developer' && role !== 'admin') {
+      redirect("/client-portal");
+    }
+  }
+
+  // Fetch real-time stats
+  const [
+    { count: totalPostsCount },
+    { count: approvedPostsCount },
+    { count: completedWorkspacesCount }
+  ] = await Promise.all([
+    supabase.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', clerkIdForLookup),
+    supabase.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', clerkIdForLookup).not('approved_developer_id', 'is', null),
+    supabase.from('workspaces').select('*', { count: 'exact', head: true }).eq('created_by', uuidForLookup).eq('workspace_status', 'completed')
+  ]);
 
   // Map the DB data to our UI structure
   const profile: ClientProfileData = {
@@ -124,9 +192,9 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     is_hiring: profileData.is_hiring,
     avatar_url: profileData.avatar_url || profileData.users?.avatar_url || undefined,
     banner_url: profileData.banner_url || undefined,
-    total_posts: profileData.total_posts || 0,
-    total_approved: profileData.total_approved || 0,
-    total_completed: profileData.total_completed || 0,
+    total_posts: totalPostsCount || 0,
+    total_approved: approvedPostsCount || 0,
+    total_completed: completedWorkspacesCount || 0,
     avg_developer_rating: Number(profileData.avg_developer_rating) || 0,
     social_links: {
       linkedin: profileData.linkedin_url || undefined,
@@ -135,7 +203,16 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     }
   };
 
-  const activeHiringPosts = (activePosts || []).map(post => ({
+  // Fetch active hiring posts (using clerk_id)
+  const { data: activePostsData } = await supabase
+    .from('hiring_posts')
+    .select('*')
+    .eq('client_id', clerkIdForLookup)
+    .eq('status', 'open')
+    .order('created_at', { ascending: false })
+    .limit(3);
+
+  const activeHiringPosts = (activePostsData || []).map(post => ({
     id: post.id,
     title: post.title,
     summary: post.short_summary,
@@ -162,7 +239,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
 
 
   return (
-    <div className="min-h-screen bg-black text-white pb-24">
+    <div className="min-h-screen bg-black text-white pt-24 pb-24">
       {/* ═══ SECTION 1: HEADER INFO ═══ */}
       <div className="w-full relative">
         {/* Banner */}

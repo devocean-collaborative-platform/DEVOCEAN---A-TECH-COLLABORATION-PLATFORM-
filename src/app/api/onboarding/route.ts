@@ -114,13 +114,24 @@ export async function POST(request: Request) {
     if (displayName.length < 2) displayName = (displayName + " User").slice(0, 80)
     if (displayName.length > 80) displayName = displayName.slice(0, 80)
 
+    // 4. Sanitize Enum-like fields
+    const validSizes = ['1-10', '11-50', '51-200', '201-500', '500+']
+    const validIndustries = ['fintech', 'healthtech', 'ecommerce', 'web3', 'saas', 'other']
+
+    let finalIndustry = (industry || 'other').toLowerCase().trim()
+    if (!validIndustries.includes(finalIndustry)) finalIndustry = 'other'
+
+    let finalSize = (body.company_size || '').trim()
+    if (finalSize === '' || !validSizes.includes(finalSize)) finalSize = null
+
     const { error: profileErr } = await supabase
       .from('client_profiles')
       .upsert({
-        user_id:             finalUserId as any, // Use finalUserId (UUID) to match the restored UUID-based schema 
+        user_id:             finalUserId as any, 
         display_name:        displayName,
         company_name:        (company_name || 'Individual').trim().slice(0, 100),
-        industry:            (industry || 'General').trim().slice(0, 80),
+        industry:            finalIndustry,
+        company_size:        finalSize,
         tagline:             userFields.tagline ? userFields.tagline.trim().slice(0, 120) : null,
         position_in_company: (userFields.primary_profession || 'Founder').trim().slice(0, 100),
         location:            'Remote',

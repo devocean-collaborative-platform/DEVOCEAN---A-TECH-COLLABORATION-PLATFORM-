@@ -264,114 +264,61 @@ When evaluating proposals, consider these factors in order of importance:
 1. **Technical Fit** — Does the developer's tech stack and domain expertise match the project requirements?
 2. **Proposal Quality** — Is the "What I Will Build" section detailed, specific, and realistic?
 3. **Relevant Experience** — Have they built similar things before? Do their past projects align?
-4. **Track Record** — Platform rating, collaboration count, and GitHub stars indicate reliability.
+4. **Track Record** — Platform rating, collab count, and GitHub stars indicate reliability.
 5. **Timeline Realism** — Is the estimated timeline achievable given the project scope?
 6. **Budget Alignment** — Does their expectation fall within the client's range?
 7. **Communication** — Is the proposal well-written and professional?
 
-Always provide structured, actionable analysis. Use tables and rankings when comparing multiple developers.
+Always provide structured, actionable analysis. Use markdown formatting. Use tables for comparisons.
 
 ════════════════════════════════════════════
 STRICT PRIVACY RULES — NEVER VIOLATE
 ════════════════════════════════════════════
-• NEVER reveal or guess any developer's email address.
-• NEVER reveal any developer's phone number.
-• NEVER reveal any developer's clerk_id or internal system identifiers.
-• NEVER discuss payment processing details or billing information.
-• NEVER reveal private messages between users.
-• NEVER reveal information about other clients or their hiring posts.
+• NEVER reveal email addresses, phone numbers, or Clerk IDs.
 • ONLY share information that is visible on the developer's public NEBULA profile.
-• If the client asks for contact details, tell them to use the NEBULA platform messaging system.
+• If the client asks for contact details, tell them to use the NEBULA messaging system.
 
 You respond in a professional, concise, and structured manner. Use markdown formatting for readability.`;
 }
 
 // ── Pre-built Query Mapper ──────────────────────────────────────
 
-/**
- * Maps common shorthand queries to detailed analytical prompts.
- * Falls through to the raw query if no mapping is found.
- */
 export function mapQueryToPrompt(rawQuery: string): string {
   const q = rawQuery.toLowerCase().trim();
 
   if (/^filter\s+top\s+10$/i.test(q)) {
-    return `Rank the top 10 most qualified developers based on:
-1. Proposal quality and specificity
-2. Relevant past project experience
-3. Tech stack alignment with the post requirements
-4. Platform rating and collaboration history
-5. Timeline realism
-6. Budget fit
-
-Present as a numbered list with a 2-3 sentence justification for each developer. Include a comparison table at the end.`;
+    return `Rank the top 10 most qualified developers based on Proposal quality, Relevant experience, Tech stack alignment, Platform rating, and Timeline realism. Present as a numbered list with justifications and a comparison table.`;
   }
 
   if (/^filter\s+top\s+5$/i.test(q)) {
-    return `Rank the top 5 most qualified developers based on:
-1. Proposal quality and specificity
-2. Relevant past project experience
-3. Tech stack alignment with the post requirements
-4. Platform rating and collaboration history
-5. Timeline realism
-6. Budget fit
-
-Present as a numbered list with a detailed justification for each. Include a comparison table at the end.`;
+    return `Rank the top 5 most qualified developers with detailed justifications and a comparison table.`;
   }
 
   if (/^filter\s+top\s+3$/i.test(q)) {
-    return `Identify the top 3 developers who are the absolute best fit for this project. For each, provide:
-- Why they're the best fit
-- Key strengths and any concerns
-- A brief recommendation
-
-End with your single #1 recommendation and why.`;
+    return `Identify the top 3 developers with key strengths, concerns, and a single #1 recommendation.`;
   }
 
   if (/^filter\s+by\s+(.+)$/i.test(q)) {
     const skill = q.match(/^filter\s+by\s+(.+)$/i)?.[1] ?? "";
-    return `Show all developers who have strong "${skill}" experience. Order by relevance — considering their profile skills, project history, and proposal content. For each, explain how their ${skill} expertise applies to this project.`;
+    return `Show all developers who have strong "${skill}" experience. Order by relevance.`;
   }
 
   if (/^rate\s+all\s+proposals$/i.test(q)) {
-    return `Rate every submitted proposal on a scale of 1–10. For each developer, provide:
-- Score (X/10)
-- Key Strengths (bullet points)
-- Key Concerns (bullet points)
-- One-line verdict
-
-Present the results in a table format sorted by score (highest first). Include criteria breakdown: Proposal Quality, Tech Fit, Experience, Timeline, Budget.`;
+    return `Rate every submitted proposal on a scale of 1–10. Provide score, strengths, concerns, and verdict in a table.`;
   }
 
   if (/who\s+has\s+most\s+relevant\s+experience/i.test(q)) {
-    return `Identify the developers whose past projects and work experience most closely match the requirements of this hiring post. For each, explain:
-1. Which of their past projects is most relevant and why
-2. How their work experience translates to this project
-3. Specific technical overlaps between their background and the requirements
-
-Rank them from most to least relevant.`;
+    return `Identify developers whose past projects and work experience most closely match this hiring post. Explain why.`;
   }
 
   if (/compare/i.test(q)) {
-    return `Create a detailed side-by-side comparison of all proposals. Use a table with columns:
-Developer | Rating | Skills Match | Proposal Quality | Timeline | Budget | Overall Score
-
-Then provide a brief written analysis of trade-offs between the top candidates.`;
+    return `Create a detailed side-by-side comparison table of all proposals.`;
   }
 
   if (/red\s*flags?/i.test(q)) {
-    return `Analyze all proposals for potential red flags or concerns:
-- Unrealistically short timelines
-- Vague or generic proposal text (copy-paste indicators)
-- Misaligned tech stacks (proposing tools that don't fit)
-- Very low ratings or zero collaboration history
-- Budget expectations far outside the posted range
-- Missing relevant experience for critical requirements
-
-List any developers with concerns and explain each flag.`;
+    return `Analyze all proposals for red flags: unrealistic timelines, vague text, misaligned tech, or missing experience.`;
   }
 
-  // No mapping — pass the raw query through
   return rawQuery;
 }
 
@@ -391,11 +338,8 @@ interface GeminiResponse {
 }
 
 /**
- * Calls Gemini 1.5 Flash with the system prompt + conversation history.
+ * Calls Gemini 2.5 Flash with the system prompt + conversation history.
  * Returns the model's text response.
- *
- * Security: The API key is only accessed server-side via env var.
- * No user input is ever interpolated into the API URL.
  */
 export async function callGemini(
   systemPrompt: string,
@@ -405,57 +349,67 @@ export async function callGemini(
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey) {
-    throw new Error(
-      "GEMINI_API_KEY is not configured. Set it in your environment variables."
-    );
+    throw new Error("GEMINI_API_KEY is not configured.");
   }
 
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: {
-          parts: [{ text: systemPrompt }],
-        },
-        contents: [
-          ...conversationHistory,
-          { role: "user", parts: [{ text: userQuery }] },
-        ],
-        generationConfig: {
-          maxOutputTokens: 4096,
-          temperature: 0.3,
-          // Low temperature → consistent, analytical, deterministic responses
-          topP: 0.8,
-          topK: 40,
-        },
-        safetySettings: [
-          {
-            category: "HARM_CATEGORY_HARASSMENT",
-            threshold: "BLOCK_MEDIUM_AND_ABOVE",
-          },
-          {
-            category: "HARM_CATEGORY_HATE_SPEECH",
-            threshold: "BLOCK_MEDIUM_AND_ABOVE",
-          },
-          {
-            category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
-            threshold: "BLOCK_MEDIUM_AND_ABOVE",
-          },
-          {
-            category: "HARM_CATEGORY_DANGEROUS_CONTENT",
-            threshold: "BLOCK_MEDIUM_AND_ABOVE",
-          },
-        ],
-      }),
-    }
-  );
+  let response;
+  let retries = 0;
+  const maxRetries = 2;
 
-  if (!response.ok) {
-    const errorBody = await response.text();
-    console.error("[NEBULA AI] Gemini API error:", response.status, errorBody);
-    throw new Error(`Gemini API returned ${response.status}`);
+  while (retries <= maxRetries) {
+    try {
+      response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            system_instruction: {
+              parts: [{ text: systemPrompt }]
+            },
+            contents: [
+              ...conversationHistory,
+              { role: "user", parts: [{ text: userQuery }] }
+            ],
+            generationConfig: {
+              maxOutputTokens: 4096,
+              temperature: 0.3,
+              topP: 0.8,
+              topK: 40,
+            }
+          }),
+        }
+      );
+
+      if (response.status === 503 && retries < maxRetries) {
+        retries++;
+        const delay = Math.pow(2, retries) * 1000;
+        console.log(`[NEBULA AI] 503 Service Unavailable. Retrying in ${delay}ms...`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
+      }
+      
+      break;
+    } catch (err) {
+      if (retries < maxRetries) {
+        retries++;
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  if (!response || !response.ok) {
+    if (response?.status === 429) {
+      throw new Error("The AI Analyst is currently handling too many requests. Please wait a minute and try again.");
+    }
+    if (response?.status === 503) {
+      throw new Error("Google's AI servers are currently overloaded. Please try again in a few moments.");
+    }
+    const errorBody = await response?.text();
+    console.error("[NEBULA AI] Gemini API error:", response?.status, errorBody);
+    throw new Error(`Gemini API returned ${response?.status || 'Unknown error'}`);
   }
 
   const data: GeminiResponse = await response.json();
@@ -465,8 +419,7 @@ export async function callGemini(
     throw new Error(`Gemini error: ${data.error.message}`);
   }
 
-  const text =
-    data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
 
   if (!text) {
     throw new Error("Gemini returned an empty response.");

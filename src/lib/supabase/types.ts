@@ -42,6 +42,7 @@ export type Database = {
           twitter_url: string | null
           updated_at: string
           user_id: string
+          verification_status: string | null
           verification_type: string | null
           verified_at: string | null
         }
@@ -72,6 +73,7 @@ export type Database = {
           twitter_url?: string | null
           updated_at?: string
           user_id: string
+          verification_status?: string | null
           verification_type?: string | null
           verified_at?: string | null
         }
@@ -102,6 +104,7 @@ export type Database = {
           twitter_url?: string | null
           updated_at?: string
           user_id?: string
+          verification_status?: string | null
           verification_type?: string | null
           verified_at?: string | null
         }

@@ -216,7 +216,8 @@ export async function POST(request: NextRequest) {
       .select("id, developer_id, status")
       .eq("post_id", post_id)
       .in("status", ["submitted", "approved"])
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: true })
+      .limit(10);
 
     if (proposalError) {
       console.error("[NEBULA AI] Failed to fetch proposals:", proposalError);

@@ -6,6 +6,9 @@ import { Provider as QueryProvider } from '@/providers/QueryProvider'
 import '../styles/globals.css'
 import '../styles/shiny.css'
 import '../styles/smoky.css'
+import { NextSSRPlugin } from "@uploadthing/react/next-ssr-plugin";
+import { extractRouterConfig } from "uploadthing/server";
+import { ourFileRouter } from "@/lib/uploadthing";
 
 const lexend = Lexend({
   subsets: ['latin'],
@@ -84,6 +87,13 @@ export default function RootLayout({
             disableTransitionOnChange
           >
             <QueryProvider>
+              <NextSSRPlugin
+                /**
+                 * The `extractRouterConfig` will extract the route config from your
+                 * HTTP router to prevent additional lookups at runtime.
+                 */
+                routerConfig={extractRouterConfig(ourFileRouter)}
+              />
               <PostHogProvider>
                 <SplashWrapper>
                   {children}

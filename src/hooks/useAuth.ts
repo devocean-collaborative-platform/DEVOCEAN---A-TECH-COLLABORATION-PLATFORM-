@@ -62,6 +62,7 @@ export function useAuth(): UseAuthReturn {
     setProfileError,
     clearProfile,
     isOnboarded,
+    setAdminStatus,
   } = useUserStore()
 
   // Track whether we are currently fetching to avoid concurrent fetches
@@ -80,21 +81,28 @@ export function useAuth(): UseAuthReturn {
     setProfileError(null)
 
     try {
-      const response = await fetch('/api/users/me', {
-        method: 'GET',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      })
+      const [profileRes, adminRes] = await Promise.all([
+        fetch('/api/users/me', {
+          method: 'GET',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+        }),
+        fetch('/api/admin/check', { cache: 'no-store' })
+      ])
 
-      if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as { error?: string }
-        throw new Error(body.error ?? `Profile fetch failed: ${response.status}`)
+      if (!profileRes.ok) {
+        const body = (await profileRes.json().catch(() => ({}))) as { error?: string }
+        throw new Error(body.error ?? `Profile fetch failed: ${profileRes.status}`)
       }
 
-      const data = (await response.json()) as { data: FullUserProfile | null }
+      const profileData = (await profileRes.json()) as { data: FullUserProfile | null }
+      if (profileData.data) {
+        setProfile(profileData.data)
+      }
 
-      if (data.data) {
-        setProfile(data.data)
+      if (adminRes.ok) {
+        const adminData = await adminRes.json()
+        setAdminStatus(adminData.isAdmin, adminData.level)
       }
       // If data.data is null (new user, webhook not fired yet), leave profile
       // as null — the component loading state handles this gracefully.

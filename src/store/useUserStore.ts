@@ -29,6 +29,8 @@ interface UserState {
 
   // Profile
   profile: FullUserProfile | null
+  isAdmin: boolean
+  adminLevel: string | null
 
   // Granular sub-sections (for partial updates without re-fetching everything)
   skills: UserSkill[]
@@ -50,6 +52,7 @@ interface UserActions {
   // Auth
   setAuthStatus: (status: AuthStatus) => void
   setClerkId: (clerkId: string | null) => void
+  setAdminStatus: (isAdmin: boolean, level: string | null) => void
 
   // Profile
   setProfile: (profile: FullUserProfile) => void
@@ -86,6 +89,8 @@ export const useUserStore = create<UserState & UserActions>()(
         authStatus: 'loading',
         clerkId: null,
         profile: null,
+        isAdmin: false,
+        adminLevel: null,
         skills: [],
         techStack: [],
         experience: [],
@@ -99,6 +104,7 @@ export const useUserStore = create<UserState & UserActions>()(
         // ── Auth Actions ───────────────────────────────────────────────────────
         setAuthStatus: (status) => set({ authStatus: status }, false, 'user/setAuthStatus'),
         setClerkId: (clerkId) => set({ clerkId }, false, 'user/setClerkId'),
+        setAdminStatus: (isAdmin, adminLevel) => set({ isAdmin, adminLevel }, false, 'user/setAdminStatus'),
 
         // ── Profile Actions ────────────────────────────────────────────────────
         setProfile: (profile) =>
@@ -187,6 +193,8 @@ export const useUserStore = create<UserState & UserActions>()(
           authStatus: state.authStatus,
           clerkId: state.clerkId,
           profile: state.profile,
+          isAdmin: state.isAdmin,
+          adminLevel: state.adminLevel,
         }),
       },
     ),

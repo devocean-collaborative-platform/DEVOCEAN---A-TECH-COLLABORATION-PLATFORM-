@@ -23,7 +23,6 @@ export default function ClientPortalPage() {
   
   const [expandedPostId, setExpandedPostId] = useState<string | null>(null);
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
-  const [aiModalPostId, setAiModalPostId] = useState<string | null>(null);
 
 
   const activePosts = posts.filter(p => p.status === 'open').length;
@@ -56,10 +55,10 @@ export default function ClientPortalPage() {
 
   return (
     <RoleGuard allowedRole="client" redirectTo="/client-reach">
-      <div className="min-h-screen bg-black text-white pb-24">
+      <div className="min-h-screen bg-black text-white pt-24 pb-24">
       {/* ═══ PAGE HEADER ═══ */}
       <div className="bg-[#0A0A0A] border-b border-white/5 pt-8 pb-8 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-[1400px] mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
             <div>
               <h1 className="font-lexend font-bold text-[28px] md:text-[36px] text-white leading-tight mb-2">
@@ -97,19 +96,14 @@ export default function ClientPortalPage() {
       </div>
 
       {/* ═══ MY POSTS SECTION ═══ */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 mt-8">
         <h2 className="font-lexend font-bold text-[20px] text-white mb-6">My Hiring Posts</h2>
 
         <div className="flex flex-col gap-5">
           {posts.map((post) => (
             <div 
               key={post.id}
-              className={`bg-shiny-card border border-white/5 rounded-[16px] p-5 md:p-6 transition-all duration-300
-                ${post.status === 'approved' ? 'border-l-4 border-l-brand-green' : 
-                  post.status === 'open' ? 'border-l-4 border-l-brand-cyan' : 
-                  'border-l-4 border-l-[#333333]'
-                }
-              `}
+              className="bg-shiny-card border border-white/10 rounded-[16px] p-5 md:p-6 transition-all duration-300 hover:border-white/20 shadow-sm"
             >
               {/* Post Header */}
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-5">
@@ -167,12 +161,12 @@ export default function ClientPortalPage() {
               {/* Conditional Actions */}
               {post.status === 'open' && (
                 <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-white/5 mt-2">
-                  <button 
-                    onClick={() => setAiModalPostId(post.id)}
+                  <Link 
+                    href={`/client-portal/analyze/${post.id}`}
                     className="px-4 py-2.5 rounded-xl bg-brand-cyan/10 hover:bg-brand-cyan/20 text-brand-cyan border border-brand-cyan/20 font-lexend font-medium text-[14px] flex items-center gap-2 transition-colors"
                   >
                     <Bot className="w-4 h-4" /> Analyze Proposals with AI
-                  </button>
+                  </Link>
                   <button 
                     onClick={() => toggleExpand(post.id)}
                     className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 font-mona text-[14px] flex items-center gap-2 transition-colors"
@@ -245,12 +239,6 @@ export default function ClientPortalPage() {
       <PostHiringModal 
         isOpen={isPostModalOpen} 
         onClose={() => setIsPostModalOpen(false)} 
-      />
-
-      {/* ═══ AI ANALYZER MODAL ═══ */}
-      <AIAnalyzerModal 
-        postId={aiModalPostId}
-        onClose={() => setAiModalPostId(null)}
       />
     </div>
     </RoleGuard>
@@ -390,127 +378,4 @@ function PostHiringModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
   );
 }
 
-// ─────────────────────────────────────────────────────────────
-// COMPONENT: AIAnalyzerModal
-// ─────────────────────────────────────────────────────────────
 
-function AIAnalyzerModal({ postId, onClose }: { postId: string | null; onClose: () => void }) {
-  const [query, setQuery] = useState("");
-  const [response, setResponse] = useState<string | null>(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-
-  // Reset state when opened
-  useEffect(() => {
-    if (postId) {
-      setQuery("");
-      setResponse(null);
-      setIsAnalyzing(false);
-    }
-  }, [postId]);
-
-  const handleAnalyze = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!postId || !query.trim()) return;
-
-    setIsAnalyzing(true);
-    try {
-      const result = await analyzeProposalsWithAI(postId, query);
-      if (result.error) {
-        toast.error(result.error);
-      } else if (result.response) {
-        setResponse(result.response);
-      }
-    } catch (err: any) {
-      toast.error("Failed to analyze proposals.");
-    } finally {
-      setIsAnalyzing(false);
-    }
-  };
-
-  return (
-    <AnimatePresence>
-      {postId && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100]"
-          />
-          <div className="fixed inset-0 z-[101] flex items-center justify-center p-4 sm:p-6 pointer-events-none">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="w-full max-w-2xl max-h-[90vh] bg-[#0A0A0A] border border-white/10 rounded-[16px] flex flex-col pointer-events-auto overflow-hidden shadow-2xl"
-            >
-              {/* Header */}
-              <div className="flex items-center justify-between p-4 md:p-6 border-b border-white/10 shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-brand-cyan/10 flex items-center justify-center border border-brand-cyan/20">
-                    <Bot className="w-5 h-5 text-brand-cyan" />
-                  </div>
-                  <div>
-                    <h2 className="font-lexend font-bold text-[18px] text-white">Gemini AI Analyst</h2>
-                    <p className="font-mona text-[13px] text-[#A0A0A0]">Ask questions about your proposals</p>
-                  </div>
-                </div>
-                <button
-                  onClick={onClose}
-                  className="w-8 h-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-[#A0A0A0] hover:text-white transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Scrollable Content */}
-              <div className="flex-1 overflow-y-auto p-4 md:p-6 custom-scrollbar">
-                {!response ? (
-                  <div className="flex flex-col items-center justify-center py-10 text-center">
-                    <div className="w-16 h-16 mb-4 rounded-full bg-brand-cyan/5 border border-brand-cyan/10 flex items-center justify-center">
-                      <Bot className="w-8 h-8 text-brand-cyan/50" />
-                    </div>
-                    <h3 className="font-lexend text-[16px] text-white mb-2">How can AI help you?</h3>
-                    <p className="font-mona text-[14px] text-[#A0A0A0] max-w-sm mb-6">
-                      Examples: "Who has the most React experience?", "Find me the fastest developer within a $500 budget."
-                    </p>
-                  </div>
-                ) : (
-                  <div className="prose prose-invert max-w-none font-mona text-[14px] text-[#D0D0D0] leading-relaxed prose-headings:font-lexend prose-a:text-brand-cyan prose-strong:text-white">
-                    <ReactMarkdown>{response}</ReactMarkdown>
-                  </div>
-                )}
-              </div>
-
-              {/* Footer / Input */}
-              <div className="p-4 md:p-6 border-t border-white/10 bg-[#0F0F0F] shrink-0">
-                <form onSubmit={handleAnalyze} className="relative">
-                  <input
-                    type="text"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Ask Gemini to filter or analyze..."
-                    disabled={isAnalyzing}
-                    className="w-full bg-black border border-white/10 rounded-xl py-3.5 pl-4 pr-32 font-mona text-[14px] text-white focus:outline-none focus:border-brand-cyan/50 transition-colors placeholder:text-[#555]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isAnalyzing || !query.trim()}
-                    className="absolute right-2 top-2 bottom-2 px-4 rounded-lg bg-brand-cyan/10 hover:bg-brand-cyan/20 text-brand-cyan font-lexend font-medium text-[13px] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-                  >
-                    {isAnalyzing ? (
-                      <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Analyzing...</>
-                    ) : (
-                      'Analyze'
-                    )}
-                  </button>
-                </form>
-              </div>
-            </motion.div>
-          </div>
-        </>
-      )}
-    </AnimatePresence>
-  );
-}

@@ -1,7 +1,7 @@
 "use server";
 
 import { auth } from "@clerk/nextjs/server";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { getServerUserRole } from "@/lib/auth-utils";
 
@@ -35,26 +35,13 @@ export async function createHiringPost(params: CreateHiringPostParams) {
     return { error: "Invalid summary length" };
   }
 
-  const supabase = await createClient();
-
-  // Resolve Clerk ID to Supabase UUID
-  const { data: userData, error: userError } = await supabase
-    .from("users")
-    .select("id")
-    .eq("clerk_id", userId)
-    .single();
-
-  if (userError || !userData) {
-    return { error: "User record not found. Please complete onboarding." };
-  }
-
-  const dbUserId = userData.id;
-
-  // Insert the post
+  const supabase = await createAdminClient();
+  
+  // Use Clerk ID directly for database insertion (Schema was migrated to TEXT/Clerk ID)
   const { data, error } = await (supabase as any)
     .from("hiring_posts")
     .insert({
-      client_id: userId, // Use Clerk ID for consistency with schema
+      client_id: userId, // Use Clerk ID directly
       title: params.title,
       short_summary: params.short_summary,
       full_description: params.full_description || null,
@@ -63,6 +50,8 @@ export async function createHiringPost(params: CreateHiringPostParams) {
       budget_type: params.budget_type || null,
       budget_min: params.budget_min || null,
       budget_max: params.budget_max || null,
+      budget_currency: "INR", 
+      expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
       status: "open",
     })
     .select("id")
@@ -70,7 +59,7 @@ export async function createHiringPost(params: CreateHiringPostParams) {
 
   if (error) {
     console.error("Error creating hiring post:", error);
-    return { error: "Failed to create hiring post." };
+    return { error: `Failed to create hiring post: ${error.message || 'Unknown error'}` };
   }
 
   revalidatePath("/client-portal");
@@ -90,23 +79,14 @@ export async function closeHiringPost(postId: string) {
     return { error: "Only clients can close hiring posts." };
   }
 
-  const supabase = await createClient();
+  const supabase = await createAdminClient();
 
-  // Resolve Clerk ID to Supabase UUID
-  const { data: userData, error: userError } = await supabase
-    .from("users")
-    .select("id")
-    .eq("clerk_id", userId)
-    .single();
-
-  if (userError || !userData) return { error: "User not found" };
-
-  // RLS will enforce that the user owns the post
+  // Update the post status
   const { error } = await (supabase as any)
     .from("hiring_posts")
     .update({ status: "closed" })
     .eq("id", postId)
-    .eq("client_id", userId);
+    .eq("client_id", userId); // Use Clerk ID directly
 
   if (error) {
     console.error("Error closing hiring post:", error);
@@ -121,28 +101,18 @@ export async function toggleHiringPostLike(postId: string) {
   const { userId } = await auth();
   if (!userId) return { error: "Unauthorized" };
 
-  const supabase = await createClient();
-
-  // Resolve Clerk ID to Supabase UUID
-  const { data: userData, error: userError } = await supabase
-    .from("users")
-    .select("id")
-    .eq("clerk_id", userId)
-    .single();
-
-  if (userError || !userData) return { error: "User not found" };
-  const dbUserId = userData.id;
+  const supabase = await createAdminClient();
 
   // Check if already liked
   const { data: existingLike } = await supabase
     .from("hiring_post_likes")
     .select("post_id")
     .eq("post_id", postId)
-    .eq("user_id", dbUserId)
+    .eq("user_id", userId)
     .single();
 
   if (existingLike) {
-    // Unlike (Trigger will decrement count)
+    // Unlike
     const { error: unlikeError } = await supabase
       .from("hiring_post_likes")
       .delete()
@@ -151,10 +121,13 @@ export async function toggleHiringPostLike(postId: string) {
 
     if (unlikeError) return { error: "Failed to unlike" };
   } else {
-    // Like (Trigger will increment count)
+    // Like
     const { error: likeError } = await supabase
       .from("hiring_post_likes")
-      .insert({ post_id: postId, user_id: userId });
+      .upsert({
+        post_id: postId,
+        user_id: userId, // Use Clerk ID directly
+      });
 
     if (likeError) return { error: "Failed to like" };
   }

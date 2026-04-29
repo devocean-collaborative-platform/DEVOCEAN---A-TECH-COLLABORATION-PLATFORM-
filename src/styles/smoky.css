@@ -13,8 +13,8 @@
 
 .smoky-blob {
   position: absolute;
-  filter: blur(140px);
-  opacity: 0.12; /* Lowered from 0.2 to make it lighter */
+  filter: blur(80px);
+  opacity: 0.12; 
   border-radius: 50%;
   mix-blend-mode: hard-light;
 }
@@ -44,7 +44,7 @@
   top: 40%;
   left: 30%;
   animation: float-blue 25s ease-in-out infinite alternate;
-  opacity: 0.18; /* Lowered from 0.25 */
+  opacity: 0.18; 
 }
 
 .smoky-blob-magenta {
@@ -68,42 +68,30 @@
 }
 
 @keyframes float-purple {
-  0% {
-    transform: translate(0, 0) scale(1);
-  }
-  100% {
-    transform: translate(100px, 150px) scale(1.2);
-  }
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(100px, 150px) scale(1.2); }
 }
 
 @keyframes float-cyan {
-  0% {
-    transform: translate(0, 0) scale(1);
-  }
-  100% {
-    transform: translate(-150px, -100px) scale(1.1);
-  }
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(-150px, -100px) scale(1.1); }
 }
 
 @keyframes float-blue {
-  0% {
-    transform: translate(0, 0) scale(1);
-  }
-  100% {
-    transform: translate(120px, -80px) scale(0.9);
-  }
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(120px, -80px) scale(0.9); }
 }
 
 @keyframes breathe {
   0% {
     transform: scale(1);
     opacity: 0.12;
-    filter: blur(140px);
+    filter: blur(80px);
   }
   100% {
-    transform: scale(1.2);
-    opacity: 0.25; /* Lowered from 0.4 */
-    filter: blur(180px);
+    transform: scale(1.1);
+    opacity: 0.2;
+    filter: blur(100px);
   }
 }
 
@@ -118,4 +106,3 @@
 .bg-radial-vignette {
   background: radial-gradient(circle at center, transparent 0%, rgba(0, 0, 0, 0.4) 100%);
 }
-

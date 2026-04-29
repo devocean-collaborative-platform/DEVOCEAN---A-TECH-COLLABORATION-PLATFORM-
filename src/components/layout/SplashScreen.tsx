@@ -21,7 +21,7 @@ const SplashScreen = ({ onComplete }: { onComplete?: () => void }) => {
 
     const finishTimer = setTimeout(() => {
       if (onComplete) onComplete()
-    }, 3000) // Total duration 3s
+    }, 1000) // Total duration 1s
 
     return () => {
       clearInterval(timer)
