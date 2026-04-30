@@ -29,12 +29,26 @@ export type NotificationType =
   | 'proposal_received'       // "A developer submitted a proposal"
   | 'proposal_accepted'       // "Your proposal was accepted"
   | 'hiring_post_liked'       // "X liked your hiring post"
+  // ── Ownership / Reclaim ──────────────────────────────────────────────────
+  | 'ownership_reclaim_requested' // "X is requesting ownership of workspace"
+  // ── Payments ──────────────────────────────────────────────────────────────
+  | 'subscription_renewed'
+  | 'payment_failed'
+  | 'subscription_cancelled'
+  | 'subscription_expired'
   // ── Misc ──────────────────────────────────────────────────────────────────
   | 'review_received'         // "You have a new review"
   | 'direct_message'          // "New private message"
   | 'new_follower'            // "X started following you"
   | 'mention'                 // "X mentioned you"
+  | 'team_mention'            // "X mentioned your team"
   | 'system_alert'            // "System update"
+  | 'removal_undone'          // "Your removal was cancelled"
+  | 'workspace_invite'
+  | 'workspace_joined'
+  | 'announcement'
+  | 'proposal_submission'
+  | 'proposal_approval'
 
 export interface Notification {
   id: string
@@ -58,7 +72,7 @@ export interface Notification {
     | 'opinions' 
     | 'opinion_comments' 
     | 'hiring_post' 
-    | 'users' 
+    | 'users'
     | 'legal_document'
     | null
   reference_id: string | null
