@@ -4,7 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
-import { getServerUserRole } from "@/lib/auth-utils";
+import { getServerUserRole, getServerUserId } from "@/lib/auth-utils";
 
 interface SubmitProposalParams {
   post_id: string;
@@ -19,14 +19,20 @@ interface SubmitProposalParams {
 }
 
 export async function submitProposal(params: SubmitProposalParams) {
-  const { userId } = await auth();
-  if (!userId) {
-    return { error: "Unauthorized" };
+  const { userId: clerkId } = await auth();
+  
+  if (!clerkId) {
+    return { error: "Authentication failed. Please log in again." };
+  }
+
+  const dbUserId = await getServerUserId();
+  if (!dbUserId) {
+    return { error: "Your user record was not found in our database. Please ensure you have completed the onboarding process at /onboarding." };
   }
 
   const role = await getServerUserRole();
   if (role !== "developer" && role !== "admin") {
-    return { error: "Only developers can submit proposals." };
+    return { error: `Access denied. Your account role is '${role || 'unassigned'}', but only developers can submit proposals. If you are a developer, please update your profile settings.` };
   }
 
   // Validate required inputs securely
@@ -40,8 +46,8 @@ export async function submitProposal(params: SubmitProposalParams) {
     return { error: "Timeline must be between 1 and 730 days." };
   }
 
-  const supabase = await createClient();
-  const supabaseAdmin = await createAdminClient();
+  const supabase = await createAdminClient();
+  // Using one admin client for all operations in this action for consistency.
 
   // 1. Enforce 100-proposal limit.
   const { data: post, error: postError } = await supabase
@@ -65,9 +71,9 @@ export async function submitProposal(params: SubmitProposalParams) {
   // 2. Insert the proposal
   const { error } = await supabase
     .from("developer_proposals")
-    .insert({
-      post_id: params.post_id,
-      developer_id: userId,
+      .insert({
+        post_id: params.post_id,
+        developer_id: dbUserId,
       expertise_summary: params.expertise_summary,
       what_i_will_build: params.what_i_will_build,
       relevant_experience: params.relevant_experience || null,
@@ -84,21 +90,24 @@ export async function submitProposal(params: SubmitProposalParams) {
     if (error.code === '23505') { // unique violation
        return { error: "You have already submitted a proposal for this post." };
     }
-    return { error: "Failed to submit proposal. Ensure you are registered as a developer." };
+    return { error: `Failed to submit proposal: ${error.message}` };
   }
   
   // Create notification for the client
   try {
-     const { data: clientPost } = await (supabaseAdmin as any).from('hiring_posts').select('client_id, title').eq('id', params.post_id).single();
+     const { data: clientPost } = await supabase.from('hiring_posts').select('client_id, title').eq('id', params.post_id).single();
      if (clientPost) {
-         await (supabaseAdmin as any).from('notifications').insert({
+         await (supabase as any).from('notifications').insert({
              user_id: clientPost.client_id,
-             sender_id: userId,
+             sender_id: dbUserId,
              type: 'proposal_received',
-             title: 'New Proposal Received',
-             content: `A developer has submitted a proposal for your post: ${clientPost.title}`,
+             message: `A developer has submitted a proposal for your post: ${clientPost.title}`,
              reference_id: params.post_id,
-             link: `/client-portal`
+             reference_type: 'hiring_post',
+             action_data: {
+                 post_title: clientPost.title,
+                 link: `/client-portal`
+             }
          });
      }
   } catch (err) {

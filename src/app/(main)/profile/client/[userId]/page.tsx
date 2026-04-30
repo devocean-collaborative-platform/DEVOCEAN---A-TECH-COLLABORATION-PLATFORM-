@@ -85,8 +85,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
       *,
       users:user_id (
         full_name,
-        avatar_url,
-        clerk_id
+        avatar_url
       )
     `)
     .eq('user_id', uuidForLookup)
@@ -145,8 +144,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
       updated_at: new Date().toISOString(),
       users: {
         full_name: userData.full_name,
-        avatar_url: userData.avatar_url,
-        clerk_id: clerkId
+        avatar_url: userData.avatar_url
       }
     };
   }

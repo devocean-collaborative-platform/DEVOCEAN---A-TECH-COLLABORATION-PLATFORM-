@@ -2,9 +2,17 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { createAdminClient } from "@/lib/supabase/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { callGemini, ChatMessage } from "@/lib/ai/proposalAnalyzer";
 
-export async function analyzeProposalsWithAI(postId: string, userQuery: string) {
+/**
+ * Server action to analyze proposals for a specific hiring post.
+ * Now supports conversation history for context-aware follow-ups.
+ */
+export async function analyzeProposalsWithAI(
+  postId: string, 
+  userQuery: string,
+  history: { role: "user" | "assistant"; content: string }[] = []
+) {
   const { userId } = await auth();
   if (!userId) {
     return { error: "Unauthorized" };
@@ -13,7 +21,7 @@ export async function analyzeProposalsWithAI(postId: string, userQuery: string) 
   try {
     const supabase = await createAdminClient();
 
-    // 1. Verify that the user owns the post
+    // 1. Verify that the user owns the post or has access
     const { data: post, error: postError } = await (supabase as any)
       .from("hiring_posts")
       .select("id, client_id, title, short_summary")
@@ -21,7 +29,7 @@ export async function analyzeProposalsWithAI(postId: string, userQuery: string) 
       .single();
 
     if (postError || !post) {
-      return { error: "Failed to verify post ownership or post not found." };
+      return { error: "Failed to verify project access. Please ensure you are logged in correctly." };
     }
 
     // Resolve internal user UUID for robust comparison
@@ -31,10 +39,10 @@ export async function analyzeProposalsWithAI(postId: string, userQuery: string) 
       .eq('clerk_id', userId)
       .single();
 
-    const isOwner = (post.client_id === userId) || (post.client_id === userData?.id);
+    const isOwner = (post.client_id === userData?.id);
 
     if (!isOwner) {
-      return { error: "You are not authorized to analyze proposals for this post." };
+      return { error: "You are not authorized to analyze proposals for this project." };
     }
 
     // 2. Fetch the "Best" 10 proposals based on developer reputation
@@ -57,11 +65,12 @@ export async function analyzeProposalsWithAI(postId: string, userQuery: string) 
         )
       `)
       .eq("post_id", postId)
-      .eq("status", "pending")
+      .eq("status", "submitted")
       .order("developer_profile(overall_rating)", { ascending: false, nullsFirst: false })
       .limit(10);
 
     if (proposalsError) {
+      console.error("Proposals Fetch Error:", proposalsError);
       return { error: "Failed to fetch proposals for analysis." };
     }
 
@@ -76,12 +85,12 @@ Expertise: ${p.expertise_summary}
 What they will build: ${p.what_i_will_build}
 Experience: ${p.relevant_experience || "N/A"}
 Timeline: ${p.timeline_days} days
-Tech Stack: ${p.tech_stack_for_this ? p.tech_stack_for_this.join(", ") : "N/A"}
+Tech Stack: ${p.tech_stack_for_this ? (Array.isArray(p.tech_stack_for_this) ? p.tech_stack_for_this.join(", ") : p.tech_stack_for_this) : "N/A"}
 Budget Expectation: ${p.budget_expectation ? `${p.budget_currency || "$"}${p.budget_expectation}` : "N/A"}
       `.trim();
     }).join("\n\n-----------------\n\n");
 
-    const prompt = `
+    const systemPrompt = `
 You are Nebula Analyst, an expert technical recruiter and specialized AI assistant for the NEBULA platform.
 Your goal is to help the client (the user) navigate their hiring process and analyze candidate proposals for their project.
 
@@ -95,31 +104,42 @@ ${proposals && proposals.length > 0
   : "No pending proposals have been received for this project yet."
 }
 
-USER QUERY:
-"${userQuery}"
-
 INSTRUCTIONS:
-1. If the query is a greeting (e.g., "Hi", "Hello"), respond warmly as Nebula Analyst, introduce yourself, and briefly mention the status of their project (e.g., how many proposals they have).
-2. If the query is about analyzing proposals, use the provided data to give specific, objective recommendations. Reference developers by name or Proposal number.
-3. If the user asks general questions, "yes/no" questions, or for suggestions, answer them helpfully in the context of NEBULA and this project.
-4. If there are no proposals and the user asks about them, explain that none have arrived yet and perhaps offer advice on the project description to attract developers.
-5. Be concise, professional, and friendly. Use clean markdown for formatting.
+1. If the query is a greeting, respond warmly as Nebula Analyst and mention the project status.
+2. If analyzing proposals, be objective and reference specific developers by name or Proposal number.
+3. Help compare developers based on their reputation, expertise, and how well their "what I will build" matches the project summary.
+4. Be concise, professional, and friendly. Use clean markdown.
+5. If the user asks general questions, stay in character as an expert recruiter for this specific project.
     `.trim();
 
-    // 4. Send to Gemini
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+    // Convert UI history format to Gemini format
+    const formattedHistory: ChatMessage[] = history.map(h => ({
+      role: h.role === "assistant" ? "model" : "user",
+      parts: [{ text: h.content }]
+    }));
 
-    const result = await model.generateContent(prompt);
-    const responseText = result.response.text();
+    // 4. Call Gemini via the unified robust function
+    const responseText = await callGemini(systemPrompt, formattedHistory, userQuery);
 
     return { response: responseText };
 
   } catch (error: any) {
-    console.error("AI Analysis Error:", error);
-    if (error.message?.includes("429") || error.message?.includes("quota") || error.message?.includes("Quota")) {
-      return { error: "The AI Analyst is temporarily busy (Quota Exceeded). Please try again in 60 seconds." };
+    console.error("AI Analysis Action Error:", error);
+    
+    // Handle specific error types
+    if (error.message?.includes("API key")) {
+      return { error: "The AI service is not configured correctly (API Key Missing). Please contact support." };
     }
-    return { error: error.message || "An unexpected error occurred during AI analysis." };
+    
+    if (error.message?.includes("503") || error.message?.includes("busy")) {
+      return { error: "The AI Analyst is temporarily overloaded. Please wait a few seconds and try again." };
+    }
+
+    if (error.message?.includes("429") || error.message?.includes("quota")) {
+      return { error: "The AI Analyst has reached its temporary limit. Please try again in 60 seconds." };
+    }
+
+    return { error: `[NEBULA-v2.3] ${error.message || "An unexpected error occurred during AI analysis."}` };
   }
 }
+

@@ -9,6 +9,7 @@ export type NotificationType =
   | 'collab_accepted'         // "Y accepted your collaboration request"
   | 'collab_rejected'         // "Y declined your collaboration request"
   | 'collab_cancelled'        // "X cancelled their collaboration request"
+  | 'collab_expired'          // "Request expired"
   // ── Workspace / Team ──────────────────────────────────────────────────────
   | 'workspace_message'       // "New message in Workspace X"
   | 'team_message'            // Alias used by legacy code
@@ -24,10 +25,16 @@ export type NotificationType =
   | 'opinion_liked'           // "X liked your opinion"
   | 'opinion_commented'       // "X commented on your opinion"
   | 'comment_replied'         // "X replied to your comment"
+  // ── Hiring ────────────────────────────────────────────────────────────────
+  | 'proposal_received'       // "A developer submitted a proposal"
+  | 'proposal_accepted'       // "Your proposal was accepted"
+  | 'hiring_post_liked'       // "X liked your hiring post"
   // ── Misc ──────────────────────────────────────────────────────────────────
   | 'review_received'         // "You have a new review"
   | 'direct_message'          // "New private message"
   | 'new_follower'            // "X started following you"
+  | 'mention'                 // "X mentioned you"
+  | 'system_alert'            // "System update"
 
 export interface Notification {
   id: string
@@ -43,7 +50,17 @@ export interface Notification {
   action_data?: Record<string, any> | null
 
   // Linkage (helps UI decide where to route the user on click)
-  reference_type: 'collaboration_requests' | 'workspaces' | 'projects' | 'opinions' | 'opinion_comments' | null
+  reference_type: 
+    | 'collaboration_requests' 
+    | 'workspaces' 
+    | 'workspace' 
+    | 'projects' 
+    | 'opinions' 
+    | 'opinion_comments' 
+    | 'hiring_post' 
+    | 'users' 
+    | 'legal_document'
+    | null
   reference_id: string | null
 
   // State

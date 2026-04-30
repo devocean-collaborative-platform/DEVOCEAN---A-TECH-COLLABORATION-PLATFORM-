@@ -126,16 +126,7 @@ export async function POST(request: NextRequest) {
     }
 
     // ─── ROLE-BASED RESTRICTION ───
-    // Requirement: Developers cannot send requests to Clients.
-    if (currentUser.user_role === 'developer' && receiver.user_role === 'client') {
-      return Response.json(
-        { 
-          error: 'Action restricted', 
-          message: 'As a developer, you cannot initiate requests to clients. Clients must reach out to you first.' 
-        },
-        { status: 403 },
-      )
-    }
+    // Removed: Any user can now send requests to anyone (as per user request).
 
     if (receiver.is_suspended || receiver.is_banned) {
       return Response.json(

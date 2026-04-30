@@ -73,7 +73,7 @@ export default function AIAnalysisPage() {
     setIsAnalyzing(true);
 
     try {
-      const result = await analyzeProposalsWithAI(postId, finalQuery);
+      const result = await analyzeProposalsWithAI(postId, finalQuery, messages);
       if (result.error) {
         toast.error(result.error);
         setMessages((prev) => [...prev, { role: "assistant", content: `Error: ${result.error}` }]);

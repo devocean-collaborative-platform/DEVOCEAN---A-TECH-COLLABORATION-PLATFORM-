@@ -13,6 +13,7 @@
  */
 
 import { createAdminClient } from "@/lib/supabase/server";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 
 // ── Public Types ────────────────────────────────────────────────
 
@@ -324,22 +325,14 @@ export function mapQueryToPrompt(rawQuery: string): string {
 
 // ── Gemini API Caller ───────────────────────────────────────────
 
-interface GeminiResponse {
-  candidates?: Array<{
-    content?: {
-      parts?: Array<{ text?: string }>;
-    };
-    finishReason?: string;
-  }>;
-  error?: {
-    message: string;
-    code: number;
-  };
+export interface ChatMessage {
+  role: "user" | "model";
+  parts: Array<{ text: string }>;
 }
 
 /**
- * Calls Gemini 2.5 Flash with the system prompt + conversation history.
- * Returns the model's text response.
+ * Calls Gemini 1.5/2.0 Flash with the system prompt + conversation history
+ * using the official Google Generative AI SDK.
  */
 export async function callGemini(
   systemPrompt: string,
@@ -347,83 +340,51 @@ export async function callGemini(
   userQuery: string
 ): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
-
   if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured.");
+    throw new Error("GEMINI_API_KEY is not defined in environment variables.");
   }
 
-  let response;
-  let retries = 0;
-  const maxRetries = 2;
+  try {
+    const genAI = new GoogleGenerativeAI(apiKey.trim());
+    
+    // Using gemini-2.5-flash: the 2026 stable flagship efficiency model
+    const model = genAI.getGenerativeModel({ 
+      model: "gemini-2.5-flash",
+      systemInstruction: systemPrompt 
+    });
 
-  while (retries <= maxRetries) {
-    try {
-      response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            system_instruction: {
-              parts: [{ text: systemPrompt }]
-            },
-            contents: [
-              ...conversationHistory,
-              { role: "user", parts: [{ text: userQuery }] }
-            ],
-            generationConfig: {
-              maxOutputTokens: 4096,
-              temperature: 0.3,
-              topP: 0.8,
-              topK: 40,
-            }
-          }),
-        }
-      );
+    const result = await model.generateContent({
+      contents: [
+        ...conversationHistory,
+        { role: "user", parts: [{ text: userQuery }] }
+      ],
+      generationConfig: {
+        maxOutputTokens: 4096,
+        temperature: 0.3,
+        topP: 0.8,
+        topK: 40,
+      }
+    });
 
-      if (response.status === 503 && retries < maxRetries) {
-        retries++;
-        const delay = Math.pow(2, retries) * 1000;
-        console.log(`[NEBULA AI] 503 Service Unavailable. Retrying in ${delay}ms...`);
-        await new Promise(resolve => setTimeout(resolve, delay));
-        continue;
-      }
-      
-      break;
-    } catch (err) {
-      if (retries < maxRetries) {
-        retries++;
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        continue;
-      }
-      throw err;
+    const response = result.response;
+    const text = response.text();
+
+    if (!text) {
+      throw new Error("AI Analyst returned an empty response. Please try rephrasing your query.");
     }
-  }
 
-  if (!response || !response.ok) {
-    if (response?.status === 429) {
+    return `${text}\n\n[NEBULA-v2.3]`;
+  } catch (error: any) {
+    console.error("[NEBULA AI] Gemini SDK failure:", error);
+    
+    // Handle specific error types for better user feedback
+    if (error.message?.includes("429")) {
       throw new Error("The AI Analyst is currently handling too many requests. Please wait a minute and try again.");
     }
-    if (response?.status === 503) {
+    if (error.message?.includes("503")) {
       throw new Error("Google's AI servers are currently overloaded. Please try again in a few moments.");
     }
-    const errorBody = await response?.text();
-    console.error("[NEBULA AI] Gemini API error:", response?.status, errorBody);
-    throw new Error(`Gemini API returned ${response?.status || 'Unknown error'}`);
+    
+    throw new Error(`Gemini API Error: ${error.message || "An unexpected error occurred"}`);
   }
-
-  const data: GeminiResponse = await response.json();
-
-  if (data.error) {
-    console.error("[NEBULA AI] Gemini error:", data.error.message);
-    throw new Error(`Gemini error: ${data.error.message}`);
-  }
-
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-
-  if (!text) {
-    throw new Error("Gemini returned an empty response.");
-  }
-
-  return text;
 }

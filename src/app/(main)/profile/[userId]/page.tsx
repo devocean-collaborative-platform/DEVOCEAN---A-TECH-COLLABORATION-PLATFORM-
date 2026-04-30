@@ -64,13 +64,21 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   }
 
   // --- MAIN PROFILE FETCH ---
-  const { data: profile } = await supabase
+  const { data: profileData } = await supabase
     .from('users')
-    .select('*')
+    .select(`
+      id, full_name, username, tagline, about, avatar_url, 
+      primary_domain, primary_profession, github_url, linkedin_url, 
+      portfolio_url, twitter_url, user_role, is_verified, 
+      profile_complete, collab_count, overall_rating, 
+      profile_views, search_appearances, last_active_at, created_at,
+      subscription_tier
+    `)
     .eq('id', userId)
     .single()
 
-  if (!profile) notFound()
+  if (!profileData) notFound()
+  const profile = profileData as any; // Temporary bridge until REPAIR_ALL.sql is run and types are regenerated
   
   // Clients have a different profile layout
   if (profile.user_role === 'client') {
@@ -95,13 +103,15 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   // Log a profile view (non-blocking, fire and forget)
   // We track via search_index hits / could add a separate view table later
   if (currentUserId && currentUserId !== userId) {
-    // Fire and forget — don't await
-    const currentViews = (profile as any).profile_views ? Number((profile as any).profile_views) : 0;
+    // 2. Increment view count (Simple counter)
+    const currentViews = profile.profile_views || 0;
+    
+    // Background update - don't await to keep profile load fast
     supabase
       .from('users')
       .update({ profile_views: currentViews + 1 } as any)
       .eq('id', userId)
-      .then(() => {})
+      .then();
   } else if (currentUserId === userId) {
     // Update last active for self
     supabase
