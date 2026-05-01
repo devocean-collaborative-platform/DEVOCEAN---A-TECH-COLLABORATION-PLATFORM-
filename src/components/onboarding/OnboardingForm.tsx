@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { DOMAINS } from '@/constants/domains'
 import { useUserStore } from '@/store/useUserStore'
+import { useAuth } from '@/hooks/useAuth'
 
 interface Props {
   initialName: string
@@ -13,7 +14,7 @@ interface Props {
 
 export default function OnboardingForm({ initialName, initialUsername }: Props) {
   const router = useRouter()
-  const { resetProfile } = useUserStore()
+  const { refetchProfile } = useAuth()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
@@ -84,16 +85,16 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
         throw new Error(data.message || data.error || 'Failed to complete onboarding')
       }
 
-      // Clear the stale persisted profile so useAuth re-fetches the correct
-      // role from Supabase on the next page. Without this, a client who just
-      // onboarded would still appear as 'developer' until a full page reload.
-      resetProfile()
+      // Refetch the profile so useAuth gets the correct role and onboarding status
+      // from Supabase immediately. Without this, the role guard would see stale
+      // data and kick the user back to onboarding.
+      await refetchProfile()
 
       // Redirect based on role so clients land on their portal immediately.
       if (formData.user_role === 'client') {
         router.push('/client-portal')
       } else {
-        router.push('/home')
+        router.push('/profile')
       }
       router.refresh()
     } catch (err: any) {

@@ -44,6 +44,7 @@ interface UserState {
   // UI
   isProfileLoading: boolean
   profileError: string | null
+  hasFetchedProfile: boolean
 }
 
 // ─── Store Actions ────────────────────────────────────────────────────────────
@@ -73,6 +74,7 @@ interface UserActions {
   // UI
   setProfileLoading: (loading: boolean) => void
   setProfileError: (error: string | null) => void
+  setHasFetchedProfile: (hasFetched: boolean) => void
 
   // Computed helpers
   isAuthenticated: () => boolean
@@ -100,6 +102,7 @@ export const useUserStore = create<UserState & UserActions>()(
         settings: null,
         isProfileLoading: false,
         profileError: null,
+        hasFetchedProfile: false,
 
         // ── Auth Actions ───────────────────────────────────────────────────────
         setAuthStatus: (status) => set({ authStatus: status }, false, 'user/setAuthStatus'),
@@ -145,6 +148,7 @@ export const useUserStore = create<UserState & UserActions>()(
               certificates: [],
               openSource: [],
               settings: null,
+              hasFetchedProfile: false,
             },
             false,
             'user/clearProfile',
@@ -154,7 +158,7 @@ export const useUserStore = create<UserState & UserActions>()(
         // Use after onboarding or role changes to get fresh server data.
         resetProfile: () =>
           set(
-            { profile: null },
+            { profile: null, hasFetchedProfile: false },
             false,
             'user/resetProfile',
           ),
@@ -181,6 +185,8 @@ export const useUserStore = create<UserState & UserActions>()(
           set({ isProfileLoading }, false, 'user/setProfileLoading'),
         setProfileError: (profileError) =>
           set({ profileError }, false, 'user/setProfileError'),
+        setHasFetchedProfile: (hasFetchedProfile) =>
+          set({ hasFetchedProfile }, false, 'user/setHasFetchedProfile'),
 
         // ── Computed ───────────────────────────────────────────────────────────
         isAuthenticated: () => get().authStatus === 'authenticated',

@@ -63,6 +63,7 @@ export function useAuth(): UseAuthReturn {
     clearProfile,
     isOnboarded,
     setAdminStatus,
+    setHasFetchedProfile,
   } = useUserStore()
 
   // Track whether we are currently fetching to avoid concurrent fetches
@@ -71,10 +72,10 @@ export function useAuth(): UseAuthReturn {
   const lastFetchedClerkIdRef = useRef<string | null>(null)
 
   // ── Profile Fetcher ────────────────────────────────────────────────────────
-  const fetchProfile = useCallback(async (cid: string): Promise<void> => {
+  const fetchProfile = useCallback(async (cid: string, force = false): Promise<void> => {
     // Guard: skip if already fetching, or same user profile already loaded
-    if (isFetchingRef.current) return
-    if (lastFetchedClerkIdRef.current === cid && profile !== null) return
+    if (!force && isFetchingRef.current) return
+    if (!force && lastFetchedClerkIdRef.current === cid && profile !== null) return
 
     isFetchingRef.current = true
     setProfileLoading(true)
@@ -86,6 +87,7 @@ export function useAuth(): UseAuthReturn {
           method: 'GET',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store'
         }),
         fetch('/api/admin/check', { cache: 'no-store' })
       ])
@@ -116,9 +118,10 @@ export function useAuth(): UseAuthReturn {
       setAuthStatus('authenticated')
     } finally {
       setProfileLoading(false)
+      setHasFetchedProfile(true)
       isFetchingRef.current = false
     }
-  }, [profile, setAuthStatus, setProfile, setProfileLoading, setProfileError])
+  }, [profile, setAuthStatus, setProfile, setProfileLoading, setProfileError, setAdminStatus, setHasFetchedProfile])
 
   // ── Sync Clerk → Store ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -165,7 +168,7 @@ export function useAuth(): UseAuthReturn {
     if (!clerkId) return
     // Reset the guard so fetchProfile actually runs
     lastFetchedClerkIdRef.current = null
-    await fetchProfile(clerkId)
+    await fetchProfile(clerkId, true)
   }, [clerkId, fetchProfile])
 
   return {

@@ -14,7 +14,7 @@ interface RoleGuardProps {
 export function RoleGuard({ children, allowedRole, redirectTo }: RoleGuardProps) {
   const { user, isLoaded } = useUser();
   const { isSignedIn } = useClerkAuth();
-  const { profile, isProfileLoading } = useUserStore();
+  const { profile, isProfileLoading, hasFetchedProfile } = useUserStore();
   const router = useRouter();
 
   // Prefer store profile role, fallback to clerk metadata
@@ -27,25 +27,31 @@ export function RoleGuard({ children, allowedRole, redirectTo }: RoleGuardProps)
 
   // Still loading: Clerk not ready, profile fetch in-flight, or signed in but
   // profile hasn't arrived yet. Don't make any access decision until we know
-  // the actual role — otherwise clients get wrongly redirected away.
+  // the actual profile — otherwise users get wrongly redirected to onboarding.
+  // Still loading: Clerk not ready, profile fetch in-flight, or we haven't
+  // successfully synchronized with the server yet in this session.
+  // We MUST wait for hasFetchedProfile even if a stale profile is in the store,
+  // otherwise users get wrongly redirected based on old persisted data.
   const isStillLoading =
     !isLoaded ||
     isProfileLoading ||
-    (isSignedIn && profile === null && !user?.publicMetadata?.role);
+    !hasFetchedProfile;
 
   useEffect(() => {
-    // Only redirect once we know the real role and it's not allowed
-    if (!isStillLoading) {
+    // Only redirect once we have verified the fresh state from the server
+    if (!isStillLoading && isSignedIn) {
       if (!isOnboarded) {
+        console.log('[RoleGuard] Not onboarded, redirecting to /onboarding');
         router.replace('/onboarding');
       } else if (userRole && !isAllowed) {
+        console.log('[RoleGuard] Role not allowed, redirecting to:', redirectTo);
         router.replace(redirectTo);
       }
     }
-  }, [isStillLoading, userRole, isAllowed, isOnboarded, redirectTo, router]);
+  }, [isStillLoading, isSignedIn, userRole, isAllowed, isOnboarded, redirectTo, router]);
 
   // Show spinner while: Clerk loading, profile fetching, or role not yet known
-  if (isStillLoading || !userRole) {
+  if (isStillLoading || (isSignedIn && !profile)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0A0A0A]">
         <div className="w-8 h-8 border-4 border-brand-purple border-t-transparent rounded-full animate-spin" />

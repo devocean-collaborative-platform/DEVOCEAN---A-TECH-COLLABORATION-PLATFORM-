@@ -27,173 +27,179 @@ const onboardingSchema = z.object({
 
 // POST /api/onboarding
 export async function POST(request: Request) {
-  const { userId: clerkId } = await auth()
-  const clerkUser = await currentUser()
-  if (!clerkId || !clerkUser) return unauthorizedResponse()
+  try {
+    const { userId: clerkId } = await auth()
+    const clerkUser = await currentUser()
+    if (!clerkId || !clerkUser) return unauthorizedResponse()
 
-  const body = await request.json()
-  if (body && typeof body.username === 'string') {
-    body.username = body.username.toLowerCase().trim()
-  }
-
-  const parsed = onboardingSchema.safeParse(body)
-  if (!parsed.success) {
-    return Response.json({
-      error: 'Validation failed',
-      message: 'Please check the highlighted fields.',
-      issues: parsed.error.flatten().fieldErrors,
-    }, { status: 400 })
-  }
-
-  const supabase = await createAdminClient()
-  const { user_role, company_name, industry, discovered_via, ...userFields } = parsed.data
-  const primaryEmail = clerkUser.emailAddresses
-    .find(e => e.id === clerkUser.primaryEmailAddressId)?.emailAddress ?? ''
-
-  let finalUserId: string | null = null
-
-  // ─────────────────────────────────────────────────────────────
-  // STEP 1: Resolve the Supabase UUID for this Clerk user.
-  // ─────────────────────────────────────────────────────────────
-  const { data: existingUser, error: lookupErr } = await supabase
-    .from('users')
-    .select('id')
-    .eq('clerk_id', clerkId)
-    .maybeSingle()
-
-  if (existingUser) {
-    finalUserId = existingUser.id
-    console.log(`[Onboarding] Found existing user: ${finalUserId}`)
-  } else {
-    // Create new user if not found
-    console.log(`[Onboarding] Creating new user for clerkId: ${clerkId}`)
-    const { data: newUser, error: createErr } = await supabase
-      .from('users')
-      .insert({
-        clerk_id: clerkId,
-        full_name: userFields.full_name,
-        username: userFields.username,
-        email: primaryEmail,
-        avatar_url: clerkUser.imageUrl,
-        user_role: 'developer', // Temp role, finalized in Step 3
-        onboarding_done: false,
-      })
-      .select('id')
-      .single()
-
-    if (createErr) {
-      console.error('[Onboarding] Error creating user:', createErr)
-      // Check if user was created in the meantime (race condition)
-      const { data: retryUser } = await supabase
-        .from('users')
-        .select('id')
-        .eq('clerk_id', clerkId)
-        .single()
-      
-      finalUserId = retryUser?.id || null
-    } else {
-      finalUserId = newUser?.id || null
+    const body = await request.json()
+    // Normalization
+    if (body && typeof body.username === 'string') {
+      body.username = body.username.toLowerCase().trim()
     }
-  }
 
-  if (!finalUserId) {
-    console.error('[Onboarding] Could not resolve Supabase UUID for clerk_id:', clerkId)
-    return Response.json({ error: 'Account setup failed. Please try again or sign out.' }, { status: 500 })
-  }
-
-  console.log(`[Onboarding] UUID resolved: ${finalUserId} | Role: ${user_role}`)
-
-  // ─────────────────────────────────────────────────────────────
-  // STEP 2: Create client_profiles BEFORE updating user_role.
-  // This is critical — the trigger fires on role update if role = 'client',
-  // so we create the profile manually first to avoid the FK race.
-  // ─────────────────────────────────────────────────────────────
-  if (user_role === 'client') {
-    // Ensure display_name satisfies the CHECK (BETWEEN 2 AND 80)
-    let displayName = (userFields.full_name || 'Client').trim()
-    if (displayName.length < 2) displayName = (displayName + " User").slice(0, 80)
-    if (displayName.length > 80) displayName = displayName.slice(0, 80)
-
-    // 4. Sanitize Enum-like fields
-    const validSizes = ['1-10', '11-50', '51-200', '201-500', '500+']
-    const validIndustries = ['fintech', 'healthtech', 'ecommerce', 'web3', 'saas', 'other']
-
-    let finalIndustry = (industry || 'other').toLowerCase().trim()
-    if (!validIndustries.includes(finalIndustry)) finalIndustry = 'other'
-
-    let finalSize = (body.company_size || '').trim()
-    if (finalSize === '' || !validSizes.includes(finalSize)) finalSize = null
-
-    const { error: profileErr } = await supabase
-      .from('client_profiles')
-      .upsert({
-        user_id:             finalUserId as any, 
-        display_name:        displayName,
-        company_name:        (company_name || 'Individual').trim().slice(0, 100),
-        industry:            finalIndustry,
-        company_size:        finalSize,
-        tagline:             userFields.tagline ? userFields.tagline.trim().slice(0, 120) : null,
-        position_in_company: (userFields.primary_profession || 'Founder').trim().slice(0, 100),
-        location:            'Remote',
-        timezone:            'Asia/Kolkata',
-        profile_visibility:  'developers_only',
-        updated_at:          new Date().toISOString()
-      }, { onConflict: 'user_id' })
-
-    if (profileErr) {
-      console.error('[Onboarding] client_profiles upsert failed:', {
-        error: profileErr,
-        userId: finalUserId,
-        displayName: displayName
-      })
+    const parsed = onboardingSchema.safeParse(body)
+    if (!parsed.success) {
       return Response.json({
-        error: 'Profile creation failed.',
-        message: profileErr.message,
-        detail: profileErr.hint || 'Check database constraints.',
-        code: profileErr.code
+        error: 'Validation failed',
+        message: 'Please check the highlighted fields.',
+        issues: parsed.error.flatten().fieldErrors,
+      }, { status: 400 })
+    }
+
+    const supabase = await createAdminClient()
+    const { user_role, company_name, industry, discovered_via, ...userFields } = parsed.data
+    
+    // Safer email extraction
+    const primaryEmail = clerkUser.emailAddresses.find(e => e.id === clerkUser.primaryEmailAddressId)?.emailAddress 
+      || clerkUser.emailAddresses[0]?.emailAddress 
+      || ''
+
+    if (!primaryEmail) {
+      console.error('[Onboarding] No email found for user:', clerkId)
+      return Response.json({ error: 'No email address found in your account.' }, { status: 400 })
+    }
+
+    let finalUserId: string | null = null
+
+    // STEP 1: Resolve or Create the Supabase user
+    const { data: existingUser, error: lookupErr } = await supabase
+      .from('users')
+      .select('id, role_locked')
+      .eq('clerk_id', clerkId)
+      .maybeSingle()
+
+    if (lookupErr) {
+      console.error('[Onboarding] Lookup error:', lookupErr)
+    }
+
+    if (existingUser) {
+      finalUserId = existingUser.id
+      console.log(`[Onboarding] Found existing user: ${finalUserId}`)
+    } else {
+      console.log(`[Onboarding] Creating new user for clerkId: ${clerkId}`)
+      const { data: newUser, error: createErr } = await supabase
+        .from('users')
+        .insert({
+          clerk_id: clerkId,
+          full_name: userFields.full_name,
+          username: userFields.username,
+          email: primaryEmail,
+          avatar_url: clerkUser.imageUrl,
+          user_role: 'developer', // Temp role
+          onboarding_done: false,
+        })
+        .select('id')
+        .single()
+
+      if (createErr) {
+        console.error('[Onboarding] Error creating user:', createErr)
+        // Fallback to lookup in case of race condition
+        const { data: retryUser } = await supabase
+          .from('users')
+          .select('id')
+          .eq('clerk_id', clerkId)
+          .maybeSingle()
+        
+        finalUserId = retryUser?.id || null
+      } else {
+        finalUserId = newUser?.id || null
+      }
+    }
+
+    if (!finalUserId) {
+      return Response.json({ error: 'Failed to resolve your profile ID.' }, { status: 500 })
+    }
+
+    // STEP 2: Client Profile Upsert
+    if (user_role === 'client') {
+      let displayName = (userFields.full_name || 'Client').trim()
+      if (displayName.length < 2) displayName = (displayName + " User").slice(0, 80)
+      if (displayName.length > 80) displayName = displayName.slice(0, 80)
+
+      const validSizes = ['1-10', '11-50', '51-200', '201-500', '500+']
+      const validIndustries = ['fintech', 'healthtech', 'ecommerce', 'web3', 'saas', 'other']
+
+      let finalIndustry = (industry || 'other').toLowerCase().trim()
+      if (!validIndustries.includes(finalIndustry)) finalIndustry = 'other'
+
+      let finalSize = (body.company_size || '').trim()
+      if (finalSize === '' || !validSizes.includes(finalSize)) finalSize = null
+
+      const { error: profileErr } = await supabase
+        .from('client_profiles')
+        .upsert({
+          user_id:             finalUserId, 
+          display_name:        displayName,
+          company_name:        (company_name || 'Individual').trim().slice(0, 100),
+          industry:            finalIndustry,
+          company_size:        finalSize,
+          tagline:             userFields.tagline ? userFields.tagline.trim().slice(0, 120) : null,
+          position_in_company: (userFields.primary_profession || 'Founder').trim().slice(0, 100),
+          location:            'Remote',
+          timezone:            'Asia/Kolkata',
+          profile_visibility:  'developers_only',
+          updated_at:          new Date().toISOString()
+        }, { onConflict: 'user_id' })
+
+      if (profileErr) {
+        console.error('[Onboarding] Profile creation failed:', profileErr)
+        return Response.json({
+          error: 'Profile setup failed.',
+          message: profileErr.message,
+          code: profileErr.code
+        }, { status: 500 })
+      }
+    }
+
+    // STEP 3: Finalize user record
+    const { error: userUpdateErr } = await supabase
+      .from('users')
+      .update({
+        full_name:          userFields.full_name,
+        username:           userFields.username,
+        primary_profession: (userFields as any).primary_profession || null,
+        tagline:            userFields.tagline || null,
+        about:              userFields.about || null,
+        current_status:     userFields.current_status || 'open',
+        primary_domain:     (userFields as any).primary_domain || null,
+        avatar_url:         clerkUser.imageUrl,
+        email:              primaryEmail,
+        user_role:          user_role,
+        role_selected_at:   new Date().toISOString(),
+        role_locked:        true,
+        onboarding_done:    true,
+      })
+      .eq('id', finalUserId)
+
+    if (userUpdateErr) {
+      console.error('[Onboarding] Final update failed:', userUpdateErr)
+      return Response.json({
+        error: 'Failed to finalize your profile.',
+        message: userUpdateErr.message,
+        code: userUpdateErr.code,
+        details: userUpdateErr.details,
+        hint: userUpdateErr.hint
       }, { status: 500 })
     }
-    console.log(`[Onboarding] client_profiles row created/updated for ${finalUserId}`)
-  }
 
-  // ─────────────────────────────────────────────────────────────
-  // STEP 3: Update the users row with all form data + finalize role.
-  // Done AFTER profile creation so triggers can't race against us.
-  // ─────────────────────────────────────────────────────────────
-  const { error: userUpdateErr } = await supabase
-    .from('users')
-    .update({
-      full_name:          userFields.full_name,
-      username:           userFields.username,
-      primary_profession: userFields.primary_profession,
-      tagline:            userFields.tagline ?? null,
-      about:              userFields.about ?? null,
-      current_status:     userFields.current_status ?? 'open',
-      primary_domain:     userFields.primary_domain ?? null,
-      avatar_url:         clerkUser.imageUrl,
-      email:              primaryEmail,
-      user_role:          user_role as any,
-      role_selected_at:   new Date().toISOString(),
-      role_locked:        true,
-      onboarding_done:    true,
-    })
-    .eq('id', finalUserId)
+    // STEP 4: Secondary table initialization
+    await supabase
+      .from('platform_settings')
+      .upsert({ user_id: finalUserId }, { onConflict: 'user_id', ignoreDuplicates: true })
 
-  if (userUpdateErr) {
-    console.error('[Onboarding] User update failed:', userUpdateErr)
+    console.log(`[Onboarding] Complete for ${finalUserId} (${user_role})`)
+
     return Response.json({
-      error: 'Failed to finalize your profile. Please try again.',
-      detail: userUpdateErr.message,
+      success: true,
+      user_id: finalUserId,
+      user_role
+    })
+  } catch (err: any) {
+    console.error('[Onboarding] Fatal error:', err)
+    return Response.json({
+      error: 'An unexpected error occurred.',
+      message: err.message
     }, { status: 500 })
   }
-
-  // ─────────────────────────────────────────────────────────────
-  // STEP 4: Ensure platform_settings row exists.
-  // ─────────────────────────────────────────────────────────────
-  await supabase
-    .from('platform_settings')
-    .upsert({ user_id: finalUserId }, { onConflict: 'user_id', ignoreDuplicates: true })
-
-  console.log(`[Onboarding] Complete for ${finalUserId}`)
-  return Response.json({ success: true, onboarding_done: true }, { status: 200 })
 }

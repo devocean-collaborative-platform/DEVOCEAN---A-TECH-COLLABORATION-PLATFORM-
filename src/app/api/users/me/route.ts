@@ -2,6 +2,9 @@ import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { unauthorizedResponse } from '@/lib/auth'
 
+export const dynamic = 'force-dynamic'
+export const fetchCache = 'force-no-store'
+
 // GET /api/users/me — returns the current authenticated user's full profile
 export async function GET() {
   const { userId } = await auth()
