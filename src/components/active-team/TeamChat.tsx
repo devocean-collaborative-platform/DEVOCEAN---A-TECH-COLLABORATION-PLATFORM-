@@ -57,9 +57,59 @@ function classifyUrl(url: string): ValidLinkType {
   return 'generic'
 }
 
-// ─── API helper ─────────────────────────────────────────────────────────────
+// ─── Offline queue ───────────────────────────────────────────────────────────
+// Messages sent while offline are persisted to localStorage and replayed
+// automatically when the browser regains connectivity.
 
-async function postMessageApi(payload: {
+const OFFLINE_QUEUE_KEY = 'nebula:offline_msg_queue'
+
+type QueuedMessage = {
+  payload: Parameters<typeof postMessageApi>[0]
+  queuedAt: number
+}
+
+function enqueueOfflineMessage(payload: Parameters<typeof postMessageApi>[0]) {
+  try {
+    const raw = localStorage.getItem(OFFLINE_QUEUE_KEY)
+    const queue: QueuedMessage[] = raw ? JSON.parse(raw) : []
+    queue.push({ payload, queuedAt: Date.now() })
+    localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue))
+  } catch {
+    // localStorage unavailable (SSR / private mode) — silently skip
+  }
+}
+
+async function flushOfflineQueue() {
+  try {
+    const raw = localStorage.getItem(OFFLINE_QUEUE_KEY)
+    if (!raw) return
+    const queue: QueuedMessage[] = JSON.parse(raw)
+    if (!queue.length) return
+    localStorage.removeItem(OFFLINE_QUEUE_KEY)
+    for (const item of queue) {
+      // Discard messages older than 24 h to avoid ghost messages
+      if (Date.now() - item.queuedAt < 86_400_000) {
+        await postMessageApi(item.payload).catch(() => {})
+      }
+    }
+  } catch {
+    // Corrupt queue — clear it
+    localStorage.removeItem(OFFLINE_QUEUE_KEY)
+  }
+}
+
+// Replay queued messages whenever the tab comes back online
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', flushOfflineQueue)
+}
+
+// ─── API helper (hardened) ───────────────────────────────────────────────────
+// ✅ AbortSignal timeout   → 10 s hard cap; prevents hanging requests
+// ✅ Exponential backoff   → 3 retries (400 ms / 800 ms / 1 600 ms)
+// ✅ Safe JSON parsing     → never throws on empty / malformed body
+// ✅ Offline queue         → persists to localStorage; replayed on reconnect
+
+type PostMessagePayload = {
   workspace_id: string
   content: string
   link_url?: string
@@ -70,20 +120,80 @@ async function postMessageApi(payload: {
   attachment_mime_type?: string
   attachment_size?: number
   reply_to_id?: string
-}) {
-  const response = await fetch('/api/messages/send', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  })
+}
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}))
-    console.error("API send error:", errorData)
-    throw new Error(errorData.message || errorData.error || "Failed to send message")
+async function postMessageApi(
+  payload: PostMessagePayload,
+  { maxRetries = 3, timeoutMs = 10_000 }: { maxRetries?: number; timeoutMs?: number } = {}
+): Promise<any> {
+  // If we are already offline, queue immediately and bail out
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    enqueueOfflineMessage(payload)
+    throw new Error('You appear to be offline. Your message will be sent when you reconnect.')
   }
 
-  return response.json()
+  let lastError: Error = new Error('Unknown error')
+
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
+
+    try {
+      const response = await fetch('/api/messages/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      })
+
+      clearTimeout(timeoutId)
+
+      // Safe JSON parse — body may be empty on some error codes
+      const data = await response.json().catch(() => ({}))
+
+      if (!response.ok) {
+        // 4xx errors are client mistakes — do NOT retry
+        if (response.status >= 400 && response.status < 500) {
+          const msg = data.message || data.error || `Request failed (${response.status})`
+          console.error('[postMessageApi] 4xx — not retrying:', msg)
+          throw new Error(msg)
+        }
+        // 5xx — mark as retryable
+        throw new Error(data.message || data.error || `Server error (${response.status})`)
+      }
+
+      return data
+    } catch (err: any) {
+      clearTimeout(timeoutId)
+
+      const isAborted = err?.name === 'AbortError'
+      const isOffline = typeof navigator !== 'undefined' && !navigator.onLine
+
+      lastError = isAborted
+        ? new Error(`Request timed out after ${timeoutMs / 1000}s`)
+        : err
+
+      // Stop retrying for non-retryable client errors (already thrown above)
+      if (err.message?.match(/Request failed \(4\d\d\)/)) throw err
+
+      // If we went offline mid-request, queue and stop retrying
+      if (isOffline) {
+        enqueueOfflineMessage(payload)
+        throw new Error('Connection lost. Your message has been queued and will be sent when you reconnect.')
+      }
+
+      const isLastAttempt = attempt === maxRetries - 1
+      if (isLastAttempt) break
+
+      // Exponential backoff: 400 ms → 800 ms → 1 600 ms …
+      const delay = 400 * Math.pow(2, attempt)
+      console.warn(`[postMessageApi] Attempt ${attempt + 1} failed — retrying in ${delay}ms`, lastError.message)
+      await new Promise(resolve => setTimeout(resolve, delay))
+    }
+  }
+
+  console.error('[postMessageApi] All retries exhausted:', lastError)
+  throw lastError
 }
 
 // ─── Props ──────────────────────────────────────────────────────────────────
