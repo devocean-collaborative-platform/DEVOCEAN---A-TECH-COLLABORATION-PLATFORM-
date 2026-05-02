@@ -27,7 +27,7 @@ export default function ClientReachPage() {
   const { profile } = useUserStore();
   const { posts, isLoading } = useHiringPosts({ 
     openOnly: true,
-    currentUserId: profile?.clerk_id
+    currentUserId: profile?.id
   });
 
   // Fetch real stats

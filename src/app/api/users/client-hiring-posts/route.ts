@@ -1,33 +1,27 @@
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { createAdminClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import { getServerUserId } from "@/lib/auth-utils";
 
 export async function GET() {
   try {
-    const { userId } = await auth();
-    if (!userId) {
+    const { userId: clerkId } = await auth();
+    if (!clerkId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const cookieStore = await cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          get(name: string) {
-            return cookieStore.get(name)?.value;
-          },
-        },
-      }
-    );
+    const dbUserId = await getServerUserId();
+    if (!dbUserId) {
+      return NextResponse.json({ data: [] });
+    }
 
-    // Fetch hiring posts for this client
-    const { data, error } = await supabase
+    const adminClient = await createAdminClient();
+
+    // Fetch hiring posts for this client using Supabase UUID
+    const { data, error } = await adminClient
       .from('hiring_posts')
       .select('*')
-      .eq('client_id', userId)
+      .eq('client_id', dbUserId)
       .order('created_at', { ascending: false });
 
     if (error) {

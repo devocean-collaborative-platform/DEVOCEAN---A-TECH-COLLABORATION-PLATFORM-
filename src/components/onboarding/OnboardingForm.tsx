@@ -85,18 +85,27 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
         throw new Error(data.message || data.error || 'Failed to complete onboarding')
       }
 
-      // Refetch the profile so useAuth gets the correct role and onboarding status
-      // from Supabase immediately. Without this, the role guard would see stale
-      // data and kick the user back to onboarding.
-      await refetchProfile()
-
-      // Redirect based on role so clients land on their portal immediately.
-      if (formData.user_role === 'client') {
-        router.push('/client-portal')
-      } else {
-        router.push('/profile')
+      // ── CRITICAL: Synchronize State Immediately ──
+      // Instead of waiting for a background refetch (which might be delayed or cached),
+      // we update the global store with the fresh profile returned by the API.
+      // This ensures RoleGuard sees the 'onboarding_done: true' state INSTANTLY.
+      if (data.user) {
+        useUserStore.getState().setProfile(data.user)
+        useUserStore.getState().setHasFetchedProfile(true)
       }
-      router.refresh()
+
+      // Fallback refetch to ensure all secondary state (notifications, etc) is synced
+      void refetchProfile()
+
+      // ── CRITICAL: Full Page Redirect ──
+      // Using window.location.href instead of router.push ensures a clean slate.
+      // This wipes any stale Zustand state and forces a fresh load from the database,
+      // definitively breaking any potential client-side redirection loops.
+      if (formData.user_role === 'client') {
+        window.location.href = '/client-portal'
+      } else {
+        window.location.href = '/profile'
+      }
     } catch (err: any) {
       setError(err.message)
       setIsSubmitting(false)

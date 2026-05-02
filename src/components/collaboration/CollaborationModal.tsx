@@ -201,7 +201,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
       queryClient.invalidateQueries({ queryKey: ['collaboration_requests'] })
       
       // Notify any mounted active-team page to refetch
-      window.dispatchEvent(new CustomEvent('DEVSYNQ:workspace:refresh'))
+      window.dispatchEvent(new CustomEvent('NEBULA:workspace:refresh'))
       
       setTimeout(() => {
         setIsSuccess(false)

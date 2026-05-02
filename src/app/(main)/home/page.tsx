@@ -1,7 +1,10 @@
 import { auth } from '@clerk/nextjs/server'
 import { redirect } from 'next/navigation'
-import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
 import { Metadata } from 'next'
+
+export const dynamic = 'force-dynamic'
+export const fetchCache = 'force-no-store'
 import { HeroSection } from '@/components/home/HeroSection'
 import { StatsSection } from '@/components/home/StatsSection'
 import { ProblemSection } from '@/components/home/ProblemSection'
@@ -22,7 +25,7 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   const { userId: clerkId } = await auth()
   
-  const supabase = await createClient()
+  const supabase = await createAdminClient()
 
   let user = null
   if (clerkId) {
@@ -34,7 +37,7 @@ export default async function HomePage() {
     user = data
   }
 
-  if (clerkId && !user) {
+  if (clerkId && (!user || !user.onboarding_done)) {
     redirect('/onboarding')
   }
 

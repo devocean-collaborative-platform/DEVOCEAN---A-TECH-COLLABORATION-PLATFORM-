@@ -37,11 +37,24 @@ export async function createHiringPost(params: CreateHiringPostParams) {
 
   const supabase = await createAdminClient();
   
-  // Use Clerk ID directly for database insertion (Schema was migrated to TEXT/Clerk ID)
-  const { data, error } = await (supabase as any)
+  // 1. Resolve the Supabase UUID from the Clerk session ID
+  const { data: userRow, error: userError } = await supabase
+    .from("users")
+    .select("id, clerk_id")
+    .eq("clerk_id", userId)
+    .single();
+
+  if (userError || !userRow) {
+    console.error("User resolution failed:", userError);
+    return { error: "User profile not found in database. Please complete onboarding." };
+  }
+
+  // 2. Insert the hiring post using the resolved UUID
+  // We use the admin client to bypass RLS and ensure the record is created.
+  const { data, error: insertError } = await supabase
     .from("hiring_posts")
     .insert({
-      client_id: userId, // Use Clerk ID directly
+      client_id: userRow.id,
       title: params.title,
       short_summary: params.short_summary,
       full_description: params.full_description || null,
@@ -57,9 +70,19 @@ export async function createHiringPost(params: CreateHiringPostParams) {
     .select("id")
     .single();
 
-  if (error) {
-    console.error("Error creating hiring post:", error);
-    return { error: `Failed to create hiring post: ${error.message || 'Unknown error'}` };
+  if (insertError) {
+    console.error("CRITICAL: Hiring post insertion failed.", {
+      clerkId: userId,
+      resolvedUuid: userRow.id,
+      error: insertError
+    });
+    
+    // Check for common foreign key violation
+    if (insertError.code === '23503') {
+      return { error: "Database Integrity Error: Your user record is present but the hiring system cannot link to it. Please run the REPAIR_ALL.sql script in your Supabase dashboard." };
+    }
+    
+    return { error: `Failed to create hiring post: ${insertError.message || 'Unknown database error'}` };
   }
 
   revalidatePath("/client-portal");
@@ -81,12 +104,21 @@ export async function closeHiringPost(postId: string) {
 
   const supabase = await createAdminClient();
 
+  // Resolve the Supabase UUID
+  const { data: userRow } = await supabase
+    .from("users")
+    .select("id")
+    .eq("clerk_id", userId)
+    .single();
+
+  if (!userRow) return { error: "User not found" };
+
   // Update the post status
-  const { error } = await (supabase as any)
+  const { error } = await supabase
     .from("hiring_posts")
     .update({ status: "closed" })
     .eq("id", postId)
-    .eq("client_id", userId); // Use Clerk ID directly
+    .eq("client_id", userRow.id); // Use Supabase UUID
 
   if (error) {
     console.error("Error closing hiring post:", error);
@@ -103,12 +135,21 @@ export async function toggleHiringPostLike(postId: string) {
 
   const supabase = await createAdminClient();
 
+  // Resolve the Supabase UUID
+  const { data: userRow } = await supabase
+    .from("users")
+    .select("id")
+    .eq("clerk_id", userId)
+    .single();
+
+  if (!userRow) return { error: "User not found" };
+
   // Check if already liked
   const { data: existingLike } = await supabase
     .from("hiring_post_likes")
     .select("post_id")
     .eq("post_id", postId)
-    .eq("user_id", userId)
+    .eq("user_id", userRow.id)
     .single();
 
   if (existingLike) {
@@ -117,7 +158,7 @@ export async function toggleHiringPostLike(postId: string) {
       .from("hiring_post_likes")
       .delete()
       .eq("post_id", postId)
-      .eq("user_id", userId);
+      .eq("user_id", userRow.id);
 
     if (unlikeError) return { error: "Failed to unlike" };
   } else {
@@ -126,7 +167,7 @@ export async function toggleHiringPostLike(postId: string) {
       .from("hiring_post_likes")
       .upsert({
         post_id: postId,
-        user_id: userId, // Use Clerk ID directly
+        user_id: userRow.id, // Use Supabase UUID
       });
 
     if (likeError) return { error: "Failed to like" };

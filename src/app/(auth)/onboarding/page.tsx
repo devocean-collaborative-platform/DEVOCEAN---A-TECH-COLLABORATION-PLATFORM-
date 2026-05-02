@@ -2,7 +2,10 @@ import { Metadata } from 'next'
 import OnboardingForm from '@/components/onboarding/OnboardingForm'
 import { auth, currentUser } from '@clerk/nextjs/server'
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
+
+export const dynamic = 'force-dynamic'
+export const fetchCache = 'force-no-store'
 
 export const metadata: Metadata = {
   title: 'Complete Your Profile | DEVSYNQ',
@@ -17,7 +20,7 @@ export default async function OnboardingPage() {
     redirect('/sign-in')
   }
 
-  const supabase = await createClient()
+  const supabase = await createAdminClient()
   const { data: user } = await supabase
     .from('users')
     .select('onboarding_done, username, full_name')

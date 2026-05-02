@@ -14,7 +14,7 @@ export const ratelimit = new Ratelimit({
   redis,
   limiter: Ratelimit.slidingWindow(100, '60 s'),
   analytics: true,
-  prefix: 'DEVSYNQ:api',
+  prefix: 'NEBULA:api',
 })
 
 /**
@@ -25,7 +25,7 @@ export const collabRatelimit = new Ratelimit({
   redis,
   limiter: Ratelimit.slidingWindow(5, '1 h'),
   analytics: true,
-  prefix: 'DEVSYNQ:collab',
+  prefix: 'NEBULA:collab',
 })
 
 /**
@@ -35,7 +35,7 @@ export const messageRatelimit = new Ratelimit({
   redis,
   limiter: Ratelimit.slidingWindow(60, '60 s'),
   analytics: true,
-  prefix: 'DEVSYNQ:message',
+  prefix: 'NEBULA:message',
 })
 
 /**

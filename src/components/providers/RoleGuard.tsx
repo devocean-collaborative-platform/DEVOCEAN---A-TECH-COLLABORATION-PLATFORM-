@@ -41,8 +41,19 @@ export function RoleGuard({ children, allowedRole, redirectTo }: RoleGuardProps)
     // Only redirect once we have verified the fresh state from the server
     if (!isStillLoading && isSignedIn) {
       if (!isOnboarded) {
-        console.log('[RoleGuard] Not onboarded, redirecting to /onboarding');
-        router.replace('/onboarding');
+        // ── CRITICAL: Safety Buffer ──
+        // If the store thinks we aren't onboarded, wait a tiny bit to see if 
+        // a late-arriving profile fetch corrects it. This prevents the "bounce"
+        // effect on mobile devices with slow network hydration.
+        const timer = setTimeout(() => {
+          // Re-check state inside the timer
+          const currentProfile = useUserStore.getState().profile;
+          if (!currentProfile?.onboarding_done) {
+            console.log('[RoleGuard] Final check: Not onboarded, redirecting to /onboarding');
+            router.replace('/onboarding');
+          }
+        }, 800);
+        return () => clearTimeout(timer);
       } else if (userRole && !isAllowed) {
         console.log('[RoleGuard] Role not allowed, redirecting to:', redirectTo);
         router.replace(redirectTo);

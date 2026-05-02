@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+import { auth } from '@clerk/nextjs/server'
 import type { Database } from '@/lib/supabase/types'
 
 /**
@@ -9,11 +10,22 @@ import type { Database } from '@/lib/supabase/types'
  */
 export async function createClient() {
   const cookieStore = await cookies()
+  
+  let supabaseToken: string | null = null
+  try {
+    const { getToken } = await auth()
+    supabaseToken = await getToken({ template: 'supabase' })
+  } catch (e) {
+    // Not authenticated or token fetch failed — fallback to anon
+  }
 
   return createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      global: {
+        headers: supabaseToken ? { Authorization: `Bearer ${supabaseToken}` } : {},
+      },
       cookies: {
         getAll() {
           return cookieStore.getAll()
@@ -24,9 +36,7 @@ export async function createClient() {
               cookieStore.set(name, value, options)
             )
           } catch {
-            // setAll is called from a Server Component — cookies can only be
-            // mutated from Middleware or Route Handlers. This is safe to ignore
-            // because the Middleware client will keep the session refreshed.
+            // setAll is called from a Server Component
           }
         },
       },
@@ -40,27 +50,17 @@ export async function createClient() {
  * Never expose the service role key to the browser.
  */
 export async function createAdminClient() {
-  const cookieStore = await cookies()
-
+  // Service-role client doesn't need cookies for RLS bypass
   return createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     {
       cookies: {
-        getAll() {
-          return cookieStore.getAll()
-        },
-        setAll(cookiesToSet) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            )
-          } catch {
-            // Same as above — safe to ignore in Server Components
-          }
-        },
-      },
+        getAll() { return [] },
+        setAll() {}
+      }
     }
   )
 }
+
 

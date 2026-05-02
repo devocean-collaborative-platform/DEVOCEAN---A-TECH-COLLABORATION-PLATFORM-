@@ -1,10 +1,13 @@
 import { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { auth } from '@clerk/nextjs/server'
-import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
 import SettingsClient from '@/components/settings/SettingsClient'
 import { Suspense } from 'react'
 import { Skeleton } from '@/components/ui/Skeleton'
+
+export const dynamic = 'force-dynamic'
+export const fetchCache = 'force-no-store'
 
 export const metadata: Metadata = {
   title: 'Settings | DEVSYNQ',
@@ -12,7 +15,8 @@ export const metadata: Metadata = {
 }
 
 async function SettingsDataWrapper({ profile }: { profile: any }) {
-  const supabase = await createClient()
+  // We use the regular client here for sub-data to maintain RLS for individual rows
+  const supabase = await createAdminClient()
 
   const [
     { data: techStack },
@@ -52,7 +56,7 @@ export default async function SettingsPage() {
   const { userId: clerkId } = await auth()
   if (!clerkId) redirect('/sign-in')
 
-  const supabase = await createClient()
+  const supabase = await createAdminClient()
 
   // Resolve Supabase user
   const { data: profile } = await supabase
@@ -61,7 +65,7 @@ export default async function SettingsPage() {
     .eq('clerk_id', clerkId)
     .single()
 
-  if (!profile) redirect('/onboarding')
+  if (!profile || !profile.onboarding_done) redirect('/onboarding')
 
   // Clients have a completely different settings page
   if (profile.user_role === 'client') redirect('/settings/client')

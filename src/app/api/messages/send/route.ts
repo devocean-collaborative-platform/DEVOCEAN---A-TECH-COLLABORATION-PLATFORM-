@@ -133,7 +133,9 @@ export async function POST(request: NextRequest) {
     // STEP 2: Resolve Supabase UUID + fetch sender name for notifications
     // ═══════════════════════════════════════════════════════════════════════
 
+    // Single admin client for the entire handler — avoid creating multiple instances
     const supabase = await createClient()
+    const adminClient = await createAdminClient()
 
     const { data: currentUser, error: currentUserError } = await supabase
       .from('users')
@@ -153,14 +155,12 @@ export async function POST(request: NextRequest) {
     // Explicit check before INSERT so we return a clear 403 instead of
     // the cryptic Postgres RLS 42501 error.
     // ═══════════════════════════════════════════════════════════════════════
-
-    const adminClient = await createAdminClient()
     const { data: membership, error: memberError } = await adminClient
       .from('workspace_members')
       .select('id, role, status')
       .eq('workspace_id', workspace_id)
       .eq('user_id', currentUser.id)
-      .eq('status', 'active')
+      .in('status', ['active', 'joined'])
       .maybeSingle()
 
     if (memberError) {
@@ -373,8 +373,7 @@ export async function POST(request: NextRequest) {
         }))
 
       if (mentionPayloads.length > 0) {
-        const adminClient = await createAdminClient()
-
+        // Reuse the adminClient created at the top of the handler
         const { error: mentionNotifError } = await adminClient
           .from('notifications')
           .insert(mentionPayloads as never)

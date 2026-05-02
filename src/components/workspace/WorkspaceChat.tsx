@@ -1,13 +1,10 @@
 'use client'
 
-import React, { useEffect, useState, useRef, useCallback } from 'react'
+import React, { useEffect, useState, useRef } from 'react'
+
 import { decryptForWorkspace, encryptForWorkspace } from '@/lib/encryption'
+import { deriveTeamKey } from '@/lib/encryption/keyDerive'
 import { useTeamStore } from '@/store/useTeamStore'
-// NOTE: useTeamChat is intentionally NOT imported here.
-// The parent WorkspaceClient.tsx already subscribes to team-chat:{workspaceId}.
-// A second subscription with teamKey=null was causing incoming messages to be
-// enqueued for decryption that never completed, preventing real-time delivery.
-import { createClient } from '@/lib/supabase/client'
 import { Send, Image as ImageIcon, CheckCircle2, Bot, Lock, BarChart3, CalendarPlus } from 'lucide-react'
 import type { WorkspaceChatProps } from './types'
 import { cn } from '@/lib/utils/cn'
@@ -16,27 +13,46 @@ import { EventMessage } from './EventMessage'
 import { CreatePollModal } from './CreatePollModal'
 import { CreateEventModal } from './CreateEventModal'
 import { formatChatHeader } from '@/lib/utils/formatDate'
+import { useTeamChat } from '@/lib/realtime/useTeamChat'
+import { sendMessageAction } from '@/app/actions/chat'
 
 export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceChatProps) {
+
   const [inputText, setInputText] = useState('')
-  const [decryptedCache, setDecryptedCache] = useState<Record<string, string>>({})
   const [isMessagesLoading, setMessagesLoading] = useState(false)
   const [isPollModalOpen, setPollModalOpen] = useState(false)
   const [isEventModalOpen, setEventModalOpen] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const [teamKey, setTeamKey] = useState<CryptoKey | null>(null)
 
-  const { messages, setMessages } = useTeamStore()
+  const { messages, setMessages, appendMessage } = useTeamStore()
+  
+  // 0. Derive Key
+  useEffect(() => {
+    async function initKey() {
+      try {
+        const key = await deriveTeamKey(workspace.id)
+        setTeamKey(key)
+      } catch (err) {
+        console.error('Failed to derive team key:', err)
+      }
+    }
+    initKey()
+  }, [workspace.id])
 
-  // Typing indicator is a no-op here — the real subscription lives in
-  // WorkspaceClient.tsx which passes the correct teamKey for decryption.
-  const sendTypingIndicator = useCallback((_name: string) => {}, [])
+  // 1. Enable Real-Time
+  const { sendTypingIndicator } = useTeamChat({
+    workspaceId: workspace.id,
+    currentUserId: currentUserId,
+    teamKey
+  })
 
-  // 1. Initial fetch of history
+  // 2. Initial fetch of history
   useEffect(() => {
     let active = true
 
     async function loadHistory() {
-      if (!active) return
+      if (!workspace.id) return
       setMessagesLoading(true)
       try {
         const res = await fetch(`/api/messages/${workspace.id}?limit=50`)
@@ -50,248 +66,224 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
         
         if (active) setMessages(workspace.id, mappedMessages)
       } catch (err) {
-        console.error(err)
+        console.error('Failed to load chat history:', err)
       } finally {
         if (active) setMessagesLoading(false)
       }
     }
+
     loadHistory()
-
     return () => { active = false }
-  }, [workspace.id, setMessages, setMessagesLoading])
+  }, [workspace.id, setMessages])
 
-  // 2. Auto-scroll
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-    }, 100)
-    return () => clearTimeout(timer)
-  }, [messages[workspace.id]?.length])
-
-  // 3. Decrypt all messages missing from local cache
-  useEffect(() => {
-    let active = true
-
-    const decryptMissing = async () => {
-      let changed = false
-      const newCache = { ...decryptedCache }
-      
-      const workspaceMessages = messages[workspace.id] || []
-      for (const m of workspaceMessages) {
-        if (m.is_encrypted && m.content && !newCache[m.id]) {
-           const pt = await decryptForWorkspace(m.content, workspace.id)
-           if (pt) {
-             newCache[m.id] = pt
-             changed = true
-           } else {
-             newCache[m.id] = '[Unable to decrypt]'
-             changed = true
-           }
-        }
-      }
-      
-      if (active && changed) {
-        setDecryptedCache(prev => ({ ...prev, ...newCache }))
-      }
-    }
-
-    decryptMissing()
-
-    return () => { active = false }
-  }, [messages, workspace.id]) // Intentionally not including decryptedCache
-
-  // 4. Send Message
-  async function handleSend(e: React.FormEvent) {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault()
     
     const text = inputText.trim()
     if (!text) return
 
-    setInputText('')
-    sendTypingIndicator('') // stop typing
-
-    // Encrypt
-    const ciphertext = await encryptForWorkspace(text, workspace.id)
-    const supabase = createClient()
+    const tempId = `temp-${Date.now()}`
     
-    // Insert DB
-    // Supabase will broadcast it back to everyone, including sender (handled by useTeamChat)
-    await supabase.from('messages').insert({
+    // 1. Optimistic Update
+    const me = members.find(m => m.users.id === currentUserId)
+    const optimisticMsg = {
+      id: tempId,
+      content: text,
       workspace_id: workspace.id,
       sender_id: currentUserId,
-      content: ciphertext,
+      created_at: new Date().toISOString(),
       is_encrypted: true,
-    })
+      sender: {
+        id: currentUserId,
+        full_name: me?.users?.full_name || 'You',
+        avatar_url: me?.users?.avatar_url || null,
+      }
+    }
+    
+    appendMessage(workspace.id, optimisticMsg as any)
+    setInputText('')
+    sendTypingIndicator('')
+
+    try {
+      // 2. Encryption
+      let ciphertext: string
+      try {
+        ciphertext = await encryptForWorkspace(text, workspace.id)
+      } catch (encErr: any) {
+        throw new Error(`Encryption failed: ${encErr.message || 'Check NEXT_PUBLIC_ENCRYPTION_SALT in Vercel'}`)
+      }
+
+      // 3. Server Action
+      const result = await sendMessageAction(workspace.id, ciphertext)
+      
+      if (!result.success) {
+        throw new Error(result.error || 'The server rejected your message.')
+      }
+
+    } catch (err: any) {
+      console.error('[Chat] Failed to send:', err)
+      alert(`Chat Error: ${err.message}`)
+      // Remove optimistic message on error so user knows it failed
+      const currentMsgs = useTeamStore.getState().messages[workspace.id] || []
+      setMessages(workspace.id, currentMsgs.filter(m => m.id !== tempId))
+      setInputText(text) // Restore text for retry
+    }
   }
 
-  // Build a lookup for member data to safely get avatars/names
+  const isMember = members.some(m => m.users.id === currentUserId)
   const myRole = members.find(m => m.users.id === currentUserId)?.role || 'member'
-  const isOwner = myRole === 'owner'
 
-  const memberMap = new Map(members.map(m => [m.users.id, m.users]))
+  const currentMessages = messages[workspace.id] || []
+
+  // Scroll to bottom on new messages
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [currentMessages])
+
+  // Group messages by date
+  const groupedMessages = currentMessages.reduce((groups: any, message) => {
+    const date = formatChatHeader(message.created_at)
+    if (!groups[date]) groups[date] = []
+    groups[date].push(message)
+    return groups
+  }, {})
 
   return (
-    <div className="flex-1 flex flex-col bg-[#0d0d0f] h-full relative">
-      
+    <div className="flex flex-col h-full bg-[#0A0A0A] border-l border-white/5">
+      {/* Chat Header */}
+      <div className="h-16 flex items-center justify-between px-6 border-b border-white/5 bg-white/[0.02]">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center">
+            <Lock className="w-4 h-4 text-white/40" />
+          </div>
+          <div>
+            <h3 className="text-sm font-lexend font-bold text-white tracking-tight">End-to-End Encrypted</h3>
+            <p className="text-[10px] font-mona text-white/40 uppercase tracking-widest">AES-256-GCM Secure Channel</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={() => setPollModalOpen(true)}
+            className="p-2 rounded-lg hover:bg-white/5 text-white/40 hover:text-white transition-colors"
+          >
+            <BarChart3 className="w-4 h-4" />
+          </button>
+          <button 
+            onClick={() => setEventModalOpen(true)}
+            className="p-2 rounded-lg hover:bg-white/5 text-white/40 hover:text-white transition-colors"
+          >
+            <CalendarPlus className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
       {/* Messages Feed */}
       <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
         
+        {!isMember && (
+          <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3 text-sm text-red-400 flex items-center gap-2 mb-4">
+            <Lock className="w-4 h-4" />
+            <span>You are not a member of this workspace. Switching to the correct account may be required to send messages.</span>
+          </div>
+        )}
+
         {isMessagesLoading && (!messages[workspace.id] || messages[workspace.id].length === 0) && (
           <div className="flex justify-center py-10">
             <span className="w-6 h-6 border-4 border-white/20 border-t-white/80 rounded-full animate-spin" />
           </div>
         )}
 
-        {(() => {
-          let lastDateLabel = ''
-          
-          return (messages[workspace.id] || []).map((m) => {
-            const isMe = m.sender_id === currentUserId
-            const sender = memberMap.get(m.sender_id) || m.sender
-            
-            const currentDateLabel = formatChatHeader(m.created_at)
-            const showDateHeader = currentDateLabel !== lastDateLabel
-            lastDateLabel = currentDateLabel
-
-            let displayContent = m.content
-            if (m.is_encrypted) {
-              displayContent = decryptedCache[m.id] || 'Decrypting...'
-            }
-
-            return (
-              <React.Fragment key={m.id}>
-                {showDateHeader && (
-                  <div className="flex items-center justify-center my-8 gap-4 px-4 overflow-hidden">
-                    <div className="h-[1px] flex-1 bg-white/5 shadow-[0_1px_2px_rgba(255,255,255,0.02)]" />
-                    <span className="text-[11px] font-bold font-mona text-white/20 uppercase tracking-[0.2em] whitespace-nowrap bg-[#1b1b20]/50 px-3 py-1 rounded-full border border-white/5 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]">
-                      {currentDateLabel}
-                    </span>
-                    <div className="h-[1px] flex-1 bg-white/5 shadow-[0_1px_2px_rgba(255,255,255,0.02)]" />
-                  </div>
-                )}
-                
-                <div className={cn("flex flex-col max-w-[75%]", isMe ? "ml-auto items-end" : "items-start")}>
-              {/* Sender Name (if not me) */}
-              {!isMe && (
-                <span className="text-[11px] text-white/40 mb-1 ml-1 font-mona flex items-center gap-1">
-                  {sender?.full_name || 'Unknown User'}
-                </span>
-              )}
-              
-              <div 
-                className={cn(
-                  "px-4 py-3 text-[14px] font-mona leading-relaxed relative group transition-all duration-300",
-                  isMe ? "bg-gradient-to-br from-purple-600 to-indigo-900 border border-purple-400/30 text-white rounded-2xl rounded-tr-sm shadow-[4px_4px_12px_rgba(147,51,234,0.2)]" : "bg-[#1b1b20] border border-white/5 text-white/90 rounded-2xl rounded-tl-sm shadow-[4px_4px_10px_rgba(0,0,0,0.5),-4px_-4px_10px_rgba(255,255,255,0.01)]"
-                )}
-              >
-                {/* Checkmark for Encrypted Sent msg */}
-                {isMe && m.is_encrypted && (
-                  <span className="absolute -left-6 bottom-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <CheckCircle2 className="w-4 h-4 text-purple-400" />
-                  </span>
-                )}
-                
-                {displayContent}
-
-                {/* Poll / Event Special Rendering */}
-                {m.message_type === 'poll' && (
-                  <PollMessage 
-                    messageId={m.id} 
-                    workspaceId={workspace.id} 
-                    currentUserId={currentUserId} 
-                  />
-                )}
-                {m.message_type === 'event' && (
-                  <EventMessage 
-                    messageId={m.id} 
-                    workspaceId={workspace.id} 
-                    currentUserId={currentUserId} 
-                  />
-                )}
-              </div>
-              <span className="text-[10px] text-white/20 mt-1 mr-1 font-mona">
-                {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </span>
+        {Object.entries(groupedMessages).map(([date, msgs]: [string, any]) => (
+          <div key={date} className="space-y-6">
+            <div className="flex items-center gap-4 py-2">
+              <div className="h-[1px] flex-1 bg-white/5" />
+              <span className="text-[10px] font-lexend font-bold text-white/20 uppercase tracking-widest">{date}</span>
+              <div className="h-[1px] flex-1 bg-white/5" />
             </div>
-          </React.Fragment>
-        )
-      })})()}
 
+            {msgs.map((msg: any) => (
+              <div key={msg.id} className={cn(
+                "flex gap-4 group animate-in fade-in slide-in-from-bottom-2 duration-300",
+                msg.sender_id === currentUserId ? "flex-row-reverse" : "flex-row"
+              )}>
+                <div className="flex-shrink-0 pt-1">
+                  <div className="w-9 h-9 rounded-xl bg-white/5 overflow-hidden ring-1 ring-white/10 group-hover:ring-white/20 transition-all">
+                    {msg.sender?.avatar_url ? (
+                      <img src={msg.sender.avatar_url} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-[10px] font-lexend font-bold text-white/40">
+                        {msg.sender?.full_name?.charAt(0) || '?'}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className={cn(
+                  "flex flex-col gap-1 max-w-[80%]",
+                  msg.sender_id === currentUserId ? "items-end" : "items-start"
+                )}>
+                  <div className="flex items-center gap-2 px-1">
+                    <span className="text-[11px] font-lexend font-bold text-white/60 tracking-tight">
+                      {msg.sender_id === currentUserId ? 'You' : msg.sender?.full_name}
+                    </span>
+                    <span className="text-[9px] font-mona text-white/20">
+                      {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+
+                  <div className={cn(
+                    "px-4 py-2.5 rounded-2xl text-[13px] font-mona leading-relaxed transition-all shadow-lg",
+                    msg.sender_id === currentUserId 
+                      ? "bg-[#625DF5] text-white rounded-tr-none hover:bg-[#625DF5]/90 shadow-[#625DF5]/10" 
+                      : "bg-white/5 text-white/90 rounded-tl-none border border-white/5 hover:bg-white/[0.08] shadow-black/20"
+                  )}>
+                    {msg.decryptedContent || msg.content}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
         <div ref={messagesEndRef} />
       </div>
 
       {/* Input Area */}
-      <div className="p-4 bg-[#1b1b20] border-t border-white/5 relative z-10 w-full shrink-0">
-        <form onSubmit={handleSend} className="max-w-4xl mx-auto relative flex items-center">
-          
-          <button type="button" className="absolute left-3 p-1.5 text-white/30 hover:text-white/60 transition-colors">
-            <ImageIcon className="w-5 h-5" />
-          </button>
-          
-          <input 
+      <div className="p-6 bg-white/[0.02] border-t border-white/5">
+        <form onSubmit={handleSend} className="relative group">
+          <input
             type="text"
-            className="w-full bg-[#1b1b20] border border-white/5 rounded-full py-3.5 pl-12 pr-28 text-sm font-mona text-white placeholder-white/20 shadow-[inset_2px_2px_5px_rgba(0,0,0,0.4)] focus:outline-none focus:border-white/20 transition-all"
-            placeholder="Type an encrypted message..."
             value={inputText}
-            onChange={(e) => {
-              setInputText(e.target.value)
-              if (e.target.value.length > 0) sendTypingIndicator('Someone')
-              else sendTypingIndicator('')
-            }}
+            onChange={(e) => setInputText(e.target.value)}
+            placeholder="Secure message..."
+            className="w-full h-12 bg-white/5 border border-white/5 rounded-xl pl-12 pr-12 text-sm text-white placeholder:text-white/20 focus:outline-none focus:ring-2 focus:ring-[#625DF5]/50 focus:border-[#625DF5]/50 transition-all group-hover:bg-white/[0.08]"
           />
-
-          <div className="absolute right-2 flex items-center gap-1">
-            {isOwner && (
-              <>
-                <button 
-                  type="button" 
-                  onClick={() => setPollModalOpen(true)}
-                  className="p-1.5 text-white/30 hover:text-purple-400 transition-colors" 
-                  title="Create Poll"
-                >
-                  <BarChart3 className="w-5 h-5" />
-                </button>
-                <button 
-                  type="button" 
-                  onClick={() => setEventModalOpen(true)}
-                  className="p-1.5 text-white/30 hover:text-indigo-400 transition-colors" 
-                  title="Schedule Event"
-                >
-                  <CalendarPlus className="w-5 h-5" />
-                </button>
-              </>
-            )}
-            <button type="button" className="p-1.5 text-white/30 hover:text-purple-400 transition-colors" title="Ask AI Logic">
-               <Bot className="w-5 h-5" />
-            </button>
-            <button 
-              type="submit" 
-              disabled={!inputText.trim()}
-              className="p-1.5 w-8 h-8 flex items-center justify-center bg-purple-600 rounded-full text-white hover:bg-purple-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-[0_0_15px_rgba(147,51,234,0.3)] hover:shadow-[0_0_20px_rgba(147,51,234,0.5)]"
-            >
-              <Send className="w-4 h-4 ml-0.5" />
-            </button>
+          <div className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20">
+            <ImageIcon className="w-4 h-4" />
           </div>
+          <button
+            type="submit"
+            disabled={!inputText.trim()}
+            className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg bg-[#625DF5] flex items-center justify-center text-white disabled:opacity-50 disabled:bg-white/5 transition-all hover:scale-105 active:scale-95 shadow-lg shadow-[#625DF5]/20"
+          >
+            <Send className="w-3.5 h-3.5" />
+          </button>
         </form>
-        <div className="text-center mt-3 mb-1">
-          <span className="text-[10px] text-white/20 font-mona tracking-widest uppercase flex flex-row items-center justify-center gap-1">
-            <Lock className="w-3 h-3 text-white/10" /> Protected by End-to-End Encryption
-          </span>
-        </div>
+        <p className="mt-3 text-center text-[10px] font-mona text-white/10 uppercase tracking-widest flex items-center justify-center gap-2">
+          <CheckCircle2 className="w-3 h-3 text-[#625DF5]" />
+          Messages are encrypted locally before transmission
+        </p>
       </div>
 
       <CreatePollModal 
         isOpen={isPollModalOpen} 
         onClose={() => setPollModalOpen(false)} 
-        workspaceId={workspace.id} 
+        workspaceId={workspace.id}
       />
-      <CreateEventModal 
-        isOpen={isEventModalOpen} 
-        onClose={() => setEventModalOpen(false)} 
-        workspaceId={workspace.id} 
+      <CreateEventModal
+        isOpen={isEventModalOpen}
+        onClose={() => setEventModalOpen(false)}
+        workspaceId={workspace.id}
       />
-      
     </div>
   )
 }
-

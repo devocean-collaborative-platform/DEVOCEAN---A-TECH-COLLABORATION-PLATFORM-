@@ -1,5 +1,5 @@
 import { requireAuth } from '@/lib/auth'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { WorkspaceSidebar } from '@/components/workspace/WorkspaceSidebar'
 import { WorkspaceHeader } from '@/components/workspace/WorkspaceHeader'
 import { WorkspaceChat } from '@/components/workspace/WorkspaceChat'
@@ -9,16 +9,19 @@ import type { WorkspaceMemberInfo } from '@/components/workspace/types'
 export default async function WorkspacePage({ params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params
   const user = await requireAuth()
-  const supabase = await createClient()
+  const supabase = await createAdminClient()
 
-  // Verify membership
+  // Verify membership using Admin Client with a robust join
+  // This ensures we find the member regardless of whether the user_id column 
+  // stores the Supabase UUID or the Clerk ID.
   const { data: membership } = await supabase
     .from('workspace_members')
-    .select('id, role, payout_amount, payout_type, payout_terms')
+    .select('id, role, status, users!inner(clerk_id)')
     .eq('workspace_id', workspaceId)
-    .eq('user_id', user.id)
-    .eq('status', 'active')
-    .maybeSingle()
+    .eq('users.clerk_id', user.clerk_id)
+    .in('status', ['active', 'joined'])
+    .maybeSingle() as any
+
 
   if (!membership) {
     redirect('/active-team')
@@ -46,15 +49,15 @@ export default async function WorkspacePage({ params }: { params: Promise<{ work
   const members = (membersObj as unknown as WorkspaceMemberInfo[]) || []
 
   // Fetch Milestones
-  const { data: milestonesRaw } = await supabase
+  const { data: milestonesRaw, error: milestonesError } = await supabase
     .from('workspace_milestones')
-    .select(`
-      *,
-      created_by_user:users!workspace_milestones_created_by_fkey (id, full_name, avatar_url),
-      signed_off_by_user:users!workspace_milestones_signed_off_by_fkey (id, full_name, avatar_url)
-    `)
+    .select('*')
     .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: true })
+
+  if (milestonesError) {
+    console.error('Error fetching milestones:', milestonesError)
+  }
 
   const milestones = milestonesRaw ?? []
 

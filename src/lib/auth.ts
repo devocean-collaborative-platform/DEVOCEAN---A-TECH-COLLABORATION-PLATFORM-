@@ -13,8 +13,8 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   const { userId } = await auth()
   if (!userId) return null
 
-  const supabase = await createClient()
-  const { data, error } = await supabase
+  const adminClient = await createAdminClient()
+  const { data, error } = await adminClient
     .from('users')
     .select('*')
     .eq('clerk_id', userId)
@@ -23,6 +23,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (error || !data) return null
   return data
 }
+
 
 /**
  * Returns the current user or redirects to /sign-in.

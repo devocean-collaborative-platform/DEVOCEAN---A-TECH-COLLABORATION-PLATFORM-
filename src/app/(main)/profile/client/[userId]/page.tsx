@@ -7,8 +7,8 @@ import {
 } from "lucide-react";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import { getServerUserRole } from "@/lib/auth-utils";
-import { createClient } from "@/lib/supabase/server";
+import { getServerUserRole, getServerUserId } from "@/lib/auth-utils";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
 
 // In a real application, fetch this data from Supabase using the userId
 // Example: const { data: profile } = await supabase.from('client_profiles').select('*').eq('user_id', params.userId).single();
@@ -46,24 +46,28 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   if (!clerkId) redirect("/sign-in");
 
   const role = await getServerUserRole();
+  const adminClient = await createAdminClient();
   const supabase = await createClient();
 
-  // Resolve IDs: We need both Clerk ID (for client_profiles/hiring_posts) and UUID (for workspaces)
-  let clerkIdForLookup = params.userId;
+  // Resolve IDs: We need both Clerk ID and UUID.
+  const myId = await getServerUserId();
+  const myRole = role; // Already fetched at line 48
+
   let uuidForLookup = params.userId;
+  let clerkIdForLookup = "";
 
   // 1. Determine if params.userId is a Clerk ID or UUID
   if (params.userId.startsWith('user_')) {
-    // It's a Clerk ID, find the UUID
-    const { data: u } = await supabase.from('users').select('id').eq('clerk_id', params.userId).single();
+    clerkIdForLookup = params.userId;
+    const { data: u } = await adminClient.from('users').select('id').eq('clerk_id', params.userId).single();
     if (u) {
       uuidForLookup = u.id;
     } else {
       redirect("/client-portal");
     }
   } else {
-    // It's likely a UUID, find the Clerk ID
-    const { data: u } = await supabase.from('users').select('clerk_id').eq('id', params.userId).single();
+    uuidForLookup = params.userId;
+    const { data: u } = await adminClient.from('users').select('clerk_id').eq('id', params.userId).single();
     if (u) {
       clerkIdForLookup = u.clerk_id;
     } else {
@@ -71,15 +75,13 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     }
   }
 
-  // Enforce privacy: Clients cannot view other clients' profiles
-  // We compare against current user's UUID
-  const { data: me } = await supabase.from('users').select('id').eq('clerk_id', clerkId).single();
-  if (role === "client" && uuidForLookup !== me?.id) {
+  // Enforce privacy: Clients cannot view other clients' profiles (unless it's their own)
+  if (myRole === "client" && uuidForLookup !== myId) {
     redirect("/client-portal");
   }
 
-  // Fetch client profile and associated user data (using clerk_id)
-  const { data: profileResponse, error: profileError } = await supabase
+  // Fetch client profile and associated user data (using UUID)
+  const { data: profileResponse, error: profileError } = await adminClient
     .from('client_profiles')
     .select(`
       *,
@@ -95,18 +97,20 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
 
   if (profileError || !profileData) {
     // Fallback: check if the user is a client but has no profile row yet
-    const { data: userData } = await supabase
+    const { data: userData } = await adminClient
       .from('users')
       .select('id, user_role, full_name, avatar_url')
       .eq('id', uuidForLookup)
       .single();
     
     if (!userData || userData.user_role !== 'client') {
+      // If not a client, maybe they are a developer? Redirect to dev profile
+      // But only if we are not already in a redirect loop
       redirect(`/profile/${uuidForLookup}`);
     }
 
     // If it's a client but NO profile row, and I am the owner, allow seeing a skeleton
-    const isOwner = uuidForLookup === me?.id;
+    const isOwner = uuidForLookup === myId;
     if (!isOwner) {
       redirect("/client-portal");
     }
@@ -150,7 +154,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   }
 
   // 3. Visibility enforcement
-  const isOwner = uuidForLookup === me?.id;
+  const isOwner = uuidForLookup === myId;
   if (!isOwner) {
     // If private, nobody but owner can see
     if (profileData.profile_visibility === 'private') {
@@ -163,14 +167,15 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   }
 
   // Fetch real-time stats
+  // NOTE: client_id in hiring_posts is a UUID!
   const [
     { count: totalPostsCount },
     { count: approvedPostsCount },
     { count: completedWorkspacesCount }
   ] = await Promise.all([
-    supabase.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', clerkIdForLookup),
-    supabase.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', clerkIdForLookup).not('approved_developer_id', 'is', null),
-    supabase.from('workspaces').select('*', { count: 'exact', head: true }).eq('created_by', uuidForLookup).eq('workspace_status', 'completed')
+    adminClient.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', uuidForLookup),
+    adminClient.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', uuidForLookup).not('approved_developer_id', 'is', null),
+    adminClient.from('workspaces').select('*', { count: 'exact', head: true }).eq('created_by', uuidForLookup).eq('workspace_status', 'completed')
   ]);
 
   // Map the DB data to our UI structure
@@ -201,11 +206,11 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     }
   };
 
-  // Fetch active hiring posts (using clerk_id)
-  const { data: activePostsData } = await supabase
+  // Fetch active hiring posts (using UUID)
+  const { data: activePostsData } = await adminClient
     .from('hiring_posts')
     .select('*')
-    .eq('client_id', clerkIdForLookup)
+    .eq('client_id', uuidForLookup)
     .eq('status', 'open')
     .order('created_at', { ascending: false })
     .limit(3);

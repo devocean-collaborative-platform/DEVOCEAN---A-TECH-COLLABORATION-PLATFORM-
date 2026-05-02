@@ -199,7 +199,7 @@ export function useNotifications({
             description: a.project_title ? `Project: ${a.project_title}` : undefined,
             action: { label: 'View Request', onClick: () => setOpen(true) },
           })
-          window.dispatchEvent(new CustomEvent('DEVSYNQ:workspace:refresh'))
+          window.dispatchEvent(new CustomEvent('NEBULA:workspace:refresh'))
           break
 
         case 'collab_accepted':
@@ -215,7 +215,7 @@ export function useNotifications({
                 }
                 : undefined,
             })
-            window.dispatchEvent(new CustomEvent('DEVSYNQ:workspace:refresh'))
+            window.dispatchEvent(new CustomEvent('NEBULA:workspace:refresh'))
             // Re-fetch notifications so the panel shows the enriched version with JOIN data
             window.dispatchEvent(new CustomEvent('DEVSYNQ:notifications:refresh'))
           }

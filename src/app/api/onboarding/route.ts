@@ -188,11 +188,27 @@ export async function POST(request: Request) {
       .from('platform_settings')
       .upsert({ user_id: finalUserId }, { onConflict: 'user_id', ignoreDuplicates: true })
 
+    // STEP 5: Fetch full profile to return to client
+    const { data: fullProfile } = await supabase
+      .from('users')
+      .select(`
+        *,
+        user_skills(*),
+        user_tech_stack(*),
+        user_experience(*),
+        user_education(*),
+        user_certificates(*),
+        open_source_contributions(*),
+        platform_settings(*)
+      `)
+      .eq('id', finalUserId)
+      .single()
+
     console.log(`[Onboarding] Complete for ${finalUserId} (${user_role})`)
 
     return Response.json({
       success: true,
-      user_id: finalUserId,
+      user: fullProfile,
       user_role
     })
   } catch (err: any) {

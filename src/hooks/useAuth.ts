@@ -83,10 +83,14 @@ export function useAuth(): UseAuthReturn {
 
     try {
       const [profileRes, adminRes] = await Promise.all([
-        fetch('/api/users/me', {
+        fetch(`/api/users/me?t=${Date.now()}`, {
           method: 'GET',
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache'
+          },
           cache: 'no-store'
         }),
         fetch('/api/admin/check', { cache: 'no-store' })

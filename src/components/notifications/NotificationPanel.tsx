@@ -266,7 +266,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
       if (action === 'accepted') {
         toast.success('Collaboration accepted! Workspace is now active.')
         // Refresh Active Team page so the workspace card updates to 'active'
-        window.dispatchEvent(new CustomEvent('DEVSYNQ:workspace:refresh'))
+        window.dispatchEvent(new CustomEvent('NEBULA:workspace:refresh'))
         // Navigate to the workspace after short delay
         if (data.workspace_id || workspace_id) {
           setTimeout(() => router.push(`/active-team/${data.workspace_id || workspace_id}`), 1500)
@@ -330,7 +330,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
       ))
 
       if (action === 'APPROVED') {
-        window.dispatchEvent(new CustomEvent('DEVSYNQ:workspace:refresh'))
+        window.dispatchEvent(new CustomEvent('NEBULA:workspace:refresh'))
       }
 
     } catch (err: any) {
@@ -380,7 +380,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
       ))
 
       if (action === 'accepted') {
-        window.dispatchEvent(new CustomEvent('DEVSYNQ:workspace:refresh'))
+        window.dispatchEvent(new CustomEvent('NEBULA:workspace:refresh'))
       }
 
     } catch (err: any) {

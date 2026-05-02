@@ -213,6 +213,45 @@ export async function GET() {
     }
 
     // ──────────────────────────────────────────────────────────────────────
+    // FIX #1 (N+1 Elimination): Pre-fetch ALL unread messages for member
+    // workspaces in a SINGLE query, then compute per-workspace counts
+    // client-side. Replaces 2×N serial DB queries with 1 batched fetch.
+    //
+    // Total message_count reuses the denormalized column already present
+    // on the workspace row — no extra query needed.
+    // ──────────────────────────────────────────────────────────────────────
+    const unreadCountMap: Record<string, number> = {}
+
+    if (memberWorkspaceIds.length > 0) {
+      // Build per-workspace last_read_at from memberRows
+      const lastReadByWorkspace: Record<string, string> = {}
+      for (const m of memberRows ?? []) {
+        const wsId = (m.workspaces as any)?.id as string | undefined
+        if (wsId) {
+          lastReadByWorkspace[wsId] =
+            m.last_read_at || m.joined_at || new Date(0).toISOString()
+        }
+      }
+
+      // One batched query — all unread candidates across every member workspace
+      const { data: unreadMessages } = await adminClient
+        .from('messages')
+        .select('workspace_id, created_at')
+        .in('workspace_id', memberWorkspaceIds)
+        .neq('sender_id', supabaseUserId)
+        .eq('is_deleted', false)
+
+      // Count unread per workspace client-side using per-member lastRead cursor
+      for (const msg of unreadMessages ?? []) {
+        const wsId = msg.workspace_id as string
+        const lastRead = lastReadByWorkspace[wsId] ?? new Date(0).toISOString()
+        if (new Date(msg.created_at as string) > new Date(lastRead)) {
+          unreadCountMap[wsId] = (unreadCountMap[wsId] ?? 0) + 1
+        }
+      }
+    }
+
+    // ──────────────────────────────────────────────────────────────────────
     // Shape the response — merge all three sources with deduplication
     // ──────────────────────────────────────────────────────────────────────
     const configuredWorkspaces: any[] = []
@@ -235,32 +274,17 @@ export async function GET() {
     }
 
     // 1. Active member workspaces
+    // unread_count read from pre-built map (O(1)); message_count from
+    // the workspace row's denormalized column (no extra query).
     for (const m of memberRows ?? []) {
       if (!m.workspaces) continue
-      
-      // Calculate message counts
-      const lastReadAt = m.last_read_at || m.joined_at;
-      const [unreadRes, totalRes] = await Promise.all([
-        adminClient
-          .from('messages')
-          .select('*', { count: 'exact', head: true })
-          .eq('workspace_id', (m.workspaces as any).id)
-          .gt('created_at', lastReadAt)
-          .neq('sender_id', supabaseUserId)
-          .eq('is_deleted', false),
-        adminClient
-          .from('messages')
-          .select('*', { count: 'exact', head: true })
-          .eq('workspace_id', (m.workspaces as any).id)
-          .eq('is_deleted', false)
-      ]);
-
+      const wsId = (m.workspaces as any).id as string
       pushWorkspace(m.workspaces, {
         my_role: m.role,
         my_status: m.status,
         joined_at: m.joined_at,
-        unread_count: unreadRes.count || 0,
-        message_count: totalRes.count || 0,
+        unread_count: unreadCountMap[wsId] ?? 0,
+        message_count: (m.workspaces as any).message_count ?? 0,
       })
     }
 

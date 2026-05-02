@@ -31,6 +31,7 @@ import { useTeamStore } from '@/store/useTeamStore'
 import { decryptMessage } from '@/lib/encryption/crypto'
 import type { DecryptedMessage, TypingUser } from '@/types/message.types'
 import type { Database } from '@/lib/supabase/types'
+import { useAuth } from '@clerk/nextjs'
 
 // ─── DB Row types ─────────────────────────────────────────────────────────────
 
@@ -123,6 +124,10 @@ export function useTeamChat({
     Array<{ row: MessageRow; messageId: string }>
   >([])
 
+  // Track message IDs belonging to this workspace so we can filter
+  // reaction events client-side (message_reactions has no workspace_id column)
+  const workspaceMessageIds = useRef<Set<string>>(new Set())
+
   // ── Process a single incoming message row ─────────────────────────────────
   // Uses getState() so it can be called from inside event handlers without
   // needing to close over hook-subscribed store actions.
@@ -130,6 +135,9 @@ export function useTeamChat({
   const processMessage = useCallback(
     async (row: MessageRow, key: CryptoKey | null): Promise<void> => {
       const { appendMessage } = useTeamStore.getState()
+
+      // Register this message ID so reaction events can be filtered
+      workspaceMessageIds.current.add(row.id)
 
       if (row.is_system_message || !row.is_encrypted) {
         appendMessage(row.workspace_id, toDecryptedMessage(row, row.content))
@@ -148,6 +156,8 @@ export function useTeamChat({
     // processMessage only uses getState() — no hook deps needed
     [],
   )
+
+  const { getToken } = useAuth()
 
   // ── When teamKey arrives: flush the pending queue ─────────────────────────
 
@@ -175,6 +185,10 @@ export function useTeamChat({
   useEffect(() => {
     if (!workspaceId) return
 
+    // Reset tracked message IDs when workspace changes
+    workspaceMessageIds.current = new Set()
+
+    let isSubscribed = true
     const supabase = createClient()
     const channelName = `team-chat:${workspaceId}`
 
@@ -183,71 +197,87 @@ export function useTeamChat({
       channelRef.current = null
     }
 
-    const channel = supabase
-      .channel(channelName)
+    const setupRealtime = async () => {
+      try {
+        const token = await getToken({ template: 'supabase' })
+        if (token && typeof supabase.realtime.setAuth === 'function') {
+          supabase.realtime.setAuth(token)
+        }
+      } catch (err) {
+        console.error('[useTeamChat] Failed to get Clerk token for Realtime', err)
+      }
 
-      // ── 1. New message ──────────────────────────────────────────────────────
-      .on<MessageRow>(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `workspace_id=eq.${workspaceId}`,
-        },
-        (payload) => {
-          void processMessage(payload.new, teamKeyRef.current)
-        },
-      )
+      if (!isSubscribed) return
 
-      // ── 2. Message update (soft-delete, pin, edit) ──────────────────────────
-      .on<MessageRow>(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'messages',
-          filter: `workspace_id=eq.${workspaceId}`,
-        },
-        (payload) => {
-          const { id, is_deleted, is_pinned } = payload.new
-          useTeamStore.getState().updateMessage(workspaceId, id, {
-            is_deleted: is_deleted ?? false,
-            is_pinned: is_pinned ?? false,
-          })
-        },
-      )
+      const channel = supabase
+        .channel(channelName)
 
-      // ── 3. Message hard-delete ──────────────────────────────────────────────
-      .on<MessageRow>(
-        'postgres_changes',
-        {
-          event: 'DELETE',
-          schema: 'public',
-          table: 'messages',
-          filter: `workspace_id=eq.${workspaceId}`,
-        },
-        (payload) => {
-          if (payload.old.id) {
-            useTeamStore.getState().deleteMessage(workspaceId, payload.old.id)
-          }
-        },
-      )
+        // ── 1. New message ──────────────────────────────────────────────────────
+        .on<MessageRow>(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'messages',
+            filter: `workspace_id=eq.${workspaceId}`,
+          },
+          (payload) => {
+            void processMessage(payload.new, teamKeyRef.current)
+          },
+        )
 
-      // ── 4. Reaction added ───────────────────────────────────────────────────
-      .on<ReactionRow>(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'message_reactions',
-        },
-        (payload) => {
-          const r = payload.new
-          useTeamStore.getState().addReaction(r.message_id, {
-            id: r.id,
-            message_id: r.message_id,
-            user_id: r.user_id,
+        // ── 2. Message update (soft-delete, pin, edit) ──────────────────────────
+        .on<MessageRow>(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'messages',
+            filter: `workspace_id=eq.${workspaceId}`,
+          },
+          (payload) => {
+            const { id, is_deleted, is_pinned } = payload.new
+            useTeamStore.getState().updateMessage(workspaceId, id, {
+              is_deleted: is_deleted ?? false,
+              is_pinned: is_pinned ?? false,
+            })
+          },
+        )
+
+        // ── 3. Message hard-delete ──────────────────────────────────────────────
+        .on<MessageRow>(
+          'postgres_changes',
+          {
+            event: 'DELETE',
+            schema: 'public',
+            table: 'messages',
+            filter: `workspace_id=eq.${workspaceId}`,
+          },
+          (payload) => {
+            if (payload.old.id) {
+              useTeamStore.getState().deleteMessage(workspaceId, payload.old.id)
+            }
+          },
+        )
+
+        // ── 4. Reaction added ───────────────────────────────────────────────────
+        .on<ReactionRow>(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'message_reactions',
+          },
+          (payload) => {
+            const r = payload.new
+            // Filter: only process reactions for messages in this workspace.
+            // message_reactions has no workspace_id column so we check
+            // against the set of message IDs we have received for this workspace.
+            if (!workspaceMessageIds.current.has(r.message_id)) return
+            useTeamStore.getState().addReaction(r.message_id, {
+              id: r.id,
+              message_id: r.message_id,
+              user_id: r.user_id,
             emoji: r.emoji,
             created_at: r.created_at ?? new Date().toISOString(),
           })
@@ -264,6 +294,8 @@ export function useTeamChat({
         },
         (payload) => {
           if (payload.old.message_id && payload.old.id) {
+            // Filter: same logic — only process if we know this message
+            if (!workspaceMessageIds.current.has(payload.old.message_id)) return
             useTeamStore.getState().removeReaction(payload.old.message_id, payload.old.id)
           }
         },
@@ -317,9 +349,13 @@ export function useTeamChat({
         }
       })
 
-    channelRef.current = channel
+      channelRef.current = channel
+    }
+
+    setupRealtime()
 
     return () => {
+      isSubscribed = false
       setIsConnected(false)
       if (channelRef.current) {
         void supabase.removeChannel(channelRef.current)
@@ -329,7 +365,7 @@ export function useTeamChat({
     // Store actions accessed via getState() — intentionally omitted from deps.
     // teamKey accessed via teamKeyRef — intentionally omitted from deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId, currentUserId, processMessage])
+  }, [workspaceId, currentUserId, processMessage, getToken])
 
   // ── Expose typing indicator sender ────────────────────────────────────────
 

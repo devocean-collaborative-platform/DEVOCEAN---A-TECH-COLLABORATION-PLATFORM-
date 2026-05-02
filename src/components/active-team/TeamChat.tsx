@@ -183,8 +183,14 @@ export function TeamChat({
 
   const [isCreatePollOpen, setIsCreatePollOpen] = useState(false)
   const [isCreateEventOpen, setIsCreateEventOpen] = useState(false)
-  const [teamKey, setTeamKey] = useState<CryptoKey | null>(null)
+  // teamKey is derived by WorkspaceClient and cached — we just read from cache here.
+  // Do NOT call useTeamChat or deriveTeamKey again here (causes duplicate channel teardown).
+  const [teamKey, setTeamKey] = useState<CryptoKey | null>(() => keyCache.getKey(workspaceId) ?? null)
 
+  useEffect(() => {
+    const cached = keyCache.getKey(workspaceId)
+    if (cached) setTeamKey(cached)
+  }, [workspaceId])
   const {
     messages: storeMessages,
     deleteMessage: deleteFromStore,
@@ -199,25 +205,16 @@ export function TeamChat({
     events: storeEvents,
   } = useTeamStore()
 
-  // Use store messages if available, else props
+  // Messages come from the store (hydrated by WorkspaceClient) — fall back to props only if store is empty
   const currentMessages = storeMessages[workspaceId] ?? messages
 
-  // Derive/Restore Team Key
-  useEffect(() => {
-    async function initKey() {
-      let key = keyCache.getKey(workspaceId)
-      if (!key) {
-        key = await deriveTeamKey(workspaceId)
-        keyCache.setKey(workspaceId, key)
-      }
-      setTeamKey(key)
-    }
-    initKey()
-  }, [workspaceId])
-
-  // --- Realtime Hooks ---
+  // --- Realtime Hooks (thread replies + polls) ---
+  // NOTE: useTeamChat is intentionally NOT called here.
+  // WorkspaceClient.tsx owns the single Supabase channel for this workspace.
+  // Calling it again here would create a duplicate channel with the same name,
+  // causing both subscriptions to tear each other down in a loop.
   useThreadReplies({ threadId: selectedThreadId })
-  usePollsEvents({ workspaceId, teamKey })
+  usePollsEvents({ workspaceId, teamKey: null })
 
   // --- User Role is derived from props (currentUserRole) ---
 
@@ -253,82 +250,78 @@ export function TeamChat({
 
   const handleSend = async () => {
     if (!inputText.trim() || isSending) return
-    setIsSending(true)
     const rawText = inputText.trim()
+    
+    // 1. Optimistic Setup
+    const tempId = `temp-${Date.now()}`
+    setIsSending(true)
     setInputText('')
 
     try {
-      // 1. Get or derive team key
+      // 2. Encryption Key
       let key = keyCache.getKey(workspaceId)
       if (!key) {
         key = await deriveTeamKey(workspaceId)
         keyCache.setKey(workspaceId, key)
       }
 
-      // 2. Detect link in message
+      // 3. Link Detection
       const urlMatch = rawText.match(/(https?:\/\/[^\s]+)/)
       let linkUrl: string | undefined = undefined
       let linkType: ValidLinkType | undefined = undefined
-
       if (urlMatch) {
         linkUrl = urlMatch[0]
-        // Ensure protocol for detected link
         if (linkUrl && !/^https?:\/\//i.test(linkUrl)) {
           linkUrl = 'https://' + linkUrl
         }
         linkType = classifyUrl(linkUrl)
       }
 
-      // 3. Encrypt message content
+      // 4. Encrypt
       const encryptedBase64 = await encryptMessage(rawText, key)
 
-      // 4. POST to API — only include link fields when they actually have values
-      const response = await postMessageApi({
+      // 5. Optimistic Push
+      useTeamStore.getState().appendMessage(workspaceId, {
+        id: tempId,
         workspace_id: workspaceId,
+        sender_id: currentUserId,
         content: encryptedBase64,
-        message_type: linkUrl ? 'link' : 'text',
-        ...(linkUrl !== undefined && { link_url: linkUrl }),
-        ...(linkType !== undefined && { link_type: linkType }),
-        ...(replyingToMessage && { reply_to_id: replyingToMessage.id })
+        decryptedContent: rawText,
+        is_encrypted: true,
+        created_at: new Date().toISOString(),
+        sender: {
+          id: currentUserId,
+          full_name: 'You',
+          avatar_url: null
+        }
+      } as any)
+
+      // 6. Robust Server Action
+      const { sendMessageAction } = await import('@/app/actions/chat')
+      const result = await sendMessageAction(workspaceId, encryptedBase64, {
+        link_url: linkUrl,
+        link_type: linkType,
+        reply_to_id: replyingToMessage?.id,
+        message_type: linkUrl ? 'link' : 'text'
       })
 
-      // 5. Append optimistic message so the sender sees it immediately
-      if (response && response.message_id) {
-        useTeamStore.getState().appendMessage(workspaceId, {
-          id: response.message_id,
-          workspace_id: workspaceId,
-          sender_id: currentUserId,
-          content: encryptedBase64,
-          decryptedContent: rawText,
-          is_encrypted: true,
-          reply_to_id: replyingToMessage?.id || null,
-          link_url: linkUrl || null,
-          link_type: (linkType as any) || null,
-          message_type: linkUrl ? 'link' : 'text',
-          attachment_url: null,
-          attachment_name: null,
-          attachment_size: null,
-          attachment_mime_type: null,
-          is_pinned: false,
-          is_deleted: false,
-          created_at: response.created_at || new Date().toISOString(),
-          sender: {
-            id: currentUserId,
-            full_name: 'You',
-            avatar_url: null
-          }
-        })
+      if (!result.success) {
+        throw new Error(result.error || 'The server rejected your message.')
       }
 
-    } catch (err) {
-      console.error("Failed to send message", err)
-      toast.error("Failed to send message. Please try again.")
-      setInputText(rawText) // restore text so user doesn't lose it
+    } catch (err: any) {
+      console.error("[TeamChat] handleSend error:", err)
+      toast.error(err.message || "Failed to send message. Please try again.")
+      setInputText(rawText) // restore text
+      // Remove optimistic message on failure
+      const currentMsgs = useTeamStore.getState().messages[workspaceId] || []
+      useTeamStore.getState().setMessages(workspaceId, currentMsgs.filter(m => m.id !== tempId))
     } finally {
       setIsSending(false)
       setReplyingToMessage(null)
     }
   }
+
 
   // ── Edit / Delete Message ────────────────────────────────────────────────
 
@@ -451,9 +444,9 @@ export function TeamChat({
 
       const encryptedBase64 = await encryptMessage(data.attachment_name || 'Attached file', key)
 
-      const response = await postMessageApi({
-        workspace_id: workspaceId,
-        content: encryptedBase64,
+      // 6. Robust Server Action
+      const { sendMessageAction } = await import('@/app/actions/chat')
+      const result = await sendMessageAction(workspaceId, encryptedBase64, {
         message_type: data.message_type,
         attachment_url: data.attachment_url,
         attachment_name: data.attachment_name,
@@ -461,33 +454,31 @@ export function TeamChat({
         attachment_size: data.attachment_size
       })
 
-      // Optimistic UI: Append to store immediately
-      if (response && response.message_id) {
-        useTeamStore.getState().appendMessage(workspaceId, {
-          id: response.message_id,
-          workspace_id: workspaceId,
-          sender_id: currentUserId,
-          content: encryptedBase64,
-          decryptedContent: data.attachment_name || 'Attached file',
-          is_encrypted: true,
-          reply_to_id: null,
-          link_url: null,
-          link_type: null,
-          message_type: data.message_type,
-          attachment_url: data.attachment_url,
-          attachment_name: data.attachment_name,
-          attachment_size: data.attachment_size,
-          attachment_mime_type: data.attachment_mime_type,
-          is_pinned: false,
-          is_deleted: false,
-          created_at: response.created_at || new Date().toISOString(),
-          sender: {
-            id: currentUserId,
-            full_name: 'You',
-            avatar_url: null
-          }
-        })
+      if (!result.success) {
+        throw new Error(result.error || 'The server rejected your file.')
       }
+
+      // Optimistic UI: Append to store immediately
+      useTeamStore.getState().appendMessage(workspaceId, {
+        id: result.messageId || `temp-${Date.now()}`,
+        workspace_id: workspaceId,
+        sender_id: currentUserId,
+        content: encryptedBase64,
+        decryptedContent: data.attachment_name || 'Attached file',
+        is_encrypted: true,
+        message_type: data.message_type,
+        attachment_url: data.attachment_url,
+        attachment_name: data.attachment_name,
+        attachment_size: data.attachment_size,
+        attachment_mime_type: data.attachment_mime_type,
+        created_at: new Date().toISOString(),
+        sender: {
+          id: currentUserId,
+          full_name: 'You',
+          avatar_url: null
+        }
+      } as any)
+
 
       toast.success('File sent successfully', { id: toastId });
     } catch (err: any) {

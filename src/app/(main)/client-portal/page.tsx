@@ -19,7 +19,7 @@ import { HiringPostForm } from "@/components/client/HiringPostForm";
 export default function ClientPortalPage() {
   const { user, isLoaded } = useUser();
   const { profile } = useUserStore();
-  const { posts, isLoading } = useHiringPosts({ clientId: profile?.clerk_id });
+  const { posts, isLoading } = useHiringPosts({ clientId: profile?.id });
   
   const [expandedPostId, setExpandedPostId] = useState<string | null>(null);
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);

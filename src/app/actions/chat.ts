@@ -1,0 +1,99 @@
+'use server'
+
+import { createAdminClient } from '@/lib/supabase/server'
+import { requireAuth } from '@/lib/auth'
+
+export async function sendMessageAction(
+  workspaceId: string, 
+  content: string, 
+  options: {
+    message_type?: string;
+    attachment_url?: string;
+    attachment_name?: string;
+    attachment_mime_type?: string;
+    attachment_size?: number;
+    link_url?: string;
+    link_type?: string;
+    reply_to_id?: string;
+  } = {}
+) {
+  try {
+    const authUser = await requireAuth()
+    const admin = await createAdminClient()
+
+    // 1. Resolve User (UUID & Data)
+    const { data: dbUser, error: userError } = await admin
+      .from('users')
+      .select('id, clerk_id')
+      .eq('clerk_id', authUser.clerk_id)
+      .single()
+
+    if (userError || !dbUser) {
+      console.error('User lookup failed:', userError)
+      throw new Error(`Profile not found. Please log out and in again.`)
+    }
+
+    // 2. VERIFY MEMBERSHIP
+    // We only check by dbUser.id (UUID) because the foreign key constraint 
+    // prevents clerk_ids (strings) from existing in this column anyway.
+    const { data: membership, error: memberError } = await admin
+      .from('workspace_members')
+      .select('id, status')
+      .eq('workspace_id', workspaceId)
+      .eq('user_id', dbUser.id)
+      .in('status', ['active', 'joined'])
+      .maybeSingle()
+
+    if (memberError) {
+      console.error('[sendMessageAction] Membership check failed:', memberError)
+      throw new Error(`Membership check failed: ${memberError.message}`)
+    }
+    
+    if (!membership) {
+      throw new Error('Access Denied: You are not an active member of this team.')
+    }
+
+    // 3. ATTEMPT INSERT
+    const payload = {
+      workspace_id: workspaceId,
+      sender_id: dbUser.id,
+      content: content,
+      is_encrypted: true,
+      ...options
+    }
+
+    const { data, error: insertError } = await admin
+      .from('messages')
+      .insert(payload as any)
+      .select(`
+        *,
+        sender:users!sender_id ( id, full_name, avatar_url, username )
+      `)
+      .single()
+
+    if (insertError) {
+      console.error('Message delivery failed:', insertError)
+      
+      // Fallback: If it's a foreign key error, try with Clerk ID
+      if (insertError.code === '23503') {
+         const { data: retryData, error: retryError } = await admin
+          .from('messages')
+          .insert({ ...payload, sender_id: dbUser.clerk_id } as any)
+          .select('*, sender:users!sender_id ( id, full_name, avatar_url )')
+          .single()
+          
+          if (!retryError) return { success: true, message: retryData, messageId: retryData.id }
+      }
+
+      throw new Error(`Delivery failed: ${insertError.message} (Code: ${insertError.code})`)
+    }
+
+    return { success: true, message: data, messageId: data.id }
+  } catch (err: any) {
+    console.error('[sendMessageAction] error:', err)
+    return { success: false, error: err.message }
+  }
+}
+
+
+

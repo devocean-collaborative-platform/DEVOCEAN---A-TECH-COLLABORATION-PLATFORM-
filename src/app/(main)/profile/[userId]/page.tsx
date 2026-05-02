@@ -24,12 +24,18 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { userId } = await params
-  const supabase = await createClient()
+  const adminClient = await createAdminClient()
 
-  const { data: user } = await supabase
+  let uuidForLookup = userId;
+  if (userId.startsWith('user_')) {
+    const { data: u } = await adminClient.from('users').select('id').eq('clerk_id', userId).single();
+    if (u) uuidForLookup = u.id;
+  }
+
+  const { data: user } = await adminClient
     .from('users')
     .select('full_name, tagline, primary_domain, primary_profession')
-    .eq('id', userId)
+    .eq('id', uuidForLookup)
     .single()
 
   if (!user) return { title: 'Profile Not Found | DEVSYNQ' }
@@ -64,7 +70,22 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   }
 
   // --- MAIN PROFILE FETCH ---
-  const { data: profileData } = await supabase
+  // IMPORTANT: Use adminClient (service role) to bypass RLS for public profile viewing.
+  // This ensures that even if RLS is restrictive, basic profile info is always visible
+  // to other authenticated users, preventing false 404 errors.
+  const adminClient = await createAdminClient()
+  
+  let uuidForLookup = userId;
+  if (userId.startsWith('user_')) {
+    const { data: u } = await adminClient.from('users').select('id').eq('clerk_id', userId).single();
+    if (u) {
+      uuidForLookup = u.id;
+    } else {
+      notFound();
+    }
+  }
+
+  const { data: profileData } = await adminClient
     .from('users')
     .select(`
       id, full_name, username, tagline, about, avatar_url, 
@@ -74,7 +95,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
       profile_views, search_appearances, last_active_at, created_at,
       subscription_tier
     `)
-    .eq('id', userId)
+    .eq('id', uuidForLookup)
     .single()
 
   if (!profileData) notFound()
@@ -88,8 +109,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   // --- FETCH PERMISSIONS & TIER ---
   // Note: profile.subscription_tier is already synced by DB trigger (trg_sync_subscription_tier).
   // We use it as primary source. We only query admin_accounts to determine is_admin status.
-  // IMPORTANT: Use adminClient (service role) to bypass RLS on admin_accounts table.
-  const adminClient = await createAdminClient()
+  // Re-using the adminClient instance created above.
   const adminCheck = await adminClient
     .from('admin_accounts')
     .select('id')

@@ -1,6 +1,9 @@
 import { auth } from '@clerk/nextjs/server'
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
+
+export const dynamic = 'force-dynamic'
+export const fetchCache = 'force-no-store'
 
 /**
  * /profile — redirects to the current user's profile using their Supabase UUID.
@@ -13,16 +16,16 @@ export default async function ProfileRedirect() {
     redirect('/sign-in')
   }
 
-  const supabase = await createClient()
+  const supabase = await createAdminClient()
 
   // Look up the Supabase UUID and role for this Clerk user
   const { data: user } = await supabase
     .from('users')
-    .select('id, user_role')
+    .select('id, user_role, onboarding_done')
     .eq('clerk_id', clerkId)
     .single()
   
-  if (!user) {
+  if (!user || !user.onboarding_done) {
     redirect('/onboarding')
   }
 
