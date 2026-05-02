@@ -25,8 +25,7 @@
 'use client'
 
 import { useEffect, useRef, useCallback, useState } from 'react'
-import type { RealtimeChannel } from '@supabase/supabase-js'
-import { createClient } from '@/lib/supabase/client'
+import { createClient as createSupabaseClient, RealtimeChannel } from '@supabase/supabase-js'
 import { useTeamStore } from '@/store/useTeamStore'
 import { decryptMessage } from '@/lib/encryption/crypto'
 import type { DecryptedMessage, TypingUser } from '@/types/message.types'
@@ -189,28 +188,58 @@ export function useTeamChat({
     workspaceMessageIds.current = new Set()
 
     let isSubscribed = true
-    const supabase = createClient()
     const channelName = `team-chat:${workspaceId}`
+    let channel: RealtimeChannel | null = null
+    let heartbeatInterval: NodeJS.Timeout | null = null
+    let localSupabaseClient: ReturnType<typeof createSupabaseClient<Database>> | null = null
 
     if (channelRef.current) {
-      void supabase.removeChannel(channelRef.current)
+      // Cleanup the old channel before creating a new one
+      try {
+        void channelRef.current.unsubscribe()
+      } catch (e) {}
       channelRef.current = null
     }
 
     const setupRealtime = async () => {
+      let token: string | null = null
       try {
-        const token = await getToken({ template: 'supabase' })
-        if (token && typeof supabase.realtime.setAuth === 'function') {
-          supabase.realtime.setAuth(token)
-        }
+        token = await getToken({ template: 'supabase' })
       } catch (err) {
         console.error('[useTeamChat] Failed to get Clerk token for Realtime', err)
       }
 
       if (!isSubscribed) return
 
-      const channel = supabase
-        .channel(channelName)
+      // Create a DEDICATED Supabase client just for this team chat.
+      // This ensures the connection is initialized with the correct token
+      // and isn't fighting with the singleton SSR client connection state.
+      localSupabaseClient = createSupabaseClient<Database>(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+          global: {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          },
+          realtime: {
+            params: {
+              apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+            }
+          }
+        }
+      )
+
+      if (token && typeof localSupabaseClient.realtime.setAuth === 'function') {
+        localSupabaseClient.realtime.setAuth(token)
+      }
+
+      channel = localSupabaseClient
+        .channel(channelName, {
+          config: {
+            broadcast: { self: false },
+            presence: { key: currentUserId || 'anonymous' }
+          }
+        })
 
         // ── 1. New message ──────────────────────────────────────────────────────
         .on<MessageRow>(
@@ -221,7 +250,7 @@ export function useTeamChat({
             table: 'messages',
             filter: `workspace_id=eq.${workspaceId}`,
           },
-          (payload) => {
+          (payload: any) => {
             void processMessage(payload.new, teamKeyRef.current)
           },
         )
@@ -235,7 +264,7 @@ export function useTeamChat({
             table: 'messages',
             filter: `workspace_id=eq.${workspaceId}`,
           },
-          (payload) => {
+          (payload: any) => {
             const { id, is_deleted, is_pinned } = payload.new
             useTeamStore.getState().updateMessage(workspaceId, id, {
               is_deleted: is_deleted ?? false,
@@ -253,7 +282,7 @@ export function useTeamChat({
             table: 'messages',
             filter: `workspace_id=eq.${workspaceId}`,
           },
-          (payload) => {
+          (payload: any) => {
             if (payload.old.id) {
               useTeamStore.getState().deleteMessage(workspaceId, payload.old.id)
             }
@@ -268,88 +297,114 @@ export function useTeamChat({
             schema: 'public',
             table: 'message_reactions',
           },
-          (payload) => {
+          (payload: any) => {
             const r = payload.new
-            // Filter: only process reactions for messages in this workspace.
-            // message_reactions has no workspace_id column so we check
-            // against the set of message IDs we have received for this workspace.
             if (!workspaceMessageIds.current.has(r.message_id)) return
             useTeamStore.getState().addReaction(r.message_id, {
               id: r.id,
               message_id: r.message_id,
               user_id: r.user_id,
-            emoji: r.emoji,
-            created_at: r.created_at ?? new Date().toISOString(),
-          })
-        },
-      )
+              emoji: r.emoji,
+              created_at: r.created_at ?? new Date().toISOString(),
+            })
+          },
+        )
 
-      // ── 5. Reaction removed ─────────────────────────────────────────────────
-      .on<ReactionRow>(
-        'postgres_changes',
-        {
-          event: 'DELETE',
-          schema: 'public',
-          table: 'message_reactions',
-        },
-        (payload) => {
-          if (payload.old.message_id && payload.old.id) {
-            // Filter: same logic — only process if we know this message
-            if (!workspaceMessageIds.current.has(payload.old.message_id)) return
-            useTeamStore.getState().removeReaction(payload.old.message_id, payload.old.id)
+        // ── 5. Reaction removed ─────────────────────────────────────────────────
+        .on<ReactionRow>(
+          'postgres_changes',
+          {
+            event: 'DELETE',
+            schema: 'public',
+            table: 'message_reactions',
+          },
+          (payload: any) => {
+            if (payload.old.message_id && payload.old.id) {
+              if (!workspaceMessageIds.current.has(payload.old.message_id)) return
+              useTeamStore.getState().removeReaction(payload.old.message_id, payload.old.id)
+            }
+          },
+        )
+
+        // ── 5b. Shared Links update ──────────────────────────────────────────────
+        .on<Database['public']['Tables']['shared_links']['Row']>(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'shared_links',
+            filter: `workspace_id=eq.${workspaceId}`,
+          },
+          (payload: any) => {
+            const l = payload.new
+            useTeamStore.getState().addSharedLink(workspaceId, {
+              id: l.id,
+              workspace_id: l.workspace_id,
+              shared_by: l.shared_by,
+              message_id: l.message_id ?? null,
+              url: l.url,
+              title: l.title ?? null,
+              link_type: (l.link_type as any) ?? null,
+              created_at: l.created_at ?? new Date().toISOString()
+            })
           }
-        },
-      )
+        )
 
-      // ── 5b. Shared Links update ──────────────────────────────────────────────
-      .on<Database['public']['Tables']['shared_links']['Row']>(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'shared_links',
-          filter: `workspace_id=eq.${workspaceId}`,
-        },
-        (payload) => {
-          const l = payload.new
-          useTeamStore.getState().addSharedLink(workspaceId, {
-            id: l.id,
-            workspace_id: l.workspace_id,
-            shared_by: l.shared_by,
-            message_id: l.message_id ?? null,
-            url: l.url,
-            title: l.title ?? null,
-            link_type: (l.link_type as any) ?? null,
-            created_at: l.created_at ?? new Date().toISOString()
-          })
-        }
-      )
+        // ── 6. Typing broadcast ─────────────────────────────────────────────────
+        .on<TypingPayload>('broadcast', { event: 'typing' }, (payload: any) => {
+          if (!payload.payload || payload.payload.user_id === currentUserId) return
 
-      // ── 6. Typing broadcast ─────────────────────────────────────────────────
-      .on<TypingPayload>('broadcast', { event: 'typing' }, ({ payload }) => {
-        if (!payload || payload.user_id === currentUserId) return
+          const typingUser: TypingUser = { user_id: payload.payload.user_id, name: payload.payload.name }
+          useTeamStore.getState().addTypingUser(workspaceId, typingUser)
+        })
 
-        const typingUser: TypingUser = { user_id: payload.user_id, name: payload.name }
-        useTeamStore.getState().addTypingUser(workspaceId, typingUser)
-      })
-
-      .subscribe((status, err) => {
-        setIsConnected(status === 'SUBSCRIBED')
-        if (status === 'SUBSCRIBED') {
-          console.log(`[useTeamChat] ✅ Subscribed to messages for workspace ${workspaceId}`)
-        }
-        if (status === 'CHANNEL_ERROR') {
-          console.error(
-            `[useTeamChat] ❌ Channel error for workspace ${workspaceId}:`, 
-            err || 'Unknown rejection (check RLS and Publication)'
-          )
-        }
-        if (status === 'TIMED_OUT') {
-          console.warn(`[useTeamChat] ⚠️ Connection timed out for workspace ${workspaceId}`)
-        }
-      })
+        .subscribe((status: any, err: any) => {
+          setIsConnected(status === 'SUBSCRIBED')
+          if (status === 'SUBSCRIBED') {
+            console.log(`[useTeamChat] ✅ Subscribed to messages for workspace ${workspaceId}`)
+          }
+          if (status === 'CHANNEL_ERROR') {
+            console.error(
+              `[useTeamChat] ❌ Channel error for workspace ${workspaceId}:`, 
+              err || 'Unknown rejection (check RLS and Publication)'
+            )
+            // Attempt to fetch a new token on error to recover
+            getToken({ template: 'supabase' }).then(t => {
+              if (t && typeof localSupabaseClient?.realtime.setAuth === 'function') localSupabaseClient.realtime.setAuth(t)
+            }).catch(() => {})
+          }
+          if (status === 'TIMED_OUT') {
+            console.warn(`[useTeamChat] ⚠️ Connection timed out for workspace ${workspaceId}`)
+          }
+        })
 
       channelRef.current = channel
+
+      // Heartbeat & Token Refresh
+      heartbeatInterval = setInterval(async () => {
+        if (!isSubscribed) return
+        
+        try {
+          // 1. Refresh token to ensure RLS doesn't silently block events
+          const newToken = await getToken({ template: 'supabase' })
+          if (newToken && typeof localSupabaseClient?.realtime.setAuth === 'function') {
+            localSupabaseClient.realtime.setAuth(newToken)
+          }
+
+          // 2. Check channel state and reconnect if dropped silently
+          // Note: state is a string like 'joined', 'closed', 'errored'
+          if (channel && channel.state) {
+            const state = channel.state
+            if (state !== 'joined' && state !== 'joining') {
+              console.warn(`[useTeamChat] Heartbeat detected stale state (${state}), attempting reconnect...`)
+              channel.unsubscribe()
+              channel.subscribe()
+            }
+          }
+        } catch (e) {
+          console.warn('[useTeamChat] Heartbeat interval error', e)
+        }
+      }, 30000) // Every 30 seconds
     }
 
     setupRealtime()
@@ -357,8 +412,9 @@ export function useTeamChat({
     return () => {
       isSubscribed = false
       setIsConnected(false)
-      if (channelRef.current) {
-        void supabase.removeChannel(channelRef.current)
+      if (heartbeatInterval) clearInterval(heartbeatInterval)
+      if (channelRef.current && localSupabaseClient) {
+        void localSupabaseClient.removeChannel(channelRef.current)
         channelRef.current = null
       }
     }
