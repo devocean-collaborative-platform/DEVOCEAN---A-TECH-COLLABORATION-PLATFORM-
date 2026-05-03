@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Code2, Briefcase, Check, Lock, ChevronRight } from "lucide-react";
+import { Logo } from "@/components/ui/Logo";
 
 type RoleType = "developer" | "client" | null;
 
@@ -45,22 +46,20 @@ export default function RoleSelectPage() {
         className="w-full max-w-[900px] flex flex-col items-center z-10"
       >
         {/* LOGO */}
-        <motion.div variants={itemVariants} className="flex items-center gap-3 mb-8">
-          <div className="w-10 h-10 rounded-xl bg-brand-cyan/20 border border-brand-cyan/40 flex items-center justify-center shadow-glow-cyan">
-            <span className="text-brand-cyan font-orbitron font-bold text-xl">N</span>
-          </div>
-          <span className="text-brand-cyan font-lexend font-bold text-2xl tracking-wide">
-            NEBULA
-          </span>
+        <motion.div variants={itemVariants} className="mb-8">
+          <Logo size="lg" />
         </motion.div>
 
         {/* HEADINGS */}
         <motion.div variants={itemVariants} className="text-center mb-10 sm:mb-12">
-          <h1 className="font-lexend font-bold text-white text-[32px] sm:text-[40px] lg:text-[48px] leading-tight mb-3">
-            Welcome to NEBULA
-          </h1>
+          <div className="flex flex-col items-center gap-2 mb-3">
+             <span className="font-mono text-xs tracking-widest text-cyan-500/60 uppercase">The future of building</span>
+             <h1 className="font-orbitron font-black text-white text-[32px] sm:text-[40px] lg:text-[48px] leading-tight flex items-center gap-2">
+                Welcome to <Logo size="lg" className="inline-flex" />
+             </h1>
+          </div>
           <p className="font-mona text-[#A0A0A0] text-[15px] sm:text-[18px]">
-            Tell us how you&apos;ll use NEBULA
+            Tell us how you&apos;ll use the platform
           </p>
         </motion.div>
 

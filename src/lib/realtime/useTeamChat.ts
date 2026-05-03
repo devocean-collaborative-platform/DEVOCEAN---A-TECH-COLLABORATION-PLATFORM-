@@ -26,11 +26,11 @@
 
 import { useEffect, useRef, useCallback, useState } from 'react'
 import { createClient as createSupabaseClient, RealtimeChannel } from '@supabase/supabase-js'
+import { useAuth } from '@clerk/nextjs'
 import { useTeamStore } from '@/store/useTeamStore'
 import { decryptMessage } from '@/lib/encryption/crypto'
 import type { DecryptedMessage, TypingUser } from '@/types/message.types'
 import type { Database } from '@/lib/supabase/types'
-import { useAuth } from '@clerk/nextjs'
 
 // ─── DB Row types ─────────────────────────────────────────────────────────────
 
@@ -108,6 +108,7 @@ export function useTeamChat({
   currentUserId,
   teamKey,
 }: UseTeamChatOptions): UseTeamChatReturn {
+  const { getToken } = useAuth()
   const channelRef = useRef<RealtimeChannel | null>(null)
   const [isConnected, setIsConnected] = useState(false)
 
@@ -156,8 +157,6 @@ export function useTeamChat({
     [],
   )
 
-  const { getToken } = useAuth()
-
   // ── When teamKey arrives: flush the pending queue ─────────────────────────
 
   useEffect(() => {
@@ -202,36 +201,42 @@ export function useTeamChat({
     }
 
     const setupRealtime = async () => {
+      if (!isSubscribed) return
+
+      // 1. Get the latest Clerk JWT
       let token: string | null = null
       try {
         token = await getToken({ template: 'supabase' })
-      } catch (err) {
-        console.error('[useTeamChat] Failed to get Clerk token for Realtime', err)
+      } catch (e) {
+        console.error('[DEVOCEAN] Clerk JWT Template "supabase" is missing. Please create it in your Clerk Dashboard > JWT Templates.')
       }
 
-      if (!isSubscribed) return
+      if (!token && isSubscribed) {
+        console.warn('[DEVOCEAN] No auth token available (or template missing), retrying in 5s...')
+        setTimeout(setupRealtime, 5000)
+        return
+      }
 
-      // Create a DEDICATED Supabase client just for this team chat.
-      // This ensures the connection is initialized with the correct token
-      // and isn't fighting with the singleton SSR client connection state.
+      // 2. Create a DEDICATED Supabase client just for this team chat.
       localSupabaseClient = createSupabaseClient<Database>(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
         {
           global: {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
           },
           realtime: {
             params: {
-              apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+              eventsPerSecond: 10,
             }
           }
         }
       )
 
-      if (token && typeof localSupabaseClient.realtime.setAuth === 'function') {
-        localSupabaseClient.realtime.setAuth(token)
-      }
+      // 3. Set auth explicitly for Realtime
+      await localSupabaseClient.realtime.setAuth(token!)
 
       channel = localSupabaseClient
         .channel(channelName, {
@@ -368,10 +373,7 @@ export function useTeamChat({
               `[useTeamChat] ❌ Channel error for workspace ${workspaceId}:`, 
               err || 'Unknown rejection (check RLS and Publication)'
             )
-            // Attempt to fetch a new token on error to recover
-            getToken({ template: 'supabase' }).then(t => {
-              if (t && typeof localSupabaseClient?.realtime.setAuth === 'function') localSupabaseClient.realtime.setAuth(t)
-            }).catch(() => {})
+            // If the connection drops silently, we just rely on heartbeat.
           }
           if (status === 'TIMED_OUT') {
             console.warn(`[useTeamChat] ⚠️ Connection timed out for workspace ${workspaceId}`)
@@ -385,13 +387,7 @@ export function useTeamChat({
         if (!isSubscribed) return
         
         try {
-          // 1. Refresh token to ensure RLS doesn't silently block events
-          const newToken = await getToken({ template: 'supabase' })
-          if (newToken && typeof localSupabaseClient?.realtime.setAuth === 'function') {
-            localSupabaseClient.realtime.setAuth(newToken)
-          }
-
-          // 2. Check channel state and reconnect if dropped silently
+          // 1. Check channel state and reconnect if dropped silently
           // Note: state is a string like 'joined', 'closed', 'errored'
           if (channel && channel.state) {
             const state = channel.state
@@ -421,7 +417,7 @@ export function useTeamChat({
     // Store actions accessed via getState() — intentionally omitted from deps.
     // teamKey accessed via teamKeyRef — intentionally omitted from deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId, currentUserId, processMessage, getToken])
+  }, [workspaceId, currentUserId, processMessage])
 
   // ── Expose typing indicator sender ────────────────────────────────────────
 

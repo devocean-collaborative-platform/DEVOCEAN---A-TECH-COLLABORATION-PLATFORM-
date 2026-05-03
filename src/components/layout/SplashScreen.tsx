@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
+import { Logo } from '../ui/Logo'
 
 const SplashScreen = ({ onComplete }: { onComplete?: () => void }) => {
   const [progress, setProgress] = useState(0)
@@ -47,7 +48,6 @@ const SplashScreen = ({ onComplete }: { onComplete?: () => void }) => {
         <div className="noise-overlay" />
       </div>
 
-      {/* Logo Section */}
       <motion.div
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -56,37 +56,18 @@ const SplashScreen = ({ onComplete }: { onComplete?: () => void }) => {
           ease: "easeOut",
           delay: 0.2
         }}
-        className="relative w-48 h-48 mb-12"
+        className="relative mb-12 flex flex-col items-center justify-center"
       >
-        <Image
-          src="/devsynqlogo.png"
-          alt="DEVSYNQ Logo"
-          fill
-          sizes="(max-width: 768px) 192px, 192px"
-          className="object-contain"
-          priority
-        />
-        <div className="absolute inset-0 bg-brand-purple/20 blur-3xl rounded-full -z-10 animate-pulse" />
+        <Logo size="xl" className="mb-4" />
+        <motion.span
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 1 }}
+          className="text-cyan-400/60 text-xs font-mono tracking-[0.4em] uppercase"
+        >
+          Collaboration is the future
+        </motion.span>
       </motion.div>
-
-      {/* Text Section */}
-      <div className="flex flex-wrap justify-center gap-[0.2em] mb-12 px-6 text-center">
-        {characters.map((char, index) => (
-          <motion.span
-            key={index}
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{
-              duration: 0.5,
-              delay: 0.5 + index * 0.05,
-              ease: [0.215, 0.61, 0.355, 1],
-            }}
-            className="text-white text-xl md:text-2xl font-lexend tracking-tight"
-          >
-            {char === " " ? "\u00A0" : char}
-          </motion.span>
-        ))}
-      </div>
 
       {/* Loading Bar Section */}
       <div className="absolute bottom-12 w-64 h-[2px] bg-white/10 rounded-full overflow-hidden">
@@ -94,7 +75,7 @@ const SplashScreen = ({ onComplete }: { onComplete?: () => void }) => {
           initial={{ width: 0 }}
           animate={{ width: `${progress}%` }}
           transition={{ duration: 0.2 }}
-          className="h-full bg-gradient-to-r from-brand-purple to-cyan-400 shadow-[0_0_10px_rgba(123,47,255,0.5)]"
+          className="h-full bg-gradient-to-r from-cyan-600 to-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.5)]"
         />
       </div>
 

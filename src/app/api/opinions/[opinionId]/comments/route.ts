@@ -9,13 +9,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ opinionI
     const resolvedParams = await params
     const opinionId = resolvedParams.opinionId
 
-    const supabase = await createClient()
-
+    const supabase = await createAdminClient()
     const { data: comments, error } = await supabase
       .from('opinion_comments')
       .select(`
         *,
-        user:user_id(id, full_name, username, avatar_url)
+        user:users!user_id(id, full_name, username, avatar_url)
       `)
       .eq('opinion_id', opinionId)
       .order('created_at', { ascending: true })
@@ -39,10 +38,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ opinionI
        }
     }
 
-    const payload = comments.map(c => ({
-      ...c,
-      user_liked: userCommentLikes.has(c.id)
-    }))
+    const payload = comments.map(c => {
+      const user = Array.isArray(c.user) ? c.user[0] : c.user
+      return {
+        ...c,
+        user,
+        user_liked: userCommentLikes.has(c.id)
+      }
+    })
 
     return NextResponse.json(payload)
   } catch (error: any) {
@@ -81,7 +84,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ opinion
       })
       .select(`
         *,
-        user:user_id(id, full_name, username, avatar_url)
+        user:users!user_id(id, full_name, username, avatar_url)
       `)
       .single()
 
@@ -169,7 +172,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ opinion
         .eq('id', opinionId)
     }
 
-    return NextResponse.json({ ...comment, user_liked: false })
+    const user = Array.isArray(comment.user) ? comment.user[0] : comment.user
+    return NextResponse.json({ ...comment, user, user_liked: false })
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 })
   }

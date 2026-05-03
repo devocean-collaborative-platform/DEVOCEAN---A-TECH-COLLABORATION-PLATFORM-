@@ -91,7 +91,7 @@ Budget Expectation: ${p.budget_expectation ? `${p.budget_currency || "$"}${p.bud
     }).join("\n\n-----------------\n\n");
 
     const systemPrompt = `
-You are Nebula Analyst, an expert technical recruiter and specialized AI assistant for the NEBULA platform.
+You are DevOcean Analyst, an expert technical recruiter and specialized AI assistant for the DEVOCEAN platform.
 Your goal is to help the client (the user) navigate their hiring process and analyze candidate proposals for their project.
 
 CONTEXT:
@@ -105,7 +105,7 @@ ${proposals && proposals.length > 0
 }
 
 INSTRUCTIONS:
-1. If the query is a greeting, respond warmly as Nebula Analyst and mention the project status.
+1. If the query is a greeting, respond warmly as DevOcean Analyst and mention the project status.
 2. If analyzing proposals, be objective and reference specific developers by name or Proposal number.
 3. Help compare developers based on their reputation, expertise, and how well their "what I will build" matches the project summary.
 4. Be concise, professional, and friendly. Use clean markdown.
@@ -139,7 +139,7 @@ INSTRUCTIONS:
       return { error: "The AI Analyst has reached its temporary limit. Please try again in 60 seconds." };
     }
 
-    return { error: `[NEBULA-v2.3] ${error.message || "An unexpected error occurred during AI analysis."}` };
+    return { error: `[DEVOCEAN-v2.3] ${error.message || "An unexpected error occurred during AI analysis."}` };
   }
 }
 

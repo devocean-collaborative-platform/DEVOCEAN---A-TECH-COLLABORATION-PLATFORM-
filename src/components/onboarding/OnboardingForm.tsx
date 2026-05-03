@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { DOMAINS } from '@/constants/domains'
 import { useUserStore } from '@/store/useUserStore'
 import { useAuth } from '@/hooks/useAuth'
+import { Logo } from '../ui/Logo'
 
 interface Props {
   initialName: string
@@ -158,9 +159,9 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
               exit={{ opacity: 0, x: 20 }}
               className="space-y-8"
             >
-              <div className="text-center space-y-2">
-                <h2 className="text-2xl font-extrabold text-white tracking-tight">Welcome to Nebula</h2>
-                <p className="text-gray-400 text-sm">Choose how you'd like to participate in our ecosystem.</p>
+              <div className="flex flex-col items-center gap-3 text-center">
+                <Logo size="lg" />
+                <p className="text-gray-400 text-sm font-mona">Choose how you&apos;ll participate in our ecosystem.</p>
               </div>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -408,7 +409,7 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                     </>
                   ) : (
                     <>
-                      Enter the Nebula
+                      Dive into <Logo size="sm" className="inline-flex ml-1.5" />
                       <svg className="w-5 h-5 group-hover:translate-x-1.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
                     </>
                   )}

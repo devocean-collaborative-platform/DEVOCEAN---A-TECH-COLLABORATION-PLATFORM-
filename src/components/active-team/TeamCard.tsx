@@ -322,6 +322,12 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                       onClick={() => router.push(`/active-team/${workspace.id}`)} 
                       disabled={status !== 'active' && !isOwner}
                     />
+                    <MenuItem 
+                      icon={MessageSquare} 
+                      label="Team Chat" 
+                      onClick={() => router.push(`/active-team/${workspace.id}`)} 
+                      disabled={status !== 'active'}
+                    />
                     {status === 'active' && (
                       <>
                         <DropdownMenu.Separator className="h-px bg-white/5 my-1" />

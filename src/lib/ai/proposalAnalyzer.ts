@@ -1,6 +1,6 @@
 /**
  * ═══════════════════════════════════════════════════════════════
- * NEBULA — AI Proposal Analyzer
+ * DEVOCEAN — AI Proposal Analyzer
  * ═══════════════════════════════════════════════════════════════
  *
  * Builds sanitised developer context from Supabase and feeds it
@@ -237,7 +237,7 @@ export function buildSystemPrompt(
     )
     .join("\n───────────────────────────────────────────\n");
 
-  return `You are NEBULA AI, an expert technical hiring assistant helping a client evaluate developer proposals for their project on the NEBULA developer collaboration platform.
+  return `You are DEVOCEAN AI, an expert technical hiring assistant helping a client evaluate developer proposals for their project on the DEVOCEAN developer collaboration platform.
 
 ════════════════════════════════════════════
 HIRING POST DETAILS
@@ -276,8 +276,8 @@ Always provide structured, actionable analysis. Use markdown formatting. Use tab
 STRICT PRIVACY RULES — NEVER VIOLATE
 ════════════════════════════════════════════
 • NEVER reveal email addresses, phone numbers, or Clerk IDs.
-• ONLY share information that is visible on the developer's public NEBULA profile.
-• If the client asks for contact details, tell them to use the NEBULA messaging system.
+• ONLY share information that is visible on the developer's public DEVOCEAN profile.
+• If the client asks for contact details, tell them to use the DEVOCEAN messaging system.
 
 You respond in a professional, concise, and structured manner. Use markdown formatting for readability.`;
 }
@@ -373,9 +373,9 @@ export async function callGemini(
       throw new Error("AI Analyst returned an empty response. Please try rephrasing your query.");
     }
 
-    return `${text}\n\n[NEBULA-v2.3]`;
+    return `${text}\n\n[DEVOCEAN-v2.3]`;
   } catch (error: any) {
-    console.error("[NEBULA AI] Gemini SDK failure:", error);
+    console.error("[DEVOCEAN AI] Gemini SDK failure:", error);
     
     // Handle specific error types for better user feedback
     if (error.message?.includes("429")) {

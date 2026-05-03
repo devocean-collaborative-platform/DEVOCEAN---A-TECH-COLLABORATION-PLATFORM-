@@ -21,6 +21,7 @@ import { SignInButton, UserButton, useAuth, useUser } from '@clerk/nextjs'
 import { cn } from '@/lib/utils/cn'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ProfessionDropdown } from './ProfessionDropdown'
+import { Logo } from '../ui/Logo'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
 import { useHydrateNotifications } from '@/lib/realtime/useHydrateNotifications'
@@ -119,18 +120,7 @@ export function Navbar() {
           
           {/* LOGO */}
           <Link href="/" className="flex items-center gap-2 group relative z-50">
-            <div className="relative w-6 h-6 md:w-8 md:h-8 transition-transform group-hover:scale-105">
-              <Image 
-                src="/devsynqlogo.png" 
-                alt="DEVSYNQ Logo" 
-                width={32} 
-                height={32} 
-                className="object-contain drop-shadow-[0_0_10px_rgba(123,47,255,0.4)]"
-              />
-            </div>
-            <span className="font-michroma text-[16px] md:text-[18px] tracking-tight text-white uppercase" style={{ letterSpacing: '0.05em' }}>
-              DEVSYNQ
-            </span>
+             <Logo size="md" />
           </Link>
 
           {/* DESKTOP & TABLET 12" NAVBAR ITEMS */}
@@ -255,8 +245,8 @@ export function Navbar() {
                 </div>
               ) : (
                 <SignInButton mode="modal">
-                  <button className="px-5 py-2 text-[13px] font-bold font-lexend text-white bg-brand-purple rounded-full shadow-lg hover:bg-brand-purple/80 transition-all">
-                    Join DevSynq
+                  <button className="px-5 py-2 text-[13px] font-bold font-orbitron text-white bg-cyan-600 rounded-full shadow-lg shadow-cyan-900/20 hover:bg-cyan-500 transition-all">
+                    Join DEVOCEAN
                   </button>
                 </SignInButton>
               ) /* END isSignedIn */}
@@ -371,7 +361,7 @@ export function Navbar() {
                       </div>
                       <div className="flex flex-col text-left">
                         <span className="font-lexend font-bold text-[16px] text-white">Sign In</span>
-                        <span className="text-[10px] text-[#A0A0A0] uppercase tracking-[0.2em] font-mona font-bold">Access DevSynq</span>
+                        <span className="text-[10px] text-[#A0A0A0] uppercase tracking-[0.2em] font-mona font-bold">Access DEVOCEAN</span>
                       </div>
                     </button>
                   </SignInButton>

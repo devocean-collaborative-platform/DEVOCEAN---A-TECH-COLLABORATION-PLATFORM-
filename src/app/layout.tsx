@@ -47,8 +47,8 @@ import { ThemeProvider } from '@/providers/ThemeProvider'
 import { PostHogProvider } from '@/components/providers/PostHogProvider'
 
 export const metadata: Metadata = {
-  title: 'DEVSYNQ | Find Your Perfect Tech Co-Builder',
-  description: 'Connect with developers, AI engineers, designers, and every type of tech professional to build real projects together.',
+  title: 'DEVOCEAN | Find Your Perfect Tech Co-Builder',
+  description: 'Connect with developers, AI engineers, designers, and every type of tech professional to build the future together.',
   icons: {
     icon: '/devsynqlogo.png',
   },
@@ -67,7 +67,7 @@ export default function RootLayout({
           logoImageUrl: '/devsynqlogo.png',
         },
         variables: {
-          colorPrimary: '#7B2FFF',
+          colorPrimary: '#22D3EE',
           fontFamily: 'var(--font-mona)',
         },
       }}

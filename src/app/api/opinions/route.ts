@@ -21,13 +21,13 @@ export async function GET(req: Request) {
     const selectString = sort === 'saved' 
       ? `
         *,
-        user:user_id(id, full_name, username, avatar_url, primary_domain, tagline, subscription_tier, is_verified, admin_accounts!admin_accounts_user_id_fkey(is_active), user_tech_stack(tech)),
+        user:users!user_id(id, full_name, username, avatar_url, primary_domain, tagline, subscription_tier, is_verified, admin_accounts!admin_accounts_user_id_fkey(is_active), user_tech_stack(tech)),
         opinion_hashtags(hashtag),
         opinion_saves!inner(user_id)
       `
       : `
         *,
-        user:user_id(id, full_name, username, avatar_url, primary_domain, tagline, subscription_tier, is_verified, admin_accounts!admin_accounts_user_id_fkey(is_active), user_tech_stack(tech)),
+        user:users!user_id(id, full_name, username, avatar_url, primary_domain, tagline, subscription_tier, is_verified, admin_accounts!admin_accounts_user_id_fkey(is_active), user_tech_stack(tech)),
         opinion_hashtags(hashtag)
       `
 

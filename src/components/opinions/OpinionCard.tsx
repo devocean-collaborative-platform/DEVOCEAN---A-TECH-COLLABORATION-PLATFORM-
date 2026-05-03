@@ -702,11 +702,17 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                 ) : (
                   commentsTree.map(comment => (
                     <div key={comment.id} className="flex gap-4">
-                      <Link href={`/profile/${comment.user?.id}`} className={cn(
+                      <Link href={`/profile/${comment.user?.id || '#'}`} className={cn(
                         "w-8 h-8 shrink-0 shadow-sm block relative overflow-hidden rounded-full",
                         !isDayMode && "avatar-glow"
                       )}>
-                        <Image src={comment.user?.avatar_url || "https://www.gravatar.com/avatar/?d=retro"} alt="" fill sizes="32px" className="object-cover" />
+                        <Image 
+                          src={comment.user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${comment.user?.id || comment.id}`} 
+                          alt="" 
+                          fill 
+                          sizes="32px" 
+                          className="object-cover" 
+                        />
                       </Link>
                       <div className="flex-1 min-w-0">
                         <div className={cn(
@@ -717,11 +723,11 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                         )}>
                           <div className="flex items-center justify-between mb-1">
                             <div className="flex items-center gap-2">
-                              <Link href={`/profile/${comment.user?.id}`} className={cn(
+                              <Link href={`/profile/${comment.user?.id || '#'}`} className={cn(
                                 "font-bold text-[13px] tracking-wide hover:underline decoration-current/30 truncate",
                                 isDayMode ? "text-black" : "text-foreground"
                               )}>
-                                {comment.user?.full_name}
+                                {comment.user?.full_name || 'Member'}
                               </Link>
                               <span className={cn(
                                 "text-[9px] uppercase tracking-wider font-bold opacity-40",
@@ -771,11 +777,17 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                           <div className="mt-4 flex flex-col gap-4">
                             {comment.replies.map(reply => (
                               <div key={reply.id} className="flex gap-4">
-                                <Link href={`/profile/${reply.user?.id}`} className={cn(
+                                <Link href={`/profile/${reply.user?.id || '#'}`} className={cn(
                                   "w-8 h-8 shrink-0 shadow-sm block relative overflow-hidden rounded-full",
                                   !isDayMode && "avatar-glow"
                                 )}>
-                                  <Image src={reply.user?.avatar_url || "https://www.gravatar.com/avatar/?d=retro"} alt="" fill sizes="32px" className="object-cover" />
+                                  <Image 
+                                    src={reply.user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${reply.user?.id || reply.id}`} 
+                                    alt="" 
+                                    fill 
+                                    sizes="32px" 
+                                    className="object-cover" 
+                                  />
                                 </Link>
                                 <div className="flex-1 min-w-0">
                                     <div className={cn(
@@ -785,11 +797,11 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                                         : "bg-white/[0.04] border-white/5"
                                     )}>
                                       <div className="flex items-center justify-between mb-1">
-                                        <Link href={`/profile/${reply.user?.id}`} className={cn(
+                                        <Link href={`/profile/${reply.user?.id || '#'}`} className={cn(
                                           "text-[12px] font-bold truncate hover:underline decoration-current/30",
                                           isDayMode ? "text-black" : "text-white/90"
                                         )}>
-                                          {reply.user?.full_name}
+                                          {reply.user?.full_name || 'Member'}
                                         </Link>
                                         <span className={cn("text-[9px] font-medium opacity-30", isDayMode ? "text-black" : "text-white")}>
                                           {formatDistanceToNow(new Date(reply.created_at))} ago

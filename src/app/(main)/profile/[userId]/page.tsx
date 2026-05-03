@@ -60,8 +60,10 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   // Get current visitor's Supabase ID
   let currentUserId: string | undefined = undefined
   const { userId: clerkId } = await auth()
+  const adminClient = await createAdminClient()
+
   if (clerkId) {
-    const { data: me } = await supabase
+    const { data: me } = await adminClient
       .from('users')
       .select('id')
       .eq('clerk_id', clerkId)
@@ -73,7 +75,6 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   // IMPORTANT: Use adminClient (service role) to bypass RLS for public profile viewing.
   // This ensures that even if RLS is restrictive, basic profile info is always visible
   // to other authenticated users, preventing false 404 errors.
-  const adminClient = await createAdminClient()
   
   let uuidForLookup = userId;
   if (userId.startsWith('user_')) {
@@ -122,7 +123,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
 
   // Log a profile view (non-blocking, fire and forget)
   // We track via search_index hits / could add a separate view table later
-  if (currentUserId && currentUserId !== userId) {
+  if (currentUserId && currentUserId !== uuidForLookup) {
     // 2. Increment view count (Simple counter)
     const currentViews = profile.profile_views || 0;
     
@@ -130,14 +131,14 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     supabase
       .from('users')
       .update({ profile_views: currentViews + 1 } as any)
-      .eq('id', userId)
+      .eq('id', uuidForLookup)
       .then();
-  } else if (currentUserId === userId) {
+  } else if (currentUserId === uuidForLookup) {
     // Update last active for self
     supabase
       .from('users')
       .update({ last_active_at: new Date().toISOString() })
-      .eq('id', userId)
+      .eq('id', uuidForLookup)
       .then(() => {})
   }
 
@@ -244,7 +245,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
       .eq('user_id', userId),
   ])
 
-  const isOwner = currentUserId === userId
+  const isOwner = currentUserId === uuidForLookup
   const viewerRole = await getServerUserRole()
 
   return (

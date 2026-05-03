@@ -61,7 +61,7 @@ function classifyUrl(url: string): ValidLinkType {
 // Messages sent while offline are persisted to localStorage and replayed
 // automatically when the browser regains connectivity.
 
-const OFFLINE_QUEUE_KEY = 'nebula:offline_msg_queue'
+const OFFLINE_QUEUE_KEY = 'devocean:offline_msg_queue'
 
 type QueuedMessage = {
   payload: Parameters<typeof postMessageApi>[0]

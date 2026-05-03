@@ -78,7 +78,9 @@ export default function ClientReachPage() {
     return true;
   }).sort((a, b) => {
     if (activeFilter === "liked") {
-      return b.like_count - a.like_count;
+      const likesA = optimisticLikes[a.id]?.count ?? a.like_count;
+      const likesB = optimisticLikes[b.id]?.count ?? b.like_count;
+      return likesB - likesA;
     }
     if (activeFilter === "recent") {
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
@@ -86,17 +88,47 @@ export default function ClientReachPage() {
     return 0;
   });
 
+  // --- LIKING LOGIC ---
+  const [optimisticLikes, setOptimisticLikes] = useState<Record<string, { isLiked: boolean, count: number }>>({});
+
   const toggleLike = async (postId: string) => {
     if (!user) {
-      toast.error("Please sign in to like posts");
+      toast.error("Please sign in to like posts", {
+        action: { label: "Sign In", onClick: () => router.push('/sign-in') }
+      });
       return;
     }
-    
-    // Optimistic UI would be nice but requires local state management for the whole list
-    // For now, let's just call the action. useHiringPosts will re-fetch on change.
-    const result = await toggleHiringPostLike(postId);
-    if (result.error) {
-      toast.error(result.error);
+
+    const post = posts.find(p => p.id === postId);
+    if (!post) return;
+
+    // Initialize or get current optimistic state
+    const currentOptimistic = optimisticLikes[postId] || { 
+      isLiked: post.is_liked_by_me, 
+      count: post.like_count 
+    };
+
+    const nextIsLiked = !currentOptimistic.isLiked;
+    const nextCount = currentOptimistic.count + (nextIsLiked ? 1 : -1);
+
+    // Set optimistic state
+    setOptimisticLikes(prev => ({
+      ...prev,
+      [postId]: { isLiked: nextIsLiked, count: nextCount }
+    }));
+
+    try {
+      const res = await toggleHiringPostLike(postId);
+      if (!res.success) {
+        throw new Error(res.error);
+      }
+    } catch (err: any) {
+      // Revert on error
+      setOptimisticLikes(prev => ({
+        ...prev,
+        [postId]: currentOptimistic
+      }));
+      toast.error(err.message || "Failed to like post");
     }
   };
 
@@ -219,8 +251,8 @@ export default function ClientReachPage() {
 
                 {/* Top Row: Client Info */}
                 <div className="flex items-center gap-3 mb-4 pr-24">
-                  <div className="relative">
-                    <div className="w-9 h-9 rounded-full overflow-hidden bg-brand-cyan/20 border border-brand-cyan/30 flex items-center justify-center">
+                  <Link href={`/profile/client/${post.client_id}`} className="relative group/avatar">
+                    <div className="w-9 h-9 rounded-full overflow-hidden bg-brand-cyan/20 border border-brand-cyan/30 flex items-center justify-center transition-transform group-hover/avatar:scale-110">
                       {post.client_profiles?.avatar_url ? (
                         <img src={post.client_profiles.avatar_url} alt="Client" className="w-full h-full object-cover" />
                       ) : (
@@ -229,10 +261,10 @@ export default function ClientReachPage() {
                         </span>
                       )}
                     </div>
-                    <div className="absolute -bottom-1 -left-1 bg-brand-green text-black font-lexend font-bold text-[8px] uppercase px-1 py-0.5 rounded shadow">
+                    <div className="absolute -bottom-1 -left-1 bg-brand-green text-black font-lexend font-bold text-[8px] uppercase px-1 py-0.5 rounded shadow z-10">
                       HIRING
                     </div>
-                  </div>
+                  </Link>
                   <div>
                     <div className="flex items-center gap-1.5">
                       <Link href={`/profile/client/${post.client_id}`} className="font-lexend font-medium text-[14px] text-white hover:underline">
@@ -288,9 +320,17 @@ export default function ClientReachPage() {
                 <div className="mt-auto flex flex-col gap-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 text-sm">
-                      <Heart className={`w-4 h-4 ${post.is_liked_by_me ? 'text-brand-red fill-brand-red' : 'text-[#555555]'}`} />
-                      <span className={`font-mono text-[11px] ${post.is_liked_by_me ? 'text-brand-red' : 'text-[#A0A0A0]'}`}>
-                        {post.like_count}
+                      <Heart className={`w-4 h-4 ${
+                        (optimisticLikes[post.id]?.isLiked ?? post.is_liked_by_me) 
+                          ? 'text-brand-red fill-brand-red' 
+                          : 'text-[#555555]'
+                      }`} />
+                      <span className={`font-mono text-[11px] ${
+                        (optimisticLikes[post.id]?.isLiked ?? post.is_liked_by_me) 
+                          ? 'text-brand-red' 
+                          : 'text-[#A0A0A0]'
+                      }`}>
+                        {optimisticLikes[post.id]?.count ?? post.like_count}
                       </span>
                     </div>
                     
@@ -319,23 +359,29 @@ export default function ClientReachPage() {
                   <div className="flex items-center gap-2 pt-4 border-t border-white/5 mt-1">
                     <button 
                       onClick={() => toggleLike(post.id)}
-                      className={`p-2 rounded bg-white/5 hover:bg-white/10 border border-white/10 transition-colors ${
-                        post.is_liked_by_me ? 'text-brand-red border-brand-red/30 bg-brand-red/5' : 'text-[#A0A0A0] hover:text-white'
+                      className={`p-2 rounded bg-white/5 hover:bg-white/10 border border-white/10 transition-colors shrink-0 ${
+                        (optimisticLikes[post.id]?.isLiked ?? post.is_liked_by_me) 
+                          ? 'text-brand-red border-brand-red/30 bg-brand-red/5' 
+                          : 'text-[#A0A0A0] hover:text-white'
                       }`}
                     >
-                      <Heart className={`w-4 h-4 ${post.is_liked_by_me ? 'fill-brand-red' : ''}`} />
+                      <Heart className={`w-4 h-4 ${
+                        (optimisticLikes[post.id]?.isLiked ?? post.is_liked_by_me) 
+                          ? 'fill-brand-red' 
+                          : ''
+                      }`} />
                     </button>
                     
                     <Link 
                       href={`/client-reach/${post.id}`}
-                      className="px-4 py-2 rounded bg-white/5 hover:bg-white/10 border border-white/10 font-mona text-sm text-white transition-colors flex-1 text-center"
+                      className="px-3 py-1.5 rounded bg-white/5 hover:bg-white/10 border border-white/10 font-mona text-[12px] text-white transition-colors flex-1 text-center whitespace-nowrap"
                     >
-                      View Proposal →
+                      View Details
                     </Link>
 
                     {post.status === 'open' && post.proposal_count < 100 && (
-                      <Link href={`/client-reach/${post.id}`} className="px-4 py-2 rounded bg-brand-cyan hover:bg-brand-cyan/80 text-black font-lexend font-medium text-sm transition-colors shadow-glow-cyan text-center block w-full">
-                        Submit Proposal
+                      <Link href={`/client-reach/${post.id}`} className="px-3 py-1.5 rounded bg-brand-cyan hover:bg-brand-cyan/80 text-black font-lexend font-bold text-[12px] transition-colors shadow-glow-cyan text-center flex-1 whitespace-nowrap">
+                        Apply Now
                       </Link>
                     )}
                   </div>

@@ -10,7 +10,7 @@ export default function SplashWrapper({ children }: { children: React.ReactNode 
 
   useEffect(() => {
     setMounted(true)
-    const hasSeenSplash = sessionStorage.getItem('nebula_splash_seen')
+    const hasSeenSplash = sessionStorage.getItem('devocean_splash_seen')
     if (hasSeenSplash) {
       setShowSplash(false)
     }
@@ -18,7 +18,7 @@ export default function SplashWrapper({ children }: { children: React.ReactNode 
 
   const handleSplashComplete = () => {
     setShowSplash(false)
-    sessionStorage.setItem('nebula_splash_seen', 'true')
+    sessionStorage.setItem('devocean_splash_seen', 'true')
   }
 
 

@@ -86,28 +86,54 @@ export function useHiringPosts(options: UseHiringPostsOptions = {}) {
         if (isMounted && posts) {
           let combinedData = posts;
 
-          // 2. Fetch all unique client profiles for these posts in one go
+          // 2. Fetch all unique client profiles AND user names for these posts in one go
           const clientIds = [...new Set(posts.map((p: any) => p.client_id))];
           
           if (clientIds.length > 0) {
-            const { data: profiles } = await supabase
-              .from("client_profiles")
-              .select(`
-                user_id,
-                display_name,
-                avatar_url,
-                is_verified,
-                company_name,
-                avg_developer_rating,
-                total_completed
-              `)
-              .in("user_id", clientIds);
+            const [profilesRes, usersRes] = await Promise.all([
+              supabase
+                .from("client_profiles")
+                .select(`
+                  user_id,
+                  display_name,
+                  avatar_url,
+                  is_verified,
+                  company_name,
+                  avg_developer_rating,
+                  total_completed
+                `)
+                .in("user_id", clientIds),
+              supabase
+                .from("users")
+                .select("id, full_name, username, avatar_url, is_verified")
+                .in("id", clientIds)
+            ]);
 
-            if (profiles) {
-              combinedData = posts.map((post: any) => ({
-                ...post,
-                client_profiles: profiles.find((pr: any) => pr.user_id === post.client_id)
-              }));
+            const profiles = profilesRes.data;
+            const users = usersRes.data;
+
+            if (profiles || users) {
+              combinedData = posts.map((post: any) => {
+                const profile = profiles?.find((pr: any) => pr.user_id === post.client_id);
+                const user = users?.find((u: any) => u.id === post.client_id);
+                
+                return {
+                  ...post,
+                  client_profiles: profile ? {
+                    ...profile,
+                    display_name: profile.display_name || user?.full_name || user?.username || "Unknown Client",
+                    avatar_url: profile.avatar_url || user?.avatar_url || null,
+                    is_verified: profile.is_verified || user?.is_verified || false
+                  } : user ? {
+                    display_name: user.full_name || user.username || "Unknown Client",
+                    avatar_url: user.avatar_url || null,
+                    is_verified: user.is_verified || false,
+                    company_name: null,
+                    avg_developer_rating: null,
+                    total_completed: 0
+                  } : null
+                };
+              });
             }
           }
 
@@ -132,11 +158,8 @@ export function useHiringPosts(options: UseHiringPostsOptions = {}) {
 
     fetchPosts();
 
-    // Subscribe to realtime changes
-    // If filtering by client, we can filter the channel, but realtime subscriptions on views/joins
-    // don't bring the joined data automatically. We'll listen for changes and re-fetch, or carefully merge.
-    // Given the complexity of joins, re-fetching the specific row or simply re-fetching the list is safer.
-    const channel = supabase
+    // Subscribe to hiring_posts changes (status, title, etc)
+    const channelPosts = supabase
       .channel(`hiring_posts_channel_${options.clientId || "all"}`)
       .on(
         "postgres_changes",
@@ -147,7 +170,23 @@ export function useHiringPosts(options: UseHiringPostsOptions = {}) {
           filter: options.clientId ? `client_id=eq.${options.clientId}` : undefined
         },
         () => {
-          // On any change (insert/update/delete), re-fetch to ensure joined data is correct
+          fetchPosts();
+        }
+      )
+      .subscribe();
+
+    // Subscribe to likes changes (important for real-time interaction)
+    const channelLikes = supabase
+      .channel(`hiring_likes_channel_${options.clientId || "all"}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "hiring_post_likes"
+        },
+        () => {
+          // Re-fetch to update like_count and is_liked_by_me
           fetchPosts();
         }
       )
@@ -155,7 +194,8 @@ export function useHiringPosts(options: UseHiringPostsOptions = {}) {
 
     return () => {
       isMounted = false;
-      supabase.removeChannel(channel);
+      supabase.removeChannel(channelPosts);
+      supabase.removeChannel(channelLikes);
     };
   }, [options.clientId, options.openOnly, options.currentUserId]);
 

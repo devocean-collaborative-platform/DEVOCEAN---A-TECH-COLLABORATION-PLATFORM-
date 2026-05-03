@@ -25,6 +25,7 @@ import { toast } from 'sonner'
 import { formatDistanceToNow } from 'date-fns'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
+import { useAuth } from '@clerk/nextjs'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import type { NotificationType } from '@/types/notification.types'
 
@@ -166,6 +167,7 @@ export function useNotifications({
   userId,
   showToasts = true,
 }: UseNotificationsOptions): UseNotificationsReturn {
+  const { getToken } = useAuth()
   const router = useRouter()
   const channelRef = useRef<RealtimeChannel | null>(null)
   const [isConnected, setIsConnected] = useState(false)
@@ -199,7 +201,7 @@ export function useNotifications({
             description: a.project_title ? `Project: ${a.project_title}` : undefined,
             action: { label: 'View Request', onClick: () => setOpen(true) },
           })
-          window.dispatchEvent(new CustomEvent('NEBULA:workspace:refresh'))
+          window.dispatchEvent(new CustomEvent('DEVOCEAN:workspace:refresh'))
           break
 
         case 'collab_accepted':
@@ -215,9 +217,9 @@ export function useNotifications({
                 }
                 : undefined,
             })
-            window.dispatchEvent(new CustomEvent('NEBULA:workspace:refresh'))
+            window.dispatchEvent(new CustomEvent('DEVOCEAN:workspace:refresh'))
             // Re-fetch notifications so the panel shows the enriched version with JOIN data
-            window.dispatchEvent(new CustomEvent('DEVSYNQ:notifications:refresh'))
+            window.dispatchEvent(new CustomEvent('DEVOCEAN:notifications:refresh'))
           }
           break
 
@@ -341,6 +343,23 @@ export function useNotifications({
     const supabase = createClient()
     isTornDownRef.current = false
     retryCountRef.current = 0
+
+    const setupAuthAndSubscribe = async () => {
+      let token: string | null = null
+      try {
+        token = await getToken({ template: 'supabase' })
+      } catch (e) {
+        console.error('[DEVOCEAN] Clerk JWT Template "supabase" is missing for Notifications.')
+      }
+
+      if (token) {
+        await supabase.auth.setSession({
+          access_token: token,
+          refresh_token: '', 
+        })
+      }
+      createAndSubscribe()
+    }
 
     // ── Pre-seed seenIds ─────────────────────────────────────────────────────
     const seedSeenIds = async () => {
@@ -487,7 +506,7 @@ export function useNotifications({
       }, SUBSCRIBE_TIMEOUT_MS)
     }
 
-    createAndSubscribe()
+    setupAuthAndSubscribe()
 
     // Start polling fallback — always runs as a backstop
     // Interval is 60s + jitter to spread the load across 10k+ users

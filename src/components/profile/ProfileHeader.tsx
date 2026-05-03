@@ -7,8 +7,8 @@ import { getDomainBySlug } from '@/constants/domains'
 import { ShinyButton } from '@/components/ui/ShinyButton'
 import {
   Star, Shield, Users, Github, Linkedin, Globe, Twitter,
-  Edit3, Share2, Bookmark, Flag, MessageCircle, CheckCircle,
-  Activity, Zap, Rocket, Copy, Chrome, ChevronDown, Ban, ShieldAlert
+  Edit3, Share2, Bookmark, Flag, MessageCircle, MessageSquare, CheckCircle,
+  Activity, Zap, Rocket, Copy, Chrome, ChevronDown, Ban, ShieldAlert, Settings
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { createClient } from '@/lib/supabase/client'
@@ -20,7 +20,7 @@ import { DirectMessageModal } from './DirectMessageModal'
 import { useSearchParams } from 'next/navigation'
 import { ProfileImageOverlay } from './ProfileImageOverlay'
 import { useFollow } from '@/hooks/useFollow'
-import { UserPlus, UserCheck } from 'lucide-react'
+import { UserPlus, UserCheck, Search } from 'lucide-react'
 
 interface SubRating {
   label: string
@@ -172,13 +172,17 @@ function StatusDropdown({
 
 export default function ProfileHeader({ 
   profile, 
-  isOwner, 
+  isOwner: initialIsOwner, 
   currentUserId, 
   currentUserRole,
   activeWorkspaceCount: initialWsCount, 
   projectCount: initialProjCount, 
   opinionCount: initialOpCount 
 }: ProfileHeaderProps) {
+  // Hardened ownership check
+  const isOwner = initialIsOwner || (currentUserId === profile.id);
+  
+  const [isMessageModalOpen, setIsMessageModalOpen] = useState(false)
   const isDevViewingClient = currentUserRole === 'developer' && profile.user_role === 'client'
   const domain = getDomainBySlug(profile.primary_domain || '')
   const accentColor = domain?.accentColor || '#8B5CF6'
@@ -315,7 +319,7 @@ export default function ProfileHeader({
 
   const shareToPlatform = (platform: 'whatsapp' | 'linkedin' | 'twitter') => {
     const url = encodeURIComponent(window.location.href)
-    const text = encodeURIComponent(`Check out ${profile.full_name}'s professional profile on DEVSYNQ:`)
+    const text = encodeURIComponent(`Check out ${profile.full_name}'s professional profile on DEVOCEAN:`)
     const baseUrls = {
       whatsapp: `https://api.whatsapp.com/send?text=${text}%20${url}`,
       linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${url}`,
@@ -382,7 +386,7 @@ export default function ProfileHeader({
       <div className="w-full aspect-[2/1] sm:aspect-[3/1] md:aspect-[4/1] relative bg-[var(--card-bg)] overflow-hidden border-b border-[var(--card-border)] rounded-t-2xl">
         <Image 
           src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=2072&auto=format&fit=crop" 
-          alt="DEVSYNQ Collaboration Banner" 
+          alt="DEVOCEAN Collaboration Banner" 
           fill 
           className="object-cover opacity-80 sm:opacity-100" 
           priority
@@ -493,17 +497,19 @@ export default function ProfileHeader({
               </div>
 
               <div className="flex items-center text-gray-400 text-sm font-medium mb-6 bg-white/[0.02] rounded-2xl p-4 sm:bg-transparent sm:p-0">
-                <div className="text-center pr-4 flex-1 sm:flex-none">
-                  <span className="text-foreground font-black text-base sm:text-lg block">{activeWorkspaceCount}</span>
-                  <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Workspaces</span>
+                <div className="flex flex-col items-center">
+                  <span className="text-[14px] sm:text-[18px] font-black text-white leading-none">
+                    {followerCount}
+                  </span>
+                  <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Followers</span>
                 </div>
                 <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
                   <span className="text-foreground font-black text-base sm:text-lg block">{projectCount}</span>
                   <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Projects</span>
                 </div>
                 <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
-                  <span className="font-black text-base sm:text-lg block text-[#00e5ff]">{followerCount}</span>
-                  <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Followers</span>
+                  <span className="text-foreground font-black text-base sm:text-lg block">{activeWorkspaceCount}</span>
+                  <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Workspaces</span>
                 </div>
                 {profile.github_verified && profile.github_contributions !== null && profile.github_contributions !== undefined && (
                   <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
@@ -772,21 +778,19 @@ export default function ProfileHeader({
               {mounted && (
                 isOwner ? (
                   <div className="flex-1 flex gap-3">
-                    <Link href="/settings" className="flex-1">
-                      <ShinyButton 
-                        variant="default"
-                        className="w-full h-12 !text-[10px] whitespace-nowrap font-black uppercase tracking-[0.2em] relative overflow-hidden active:scale-[0.98] border border-white/10"
-                      >
-                        EDIT PROFILE
-                      </ShinyButton>
+                    <Link 
+                      href="/settings"
+                      className="h-10 px-6 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.08] hover:border-white/20 text-white text-[12px] font-bold tracking-wider uppercase transition-all duration-200 flex items-center justify-center gap-2 group shadow-[4px_4px_10px_rgba(0,0,0,0.85),-2px_-2px_6px_rgba(255,255,255,0.04),inset_0_1px_1px_rgba(255,255,255,0.06)]"
+                    >
+                      <Settings2 className="w-3.5 h-3.5 text-white/50 group-hover:rotate-90 transition-transform duration-500" />
+                      Edit Profile
                     </Link>
                     <div className="group/tip relative flex-1">
                       <ShinyButton 
-                        variant="default"
                         onClick={() => toast.info('Availability status updated!')}
-                        className="w-full h-12 !text-[10px] whitespace-nowrap font-black uppercase tracking-[0.2em] relative overflow-hidden active:scale-[0.98] border border-white/10"
+                        className="w-full h-[52px] bg-white/5 hover:bg-white/10 border-white/10 text-[#555] flex items-center justify-center"
                       >
-                        SET STATUS
+                        STATUS
                       </ShinyButton>
                       <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-black/90 border border-white/10 text-white text-[10px] font-bold rounded-md opacity-0 group-hover/tip:opacity-100 transition-all duration-200 whitespace-nowrap pointer-events-none z-50">
                         Coming Soon
@@ -794,36 +798,33 @@ export default function ProfileHeader({
                     </div>
                   </div>
                 ) : (
-                  <div className="flex-1 flex gap-3">
-                    {!isDevViewingClient && (
-                      <ShinyButton 
-                        type="button"
-                        onClick={() => setIsDMOpen(true)}
-                        className="flex-[2] h-11 sm:h-12 !text-[10px] uppercase tracking-widest relative overflow-hidden active:scale-[0.98] hover:!translate-y-0 hover:!scale-100 hover:!shadow-[8px_8px_16px_rgba(0,0,0,0.6),-4px_-4px_12px_rgba(255,255,255,0.02),inset_0_1px_2px_rgba(255,255,255,0.1),inset_0_-2px_4px_rgba(0,0,0,0.8)]"
-                      >
-                        <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                        MESSAGE
-                      </ShinyButton>
-                    )}
-                    <ShinyButton 
-                      type="button"
-                      onClick={handleToggleSave}
-                      disabled={isSaving}
-                      variant={isSaved ? "default" : "success"}
-                      className={cn(
-                        isDevViewingClient ? "flex-1" : "flex-1",
-                        "h-11 sm:h-12 !text-[10px] sm:text-[12px] font-black uppercase tracking-widest relative overflow-hidden active:scale-[0.98] hover:!translate-y-0 hover:!scale-100",
-                        isSaving && "opacity-50 cursor-not-allowed",
-                        isSaved 
-                          ? "shadow-[inset_4px_4px_8px_rgba(0,0,0,0.5)] border-green-500/30 text-green-400" 
-                          : "!text-black hover:!shadow-[8px_8px_16px_rgba(0,0,0,0.6),-4px_-4px_12px_rgba(255,255,255,0.02),inset_0_1px_2px_rgba(255,255,255,0.1),inset_0_-2px_4px_rgba(0,0,0,0.8)]"
-                      )}
-                      suppressHydrationWarning
-                    >
-                      {isSaving ? "..." : (isSaved ? "SAVED" : "SAVE")}
-                    </ShinyButton>
+                    <div className="flex-1 flex gap-2">
 
-                  </div>
+
+                      {!isDevViewingClient && (
+                        <ShinyButton
+                          onClick={() => setIsDMOpen(true)}
+                          className="flex-1 h-[52px] bg-brand-purple/10 hover:bg-brand-purple/20 border-brand-purple/30 text-brand-purple flex items-center justify-center gap-2 group shadow-glow-purple/10"
+                        >
+                          <MessageSquare className="w-4 h-4 transition-transform group-hover:scale-110" />
+                          MESSAGE
+                        </ShinyButton>
+                      )}
+
+                      <ShinyButton
+                        onClick={handleToggleSave}
+                        disabled={isSaving}
+                        className={cn(
+                          "flex-1 h-[52px] flex items-center justify-center gap-2 group transition-all duration-300",
+                          isSaved 
+                            ? "bg-brand-amber/10 border-brand-amber/30 text-brand-amber shadow-glow-amber/10" 
+                            : "bg-white/5 hover:bg-white/10 border-white/10 text-[#A0A0A0] hover:text-white"
+                        )}
+                      >
+                        <Bookmark className={cn("w-4 h-4 transition-all duration-300", isSaved && "fill-brand-amber scale-110")} />
+                        {isSaving ? "..." : (isSaved ? "SAVED" : "SAVE")}
+                      </ShinyButton>
+                    </div>
                 )
               )}
             </div>
