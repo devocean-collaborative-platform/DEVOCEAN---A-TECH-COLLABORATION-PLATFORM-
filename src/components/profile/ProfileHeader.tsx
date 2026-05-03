@@ -8,7 +8,7 @@ import { ShinyButton } from '@/components/ui/ShinyButton'
 import {
   Star, Shield, Users, Github, Linkedin, Globe, Twitter,
   Edit3, Share2, Bookmark, Flag, MessageCircle, MessageSquare, CheckCircle,
-  Activity, Zap, Rocket, Copy, Chrome, ChevronDown, Ban, ShieldAlert, Settings
+  Activity, Zap, Rocket, Copy, Chrome, ChevronDown, Ban, ShieldAlert, Settings, Settings2
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { createClient } from '@/lib/supabase/client'
