@@ -1,9 +1,9 @@
 import dynamic from 'next/dynamic'
 
-const OpinionsPageClient = dynamic(() => import('./OpinionsPageClient'), { 
+const OpinionsFeedView = dynamic(() => import('./OpinionsFeedView'), { 
   ssr: false 
 })
 
 export default function OpinionsPage() {
-  return <OpinionsPageClient />
+  return <OpinionsFeedView />
 }

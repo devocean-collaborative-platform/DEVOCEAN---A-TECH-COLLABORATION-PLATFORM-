@@ -76,7 +76,7 @@ const CATEGORY_ICONS: Record<string, any> = {
 
 // ── Icons Helper for Categories ──
 
-export default function OpinionsPage() {
+export default function OpinionsFeedView() {
   const { user } = useUser()
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [sortOption, setSortOption] = useState<'latest' | 'liked' | 'discussed' | 'saved'>('latest')
