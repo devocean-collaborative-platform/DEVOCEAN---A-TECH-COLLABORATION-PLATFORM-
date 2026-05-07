@@ -25,6 +25,7 @@ export const AnimatedIcon = ({
 
   return (
     <div className={className} style={{ width: size, height: size }}>
+      {/* @ts-ignore */}
       <lord-icon
         ref={iconRef}
         src={src}
