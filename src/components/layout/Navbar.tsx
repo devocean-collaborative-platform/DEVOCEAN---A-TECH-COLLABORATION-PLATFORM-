@@ -15,7 +15,13 @@ import {
   Flag,
   User as UserIcon,
   ChevronRight,
-  LogIn
+  LogIn,
+  Home,
+  Briefcase,
+  MessageSquare,
+  Users as UsersIcon,
+  LayoutDashboard,
+  Send
 } from 'lucide-react'
 import { SignInButton, UserButton, useAuth, useUser } from '@clerk/nextjs'
 import { cn } from '@/lib/utils/cn'
@@ -32,6 +38,7 @@ import dynamic from 'next/dynamic'
 const SearchBar = dynamic(() => import('./SearchBar').then(mod => mod.SearchBar), { ssr: false })
 const NotificationBell = dynamic(() => import('@/components/notifications/NotificationBell').then(mod => mod.NotificationBell), { ssr: false })
 const FeedbackModal = dynamic(() => import('@/components/feedback/FeedbackModal').then(mod => mod.FeedbackModal), { ssr: false })
+// Removed AnimatedIcon import
 
 export function Navbar() {
   const pathname = usePathname()
@@ -54,6 +61,18 @@ export function Navbar() {
   const supabaseId = useHydrateNotifications(userId)
   useNotifications({ userId: supabaseId })
 
+  // User domain and active domain
+  const userDomainId = profile?.primary_domain || (user?.publicMetadata?.primary_domain as string)
+  const activeDomain = DOMAINS.find(d => 
+    d.id === userDomainId || d.name === userDomainId
+  )
+
+  // Hydration state to prevent flickering
+  const [isHydrated, setIsHydrated] = useState(false)
+  useEffect(() => {
+    setIsHydrated(true)
+  }, [])
+
   // Handle scroll effect
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 20)
@@ -67,43 +86,41 @@ export function Navbar() {
     return () => { document.body.style.overflow = 'unset' }
   }, [isMobileMenuOpen, isSearchExpanded])
 
-  const baseNavigation = [
-    { name: 'Home', href: '/' },
-    { name: 'Profession', href: '/profession', hasDropdown: true },
-    { name: 'Opinions', href: '/opinions' },
-    { name: 'Active Teams', href: '/active-team' },
-  ]
-
-  let navigation = [...baseNavigation]
-
-  if (profile?.user_role === 'client') {
-    navigation = [
+  const getNavItems = () => {
+    const base = [
       { name: 'Home', href: '/' },
       { name: 'Profession', href: '/profession', hasDropdown: true },
       { name: 'Opinions', href: '/opinions' },
       { name: 'Active Teams', href: '/active-team' },
-      { name: 'Client Portal', href: '/client-portal' },
-      { name: 'Client Profile', href: '/profile' },
     ]
-  } else {
-    // Developer navigation
-    navigation = [
-      ...baseNavigation,
-      { name: 'Client Reach', href: '/client-reach' },
-      { name: 'Profile', href: '/profile' },
-    ]
+
+    if (!isHydrated) return base
+
+    let navigation = [...base]
+
+    if (profile?.user_role === 'client') {
+      navigation = [
+        ...base,
+        { name: 'Client Portal', href: '/client-portal' },
+        { name: 'Client Profile', href: '/profile' },
+      ]
+    } else {
+      // Developer navigation
+      navigation = [
+        ...base,
+        { name: 'Client Reach', href: '/client-reach' },
+        { name: 'Profile', href: '/profile' },
+      ]
+    }
+
+    if (isAdmin) {
+      navigation.splice(1, 0, { name: 'Admin Portal', href: '/admin' })
+    }
+
+    return navigation
   }
 
-  // Add Admin Portal to navigation if user is admin
-  if (isAdmin) {
-    navigation.splice(1, 0, { name: 'Admin Portal', href: '/admin' })
-  }
-
-  const userDomainId = profile?.primary_domain || (user?.publicMetadata?.primary_domain as string)
-  
-  const activeDomain = DOMAINS.find(d => 
-    d.id === userDomainId || d.name === userDomainId
-  )
+  const navigation = getNavItems()
 
   return (
     <>
@@ -146,12 +163,12 @@ export function Navbar() {
                   <Link 
                     href={item.href}
                     className={cn(
-                      'relative font-lexend font-medium text-[13px] xl:text-[14px] transition-all py-1.5 px-2.5 rounded-full flex items-center gap-1.5 z-10 whitespace-nowrap',
+                      'relative font-lexend font-medium text-[13px] xl:text-[14px] transition-all py-1.5 px-3.5 rounded-full flex items-center gap-2 z-10 whitespace-nowrap group',
                       isActive ? 'text-white' : 'text-white/50 hover:text-white'
                     )}
                   >
                     {item.name}
-                    {isProfession && <ChevronDown className="w-3.5 h-3.5 opacity-40 group-hover:opacity-100" />}
+                    {isProfession && <ChevronDown className="w-3.5 h-3.5 opacity-40 group-hover:opacity-100 ml-0.5" />}
                     
                     {isActive && (
                       <motion.div
@@ -198,7 +215,7 @@ export function Navbar() {
               className="xl:hidden p-2 text-white/60 hover:text-white transition-colors relative z-[60]"
               aria-label="Toggle Search"
             >
-              <Search className="w-5 h-5" />
+              <Search className="w-5 h-5 text-white/60 hover:text-white transition-colors" />
             </button>
 
             {/* Notification Bell */}
@@ -357,7 +374,7 @@ export function Navbar() {
                   <SignInButton mode="modal">
                     <button className="w-full flex items-center gap-4 p-4 rounded-2xl bg-brand-purple/10 border border-brand-purple/20 group active:scale-[0.98] transition-all">
                       <div className="w-12 h-12 rounded-xl bg-brand-purple/20 flex items-center justify-center group-hover:bg-brand-purple/30 transition-colors">
-                        <LogIn className="w-6 h-6 text-brand-purple" />
+                        <UserIcon className="w-6 h-6 text-brand-purple" />
                       </div>
                       <div className="flex flex-col text-left">
                         <span className="font-lexend font-bold text-[16px] text-white">Sign In</span>

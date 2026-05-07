@@ -17,6 +17,7 @@ import { RoleGuard } from "@/components/providers/RoleGuard";
 import { useUserStore } from "@/store/useUserStore";
 import { HiringPostForm } from "@/components/client/HiringPostForm";
 import { Avatar } from "@/components/ui/Avatar";
+import { AnimatedIcon } from "@/components/ui/AnimatedIcon";
 
 export default function ClientPortalPage() {
   const { user, isLoaded } = useUser();
@@ -53,7 +54,12 @@ export default function ClientPortalPage() {
   };
 
   if (!isLoaded || isLoading) {
-    return <div className="min-h-screen bg-black flex items-center justify-center text-white font-mono"><Loader2 className="w-6 h-6 animate-spin mr-2" /> Loading...</div>;
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#0A0A0A]">
+        <AnimatedIcon src="https://cdn.lordicon.com/xjovfsqh.json" size={80} colors="primary:#8B5CF6,secondary:#8B5CF6" trigger="loop" />
+        <span className="font-lexend text-[14px] text-[#A0A0A0] mt-4 animate-pulse">Initializing Portal...</span>
+      </div>
+    );
   }
 
   return (
@@ -303,8 +309,9 @@ function ProposalsList({ postId, onCountUpdate }: { postId: string; onCountUpdat
 
   if (proposals.length === 0) {
     return (
-      <div className="bg-[#111] border border-white/5 rounded-xl p-6 text-center">
-        <p className="font-mona text-[14px] text-[#A0A0A0]">
+      <div className="bg-[#111] border border-white/5 rounded-xl p-10 text-center flex flex-col items-center">
+        <AnimatedIcon src="https://cdn.lordicon.com/unukghxb.json" size={64} colors="primary:#8B5CF6,secondary:#8B5CF6" trigger="loop" />
+        <p className="font-mona text-[14px] text-[#A0A0A0] mt-4">
           No proposals received yet.
         </p>
       </div>

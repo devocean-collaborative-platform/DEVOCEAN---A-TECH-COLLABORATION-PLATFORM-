@@ -12,6 +12,7 @@ import {
 import { toggleHiringPostLike } from "@/app/actions/hiring-posts";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { AnimatedIcon } from "@/components/ui/AnimatedIcon";
 
 import { RoleGuard } from "@/components/providers/RoleGuard";
 import { createClient } from "@/lib/supabase/client";
@@ -413,7 +414,7 @@ export default function ClientReachPage() {
           /* EMPTY STATE */
           <div className="w-full py-24 flex flex-col items-center justify-center text-center">
             <div className="w-24 h-24 rounded-full bg-brand-purple/10 flex items-center justify-center mb-6">
-              <FileX className="w-12 h-12 text-brand-purple opacity-70" />
+              <AnimatedIcon src="https://cdn.lordicon.com/dxjqoygy.json" size={64} colors="primary:#8B5CF6,secondary:#8B5CF6" trigger="loop" />
             </div>
             <h2 className="font-lexend font-bold text-[20px] text-white mb-2">
               No hiring posts found

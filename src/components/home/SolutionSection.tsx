@@ -50,22 +50,22 @@ export function SolutionSection() {
 
   const solutions = [
     {
-      icon: <AnimatedIcon src="https://cdn.lordicon.com/ofdfurwu.json" size={28} colors="primary:#3B82F6,secondary:#3B82F6" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/zpxybbhl.json" size={28} colors="primary:#3B82F6,secondary:#3B82F6" />,
       title: "Real Projects, Not Resumes",
       desc: "Showcase the actual applications you've built. Let your code, designs, and deployments speak for your skill."
     },
     {
-      icon: <AnimatedIcon src="https://cdn.lordicon.com/vhyenaxr.json" size={28} colors="primary:#8B5CF6,secondary:#8B5CF6" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/fqrjldna.json" size={28} colors="primary:#8B5CF6,secondary:#8B5CF6" />,
       title: "Filter by Exact Tech Stack",
       desc: "Looking for a Python backend engineer? Filter specifically by domains and tech tokens to find the perfect match."
     },
     {
-      icon: <AnimatedIcon src="https://cdn.lordicon.com/uukerhlv.json" size={28} colors="primary:#00e5ff,secondary:#00e5ff" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/tyounuzx.json" size={28} colors="primary:#00e5ff,secondary:#00e5ff" />,
       title: "Realtime Collaboration Requests",
       desc: "Send standardized collaboration proposals with compensation splits, equity promises, and timeline expectations."
     },
     {
-      icon: <AnimatedIcon src="https://cdn.lordicon.com/qhwikmru.json" size={28} colors="primary:#8B5CF6,secondary:#8B5CF6" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/ofwpzftr.json" size={28} colors="primary:#8B5CF6,secondary:#8B5CF6" />,
       title: "AES-256 Encrypted Team Workspace",
       desc: "Military-grade End-to-End Encryption for all your team chat. We literally cannot read your intellectual property."
     },
@@ -75,7 +75,7 @@ export function SolutionSection() {
       desc: "Actively co-build in parallel across 5 different projects with entirely different distinct teams."
     },
     {
-      icon: <AnimatedIcon src="https://cdn.lordicon.com/yxyampgu.json" size={28} colors="primary:#10B981,secondary:#10B981" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/kthelypq.json" size={28} colors="primary:#10B981,secondary:#10B981" />,
       title: "Public Collaboration Reputation",
       desc: "Earn verification badges and peer reviews after a successful project to prove you're reliable to work with."
     }

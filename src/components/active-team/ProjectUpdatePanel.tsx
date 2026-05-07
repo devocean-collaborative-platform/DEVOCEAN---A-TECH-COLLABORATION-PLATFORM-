@@ -13,7 +13,7 @@ interface ProjectUpdatePanelProps {
   isOwner: boolean
 }
 
-export function ProjectUpdatePanel({ workspace, isOwner }: ProjectUpdatePanelProps) {
+export function ProjectUpdatePanel({ workspace, isAuthority }: { workspace: Workspace, isAuthority: boolean }) {
   const router = useRouter()
   const [isSaving, setIsSaving] = useState(false)
   const [formData, setFormData] = useState({
@@ -40,7 +40,7 @@ export function ProjectUpdatePanel({ workspace, isOwner }: ProjectUpdatePanelPro
   }
 
   const handleSave = async () => {
-    if (!isOwner) return
+    if (!isAuthority) return
     setIsSaving(true)
     
     try {
@@ -99,7 +99,7 @@ export function ProjectUpdatePanel({ workspace, isOwner }: ProjectUpdatePanelPro
                 name="name"
                 value={formData.name}
                 onChange={handleChange}
-                disabled={!isOwner}
+                disabled={!isAuthority}
                 className="w-full bg-[#111] border border-white/[0.08] rounded-xl px-4 py-2.5 text-white font-mona text-[14px] focus:outline-none focus:border-brand-purple/50 transition-colors disabled:opacity-50"
               />
             </div>
@@ -110,7 +110,7 @@ export function ProjectUpdatePanel({ workspace, isOwner }: ProjectUpdatePanelPro
                 name="tech_domain"
                 value={formData.tech_domain}
                 onChange={handleChange}
-                disabled={!isOwner}
+                disabled={!isAuthority}
                 className="w-full bg-[#111] border border-white/[0.08] rounded-xl px-4 py-2.5 text-white font-mona text-[14px] focus:outline-none focus:border-brand-purple/50 transition-colors disabled:opacity-50"
               />
             </div>
@@ -122,7 +122,7 @@ export function ProjectUpdatePanel({ workspace, isOwner }: ProjectUpdatePanelPro
                 name="project_type"
                 value={formData.project_type}
                 onChange={handleChange}
-                disabled={!isOwner}
+                disabled={!isAuthority}
                 className="w-full bg-[#111] border border-white/[0.08] rounded-xl px-4 py-2.5 text-white font-mona text-[14px] focus:outline-none focus:border-brand-purple/50 transition-colors disabled:opacity-50 appearance-none"
              >
                 <option value="freelance">Freelance</option>
@@ -139,7 +139,7 @@ export function ProjectUpdatePanel({ workspace, isOwner }: ProjectUpdatePanelPro
               name="description"
               value={formData.description}
               onChange={handleChange}
-              disabled={!isOwner}
+              disabled={!isAuthority}
               className="w-full bg-[#111] border border-white/[0.08] rounded-xl px-4 py-3 text-white font-mona text-[14px] focus:outline-none focus:border-brand-purple/50 transition-colors resize-none disabled:opacity-50 h-32"
               placeholder="Describe your project's goals, scope, and context..."
             />
@@ -162,14 +162,14 @@ export function ProjectUpdatePanel({ workspace, isOwner }: ProjectUpdatePanelPro
                 name="compensation_terms"
                 value={formData.compensation_terms}
                 onChange={handleChange}
-                disabled={!isOwner || workspace.terms_locked}
-                className={`w-full bg-black/40 border border-transparent rounded-lg px-3 py-2 text-white font-mona text-[14px] focus:outline-none focus:border-[#F59E0B]/50 transition-colors resize-none h-20 placeholder-[#F59E0B]/30 ${(workspace.terms_locked || !isOwner) ? 'opacity-70' : ''}`}
+                disabled={!isAuthority || workspace.terms_locked}
+                className={`w-full bg-black/40 border border-transparent rounded-lg px-3 py-2 text-white font-mona text-[14px] focus:outline-none focus:border-[#F59E0B]/50 transition-colors resize-none h-20 placeholder-[#F59E0B]/30 ${(workspace.terms_locked || !isAuthority) ? 'opacity-70' : ''}`}
                 placeholder="E.g., $5,000 for MVP or 5% equity vested over 4 years..."
               />
             </div>
           )}
 
-          {isOwner && (
+          {isAuthority && (
             <div className="pt-4 flex justify-end">
               <ShinyButton 
                 onClick={handleSave}

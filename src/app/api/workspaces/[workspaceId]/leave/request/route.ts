@@ -63,35 +63,53 @@ export async function POST(request: NextRequest, { params }: Params) {
 
     if (updateError) return Response.json({ error: updateError.message }, { status: 500 })
 
-    // 4. Fetch Owner to notify
+    // 4. Fetch Workspace details
     const { data: workspace } = await adminSupabase
       .from('workspaces')
       .select('created_by, name')
       .eq('id', workspaceId)
       .single()
 
-    if (workspace) {
+    // 5. Fetch Owner and Admins to notify
+    const { data: authorities } = await adminSupabase
+      .from('workspace_members')
+      .select('user_id, role')
+      .eq('workspace_id', workspaceId)
+      .in('role', ['owner', 'admin'])
+
+    if (authorities && workspace) {
       const { data: sender } = await adminSupabase
         .from('users')
         .select('full_name')
         .eq('id', supabaseUserId)
         .single()
 
-      await adminSupabase.from('notifications').insert({
-        user_id: workspace.created_by,
-        sender_id: supabaseUserId, // [STABILITY] Explicit sender ID
-        type: 'team_leave_request', // Specific type for leave requests
-        message: `${sender?.full_name || 'A member'} has requested to leave "${workspace.name}".`,
-        reference_id: workspaceId,
-        reference_type: 'workspace',
-        action_data: {
-          requester_id: supabaseUserId,
-          workspace_id: workspaceId,
-          workspace_role: m.role, // Added real-time role
-          message: parsed.data.message,
-          type: 'leave_request'
-        }
-      })
+      const notifications = authorities
+        .filter(auth => {
+          // If requester is Admin, only notify Owner
+          if (m.role === 'admin') return auth.role === 'owner'
+          // If requester is Member, notify both Owner and Admins (except themselves)
+          return auth.user_id !== supabaseUserId
+        })
+        .map(auth => ({
+          user_id: auth.user_id,
+          sender_id: supabaseUserId, // [STABILITY] Explicit sender ID
+          type: 'team_leave_request', // Specific type for leave requests
+          message: `${sender?.full_name || 'A member'} has requested to leave "${workspace.name}".`,
+          reference_id: workspaceId,
+          reference_type: 'workspace',
+          action_data: {
+            requester_id: supabaseUserId,
+            workspace_id: workspaceId,
+            workspace_role: m.role, // Added real-time role
+            message: parsed.data.message,
+            type: 'leave_request'
+          }
+        }))
+
+      if (notifications.length > 0) {
+        await adminSupabase.from('notifications').insert(notifications)
+      }
     }
 
     return Response.json({ success: true }, { status: 200 })

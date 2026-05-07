@@ -374,7 +374,7 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
         
         {/* Left/Main Content: Project Grid */}
         <div className={cn(
-           "w-full lg:w-[60%] xl:w-[65%]",
+           "w-full lg:w-[65%] xl:w-[70%]",
            activeTab === 'projects' ? 'block' : 'hidden lg:block'
         )}>
           {displayProjects.length === 0 ? (
@@ -388,11 +388,11 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
           ) : (
             <div className="flex flex-wrap gap-4 md:gap-6 justify-start">
               {displayProjects.map((project) => (
-                <div key={project.id} className="w-full max-w-[307px] lg:max-w-[400px] shrink-0 flex">
+                <div key={project.id} className="w-full max-w-[340px] lg:max-w-[480px] shrink-0 flex">
                   <ProjectCard 
                     project={project} 
                     currentUserId={currentUserId}
-                    className="w-full lg:[&>div:first-child]:!h-[180px]"
+                    className="w-full lg:[&>div:first-child]:!h-[220px]"
                   />
                 </div>
               ))}
@@ -402,7 +402,7 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
 
         {/* Right Content: People Panel */}
         <div className={cn(
-           "w-full lg:w-[40%] xl:w-[35%]",
+           "w-full lg:w-[35%] xl:w-[30%]",
            activeTab === 'professionals' ? 'block' : 'hidden lg:block'
         )}>
            <PeoplePanel users={activeContributors} domainSlug={domain.id} />

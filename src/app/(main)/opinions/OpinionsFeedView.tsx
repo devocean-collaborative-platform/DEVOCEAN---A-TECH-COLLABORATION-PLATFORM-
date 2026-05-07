@@ -126,7 +126,7 @@ export default function OpinionsFeedView() {
   const { data: myProfile, isLoading: isProfileLoading } = useQuery({
     queryKey: ['myProfile'],
     queryFn: async () => {
-      const res = await fetch('/api/users/me')
+      const res = await fetch('/api/users/me?full=true')
       if (!res.ok) return null
       const json = await res.json()
       return json?.data ?? null
@@ -166,9 +166,9 @@ export default function OpinionsFeedView() {
             <p className="text-purple-400 font-bold text-[9px] tracking-widest uppercase mt-1 mb-2">
               {myProfile?.primary_profession || 'DEVOCEAN MEMBER'}
             </p>
-            {myProfile?.tagline && (
+            {(myProfile?.user_role === 'client' ? (myProfile?.client_profiles?.[0]?.position_in_company || (myProfile?.client_profiles as any)?.position_in_company || myProfile?.tagline || 'Client') : (myProfile?.tagline || myProfile?.primary_domain || 'Developer')) && (
               <p className="text-[10px] text-white/50 italic text-center w-full px-2 mb-3 font-medium leading-relaxed">
-                "{myProfile.tagline}"
+                "{myProfile?.user_role === 'client' ? (myProfile?.client_profiles?.[0]?.position_in_company || (myProfile?.client_profiles as any)?.position_in_company || myProfile?.tagline || 'Client') : (myProfile?.tagline || myProfile?.primary_domain || 'Developer')}"
               </p>
             )}
             {/* Tech Stack */}
@@ -243,6 +243,8 @@ export default function OpinionsFeedView() {
       </div>
     </div>
   )
+
+  if (!isClient) return null
 
   return (
     <div className="min-h-screen pt-0 font-lexend relative dark">

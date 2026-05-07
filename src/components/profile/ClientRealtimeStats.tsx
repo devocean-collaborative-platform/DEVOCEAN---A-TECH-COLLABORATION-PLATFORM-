@@ -112,9 +112,15 @@ export function ClientRealtimeStats({
         const { projects } = await res.json()
         if (Array.isArray(projects)) {
           setCompletedProjects(projects)
+          // Also sync the total completed count if the previous query was blocked by RLS
+          if (completedCount === 0 || completedCount === null) {
+            setTotalCompleted(projects.length)
+          }
         }
       }
     }
+
+    refreshStats()
 
     const channel = supabase
       .channel(`client-stats-${userId}`)
@@ -233,37 +239,52 @@ export function ClientRealtimeStats({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8 mt-6 md:mt-8">
         {/* ═══ SECTION 5: COMPLETED PROJECTS ═══ */}
-        <div className="w-full">
-          <h2 className="font-lexend font-bold text-[20px] text-white mb-4">Completed Projects</h2>
-          <div className="space-y-3">
-            {completedProjects.length > 0 ? (
-              completedProjects.map((proj: any) => (
-                <div key={proj.id} className="rounded-xl p-4 bg-[#111] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
-                  <div>
-                    <h4 className="font-lexend font-bold text-[14px] text-white">{proj.title}</h4>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="font-mona text-[12px] text-[#A0A0A0]">with {proj.developer_name}</span>
-                      <span className="w-1 h-1 rounded-full bg-[#555555]" />
-                      <span className="font-mona text-[12px] text-[#555555] flex items-center gap-1">
-                        <Clock className="w-3 h-3" /> {proj.completed_at}
-                      </span>
+        <div className="w-full group/projects">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-lexend font-bold text-[20px] text-white flex items-center gap-2">
+              Completed Projects
+              <span className="w-8 h-[2px] bg-gradient-to-r from-brand-purple to-transparent rounded-full ml-1" />
+            </h2>
+          </div>
+          
+          <div className="relative rounded-2xl overflow-hidden p-[1px] transition-all duration-500 hover:shadow-[0_0_30px_rgba(123,47,255,0.15)]">
+            {/* Dynamic Border Glow */}
+            <div className="absolute inset-0 bg-gradient-to-br from-brand-purple/40 via-transparent to-brand-cyan/40 opacity-20 group-hover/projects:opacity-100 transition-opacity duration-700" />
+            
+            <div className="relative bg-[#0A0A0A] rounded-[15px] p-4 md:p-6 space-y-3 border border-white/5">
+              {completedProjects.length > 0 ? (
+                completedProjects.map((proj: any) => (
+                  <div key={proj.id} className="group/item rounded-xl p-4 bg-white/5 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all hover:bg-white/[0.08] hover:border-white/10 shadow-sm">
+                    <div>
+                      <h4 className="font-lexend font-bold text-[14px] text-white group-hover/item:text-brand-cyan transition-colors">{proj.title}</h4>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="font-mona text-[12px] text-[#A0A0A0]">with {proj.developer_name}</span>
+                        <span className="w-1 h-1 rounded-full bg-[#333]" />
+                        <span className="font-mona text-[12px] text-[#555] flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5" /> {proj.completed_at}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex gap-0.5 items-center">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star 
+                          key={star} 
+                          className={`w-3.5 h-3.5 ${star <= proj.rating ? 'text-brand-amber fill-brand-amber' : 'text-white/10'}`} 
+                        />
+                      ))}
+                      <ChevronRight className="w-4 h-4 text-[#333] group-hover/item:text-white transition-colors ml-2" />
                     </div>
                   </div>
-                  <div className="flex gap-0.5">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <Star 
-                        key={star} 
-                        className={`w-3.5 h-3.5 ${star <= proj.rating ? 'text-brand-amber fill-brand-amber' : 'text-white/20'}`} 
-                      />
-                    ))}
+                ))
+              ) : (
+                <div className="rounded-xl p-10 bg-white/[0.02] border border-dashed border-white/10 flex flex-col items-center justify-center text-center">
+                  <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-4">
+                    <Briefcase className="w-6 h-6 text-[#444]" />
                   </div>
+                  <p className="font-mona text-sm text-[#555555]">No completed projects yet.</p>
                 </div>
-              ))
-            ) : (
-              <div className="rounded-xl p-6 bg-[#111] border border-white/10 text-center shadow-lg">
-                <p className="font-mona text-sm text-[#555555]">No completed projects yet.</p>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
 

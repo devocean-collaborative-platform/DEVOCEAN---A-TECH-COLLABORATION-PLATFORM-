@@ -121,6 +121,29 @@ export interface PlatformSettings {
   updated_at: string
 }
 
+export interface ClientProfile {
+  id: string
+  user_id: string
+  display_name: string
+  company_name: string | null
+  position_in_company: string | null
+  company_website: string | null
+  company_size: string | null
+  industry: string | null
+  about: string | null
+  tagline: string | null
+  location: string | null
+  timezone: string
+  is_hiring: boolean
+  is_verified: boolean
+  avg_developer_rating: number | null
+  total_completed: number
+  total_posts: number
+  total_approved: number
+  created_at: string
+  updated_at: string
+}
+
 // Full profile payload (often returned by API /me)
 export interface FullUserProfile extends User {
   skills?: UserSkill[]
@@ -130,5 +153,6 @@ export interface FullUserProfile extends User {
   certificates?: UserCertificate[]
   open_source?: OpenSourceContribution[]
   settings?: PlatformSettings
+  client_profiles?: ClientProfile[]
 }
 

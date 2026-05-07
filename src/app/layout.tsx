@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Lexend, JetBrains_Mono, Inter, Orbitron, Michroma, Open_Sans } from 'next/font/google'
 import { ClerkProvider } from '@clerk/nextjs'
+import Script from 'next/script'
 import { Toaster } from 'sonner'
 import { Provider as QueryProvider } from '@/providers/QueryProvider'
 import '../styles/globals.css'
@@ -154,12 +155,14 @@ export default function RootLayout({
                 }}
               />
             </QueryProvider>
-              </ThemeProvider>
-              <script src="https://cdn.lordicon.com/lordicon.js" async></script>
-            </body>
-          </html>
+          </ThemeProvider>
+          <Script 
+            src="https://cdn.lordicon.com/lordicon.js" 
+            strategy="afterInteractive"
+          />
+        </body>
+      </html>
     </ClerkProvider>
 
   )
 }
-

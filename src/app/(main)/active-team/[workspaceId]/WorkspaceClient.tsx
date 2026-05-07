@@ -18,10 +18,11 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { ShinyButton } from '@/components/ui/ShinyButton'
 import { motion } from 'framer-motion'
-import { MoreHorizontal, Mail, ShieldCheck, UserMinus, UserPlus, ExternalLink, MessageCircle, ShieldAlert, X, CheckCircle, MessageSquare } from 'lucide-react'
+import { MoreHorizontal, Mail, ShieldCheck, UserMinus, UserPlus, ExternalLink, MessageCircle, ShieldAlert, X, CheckCircle, MessageSquare, Loader2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { toast } from 'sonner'
+import { cn } from '@/lib/utils/cn'
 
 import type { Workspace, WorkspaceMember, MemberWithUser } from '@/types/workspace.types'
 import type {
@@ -82,6 +83,7 @@ export function WorkspaceClient({
   const [memberToRemove, setMemberToRemove] = useState<MemberWithUser | null>(null)
   const [removalReason, setRemovalReason] = useState('')
   const [isSubmittingRemoval, setIsSubmittingRemoval] = useState(false)
+  const [isSubmittingAdmin, setIsSubmittingAdmin] = useState<string | null>(null)
 
   const {
     setActiveWorkspace,
@@ -287,6 +289,32 @@ export function WorkspaceClient({
       setIsSubmittingRemoval(false)
     }
   }
+
+  async function handleToggleAdmin(member: MemberWithUser) {
+    if (currentUserRole !== 'owner') return
+    
+    const newRole = member.role === 'admin' ? 'member' : 'admin'
+    
+    try {
+      setIsSubmittingAdmin(member.user_id)
+      const response = await fetch(`/api/workspaces/${workspaceId}/admin/assign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: member.user_id, role: newRole })
+      })
+
+      if (!response.ok) {
+        const err = await response.json()
+        throw new Error(err.message || `Failed to update role`)
+      }
+
+      toast.success(`Successfully ${newRole === 'admin' ? 'promoted' : 'demoted'} ${member.user?.full_name}`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'An unknown error occurred')
+    } finally {
+      setIsSubmittingAdmin(null)
+    }
+  }
   
   // ── 6. Completion Blocking ───────────────────────────────────────────────
   const isCompleted = workspace.workspace_status === 'completed'
@@ -404,7 +432,7 @@ export function WorkspaceClient({
           <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar">
             <ProjectUpdatePanel
               workspace={workspace}
-              isOwner={currentUserRole === 'owner'}
+              isAuthority={currentUserRole === 'owner' || currentUserRole === 'admin'}
             />
           </div>
         )}
@@ -452,13 +480,16 @@ export function WorkspaceClient({
                         {member.role === 'owner' && (
                           <ShieldCheck className="w-4 h-4 text-brand-amber" />
                         )}
+                        {member.role === 'admin' && (
+                          <ShieldCheck className="w-4 h-4 text-brand-cyan" />
+                        )}
                       </div>
                       
                       <div className="space-y-2">
                         {/* THE ROLE - Fetching the one filled during collaboration */}
                         <div className="flex items-center gap-2">
                           <p className="font-jetbrains text-[12px] text-brand-purple font-medium uppercase tracking-tight">
-                            {member.project_role || (member.role === 'owner' ? 'Workspace Owner' : 'Team Member')}
+                            {member.project_role || (member.role === 'owner' ? 'Workspace Owner' : member.role === 'admin' ? 'Workspace Admin' : 'Team Member')}
                           </p>
                         </div>
                         
@@ -487,11 +518,35 @@ export function WorkspaceClient({
                       
                       <div className="flex items-center gap-1.5 self-end sm:self-center">
 
+                        {/* Admin Assignment (Owner only) */}
                         {currentUserRole === 'owner' && member.user?.id !== currentUserId && (
+                          <button 
+                            className={cn(
+                              "p-2.5 rounded-xl transition-all",
+                              member.role === 'admin' 
+                                ? "bg-brand-cyan/10 text-brand-cyan hover:bg-brand-cyan/20" 
+                                : "hover:bg-brand-cyan/10 text-white/40 hover:text-brand-cyan"
+                            )}
+                            onClick={() => handleToggleAdmin(member)}
+                            disabled={isSubmittingAdmin === member.user_id}
+                            title={member.role === 'admin' ? "Revoke Admin Position" : "Assign Admin Position"}
+                          >
+                            {isSubmittingAdmin === member.user_id ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <ShieldCheck className={cn("w-4 h-4", member.role === 'admin' && "fill-brand-cyan/20")} />
+                            )}
+                          </button>
+                        )}
+
+                        {/* Member Removal (Owner or Admin) */}
+                        {((currentUserRole === 'owner' && member.user?.id !== currentUserId) || 
+                          (currentUserRole === 'admin' && member.role === 'member')) && (
                           <button 
                             className="p-2.5 rounded-xl hover:bg-[#EF4444]/10 text-[#EF4444]/60 hover:text-[#EF4444] transition-colors"
                             onClick={() => setMemberToRemove(member)}
                             disabled={!member.user}
+                            title="Remove Member"
                           >
                             <UserMinus className="w-4 h-4" />
                           </button>

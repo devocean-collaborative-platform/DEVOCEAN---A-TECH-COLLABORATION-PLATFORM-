@@ -9,10 +9,11 @@ import {
   UserMinus, Crown, MessageCircle, Settings, Archive,
   Save, FileText, ClipboardList, Search,
   PanelLeftClose, PanelLeftOpen, X, Video, ExternalLink, ArrowUpRight,
-  Target, Settings2
+  Target, Settings2, LogOut, AlertTriangle
 } from 'lucide-react'
 import { MilestonesModal } from '../workspace/MilestonesModal'
 import { WorkspaceSettingsModal } from '../workspace/WorkspaceSettingsModal'
+import { LeaveWorkspaceModal } from './LeaveWorkspaceModal'
 import { useTeamStore } from '@/store/useTeamStore'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
@@ -23,6 +24,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import type { Workspace, WorkspaceMember, MemberWithUser } from '@/types/workspace.types'
 import type { DiscussionThread } from '@/types/message.types'
+import { AnimatedIcon } from '@/components/ui/AnimatedIcon'
 
 interface WorkspaceLayoutProps {
   workspace: Workspace
@@ -66,6 +68,7 @@ export function WorkspaceLayout({
   const [isMounted, setIsMounted] = useState(false)
   const [isMilestonesOpen, setIsMilestonesOpen] = useState(false)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
   const { milestones } = useTeamStore()
 
   // Load state from local storage
@@ -287,7 +290,7 @@ export function WorkspaceLayout({
             <span>{workspace.tech_domain}</span>
             <span className="text-white/10">·</span>
             <span className="text-[#00D4FF]">
-              {currentUserRole === 'owner' ? 'Owner' : 'Member'}
+              {currentUserRole.charAt(0).toUpperCase() + currentUserRole.slice(1)}
             </span>
           </div>
 
@@ -431,11 +434,11 @@ export function WorkspaceLayout({
                   <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3 text-left pl-1">General</h3>
                   <nav className="space-y-1">
                     {[
-                      { id: 'dashboard', icon: LayoutDashboard, label: 'Overview' },
-                      { id: 'files', icon: Folder, label: 'Team Files' },
-                      { id: 'team', icon: Users, label: 'Team' },
-                      { id: 'chat', icon: MessageSquare, label: 'Encrypted Chat' },
-                      { id: 'legal', icon: Scale, label: 'Resources & Legal' }
+                      { id: 'dashboard', iconSrc: 'https://cdn.lordicon.com/tyounuzx.json', label: 'Overview' },
+                      { id: 'files', iconSrc: 'https://cdn.lordicon.com/nocovwne.json', label: 'Team Files' },
+                      { id: 'team', iconSrc: 'https://cdn.lordicon.com/bhfjfgqz.json', label: 'Team' },
+                      { id: 'chat', iconSrc: 'https://cdn.lordicon.com/kthelypq.json', label: 'Encrypted Chat' },
+                      { id: 'legal', iconSrc: 'https://cdn.lordicon.com/zpxybbhl.json', label: 'Resources & Legal' }
                     ].map(item => (
                       <button
                         key={item.id}
@@ -451,7 +454,7 @@ export function WorkspaceLayout({
                             : 'text-white hover:bg-white/[0.02]'
                         }`}
                       >
-                        <item.icon className="w-[18px] h-[18px]" />
+                        <AnimatedIcon src={item.iconSrc} size={22} colors={activeTab === item.id ? "primary:#ffffff,secondary:#00e5ff" : "primary:#a0a0a0,secondary:#a0a0a0"} />
                         <span className="font-lexend text-[14px] flex-1 text-left">{item.label}</span>
                         {item.id === 'chat' && unreadCount > 0 && (
                           <span className="h-4 px-1.5 min-w-[16px] rounded-full bg-brand-cyan text-black text-[9px] font-bold font-jetbrains flex items-center justify-center animate-pulse">
@@ -472,7 +475,7 @@ export function WorkspaceLayout({
                       className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.02] border border-white/5 hover:bg-white/[0.05] hover:border-white/10 transition-all duration-300 group mt-4"
                     >
                       <div className="w-6 h-6 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
-                        <Target className="w-3.5 h-3.5 text-emerald-400" />
+                        <AnimatedIcon src="https://cdn.lordicon.com/ofwpzftr.json" size={20} colors="primary:#34d399,secondary:#34d399" />
                       </div>
                       <span className="font-lexend text-[13px] font-semibold text-white/60 group-hover:text-white transition-colors flex-1 text-left">
                         Milestones
@@ -530,7 +533,7 @@ export function WorkspaceLayout({
                             {member.user.full_name}
                           </p>
                           <p className="font-lexend text-[11px] text-[#A0A0A0] leading-tight capitalize">
-                            {member.project_role || (member.role === 'owner' ? 'Workspace Owner' : 'Team Member')}
+                            {member.project_role || (member.role === 'owner' ? 'Workspace Owner' : member.role === 'admin' ? 'Workspace Admin' : 'Team Member')}
                           </p>
                         </div>
                       </div>
@@ -570,6 +573,18 @@ export function WorkspaceLayout({
                   </div>
                 </div>
 
+                {/* Sidebar Footer / Leave Button */}
+                {currentUserRole !== 'owner' && (
+                  <div className="pt-4 border-t border-white/[0.04] mt-auto">
+                    <button
+                      onClick={() => setIsLeaveModalOpen(true)}
+                      className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-brand-red/5 border border-brand-red/10 hover:bg-brand-red/10 transition-all font-mona text-[13px] font-bold text-brand-red/60 hover:text-brand-red group"
+                    >
+                      <LogOut className="w-4 h-4 group-hover:rotate-12 transition-transform" />
+                      Leave Team
+                    </button>
+                  </div>
+                )}
               </div>
             </motion.aside>
           )}
@@ -683,6 +698,14 @@ export function WorkspaceLayout({
         onClose={() => setIsSettingsOpen(false)}
         workspace={workspace}
         myRole={currentUserRole as any}
+      />
+
+      <LeaveWorkspaceModal
+        isOpen={isLeaveModalOpen}
+        onClose={() => setIsLeaveModalOpen(false)}
+        workspaceId={workspace.id}
+        workspaceName={workspace.name}
+        currentUserRole={currentUserRole}
       />
     </div>
   )

@@ -77,7 +77,7 @@ export function HowItWorks() {
     {
       num: '04',
       color: 'rgba(34,197,94,0.12)',
-      icon: <AnimatedIcon src="https://cdn.lordicon.com/itpkvxhq.json" size={32} colors="primary:#10B981,secondary:#10B981" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/bhfjfgqz.json" size={32} colors="primary:#10B981,secondary:#10B981" />,
       title: 'Build Together',
       desc: 'Jump into AES-256 encrypted workspaces, real-time chat, and ship together.',
       mockupBg: 'bg-brand-green/10 border-brand-green/20'

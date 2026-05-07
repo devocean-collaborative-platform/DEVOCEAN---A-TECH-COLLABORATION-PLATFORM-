@@ -20,6 +20,8 @@ import BorderGlow from '@/components/ui/BorderGlow'
 import { SignInButton } from '@clerk/nextjs'
 import { ShinyButton } from '@/components/ui/ShinyButton'
 import { OpinionSkeleton } from './OpinionSkeleton'
+import { useQueryClient } from '@tanstack/react-query'
+import { createClient } from '@/lib/supabase/client'
 
 interface OpinionsFeedProps {
   sortOption: 'latest' | 'liked' | 'discussed' | 'saved'
@@ -33,6 +35,7 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
   const { userId, authStatus } = useAuth()
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
+  const queryClient = useQueryClient()
 
   // Explicitly check for unauthenticated state to avoid the raw fetch error
   const isUnauthenticated = (isUserLoaded && authStatus !== 'loading') && !userId;
@@ -100,9 +103,7 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
 
   // ── Real-time Comment Counts ──────────────────────────────────────────────
-  const queryClient = require('@tanstack/react-query').useQueryClient()
   useEffect(() => {
-    const { createClient } = require('@/lib/supabase/client')
     const supabase = createClient()
 
     const channel = supabase

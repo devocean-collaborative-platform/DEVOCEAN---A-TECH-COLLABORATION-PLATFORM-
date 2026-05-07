@@ -50,12 +50,12 @@ export function ProblemSection() {
 
   const problems = [
     {
-      icon: <AnimatedIcon src="https://cdn.lordicon.com/ljvqlmvh.json" size={28} colors="primary:#00e5ff,secondary:#00e5ff" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/fqrjldna.json" size={28} colors="primary:#00e5ff,secondary:#00e5ff" />,
       title: "LinkedIn shows resumes, not real work.",
       desc: "It's impossible to tell how good an engineer or designer actually is just by scrolling their corporate timeline."
     },
     {
-      icon: <AnimatedIcon src="https://cdn.lordicon.com/rvivbkqf.json" size={28} colors="primary:#8B5CF6,secondary:#8B5CF6" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/zpxybbhl.json" size={28} colors="primary:#8B5CF6,secondary:#8B5CF6" />,
       title: "GitHub is a maze, not a portfolio.",
       desc: "Great code gets buried. Finding collaborators for a specific tech stack requires endlessly crawling repositories."
     },

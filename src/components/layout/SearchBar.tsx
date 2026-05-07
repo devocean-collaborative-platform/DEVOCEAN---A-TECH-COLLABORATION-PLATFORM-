@@ -7,6 +7,7 @@ import Image from 'next/image'
 import { useDebounce } from '@/hooks/useDebounce'
 import { cn } from '@/lib/utils/cn'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
+import { AnimatedIcon } from '@/components/ui/AnimatedIcon'
 
 interface SearchUser {
   id: string
@@ -111,7 +112,7 @@ export function SearchBar({ isMobile, onResultClick, onFocusChange }: SearchBarP
         {isLoading ? (
           <Loader2 className="h-4 w-4 text-brand-cyan animate-spin" />
         ) : (
-          <Search className="h-4 w-4 text-white/40 group-focus-within:text-brand-cyan transition-colors" />
+          <AnimatedIcon src="https://cdn.lordicon.com/msoeawqm.json" size={20} colors="primary:#ffffff,secondary:#00e5ff" />
         )}
       </div>
       <input 

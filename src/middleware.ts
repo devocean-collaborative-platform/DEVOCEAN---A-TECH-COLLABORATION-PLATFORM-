@@ -79,8 +79,17 @@ export default clerkMiddleware(async (auth, request) => {
   }
 
   // 3. Refresh Supabase session on every request (keeps server client in sync)
-  const { supabaseResponse } = await updateSession(request)
-  return supabaseResponse
+  try {
+    // Only attempt Supabase session update if environment variables are present
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      const { supabaseResponse } = await updateSession(request)
+      return supabaseResponse
+    }
+  } catch (err) {
+    console.error('[Middleware] Supabase session refresh failed:', err)
+  }
+
+  return NextResponse.next({ request })
 })
 
 export const config = {

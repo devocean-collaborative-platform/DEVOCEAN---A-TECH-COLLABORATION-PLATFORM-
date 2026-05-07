@@ -13,14 +13,14 @@ import type { Workspace } from '@/types/workspace.types'
 const UpdateWorkspaceSchema = z
   .object({
     name: z.string().min(3).max(80).optional(),
-    description: z.string().max(300).nullable().optional(),
-    compensation_terms: z.string().max(300).nullable().optional(),
+    description: z.string().max(2000).nullable().optional(),
+    compensation_terms: z.string().max(2000).nullable().optional(),
     tech_domain: z.string().min(1).max(50).optional(),
     project_type: z.enum(['personal', 'open_source', 'startup_equity', 'freelance', 'hackathon', 'learning']).optional(),
     workspace_status: z
       .enum(['pending', 'active', 'completed', 'archived'])
       .optional(),
-    completion_message: z.string().max(500).optional(),
+    completion_message: z.string().max(1000).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field must be provided to update',
@@ -224,10 +224,10 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       )
     }
 
-    // ── Only owner / lead can update ──────────────────────────────────────
-    if (!['owner', 'lead'].includes(membership.role ?? '')) {
+    // ── Only owner / admin can update ──────────────────────────────────────
+    if (!['owner', 'admin'].includes(membership.role ?? '')) {
       return Response.json(
-        { error: 'Forbidden', message: 'Only the workspace owner or lead can update settings.' },
+        { error: 'Forbidden', message: 'Only the workspace owner or admins can update settings.' },
         { status: 403 }
       )
     }
@@ -261,9 +261,9 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       parsed.data.workspace_status === 'completed' ||
       parsed.data.workspace_status === 'archived'
 
-    if (isOwnerAction && membership.role !== 'owner') {
+    if (isOwnerAction && membership.role !== 'owner' && membership.role !== 'admin') {
       return Response.json(
-        { error: 'Forbidden', message: 'Only the workspace owner can perform this action.' },
+        { error: 'Forbidden', message: 'You do not have permission to perform this action.' },
         { status: 403 }
       )
     }
@@ -315,13 +315,15 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       .eq('id', supabaseUserId)
       .single()
 
+    const responderLabel = membership.role === 'owner' ? 'Owner' : 'An admin'
+
     await adminSupabase.rpc('fn_log_workspace_activity' as any, {
       p_workspace_id: workspaceId,
       p_user_id:      supabaseUserId,
       p_type:         'edited',
-      p_user_name:    user?.full_name || 'Owner',
+      p_user_name:    user?.full_name || responderLabel,
       p_user_avatar:  user?.avatar_url,
-      p_metadata:     {}
+      p_metadata:     { role: membership.role }
     })
 
     // ── System Messages & Notifications ─────────────────────────────────
@@ -329,7 +331,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       await adminSupabase.from('messages').insert({
         workspace_id: workspaceId,
         sender_id: supabaseUserId,
-        content: `Owner has renamed the team to "${updated.name}"`,
+        content: `${responderLabel} has renamed the team to "${updated.name}"`,
         is_encrypted: false,
         is_system_message: true,
         message_type: 'system'
@@ -348,7 +350,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         const notifs = members.map(m => ({
           user_id: m.user_id,
           type: 'workspace_completed',
-          message: `Project "${updated.name}" has been marked complete by the owner.`,
+          message: `Project "${updated.name}" has been marked complete by ${responderLabel.toLowerCase()}.`,
           reference_id: workspaceId,
           reference_type: 'workspace',
           action_data: { 

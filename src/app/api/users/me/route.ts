@@ -47,6 +47,7 @@ export async function GET(request: NextRequest) {
         user_certificates(*),
         open_source_contributions(*),
         platform_settings(*),
+        client_profiles(*),
         projects(*, project_tech_stack(*))
       `)
       .eq('clerk_id', userId)
@@ -74,7 +75,7 @@ export async function GET(request: NextRequest) {
   // hooks on every page do not each fire a separate DB round-trip.
   const { data: user, error } = await supabase
     .from('users')
-    .select('*, platform_settings(*)')
+    .select('*, platform_settings(*), client_profiles(*)')
     .eq('clerk_id', userId)
     .single()
 

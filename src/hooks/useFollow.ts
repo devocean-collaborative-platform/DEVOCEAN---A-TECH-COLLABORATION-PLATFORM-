@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { createClient as createSupabaseJsClient } from '@supabase/supabase-js'
 import { toast } from 'sonner'
 import { useAuth } from '@clerk/nextjs'
 
@@ -40,8 +41,16 @@ export function useFollow(targetUserId: string, currentUserId?: string, initialC
     let localSupabase: any = null
 
     const init = async () => {
-      const supabase = createClient()
       try {
+        const token = await getToken({ template: 'supabase' })
+        const supabase = token 
+          ? createSupabaseJsClient(
+              process.env.NEXT_PUBLIC_SUPABASE_URL!,
+              process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+              { global: { headers: { Authorization: `Bearer ${token}` } } }
+            )
+          : createClient()
+
         // Step 1: resolve target UUID → clerk_id + follower_count
         const { data: targetUser, error: targetError } = await supabase
           .from('users')

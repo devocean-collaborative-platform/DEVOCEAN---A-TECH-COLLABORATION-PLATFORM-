@@ -252,26 +252,38 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     posted_at: new Date(post.created_at).toLocaleDateString()
   }));
 
-  // Fetch completed projects where this user is an owner/client — using membership join for reliability
-  const { data: memberWorkspaces } = await adminClient
-    .from('workspace_members')
+  // Fetch completed projects where this user is an owner/client
+  // We join with workspace_members and users to find the developer name (anyone not the client)
+  const { data: completedWorkspacesData } = await adminClient
+    .from('workspaces')
     .select(`
-      workspace:workspaces!inner (
-        id, name, updated_at, workspace_status
+      id, 
+      name, 
+      updated_at, 
+      workspace_status,
+      members:workspace_members(
+        user_id,
+        user:users(full_name)
       )
     `)
-    .eq('user_id', uuidForLookup)
-    .eq('workspaces.workspace_status', 'completed')
-    .order('workspaces(updated_at)', { ascending: false })
+    .eq('created_by', uuidForLookup)
+    .eq('workspace_status', 'completed')
+    .order('updated_at', { ascending: false })
     .limit(5);
 
-  const completedProjects = (memberWorkspaces || []).map((m: any) => ({
-    id: m.workspace.id,
-    title: m.workspace.name,
-    developer_name: "Team Member",
-    completed_at: m.workspace.updated_at ? new Date(m.workspace.updated_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Recently',
-    rating: 5
-  }));
+  const completedProjects = (completedWorkspacesData || []).map((w: any) => {
+    // Find the first member who isn't the client themselves to show as the developer
+    // Find the first member who isn't the client themselves to show as the developer
+    const developer = w.members?.find((m: any) => m.user_id !== uuidForLookup);
+    
+    return {
+      id: w.id,
+      title: w.name,
+      developer_name: developer?.user?.full_name || "Team Member",
+      completed_at: w.updated_at ? new Date(w.updated_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Recently',
+      rating: 5
+    };
+  });
 
   // Map reviews for display
   const developerReviews = (reviewsData || []).map(r => ({

@@ -33,10 +33,10 @@ export function StatsSection({
   const [collabsCount, setCollabsCount] = useState(initialCollabs)
 
   const stats = [
-    { id: 'teams', label: 'Teams Formed', value: teamsFormed, color: 'text-brand-cyan', icon: "https://cdn.lordicon.com/uukerhlv.json", iconColor: "primary:#00e5ff,secondary:#00e5ff" },
-    { id: 'projects', label: 'Projects Shared', value: projectsCount, color: 'text-brand-purple', icon: "https://cdn.lordicon.com/pxruonkw.json", iconColor: "primary:#8B5CF6,secondary:#8B5CF6" },
-    { id: 'users', label: 'Tech Professionals', value: usersCount, color: 'text-brand-electric-blue', icon: "https://cdn.lordicon.com/ljvqlmvh.json", iconColor: "primary:#3B82F6,secondary:#3B82F6" },
-    { id: 'collabs', label: 'Collaborations Successful', value: collabsCount, color: 'text-brand-green', icon: "https://cdn.lordicon.com/yxyampgu.json", iconColor: "primary:#10B981,secondary:#10B981" },
+    { id: 'teams', label: 'Teams Formed', value: teamsFormed, color: 'text-brand-cyan', icon: "https://cdn.lordicon.com/tyounuzx.json", iconColor: "primary:#00e5ff,secondary:#00e5ff" },
+    { id: 'projects', label: 'Projects Shared', value: projectsCount, color: 'text-brand-purple', icon: "https://cdn.lordicon.com/zpxybbhl.json", iconColor: "primary:#8B5CF6,secondary:#8B5CF6" },
+    { id: 'users', label: 'Tech Professionals', value: usersCount, color: 'text-brand-electric-blue', icon: "https://cdn.lordicon.com/wzwygmng.json", iconColor: "primary:#3B82F6,secondary:#3B82F6" },
+    { id: 'collabs', label: 'Collaborations Successful', value: collabsCount, color: 'text-brand-green', icon: "https://cdn.lordicon.com/kthelypq.json", iconColor: "primary:#10B981,secondary:#10B981" },
   ]
 
   // Real-time Fetcher

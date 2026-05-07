@@ -39,8 +39,8 @@ export async function POST(request: NextRequest, { params }: Params) {
       .eq('status', 'active')
       .maybeSingle()
 
-    if (!membership || (membership.role !== 'owner' && membership.role !== 'lead')) {
-      return Response.json({ error: 'Only owners and leads can create events' }, { status: 403 })
+    if (!membership || (membership.role !== 'owner' && membership.role !== 'admin' && membership.role !== 'lead')) {
+      return Response.json({ error: 'Only owners and admins can create events' }, { status: 403 })
     }
 
     // 2. Create message

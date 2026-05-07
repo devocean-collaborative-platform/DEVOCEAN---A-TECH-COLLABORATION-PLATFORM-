@@ -6,7 +6,7 @@ import type { NextRequest } from 'next/server'
 
 const PatchSchema = z.object({
   name: z.string().min(1).max(80).optional(),
-  description: z.string().max(500).optional(),
+  description: z.string().max(2000).optional(),
   github_repo_url: z.string().url().max(255).optional().or(z.literal('')),
 })
 
@@ -33,8 +33,9 @@ export async function PATCH(
       .eq('status', 'active')
       .maybeSingle()
 
-    if (!mem || mem.role !== 'owner') {
-      return Response.json({ error: 'Only the owner can edit settings' }, { status: 403 })
+    const isAuthority = mem?.role === 'owner' || mem?.role === 'admin'
+    if (!isAuthority) {
+      return Response.json({ error: 'Only the owner or an admin can edit settings' }, { status: 403 })
     }
 
     let body: unknown

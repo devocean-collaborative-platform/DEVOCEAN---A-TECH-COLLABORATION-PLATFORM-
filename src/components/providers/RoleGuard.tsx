@@ -48,15 +48,18 @@ export function RoleGuard({ children, allowedRole, redirectTo }: RoleGuardProps)
         const timer = setTimeout(() => {
           // Re-check state inside the timer
           const currentProfile = useUserStore.getState().profile;
-          if (!currentProfile?.onboarding_done) {
+          if (currentProfile && !currentProfile.onboarding_done) {
             console.log('[RoleGuard] Final check: Not onboarded, redirecting to /onboarding');
             router.replace('/onboarding');
           }
-        }, 800);
+        }, 1200); // Increased buffer to 1.2s for slow mobile networks
         return () => clearTimeout(timer);
       } else if (userRole && !isAllowed) {
-        console.log('[RoleGuard] Role not allowed, redirecting to:', redirectTo);
-        router.replace(redirectTo);
+        console.log('[RoleGuard] Role not allowed (UserRole:', userRole, '), redirecting to:', redirectTo);
+        // Only redirect if the current path isn't already the redirect target to avoid loops
+        if (typeof window !== 'undefined' && window.location.pathname !== redirectTo) {
+          router.replace(redirectTo);
+        }
       }
     }
   }, [isStillLoading, isSignedIn, userRole, isAllowed, isOnboarded, redirectTo, router]);

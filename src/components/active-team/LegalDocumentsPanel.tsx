@@ -22,7 +22,7 @@ export function LegalDocumentsPanel({
   termsLocked = false,
   members
 }: LegalDocumentsPanelProps) {
-  const isOwner = currentUserRole === 'owner'
+  const isAuthority = currentUserRole === 'owner' || currentUserRole === 'admin'
   
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
   const [markedFinalId, setMarkedFinalId] = useState<string | null>(null)
@@ -167,7 +167,7 @@ export function LegalDocumentsPanel({
              <h2 className="font-jetbrains text-[10px] md:text-[11px] text-[#555555] uppercase tracking-wider mb-1 md:mb-2">Legal Documents</h2>
              <p className="font-mona text-[12px] md:text-[14px] text-[#A0A0A0]">Secure, binding contracts shared across the team.</p>
            </div>
-           {isOwner && (
+           {isAuthority && (
              <ShinyButton 
                onClick={() => setIsUploadModalOpen(true)}
                className="h-8 md:h-9 px-3 md:px-4 text-[11px] md:text-[13px] bg-[#7B2FFF] text-white hover:bg-[#6A25E8]"
@@ -236,7 +236,7 @@ export function LegalDocumentsPanel({
                    View ↗
                  </ShinyButton>
                  
-                 {isOwner && !doc.is_final && (
+                 {isAuthority && !doc.is_final && (
                    markedFinalId === doc.id ? (
                      <div className="flex items-center gap-2 mt-1">
                        <input 
@@ -275,7 +275,7 @@ export function LegalDocumentsPanel({
               <FileText className="w-12 h-12 text-[#333] mx-auto mb-4" />
               <p className="font-lexend text-white/50 text-[15px] mb-1">No legal documents yet</p>
               <p className="font-mona text-[#555] text-[13px]">
-                {isOwner ? 'Upload NDAs, equity agreements, or contracts here.' : 'The owner has not uploaded any documents yet.'}
+                {isAuthority ? 'Upload NDAs, equity agreements, or contracts here.' : 'The owner has not uploaded any documents yet.'}
               </p>
             </div>
           )}

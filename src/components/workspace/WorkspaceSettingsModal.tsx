@@ -19,6 +19,8 @@ export function WorkspaceSettingsModal({
   myRole,
 }: WorkspaceSettingsModalProps) {
   const isOwner = myRole === 'owner'
+  const isAdmin = myRole === 'admin'
+  const isAuthority = isOwner || isAdmin
   const [name, setName] = useState(workspace.name)
   const [description, setDescription] = useState(workspace.description ?? '')
   const [githubRepoUrl, setGithubRepoUrl] = useState(workspace.github_repo_url ?? '')
@@ -29,7 +31,7 @@ export function WorkspaceSettingsModal({
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
-    if (!isOwner) return
+    if (!isAuthority) return
     setSaving(true)
     setSaved(false)
     try {
@@ -99,10 +101,10 @@ export function WorkspaceSettingsModal({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              disabled={!isOwner}
+              disabled={!isAuthority}
               className={cn(
                 'w-full bg-[#1b1b20] border border-white/5 rounded-xl px-4 py-3 text-[14px] font-mona text-white placeholder-white/20 shadow-[inset_2px_2px_5px_rgba(0,0,0,0.4)] focus:outline-none focus:border-white/20 transition-all',
-                !isOwner && 'opacity-50 cursor-not-allowed'
+                !isAuthority && 'opacity-50 cursor-not-allowed'
               )}
               placeholder="Team name..."
             />
@@ -117,10 +119,10 @@ export function WorkspaceSettingsModal({
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              disabled={!isOwner}
+              disabled={!isAuthority}
               className={cn(
                 'w-full bg-[#1b1b20] border border-white/5 rounded-xl px-4 py-3 text-[14px] font-mona text-white placeholder-white/20 shadow-[inset_2px_2px_5px_rgba(0,0,0,0.4)] focus:outline-none focus:border-white/20 transition-all resize-none',
-                !isOwner && 'opacity-50 cursor-not-allowed'
+                !isAuthority && 'opacity-50 cursor-not-allowed'
               )}
               placeholder="Optional description..."
             />
@@ -138,10 +140,10 @@ export function WorkspaceSettingsModal({
               type="url"
               value={githubRepoUrl}
               onChange={(e) => setGithubRepoUrl(e.target.value)}
-              disabled={!isOwner}
+              disabled={!isAuthority}
               className={cn(
                 'w-full bg-[#1b1b20] border border-white/5 rounded-xl px-4 py-3 text-[14px] font-mona text-white placeholder-white/20 shadow-[inset_2px_2px_5px_rgba(0,0,0,0.4)] focus:outline-none focus:border-white/20 transition-all',
-                !isOwner && 'opacity-50 cursor-not-allowed'
+                !isAuthority && 'opacity-50 cursor-not-allowed'
               )}
               placeholder="https://github.com/user/repo"
             />
@@ -150,13 +152,13 @@ export function WorkspaceSettingsModal({
             </p>
           </div>
 
-          {!isOwner && (
+          {!isAuthority && (
             <p className="text-[12px] text-white/30 font-mona text-center">
-              Only the workspace owner can edit these settings.
+              Only the workspace owner or an admin can edit these settings.
             </p>
           )}
 
-          {isOwner && (
+          {isAuthority && (
             <button
               type="submit"
               disabled={saving}

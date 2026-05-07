@@ -36,10 +36,12 @@ interface Props {
 interface FollowedUser {
   id: string           // Supabase UUID — used for profile link + API calls
   clerk_id: string     // Clerk ID — used as the key
+  user_role: string | null
   full_name: string | null
   avatar_url: string | null
   primary_profession: string | null
   tagline: string | null
+  client_profiles?: { position_in_company: string | null }[]
 }
 
 export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
@@ -87,7 +89,7 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
       if (clerkIds.length > 0) {
         const { data: cUsers, error: cError } = await supabaseAuth
           .from('users')
-          .select('id, clerk_id, full_name, avatar_url, primary_profession, tagline')
+          .select('id, clerk_id, user_role, full_name, avatar_url, primary_profession, tagline, client_profiles(position_in_company)')
           .in('clerk_id', clerkIds)
         if (!cError && cUsers) allUsers = [...allUsers, ...(cUsers as FollowedUser[])]
       }
@@ -95,7 +97,7 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
       if (uuids.length > 0) {
         const { data: uUsers, error: uError } = await supabaseAuth
           .from('users')
-          .select('id, clerk_id, full_name, avatar_url, primary_profession, tagline')
+          .select('id, clerk_id, user_role, full_name, avatar_url, primary_profession, tagline, client_profiles(position_in_company)')
           .in('id', uuids)
         if (!uError && uUsers) {
           // Merge unique users
@@ -246,8 +248,8 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
                       <h3 className="font-bold text-white text-sm truncate">
                         {user.full_name || 'Unknown User'}
                       </h3>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {user.primary_profession || user.tagline || 'Developer'}
+                      <p className="text-xs text-white/40 mt-0.5 line-clamp-1">
+                        {user.user_role === 'client' ? (user.client_profiles?.[0]?.position_in_company || user.tagline || 'Client') : (user.tagline || user.primary_profession || 'Developer')}
                       </p>
                     </Link>
                   </div>

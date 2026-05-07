@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 import { CreateWorkspaceModal } from '@/components/active-team/CreateWorkspaceModal'
 import { WorkspaceGuidanceModal } from '@/components/active-team/WorkspaceGuidanceModal'
 import { useUserStore } from '@/store/useUserStore'
+import { AnimatedIcon } from '@/components/ui/AnimatedIcon'
 
 export default function ActiveTeamPage() {
   const router = useRouter()
@@ -259,6 +260,14 @@ export default function ActiveTeamPage() {
   const { profile: userStoreProfile } = useUserStore()
   const isClient = userStoreProfile?.user_role === 'client'
 
+  if (!isLoaded) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#0A0A0A]">
+        <div className="w-8 h-8 border-4 border-brand-purple border-t-transparent rounded-full animate-spin" />
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-background pt-24 pb-32 px-4 md:px-6 lg:px-12 flex flex-col relative overflow-hidden">
       {/* Optional Top Right Glow */}
@@ -367,7 +376,11 @@ export default function ActiveTeamPage() {
           /* EMPTY STATE */
           <div className="flex flex-col items-center justify-center h-[50vh] text-center">
             <div className="w-24 h-24 rounded-full bg-[#7B2FFF]/10 border border-[#7B2FFF]/20 flex items-center justify-center mb-6">
-              {searchQuery ? <Search className="w-12 h-12 text-[#7B2FFF]/60" /> : <Users2 className="w-12 h-12 text-[#7B2FFF]/60" />}
+              {searchQuery ? (
+                <AnimatedIcon src="https://cdn.lordicon.com/msoeawqm.json" size={48} colors="primary:#7B2FFF,secondary:#7B2FFF" trigger="loop" />
+              ) : (
+                <AnimatedIcon src="https://cdn.lordicon.com/lupuorrc.json" size={64} colors="primary:#7B2FFF,secondary:#7B2FFF" trigger="loop" />
+              )}
             </div>
             <h3 className="font-lexend text-[22px] font-bold text-foreground mb-2">
               {searchQuery ? 'No matching teams' : 'No active teams yet'}

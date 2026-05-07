@@ -23,26 +23,43 @@ export async function POST(request: NextRequest, { params }: Params) {
 
     const supabase = await createClient()
 
-    // 1. Verify user is OWNER
+    // 1. Verify user is OWNER or ADMIN
     const { data: membership } = await supabase
       .from('workspace_members')
       .select('role')
       .eq('workspace_id', workspaceId)
       .eq('user_id', supabaseUserId)
+      .eq('status', 'active')
       .single()
-
-    if (!membership || (membership as any).role !== 'owner') {
-      return Response.json({ error: 'Forbidden', message: 'Only the owner can respond to leave requests.' }, { status: 403 })
+ 
+    const responderRole = (membership as any)?.role
+    if (responderRole !== 'owner' && responderRole !== 'admin') {
+      return Response.json({ error: 'Forbidden', message: 'Only the owner or admins can respond to leave requests.' }, { status: 403 })
     }
-
+ 
     // 2. Parse body
     const body = await request.json()
     const parsed = LeaveResponseSchema.safeParse(body)
     if (!parsed.success) return Response.json({ error: 'Invalid data', issues: parsed.error.flatten() }, { status: 400 })
-
+ 
     const { requester_id, action } = parsed.data
     const adminSupabase = await createAdminClient()
-
+ 
+    // 2.5 Verify requester (the one leaving) role for hierarchy
+    const { data: targetMembership } = await adminSupabase
+      .from('workspace_members')
+      .select('role')
+      .eq('workspace_id', workspaceId)
+      .eq('user_id', requester_id)
+      .single()
+ 
+    if (targetMembership?.role === 'admin' && responderRole !== 'owner') {
+      return Response.json({ 
+        error: 'Forbidden', 
+        message: 'Only the workspace owner can approve leave requests for admins.' 
+      }, { status: 403 })
+    }
+ 
     // 3. Update membership
     if (action === 'APPROVED') {
       // Set status to removed/left
@@ -56,30 +73,30 @@ export async function POST(request: NextRequest, { params }: Params) {
         } as any)
         .eq('workspace_id', workspaceId)
         .eq('user_id', requester_id)
-
+ 
       if (updateError) return Response.json({ error: updateError.message }, { status: 500 })
-
+ 
       // 3.5 Clean up collaboration requests for this user/workspace to allow future re-invitation
       await adminSupabase
         .from('collaboration_requests')
         .delete()
         .eq('workspace_id', workspaceId)
         .eq('receiver_id', requester_id)
-
+ 
       // 3.6 Log activity
       const { data: requester } = await adminSupabase
         .from('users')
         .select('full_name, avatar_url')
         .eq('id', requester_id)
         .single()
-
+ 
       await adminSupabase.rpc('fn_log_workspace_activity' as any, {
         p_workspace_id: workspaceId,
         p_user_id:      requester_id,
         p_type:         'left',
         p_user_name:    requester?.full_name || 'A member',
         p_user_avatar:  requester?.avatar_url,
-        p_metadata:     {}
+        p_metadata:     { responded_by: responderRole }
       })
     } else {
       // DENIED
@@ -90,31 +107,32 @@ export async function POST(request: NextRequest, { params }: Params) {
         } as any)
         .eq('workspace_id', workspaceId)
         .eq('user_id', requester_id)
-
+ 
       if (updateError) return Response.json({ error: updateError.message }, { status: 500 })
     }
-
+ 
     // 4. Notify requester
     const { data: workspace } = await adminSupabase
       .from('workspaces')
       .select('name')
       .eq('id', workspaceId)
       .single()
-
+ 
+    const responderLabel = responderRole === 'owner' ? 'THE OWNER' : 'AN ADMIN'
     const messageText = action === 'APPROVED' 
-      ? `THE OWNER OF TEAM '${workspace?.name || 'the team'}' ACCEPT YOUR LEAVE REQUEST`
-      : `YOUR LEAVE REQUEST HAS REJECT AND YOU ARE STILL BE A MEMEBROF TEAM '${workspace?.name || 'the team'}'`
-
+      ? `${responderLabel} OF TEAM '${workspace?.name || 'the team'}' ACCEPT YOUR LEAVE REQUEST`
+      : `YOUR LEAVE REQUEST HAS BEEN REJECTED BY ${responderLabel.toLowerCase()} AND YOU ARE STILL A MEMBER OF TEAM '${workspace?.name || 'the team'}'`
+ 
     await adminSupabase.from('notifications').insert({
       user_id: requester_id,
-      sender_id: supabaseUserId, // [STABILITY] Explicit sender ID
+      sender_id: supabaseUserId,
       type: 'team_leave_response',
       message: messageText,
       reference_id: workspaceId,
       reference_type: 'workspace'
     })
-
-    // 5. Mark owner's notification as handled
+ 
+    // 5. Mark responder's notification as handled
     await adminSupabase
       .from('notifications')
       .update({
@@ -126,7 +144,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       .eq('reference_id', workspaceId)
       .eq('sender_id', requester_id)
       .eq('handled', false)
-
+ 
     return Response.json({ success: true, action }, { status: 200 })
 
   } catch (err) {

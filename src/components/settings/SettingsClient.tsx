@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { cn } from '@/lib/utils/cn'
 import { User, Share2, Cpu, Briefcase, GitBranch, Bookmark, CreditCard, Bell, Shield, HelpCircle, Palette, ChevronRight, ChevronLeft } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { AnimatedIcon } from '@/components/ui/AnimatedIcon'
 
 import SettingsIdentityForm from '@/components/settings/SettingsIdentityForm'
 import SettingsAboutForm from '@/components/settings/SettingsAboutForm'
@@ -23,18 +24,18 @@ import SettingsFollowing from '@/components/settings/SettingsFollowing'
 
 
 const NAV_ITEMS = [
-  { id: 'identity',    label: 'Identity',              icon: User },
-  { id: 'role',        label: 'Role & Experience',     icon: Briefcase },
-  { id: 'opensource',  label: 'Open Source',           icon: GitBranch },
-  { id: 'links',       label: 'External Links',        icon: Share2 },
-  { id: 'following',   label: 'Following',             icon: User },
-  { id: 'saved',       label: 'Saved Profiles',        icon: Bookmark },
-  { id: 'notifications', label: 'Notifications',       icon: Bell },
-  { id: 'privacy',     label: 'Privacy',               icon: Shield },
-  { id: 'appearance',  label: 'Appearance',            icon: Palette },
-  { id: 'billing',     label: 'Billing & Plan',        icon: CreditCard },
-  { id: 'security',    label: 'Account Security',      icon: Cpu },
-  { id: 'help',        label: 'Help & Support',        icon: HelpCircle },
+  { id: 'identity',    label: 'Identity',              iconSrc: 'https://cdn.lordicon.com/bhfjfgqz.json' },
+  { id: 'role',        label: 'Role & Experience',     iconSrc: 'https://cdn.lordicon.com/tyounuzx.json' },
+  { id: 'opensource',  label: 'Open Source',           iconSrc: 'https://cdn.lordicon.com/fqrjldna.json' },
+  { id: 'links',       label: 'External Links',        iconSrc: 'https://cdn.lordicon.com/nocovwne.json' },
+  { id: 'following',   label: 'Following',             iconSrc: 'https://cdn.lordicon.com/kthelypq.json' },
+  { id: 'saved',       label: 'Saved Profiles',        iconSrc: 'https://cdn.lordicon.com/zpxybbhl.json' },
+  { id: 'notifications', label: 'Notifications',       iconSrc: 'https://cdn.lordicon.com/lupuorrc.json' },
+  { id: 'privacy',     label: 'Privacy',               iconSrc: 'https://cdn.lordicon.com/khheayfj.json' },
+  { id: 'appearance',  label: 'Appearance',            iconSrc: 'https://cdn.lordicon.com/wzwygmng.json' },
+  { id: 'billing',     label: 'Billing & Plan',        iconSrc: 'https://cdn.lordicon.com/ofwpzftr.json' },
+  { id: 'security',    label: 'Account Security',      iconSrc: 'https://cdn.lordicon.com/wzwygmng.json' },
+  { id: 'help',        label: 'Help & Support',        iconSrc: 'https://cdn.lordicon.com/osuxyevn.json' },
 ]
 
 interface SettingsClientProps {
@@ -186,7 +187,7 @@ export default function SettingsClient({
               </h2>
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3 px-2">Account Settings</p>
               <nav className="space-y-1">
-                {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
+                {NAV_ITEMS.map(({ id, label, iconSrc }) => (
                   <button
                     key={id}
                     onClick={() => handleNavClick(id)}
@@ -199,7 +200,7 @@ export default function SettingsClient({
                         : 'text-muted-foreground hover:bg-white/5 border-l-[3px] border-transparent border-y border-r border-transparent'
                     )}
                   >
-                    <Icon className="w-[18px] h-[18px] shrink-0" />
+                    <AnimatedIcon src={iconSrc} size={20} colors={activeSection === id ? "primary:#8B5CF6,secondary:#8B5CF6" : "primary:#a0a0a0,secondary:#a0a0a0"} />
                     {label}
                   </button>
                 ))}
