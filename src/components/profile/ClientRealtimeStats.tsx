@@ -65,8 +65,8 @@ export function ClientRealtimeStats({
       if (reviewsData) {
         const mappedReviews = reviewsData.map((r: any) => ({
           id: r.id,
-          author: r.reviewer?.full_name || 'Anonymous Developer',
-          avatar: r.reviewer?.avatar_url,
+          author: r.reviewer?.full_name || r.reviewer?.username || 'Anonymous Developer',
+          avatar: r.reviewer?.avatar_url || null,
           date: new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
           rating: r.overall_rating,
           text: r.comment || "No comment provided.",
@@ -247,11 +247,12 @@ export function ClientRealtimeStats({
             </h2>
           </div>
           
-          <div className="relative rounded-2xl overflow-hidden p-[1px] transition-all duration-500 hover:shadow-[0_0_30px_rgba(123,47,255,0.15)]">
-            {/* Dynamic Border Glow */}
-            <div className="absolute inset-0 bg-gradient-to-br from-brand-purple/40 via-transparent to-brand-cyan/40 opacity-20 group-hover/projects:opacity-100 transition-opacity duration-700" />
+          <div className="relative rounded-2xl overflow-hidden p-[1.5px] transition-all duration-500 hover:shadow-[0_0_40px_rgba(163,82,255,0.2)]">
+            {/* Dynamic Border Glow - Intense & Animated */}
+            <div className="absolute inset-0 bg-[conic-gradient(from_0deg,transparent,rgba(163,82,255,0.8),transparent,rgba(0,243,255,0.8),transparent)] animate-[spin_4s_linear_infinite] opacity-30 group-hover/projects:opacity-100 transition-opacity duration-700" />
+            <div className="absolute inset-0 bg-gradient-to-br from-brand-purple/40 via-transparent to-brand-cyan/40 group-hover/projects:animate-pulse" />
             
-            <div className="relative bg-[#0A0A0A] rounded-[15px] p-4 md:p-6 space-y-3 border border-white/5">
+            <div className="relative bg-[#080808] rounded-[15px] p-4 md:p-6 space-y-3 border border-white/5">
               {completedProjects.length > 0 ? (
                 completedProjects.map((proj: any) => (
                   <div key={proj.id} className="group/item rounded-xl p-4 bg-white/5 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all hover:bg-white/[0.08] hover:border-white/10 shadow-sm">

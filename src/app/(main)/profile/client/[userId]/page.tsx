@@ -193,7 +193,8 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
       *,
       reviewer:users!reviewer_id (
         full_name,
-        avatar_url
+        avatar_url,
+        username
       )
     `)
     .eq('reviewed_id', uuidForLookup)
@@ -272,35 +273,37 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     .limit(5);
 
   const completedProjects = (completedWorkspacesData || []).map((w: any) => {
-    // Find the first member who isn't the client themselves to show as the developer
-    // Find the first member who isn't the client themselves to show as the developer
-    const developer = w.members?.find((m: any) => m.user_id !== uuidForLookup);
+    // Find a member who is likely the developer (not the client, and preferably not just 'owner')
+    const developerMember = w.members?.find((m: any) => m.user_id !== uuidForLookup) || w.members?.[0];
     
     return {
       id: w.id,
       title: w.name,
-      developer_name: developer?.user?.full_name || "Team Member",
+      developer_name: developerMember?.user?.full_name || "Developer",
       completed_at: w.updated_at ? new Date(w.updated_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Recently',
       rating: 5
     };
   });
 
   // Map reviews for display
-  const developerReviews = (reviewsData || []).map(r => ({
-    id: r.id,
-    author: (r.reviewer as any)?.full_name || 'Anonymous Developer',
-    avatar: (r.reviewer as any)?.avatar_url,
-    date: new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-    rating: r.overall_rating,
-    text: r.comment || "No comment provided.",
-    metrics: {
-      communication: r.communication,
-      reliability: r.reliability,
-      technical: r.technical_skill,
-      teamwork: r.teamwork,
-      transparency: r.transparency
-    }
-  }));
+  const developerReviews = (reviewsData || []).map(r => {
+    const reviewer = r.reviewer as any;
+    return {
+      id: r.id,
+      author: reviewer?.full_name || reviewer?.username || 'Anonymous Developer',
+      avatar: reviewer?.avatar_url || null,
+      date: new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      rating: r.overall_rating,
+      text: r.comment || "No comment provided.",
+      metrics: {
+        communication: r.communication,
+        reliability: r.reliability,
+        technical: r.technical_skill,
+        teamwork: r.teamwork,
+        transparency: r.transparency
+      }
+    };
+  });
 
 
   return (
