@@ -8,8 +8,8 @@ import { cn } from '@/lib/utils/cn'
 
 const FAQS = [
   {
-    q: "Who is DEVSYNQ for?",
-    a: "DEVSYNQ is built exclusively for tech builders — software engineers, designers, DevOps, data scientists, and any professional from our 27 supported tech domains who want to find reliable collaborators for their next project."
+    q: "Who is DEVOCEAN for?",
+    a: "DEVOCEAN is built exclusively for tech builders — software engineers, designers, DevOps, data scientists, and any professional from our 27 supported tech domains who want to find reliable collaborators for their next project."
   },
   {
     q: "Is it free to start?",
@@ -17,7 +17,7 @@ const FAQS = [
   },
   {
     q: "How is this different from LinkedIn/GitHub?",
-    a: "LinkedIn is for corporate networking and resumes. GitHub is for code hosting. DEVSYNQ is explicitly for team formation and real-time collaboration. We filter by exact tech stacks and provide end-to-end encrypted workspaces so you can actually build."
+    a: "LinkedIn is for corporate networking and resumes. GitHub is for code hosting. DEVOCEAN is explicitly for team formation and real-time collaboration. We filter by exact tech stacks and provide end-to-end encrypted workspaces so you can actually build."
   },
   {
     q: "How does a collaboration request work?",
@@ -29,7 +29,7 @@ const FAQS = [
   },
   {
     q: "How secure is the team chat?",
-    a: "Every workspace chat uses AES-256-GCM encryption. The keys are managed exclusively on the client side, meaning we (DEVSYNQ) literally cannot read your messages or your codebase IP even if we tried."
+    a: "Every workspace chat uses AES-256-GCM encryption. The keys are managed exclusively on the client side, meaning we (DEVOCEAN) literally cannot read your messages or your codebase IP even if we tried."
   },
   {
     q: "What happens when I upload a project?",

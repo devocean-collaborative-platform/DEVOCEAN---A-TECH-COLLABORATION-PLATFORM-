@@ -50,11 +50,17 @@ export async function getClerkId(): Promise<string | null> {
  */
 export async function getSupabaseUserId(clerkId: string): Promise<string | null> {
   const supabase = await createAdminClient()
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('users')
     .select('id')
     .eq('clerk_id', clerkId)
     .single()
+  
+  if (error) {
+    console.error(`[auth/getSupabaseUserId] Failed to resolve ID for Clerk user ${clerkId}:`, error.message)
+    return null
+  }
+  
   return data?.id ?? null
 }
 

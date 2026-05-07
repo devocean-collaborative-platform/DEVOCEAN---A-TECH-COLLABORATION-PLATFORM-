@@ -1,6 +1,6 @@
 /**
  * ═══════════════════════════════════════════════════════════════
- * NEBULA — AI Proposal Analysis API Route
+ * DEVOCEAN — AI Proposal Analysis API Route
  * POST /api/ai/analyze-proposals
  * ═══════════════════════════════════════════════════════════════
  *
@@ -220,7 +220,7 @@ export async function POST(request: NextRequest) {
       .limit(10);
 
     if (proposalError) {
-      console.error("[NEBULA AI] Failed to fetch proposals:", proposalError);
+      console.error("[DEVOCEAN AI] Failed to fetch proposals:", proposalError);
       return NextResponse.json(
         { error: "Failed to fetch proposals." },
         { status: 500 }
@@ -290,7 +290,7 @@ export async function POST(request: NextRequest) {
     try {
       aiResponseText = await callGemini(systemPrompt, safeHistory, mappedQuery);
     } catch (err) {
-      console.error("[NEBULA AI] Gemini call failed:", err);
+      console.error("[DEVOCEAN AI] Gemini call failed:", err);
       return NextResponse.json(
         {
           error: "AI analysis failed",
@@ -325,7 +325,7 @@ export async function POST(request: NextRequest) {
 
       if (updateError) {
         console.error(
-          "[NEBULA AI] Failed to update chat session:",
+          "[DEVOCEAN AI] Failed to update chat session:",
           updateError
         );
       }
@@ -343,7 +343,7 @@ export async function POST(request: NextRequest) {
 
       if (insertError) {
         console.error(
-          "[NEBULA AI] Failed to create chat session:",
+          "[DEVOCEAN AI] Failed to create chat session:",
           insertError
         );
       } else {
@@ -361,7 +361,7 @@ export async function POST(request: NextRequest) {
       post_status: post.status,
     });
   } catch (err) {
-    console.error("[NEBULA AI] Unexpected error:", err);
+    console.error("[DEVOCEAN AI] Unexpected error:", err);
     return NextResponse.json(
       {
         error: "Internal Server Error",

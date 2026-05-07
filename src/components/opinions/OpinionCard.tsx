@@ -210,6 +210,29 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
     }
   })
 
+  const deleteComment = useMutation({
+    mutationFn: async (commentId: string) => {
+      const res = await fetch(`/api/opinions/comments/${commentId}`, {
+        method: 'DELETE'
+      })
+      if (!res.ok) {
+        const data = await res.json()
+        throw new Error(data.error || 'Failed to delete comment')
+      }
+      return commentId
+    },
+    onSuccess: (deletedId) => {
+      queryClient.setQueryData(['opinions', opinion.id, 'comments'], (old: UIComment[] = []) => {
+        return old.filter(c => c.id !== deletedId)
+      })
+      queryClient.invalidateQueries({ queryKey: ['opinions'] })
+      toast.success('Comment deleted')
+    },
+    onError: (err: any) => {
+      toast.error(err.message || 'Failed to delete comment')
+    }
+  })
+
   const handleSendComment = () => {
     if (!commentInput.trim() || postComment.isPending) return
     postComment.mutate({ text: commentInput, parentId: replyingTo?.id })
@@ -770,6 +793,19 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                           >
                             Reply
                           </button>
+                          {comment.user_id === (user as any)?.id && (
+                            <button 
+                              onClick={() => {
+                                if (window.confirm('Delete this comment permanently?')) {
+                                  deleteComment.mutate(comment.id)
+                                }
+                              }}
+                              className="text-red-500/40 hover:text-red-500 transition-colors ml-auto"
+                              title="Delete comment"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
 
                         {/* Nested Replies */}
@@ -836,6 +872,19 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                                       >
                                         Reply
                                       </button>
+                                      {reply.user_id === (user as any)?.id && (
+                                        <button 
+                                          onClick={() => {
+                                            if (window.confirm('Delete this reply permanently?')) {
+                                              deleteComment.mutate(reply.id)
+                                            }
+                                          }}
+                                          className="text-red-500/40 hover:text-red-500 transition-colors ml-auto"
+                                          title="Delete reply"
+                                        >
+                                          <Trash2 className="w-3 h-3" />
+                                        </button>
+                                      )}
                                     </div>
                                 </div>
                               </div>

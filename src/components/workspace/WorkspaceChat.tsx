@@ -41,7 +41,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
   }, [workspace.id])
 
   // 1. Enable Real-Time
-  const { sendTypingIndicator } = useTeamChat({
+  const { sendTypingIndicator, broadcastMessage } = useTeamChat({
     workspaceId: workspace.id,
     currentUserId: currentUserId,
     teamKey
@@ -118,6 +118,12 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
       
       if (!result.success) {
         throw new Error(result.error || 'The server rejected your message.')
+      }
+
+      // 4. Broadcast for instant delivery (Real-time Fallback)
+      // This bypasses postgres_changes latency for a "WhatsApp-like" feel
+      if (result.message) {
+         broadcastMessage(result.message);
       }
 
     } catch (err: any) {

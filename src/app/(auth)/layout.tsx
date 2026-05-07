@@ -1,21 +1,30 @@
 import React from 'react';
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-screen items-center justify-center bg-black">
-      <div className="relative">
-        <div className="absolute inset-x-0 -top-40 -z-10 transform-gpu overflow-hidden blur-3xl sm:-top-80">
-          <div
-            className="relative left-[calc(50%-11rem)] aspect-[1155/678] w-[36.125rem] -translate-x-1/2 rotate-[30deg] bg-gradient-to-tr from-[#7B2FFF] to-[#00D4FF] opacity-20 sm:left-[calc(50%-30rem)] sm:w-[72.1875rem]"
-            style={{
-              clipPath:
-                'polygon(74.1% 44.1%, 100% 61.6%, 97.5% 26.9%, 85.5% 0.1%, 80.7% 2%, 72.5% 32.5%, 60.2% 62.4%, 52.4% 68.1%, 47.5% 58.3%, 45.2% 34.5%, 27.5% 76.7%, 0.1% 64.9%, 17.9% 100%, 27.6% 76.8%, 76.1% 97.7%, 74.1% 44.1%)',
-            }}
-          />
-        </div>
+    <div suppressHydrationWarning className="flex min-h-screen items-center justify-center bg-[#050508] relative overflow-hidden">
+      {/* Back to Home Button */}
+      <Link 
+        href="/"
+        className="absolute top-8 left-8 z-50 flex items-center gap-2 text-white/50 hover:text-white transition-colors text-sm font-medium"
+      >
+        <ArrowLeft className="w-4 h-4" />
+        Home
+      </Link>
+
+      {/* Background Smoky Glow */}
+      <div className="absolute top-[-10%] left-[10%] w-[600px] h-[600px] bg-[#00D4FF]/40 rounded-full blur-[180px] mix-blend-screen pointer-events-none" />
+      <div className="absolute bottom-[-10%] right-[10%] w-[700px] h-[700px] bg-[#FFFFFF]/30 rounded-full blur-[200px] mix-blend-screen pointer-events-none" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[500px] bg-[#3B82F6]/30 rounded-[100%] blur-[250px] mix-blend-screen pointer-events-none" />
+      
+      {/* Dark overlay for better text readability */}
+      <div className="absolute inset-0 bg-black/20 pointer-events-none" />
+      
+      <div className="relative z-10 w-full max-w-md px-6">
         {children}
       </div>
     </div>
   );
 }
-

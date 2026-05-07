@@ -53,7 +53,7 @@ export async function POST() {
   // ── STEP 3: Check not already subscribed ──────────────────────────────────
   if (sub.plan_name === 'pro' && sub.status === 'active') {
     return Response.json(
-      { error: 'ALREADY_PRO', message: 'You are already subscribed to DEVSYNQ Pro.' },
+      { error: 'ALREADY_PRO', message: 'You are already subscribed to DEVOCEAN Pro.' },
       { status: 409 }
     )
   }
@@ -115,10 +115,10 @@ export async function POST() {
 
       // If STILL no email from Clerk, use a safer formatted fallback
       if (!customerEmail) {
-        customerEmail = `user.${user.id.replace(/-/g, '')}@DEVSYNQ.platform`
+        customerEmail = `user.${user.id.replace(/-/g, '')}@DEVOCEAN.platform`
       }
 
-      const customerName = (user.full_name as string) || 'DEVSYNQ User'
+      const customerName = (user.full_name as string) || 'DEVOCEAN User'
 
       console.log(`[POST /api/payments/subscribe] Creating Razorpay customer: ${customerEmail}`)
 
@@ -173,7 +173,7 @@ export async function POST() {
       customer_notify: 1,
       total_count: 120, // 10 years (Razorpay requires a count; set high for lifetime feel)
       quantity: 1,
-      notes: { user_id: user.id, platform: 'DEVSYNQ' },
+      notes: { user_id: user.id, platform: 'DEVOCEAN' },
     })
   } catch (err: any) {
     console.error(

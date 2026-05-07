@@ -62,7 +62,7 @@ export default function TechEcosystemSidebar({ userId, techStack, skills, active
   const [showAllWorkspaces, setShowAllWorkspaces] = useState(false)
 
   
-  const supabase = createClient()
+  const supabase = createClient() as any
 
   // Sync with props
   useEffect(() => {

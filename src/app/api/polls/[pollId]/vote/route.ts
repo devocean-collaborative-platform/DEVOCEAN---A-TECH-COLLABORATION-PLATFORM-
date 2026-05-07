@@ -54,7 +54,6 @@ export async function POST(request: NextRequest, { params }: Params) {
 
     // 2. Handle vote
     if (!poll.allow_multiple) {
-      // Remove existing votes for this poll by this user
       await adminClient
         .from('poll_responses')
         .delete()

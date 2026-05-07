@@ -18,8 +18,8 @@ import { FinalCTA } from '@/components/home/FinalCTA'
 import ClientHomeDashboard from '@/components/home/ClientHomeDashboard'
 
 export const metadata: Metadata = {
-  title: 'Home | DEVSYNQ',
-  description: 'Your DEVSYNQ home — discover collaborators, teams, and projects.',
+  title: 'Home | DEVOCEAN',
+  description: 'Your DEVOCEAN home — discover collaborators, teams, and projects.',
 }
 
 export default async function HomePage() {
@@ -29,11 +29,11 @@ export default async function HomePage() {
 
   let user = null
   if (clerkId) {
-    const { data } = await supabase
+    const { data } = (await supabase
       .from('users')
       .select('*')
       .eq('clerk_id', clerkId)
-      .single()
+      .single()) as { data: any, error: any }
     user = data
   }
 

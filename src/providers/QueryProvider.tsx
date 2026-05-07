@@ -22,7 +22,7 @@ export function Provider({ children }: { children: React.ReactNode }) {
 
           // Dispatch to the hook
           if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('DEVSYNQ-upgrade-trigger', { detail: triggerType }))
+            window.dispatchEvent(new CustomEvent('DEVOCEAN-upgrade-trigger', { detail: triggerType }))
           }
         }
       }

@@ -1,6 +1,7 @@
 import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
+import { EventSchema } from '@/lib/validations/message.schema'
 import { NextRequest } from 'next/server'
 
 type Params = { params: Promise<{ workspaceId: string }> }
@@ -16,11 +17,16 @@ export async function POST(request: NextRequest, { params }: Params) {
       return Response.json({ error: 'User not found' }, { status: 404 })
     }
 
-    const { title, description, startTime, endTime, location, encryptedContent } = await request.json()
-
-    if (!title || !startTime) {
-      return Response.json({ error: 'Title and Start Time are required' }, { status: 400 })
-    }
+    const body = await request.json()
+    
+    // Validate using central schema
+    const { 
+      title, 
+      description, 
+      starts_at, 
+      ends_at, 
+      location 
+    } = EventSchema.parse({ ...body, workspace_id: workspaceId })
 
     const adminClient = await createAdminClient()
 
@@ -33,8 +39,8 @@ export async function POST(request: NextRequest, { params }: Params) {
       .eq('status', 'active')
       .maybeSingle()
 
-    if (!membership || membership.role !== 'owner') {
-      return Response.json({ error: 'Only owners can create events' }, { status: 403 })
+    if (!membership || (membership.role !== 'owner' && membership.role !== 'lead')) {
+      return Response.json({ error: 'Only owners and leads can create events' }, { status: 403 })
     }
 
     // 2. Create message
@@ -43,9 +49,9 @@ export async function POST(request: NextRequest, { params }: Params) {
       .insert({
         workspace_id: workspaceId,
         sender_id: supabaseUserId,
-        content: encryptedContent || `New Event: ${title}`,
+        content: title,
         message_type: 'event',
-        is_encrypted: !!encryptedContent,
+        is_encrypted: true,
       })
       .select()
       .single()
@@ -61,8 +67,8 @@ export async function POST(request: NextRequest, { params }: Params) {
         created_by: supabaseUserId,
         title,
         description,
-        starts_at: startTime,
-        ends_at: endTime || null,
+        starts_at,
+        ends_at: ends_at || null,
         location,
       })
       .select()

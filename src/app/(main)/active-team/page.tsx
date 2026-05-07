@@ -111,9 +111,46 @@ export default function ActiveTeamPage() {
       // Small debounce so rapid events don't flood the API
       setTimeout(fetchData, 300)
     }
-    window.addEventListener('NEBULA:workspace:refresh', handler)
-    return () => window.removeEventListener('NEBULA:workspace:refresh', handler)
+    window.addEventListener('DEVOCEAN:workspace:refresh', handler)
+    return () => window.removeEventListener('DEVOCEAN:workspace:refresh', handler)
   }, [fetchData])
+
+  // ── Realtime Subscription for Metrics ─────────────────────────────────────
+  useEffect(() => {
+    const { createClient } = require('@/lib/supabase/client')
+    const supabase = createClient()
+    
+    const channel = supabase
+      .channel('workspace_metrics_realtime')
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'workspaces' },
+        (payload: any) => {
+          setTeams(prev => prev.map(team => 
+            team.id === payload.new.id 
+              ? { 
+                  ...team, 
+                  workspace: { 
+                    ...team.workspace, 
+                    message_count: payload.new.message_count ?? team.workspace.message_count,
+                    thread_count: payload.new.thread_count ?? team.workspace.thread_count,
+                    workspace_status: payload.new.workspace_status ?? team.workspace.workspace_status
+                  },
+                  // Also update the UI status if it's based on workspace_status
+                  status: (team.status === 'active' || team.status === 'pending') 
+                    ? (payload.new.workspace_status === 'archived' ? 'rejected' : team.status) 
+                    : team.status
+                } 
+              : team
+          ))
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [])
 
   // ── Accept collaboration request ──────────────────────────────────────────
   const handleAccept = async (requestId: string) => {
@@ -375,7 +412,7 @@ export default function ActiveTeamPage() {
           <div className="hidden md:flex font-mona text-[12px] text-[#A0A0A0] items-center gap-3">
             <span className="flex items-center gap-1.5">
               <div className="w-1.5 h-1.5 rounded-full bg-[#7B2FFF]" />
-              NEBULA System
+              DEVOCEAN System
             </span>
             <span>·</span>
             <span className="hover:text-white cursor-pointer transition-colors">Security Center</span>

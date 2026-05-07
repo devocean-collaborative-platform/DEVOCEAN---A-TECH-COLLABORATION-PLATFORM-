@@ -106,8 +106,8 @@ export async function TestimonialsSection() {
   })
 
   const sectionHeading = role === 'developer' 
-    ? "WHAT USER SAY ABOUT DEVSYNQ" 
-    : "WHAT OTHER CLIENT SAYS ABOUT DEVSYNQ"
+    ? "WHAT USER SAY ABOUT DEVOCEAN" 
+    : "WHAT OTHER CLIENT SAYS ABOUT DEVOCEAN"
 
   return (
     <section className="relative w-full bg-[#0A0A0A] pt-16 pb-20 px-[24px] sm:px-[32px] overflow-hidden border-t border-white/5">
@@ -121,7 +121,7 @@ export async function TestimonialsSection() {
               <Star className="w-10 h-10 text-[#7B2FFF] opacity-80" />
             </div>
             <h3 className="text-white font-lexend text-[24px] mb-2 font-medium">
-              Be the first to review DEVSYNQ
+              Be the first to review DEVOCEAN
             </h3>
             <p className="text-gray-400 font-mona text-[15px]">
               Reviews appear after verification
@@ -134,7 +134,7 @@ export async function TestimonialsSection() {
             {/* Heading */}
             <h2 className="text-white font-lexend font-bold text-[24px] sm:text-[30px] text-center mb-10 tracking-tight uppercase max-w-2xl">
               {sectionHeading.split(' ').map((word, i) => (
-                <span key={i} className={word === 'DEVSYNQ' ? 'text-[#00F5FF] drop-shadow-[0_0_15px_rgba(0,245,255,0.4)]' : ''}>
+                <span key={i} className={word === 'DEVOCEAN' ? 'text-[#00F5FF] drop-shadow-[0_0_15px_rgba(0,245,255,0.4)]' : ''}>
                   {word}{' '}
                 </span>
               ))}

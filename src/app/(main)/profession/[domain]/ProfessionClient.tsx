@@ -9,7 +9,6 @@ import { Search, Rocket, Filter } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useSearchParams } from 'next/navigation'
 import { cn } from '@/lib/utils/cn'
-import { useSearch } from '@/hooks/useSearch'
 import { Loader2 } from 'lucide-react'
 
 interface ProfessionClientProps {
@@ -36,16 +35,7 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
 
   const supabase = createClient()
 
-  const { 
-    setQuery, 
-    projects: searchResults, 
-    isLoading: isSearchLoading, 
-    isEmpty: isSearchEmpty 
-  } = useSearch({ type: 'projects', limit: 20 })
-
-  useEffect(() => {
-    setQuery(searchQuery)
-  }, [searchQuery, setQuery])
+  const [verifiedOnly, setVerifiedOnly] = useState(false)
 
 
   // Realtime subscription for projects
@@ -54,7 +44,7 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
     setProjectCount(stats.projectsCount)
 
     const channel = supabase
-      .channel('public:projects')
+      .channel(`public:projects:${domain.id}`)
       .on(
         'postgres_changes',
         {
@@ -64,25 +54,65 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
           filter: `tech_domain=eq.${domain.id}`
         },
         async (payload) => {
-          // Fetch the newly inserted project creator to maintain data structure
-          const { data: creatorData } = await supabase
-            .from('users')
-            .select('id, full_name, avatar_url, primary_domain')
-            .eq('id', payload.new.user_id)
-            .single()
+          // Fetch the fully-hydrated project via the server-side API which uses
+          // the admin client and therefore bypasses RLS — guaranteeing creator data.
+          try {
+            const projectId = payload.new?.id
+            if (!projectId) return
 
-          const newProject = {
-            ...payload.new,
-            creator: creatorData || {
-              id: payload.new.user_id,
-              full_name: 'Unknown User',
-              avatar_url: null,
-              primary_domain: domain.id
+            const res = await fetch(`/api/projects/${projectId}`)
+            if (!res.ok) {
+              // Fallback: build a minimal object so UI doesn't crash
+              const fallback = {
+                ...payload.new,
+                title: payload.new?.title ?? 'Untitled',
+                description: payload.new?.description ?? '',
+                tech_domain: payload.new?.tech_domain ?? domain.id,
+                project_tech_stack: [],
+                likes_count: 0,
+                creator: {
+                  id: payload.new?.user_id ?? 'unknown',
+                  full_name: 'Developer',
+                  avatar_url: null,
+                  primary_domain: domain.id,
+                  is_verified: false,
+                  collab_count: 0,
+                  tagline: null,
+                },
+              }
+              setProjects(prev => [fallback as unknown as ProjectCardProps['project'], ...prev])
+              setProjectCount(prev => prev + 1)
+              return
             }
-          }
 
-          setProjects(prev => [newProject as ProjectCardProps['project'], ...prev])
-          setProjectCount(prev => prev + 1)
+            const json = await res.json()
+            const fullProject = json.project
+            if (!fullProject) return
+
+            // Normalise shape to match ProjectCardProps['project']
+            const normalised = {
+              ...fullProject,
+              likes_count: fullProject.like_count ?? 0,
+              creator: fullProject.users ?? fullProject.creator ?? {
+                id: payload.new?.user_id ?? 'unknown',
+                full_name: 'Developer',
+                avatar_url: null,
+                primary_domain: domain.id,
+                is_verified: false,
+                collab_count: 0,
+                tagline: null,
+              },
+              project_tech_stack: fullProject.project_tech_stack ?? [],
+            }
+
+            setProjects(prev => [
+              normalised as ProjectCardProps['project'],
+              ...prev.filter(p => p.id !== normalised.id),
+            ])
+            setProjectCount(prev => prev + 1)
+          } catch (err) {
+            console.error('[realtime] Failed to hydrate new project:', err)
+          }
         }
       )
       .subscribe()
@@ -90,48 +120,57 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [domain.id, initialProjects, stats.projectsCount, supabase])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [domain.id])
 
   const filteredAndSortedProjects = projects
     .filter(p => {
       const searchLower = searchQuery.toLowerCase()
       const matchesSearch = 
-        p.title.toLowerCase().includes(searchLower) || 
-        p.description?.toLowerCase().includes(searchLower) ||
-        p.creator.full_name.toLowerCase().includes(searchLower) ||
-        p.project_tech_stack?.some(t => t.tech.toLowerCase().includes(searchLower))
+        (p.title || '').toLowerCase().includes(searchLower) || 
+        (p.description || '').toLowerCase().includes(searchLower) ||
+        (p.creator?.full_name || '').toLowerCase().includes(searchLower) ||
+        p.project_tech_stack?.some(t => (t.tech || '').toLowerCase().includes(searchLower))
       
       const matchesSubdomain = !activeSubdomain || p.project_tech_stack?.some((t: any) => t.subdomain === activeSubdomain)
+      const matchesVerified = !verifiedOnly || p.creator?.is_verified
       
-      return matchesSearch && matchesSubdomain
+      return matchesSearch && matchesSubdomain && matchesVerified
     })
     .sort((a, b) => {
       if (sortBy === 'likes') return (b.likes_count || 0) - (a.likes_count || 0)
-      if (sortBy === 'verified') return (b.creator.is_verified ? 1 : 0) - (a.creator.is_verified ? 1 : 0)
-      if (sortBy === 'collaboration') return (b.creator.collab_count || 0) - (a.creator.collab_count || 0)
+      if (sortBy === 'verified') return ((b.creator?.is_verified ? 1 : 0) - (a.creator?.is_verified ? 1 : 0))
+      if (sortBy === 'collaboration') return ((b.creator?.collab_count || 0) - (a.creator?.collab_count || 0))
       return new Date(b.created_at || '').getTime() - new Date(a.created_at || '').getTime()
     })
 
-  const displayProjects = isSearchEmpty ? filteredAndSortedProjects : searchResults as any[]
+  const displayProjects = filteredAndSortedProjects
 
-  // Derive contributors only from users who have uploaded projects in this domain
+  // Derive contributors from ALL live projects (includes real-time inserts)
   const activeContributors = React.useMemo(() => {
     const seenIds = new Set()
     const contributors: any[] = []
     
-    // Use initialProjects to keep the list stable
-    initialProjects.forEach(p => {
-      if (!seenIds.has(p.creator.id)) {
+    projects.forEach(p => {
+      if (p.creator?.id && !seenIds.has(p.creator.id)) {
         seenIds.add(p.creator.id)
         contributors.push({
           ...p.creator,
-          tagline: (p.creator as any).tagline || 'Expert Contributor'
+          tagline: (p.creator as any).tagline || null
         })
       }
     })
 
+    // Supplement with the pre-fetched users list (domain professionals with no projects yet)
+    users.forEach((u: any) => {
+      if (u?.id && !seenIds.has(u.id)) {
+        seenIds.add(u.id)
+        contributors.push(u)
+      }
+    })
+
     return contributors.sort((a, b) => (b.collab_count || 0) - (a.collab_count || 0))
-  }, [initialProjects])
+  }, [projects, users])
 
   // We determine the left gradient title styling
   const titleWords = domain.name.split(' ')
@@ -227,7 +266,7 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
                <>
                  <div className="fixed inset-0 z-40" onClick={() => setIsSortOpen(false)} />
                  <div className="absolute right-0 top-[64px] z-50 w-60 bg-white border border-black/10 rounded-2xl p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.3)] animate-in fade-in zoom-in-95 duration-200">
-                    <div className="px-3 py-2.5 mb-1.5 border-b border-black/5">
+                    <div className="px-3 py-2.5 mb-1.5 border-b border-black/5 flex flex-col gap-1">
                        <span className="text-[10px] font-black text-gray-400 uppercase tracking-[0.15em]">Sort Projects By</span>
                     </div>
                     {[
@@ -252,6 +291,30 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
                         )}
                       </button>
                     ))}
+
+                    <div className="px-3 py-2.5 mt-2 mb-1.5 border-b border-black/5 border-t border-black/5">
+                       <span className="text-[10px] font-black text-gray-400 uppercase tracking-[0.15em]">Filters</span>
+                    </div>
+                    <button
+                        onClick={() => { setVerifiedOnly(!verifiedOnly); }}
+                        className={cn(
+                          "w-full text-left px-4 py-3 rounded-xl text-[14px] font-bold transition-all flex items-center justify-between group/opt",
+                          verifiedOnly 
+                            ? "bg-brand-cyan/10 text-brand-cyan shadow-[inset_0_0_12px_rgba(0,212,255,0.1)] border border-brand-cyan/20" 
+                            : "text-muted-foreground hover:text-white hover:bg-white/5 border border-transparent"
+                        )}
+                      >
+                        Verified Pros Only
+                        <div className={cn(
+                          "w-10 h-5 rounded-full transition-colors relative",
+                          verifiedOnly ? "bg-brand-cyan" : "bg-white/10"
+                        )}>
+                          <div className={cn(
+                            "absolute top-1 w-3 h-3 rounded-full bg-white transition-all",
+                            verifiedOnly ? "left-6" : "left-1"
+                          )} />
+                        </div>
+                      </button>
                  </div>
                </>
              )}
@@ -314,11 +377,7 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
            "w-full lg:w-[60%] xl:w-[65%]",
            activeTab === 'projects' ? 'block' : 'hidden lg:block'
         )}>
-          {isSearchLoading ? (
-            <div className="py-20 flex items-center justify-center">
-              <Loader2 className="w-10 h-10 text-[#00E5FF] animate-spin" />
-            </div>
-          ) : displayProjects.length === 0 ? (
+          {displayProjects.length === 0 ? (
             <div className="py-20 flex flex-col items-center justify-center text-center border border-white/5 rounded-2xl bg-[#0a0a0c]">
               <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-4">
                 <Search className="w-8 h-8 text-gray-600" />

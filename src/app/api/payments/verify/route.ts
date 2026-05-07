@@ -15,7 +15,7 @@ function paymentDb(supabase: Awaited<ReturnType<typeof createAdminClient>>) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/payments/verify
-// Verifies a successful Razorpay payment and activates DEVSYNQ Pro.
+// Verifies a successful Razorpay payment and activates DEVOCEAN Pro.
 // Called by the frontend after the Razorpay checkout modal closes.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -215,7 +215,7 @@ export async function POST(request: Request) {
     .insert({
       user_id: user.id,
       type: 'subscription_activated',
-      message: '🎉 Welcome to DEVSYNQ Pro! All features unlocked.',
+      message: '🎉 Welcome to DEVOCEAN Pro! All features unlocked.',
     })
 
   if (notifErr) {

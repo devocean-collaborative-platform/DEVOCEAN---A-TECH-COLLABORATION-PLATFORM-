@@ -11,13 +11,7 @@ interface AnimatedIconProps {
   delay?: number
 }
 
-declare global {
-  namespace JSX {
-    interface IntrinsicElements {
-      'lord-icon': any
-    }
-  }
-}
+
 
 export const AnimatedIcon = ({
   src,

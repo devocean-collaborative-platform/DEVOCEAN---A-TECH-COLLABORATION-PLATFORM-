@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import { Metadata } from 'next'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { auth } from '@clerk/nextjs/server'
 import ProjectDetailClient from '@/app/(main)/projects/[projectId]/ProjectDetailClient'
 
@@ -20,12 +20,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (!project) {
     return {
-      title: 'Project Not Found | DEVSYNQ'
+      title: 'Project Not Found | DEVOCEAN'
     }
   }
 
   return {
-    title: `${project.title} | DEVSYNQ`,
+    title: `${project.title} | DEVOCEAN`,
     description: project.description,
   }
 }
@@ -33,13 +33,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProjectPage({ params }: Props) {
   const resolvedParams = await params
   const supabase = await createClient()
+  const adminClient = await createAdminClient()
 
   // Authenticate current user to pass down
   let currentUserId: string | undefined = undefined
   const { userId: clerkId } = await auth()
   
   if (clerkId) {
-    const { data: user } = await supabase
+    const { data: user } = await adminClient
       .from('users')
       .select('id')
       .eq('clerk_id', clerkId)
@@ -52,7 +53,7 @@ export default async function ProjectPage({ params }: Props) {
 
   // Fetch the project and nested relationships
   // NOTE: The FK from projects → users is `user_id` (not `creator_id`)
-  const { data: project, error } = await supabase
+  const { data: project, error } = await adminClient
     .from('projects')
     .select(`
       *,
@@ -81,14 +82,14 @@ export default async function ProjectPage({ params }: Props) {
   }
 
   // Increment view count (fire and forget — don't block render)
-  supabase
+  adminClient
     .from('projects')
     .update({ view_count: (project.view_count || 0) + 1 })
     .eq('id', resolvedParams.projectId)
     .then(() => {})
 
   // Fetch other projects from the same creator
-  const { data: otherProjects } = await supabase
+  const { data: otherProjects } = await adminClient
     .from('projects')
     .select(`
       *,

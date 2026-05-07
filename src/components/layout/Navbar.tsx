@@ -116,11 +116,11 @@ export function Navbar() {
             : 'bg-transparent h-[60px] md:h-[72px] border-transparent'
         )}
       >
-        <div className="max-w-[1440px] mx-auto h-full px-6 md:px-12 flex items-center justify-between">
+        <div className="max-w-[1600px] mx-auto h-full px-8 md:px-20 flex items-center justify-between">
           
           {/* LOGO */}
           <Link href="/" className="flex items-center gap-2 group relative z-50">
-             <Logo size="md" />
+             <Logo size="lg" />
           </Link>
 
           {/* DESKTOP & TABLET 12" NAVBAR ITEMS */}
@@ -181,7 +181,7 @@ export function Navbar() {
         </div>
 
           {/* RIGHT SIDE ACTIONS */}
-          <div className="flex items-center gap-2 md:gap-4">
+          <div className="flex items-center gap-3.5 sm:gap-6 md:gap-8">
             
             {/* Search - Desktop vs Tablet/Mobile */}
             {/* Desktop Search */}
@@ -244,11 +244,11 @@ export function Navbar() {
                   <UserButton />
                 </div>
               ) : (
-                <SignInButton mode="modal">
+                <Link href="/sign-up">
                   <button className="px-5 py-2 text-[13px] font-bold font-orbitron text-white bg-cyan-600 rounded-full shadow-lg shadow-cyan-900/20 hover:bg-cyan-500 transition-all">
                     Join DEVOCEAN
                   </button>
-                </SignInButton>
+                </Link>
               ) /* END isSignedIn */}
             </div>
 
@@ -339,7 +339,7 @@ export function Navbar() {
                   </div>
                   <div className="flex flex-col min-w-0">
                     <span className="font-lexend font-bold text-[14px] text-white truncate leading-tight">
-                      {user?.fullName || 'DevSynq User'}
+                      {user?.fullName || 'DEVOCEAN User'}
                     </span>
                     {activeDomain ? (
                       <span className="font-mono text-[11px] text-brand-cyan font-semibold truncate leading-tight mt-0.5">
@@ -460,17 +460,14 @@ export function Navbar() {
                 })}
 
                 {!isSignedIn && (
-                  <SignInButton mode="modal">
-                    <button 
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className="flex items-center gap-4 py-4 border-b border-white/5 transition-all text-[#A0A0A0] hover:text-white group w-full text-left"
-                    >
+                  <Link href="/sign-in" onClick={() => setIsMobileMenuOpen(false)}>
+                    <button className="flex items-center gap-4 py-4 border-b border-white/5 transition-all text-[#A0A0A0] hover:text-white group w-full text-left">
                       <div className="w-5 h-5 flex items-center justify-center">
                         <LogIn className="w-5 h-5 text-brand-purple" />
                       </div>
                       <span className="text-[16px] font-lexend font-medium">Log In</span>
                     </button>
-                  </SignInButton>
+                  </Link>
                 )}
 
                 <div className="p-6 mt-auto space-y-3">

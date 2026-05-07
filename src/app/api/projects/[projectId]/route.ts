@@ -1,6 +1,54 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { auth } from '@clerk/nextjs/server'
+import type { NextRequest } from 'next/server'
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /api/projects/[projectId]
+// Returns a single fully-hydrated project including creator join.
+// Uses the admin client to bypass RLS — safe: only public profile data.
+// Called by the client-side after a Supabase Realtime INSERT event so it can
+// display correct creator avatar/name without a second RLS-blocked fetch.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ projectId: string }> }
+) {
+  try {
+    const { projectId } = await params
+
+    if (!projectId) {
+      return NextResponse.json({ error: 'projectId is required' }, { status: 400 })
+    }
+
+    const supabase = await createAdminClient()
+
+    const { data: project, error } = await supabase
+      .from('projects')
+      .select(
+        `
+        *,
+        project_tech_stack ( id, tech, subdomain ),
+        project_resources ( id, link_url, message ),
+        users:user_id ( id, full_name, username, avatar_url, primary_domain, is_verified, collab_count, tagline )
+        `
+      )
+      .eq('id', projectId)
+      .single()
+
+    if (error || !project) {
+      return NextResponse.json({ error: error?.message ?? 'Not found' }, { status: 404 })
+    }
+
+    return NextResponse.json({ project }, { status: 200 })
+  } catch (err) {
+    console.error('[api/projects/[projectId] GET] error:', err)
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+  }
+}
+
+
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ projectId: string }> }) {
   try {

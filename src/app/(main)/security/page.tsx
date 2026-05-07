@@ -11,7 +11,7 @@ export default function SecurityPage() {
           <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-8 mx-auto shadow-glow-cyan/10">
             <ShieldAlert className="w-8 h-8 text-brand-cyan" />
           </div>
-          <h1 className="font-lexend text-5xl font-bold mb-4 tracking-tight">Security at DEVSYNQ</h1>
+          <h1 className="font-lexend text-5xl font-bold mb-4 tracking-tight">Security at DEVOCEAN</h1>
           <p className="font-mona text-lg text-white/50 max-w-2xl mx-auto">
             We employ cutting-edge cryptographic standards and infrastructure security to protect your project IP and team communications.
           </p>
@@ -26,7 +26,7 @@ export default function SecurityPage() {
             },
             {
               title: 'Zero-Trust Architecture',
-              desc: 'No one outside your defined team—including DEVSYNQ administrators—can access your private workspace data.',
+              desc: 'No one outside your defined team—including DEVOCEAN administrators—can access your private workspace data.',
               icon: Fingerprint
             },
             {

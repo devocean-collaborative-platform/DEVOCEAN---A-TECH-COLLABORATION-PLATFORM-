@@ -1,4 +1,4 @@
-import { auth } from '@clerk/nextjs/server'
+import { auth, currentUser } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { unauthorizedResponse } from '@/lib/auth'
 import { checkRateLimit, ratelimit } from '@/lib/rate-limit'
@@ -64,8 +64,8 @@ interface CollabRequestRow {
 
 export async function POST(request: NextRequest) {
   const logErr = (label: string, errObj: any) => {
-    require('fs').appendFileSync('respond_debug.log', `[${label}] ` + JSON.stringify(errObj) + '\n');
-  };
+    console.error(`[collab/respond:${label}]`, JSON.stringify(errObj))
+  }
   try {
     // ═══════════════════════════════════════════════════════════════════════
     // STEP 1: Authentication
@@ -101,23 +101,71 @@ export async function POST(request: NextRequest) {
 
     // ═══════════════════════════════════════════════════════════════════════
     // STEP 3: Resolve Supabase UUID for the caller
+    //
+    // We use the adminClient (service role) to resolve the user by clerk_id
+    // to bypass potential RLS recursion or visibility issues during the 
+    // sensitive collaboration response phase.
     // ═══════════════════════════════════════════════════════════════════════
 
-    const supabase = await createClient()
+    const adminClient = await createAdminClient()
 
-    const { data: currentUser, error: currentUserError } = await supabase
+    let { data: dbUser, error: dbUserError } = await adminClient
       .from('users')
-      .select('id, full_name, avatar_url')
+      .select('id, full_name, avatar_url, email')
       .eq('clerk_id', clerkId)
       .single()
 
-    if (currentUserError || !currentUser) {
-      logErr('User', { currentUserError, clerkId })
-      return Response.json(
-        { error: 'User not found', message: 'Your profile could not be resolved.' },
-        { status: 404 },
-      )
+    // FALLBACK: If clerk_id lookup fails, try to auto-heal by creating the user record
+    if (dbUserError || !dbUser) {
+      console.warn(`[collab/respond] User not found by clerk_id (${clerkId}), attempting auto-heal...`)
+      
+      try {
+        const clerkUser = await currentUser()
+        if (clerkUser) {
+          const primaryEmail = clerkUser.emailAddresses[0]?.emailAddress || ''
+          const fullName = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(' ') || 'User'
+          const username = (clerkUser.username || fullName.toLowerCase().replace(/\s+/g, '_') + '_' + Math.random().toString(36).slice(2, 6)).slice(0, 30)
+
+          const { data: createdUser, error: createError } = await adminClient
+            .from('users')
+            .insert({
+              clerk_id: clerkId,
+              full_name: fullName,
+              email: primaryEmail,
+              username: username,
+              avatar_url: clerkUser.imageUrl || null
+            })
+            .select('id, full_name, avatar_url, email')
+            .single()
+
+          if (!createError && createdUser) {
+            console.log(`[collab/respond] Auto-healed user record for ${clerkId}`)
+            dbUser = createdUser
+          } else {
+            console.error('[collab/respond] Auto-heal failed:', createError)
+          }
+        }
+      } catch (err) {
+        console.error('[collab/respond] Clerk fallback failed:', err)
+      }
+
+      if (!dbUser) {
+        logErr('UserLookupFail', { 
+          dbUserError, 
+          clerkId,
+          hint: 'User record missing and auto-heal failed. Ensure user has completed onboarding.'
+        })
+        
+        return Response.json(
+          { error: 'User not found', message: 'Your user profile could not be resolved. Please ensure you are fully logged in and have completed onboarding.' },
+          { status: 404 },
+        )
+      }
     }
+
+    const user = dbUser as any
+
+    const supabase = await createClient()
 
     // ═══════════════════════════════════════════════════════════════════════
     // STEP 3b: Fetch the collaboration request with full JOINed context
@@ -128,20 +176,17 @@ export async function POST(request: NextRequest) {
     //   3. The generated types lack project_title — raw query avoids type issues
     // ═══════════════════════════════════════════════════════════════════════
 
-    const adminClient = await createAdminClient()
-
-    const { data: collabRows, error: fetchError } = await adminClient.rpc(
-      'get_collab_request_context' as never,
-      { p_request_id: request_id } as never,
+    const { data: collabRequestData, error: fetchError } = await adminClient.rpc(
+      'get_collab_request_context' as any,
+      { p_request_id: request_id }
     )
 
-    // Fallback: if the RPC doesn't exist, use a direct query with JOINs
-    // via the Supabase PostgREST relationship syntax.
-    let collabRequest: CollabRequestRow | null = null
+    let collabRequest: CollabRequestRow | null = collabRequestData as any
 
-    if (fetchError || !collabRows) {
-      // Use PostgREST foreign-key joins available in the generated schema.
-      // The base select gives us the core fields; we resolve names separately.
+    // Fallback: if the RPC doesn't exist or fails, use a direct query with JOINs
+    if (fetchError || !collabRequest) {
+      console.warn('[collab/respond] RPC failed or returned no data, using fallback query...', fetchError)
+      
       const { data: crRow, error: crError } = await adminClient
         .from('collaboration_requests')
         .select('*')
@@ -186,21 +231,16 @@ export async function POST(request: NextRequest) {
         role_needed: crRow.role_needed,
         message: crRow.message,
         project_description: crRow.project_description ?? null,
-        // project_title is added by migration — not in generated types
-        project_title: (crRow as Record<string, unknown>).project_title as string | null ?? null,
+        project_title: (crRow as any).project_title ?? null,
         workspace_name: wsRow?.name ?? 'Workspace',
         sender_name: senderRow?.full_name ?? 'Someone',
         sender_avatar: senderRow?.avatar_url ?? null,
-        receiver_name: receiverRow?.full_name ?? currentUser.full_name,
-        receiver_avatar: receiverRow?.avatar_url ?? currentUser.avatar_url,
-        payout_amount: (crRow as Record<string, unknown>).payout_amount as string | null ?? null,
-        payout_type: (crRow as Record<string, unknown>).payout_type as string | null ?? null,
-        payout_terms: (crRow as Record<string, unknown>).payout_terms as string | null ?? null,
+        receiver_name: receiverRow?.full_name ?? user.full_name,
+        receiver_avatar: receiverRow?.avatar_url ?? user.avatar_url,
+        payout_amount: (crRow as any).payout_amount ?? null,
+        payout_type: (crRow as any).payout_type ?? null,
+        payout_terms: (crRow as any).payout_terms ?? null,
       }
-    } else {
-      // RPC returned rows — use the first one
-      const row = Array.isArray(collabRows) ? collabRows[0] : collabRows
-      collabRequest = row as unknown as CollabRequestRow
     }
 
     if (!collabRequest) {
@@ -218,8 +258,8 @@ export async function POST(request: NextRequest) {
     // 4a. Role-based access control:
     //     - Sender can CANCEL their own pending request
     //     - Receiver can ACCEPT or REJECT
-    const isSender   = collabRequest.sender_id === currentUser.id
-    const isReceiver = collabRequest.receiver_id === currentUser.id
+    const isSender   = collabRequest.sender_id === user.id
+    const isReceiver = collabRequest.receiver_id === user.id
 
     if (action === 'cancelled' && !isSender) {
       return Response.json(
@@ -229,7 +269,7 @@ export async function POST(request: NextRequest) {
     }
 
     if ((action === 'accepted' || action === 'rejected') && !isReceiver) {
-      logErr('Forbidden', { isReceiver, currentUser: currentUser.id, receiver: collabRequest.receiver_id })
+      logErr('Forbidden', { isReceiver, currentUser: user.id, receiver: collabRequest.receiver_id })
       return Response.json(
         {
           error: 'Forbidden',
@@ -384,7 +424,7 @@ export async function POST(request: NextRequest) {
 
       // ── b. Notify sender ────────────────────────────────────────────────
       const rejectActionData = {
-        sender_id: currentUser.id,
+        sender_id: user.id,
         sender_name: receiver_name,
         sender_avatar: receiver_avatar,
         workspace_name,
@@ -397,7 +437,7 @@ export async function POST(request: NextRequest) {
         .from('notifications')
         .insert({
           user_id: collabRequest.sender_id,
-          sender_id: currentUser.id, // Explicitly set the sender_id for RLS/JOINs
+          sender_id: user.id, // Explicitly set the sender_id for RLS/JOINs
           type: 'collab_rejected',
           reference_id: request_id,
           reference_type: 'collaboration_requests', // Fixed plural mismatch
@@ -416,7 +456,7 @@ export async function POST(request: NextRequest) {
           handled: true,
           status: 'rejected'
         } as any)
-        .eq('user_id', currentUser.id)
+        .eq('user_id', user.id)
         .eq('type', 'collab_request')
         .eq('reference_id', request_id)
         .eq('handled', false)
@@ -464,7 +504,7 @@ export async function POST(request: NextRequest) {
       .from('workspace_members')
       .upsert({
         workspace_id,
-        user_id: currentUser.id,
+        user_id: user.id,
         role: 'member',
         status: 'active',
         // project_role added by team migration — not in generated types
@@ -494,17 +534,17 @@ export async function POST(request: NextRequest) {
     // 4.6 Log activity
     await adminClient.rpc('fn_log_workspace_activity' as any, {
       p_workspace_id: workspace_id,
-      p_user_id:      currentUser.id,
+      p_user_id:      user.id,
       p_type:         'joined',
-      p_user_name:    currentUser.full_name || 'A user',
-      p_user_avatar:  currentUser.avatar_url,
+      p_user_name:    user.full_name || 'A user',
+      p_user_avatar:  user.avatar_url,
       p_metadata:     {}
     })
 
     // ── 2b. Safety net: manually activate workspace ────────────────────────
     // The fn_lock_compensation_terms trigger handles this automatically, but
     // we also do it here as a fallback in case the trigger columns don't exist
-    // yet (before DEVSYNQ_collab_fix.sql is applied in Supabase).
+    // yet (before DEVOCEAN_collab_fix.sql is applied in Supabase).
     const { error: activateError } = await adminClient
       .from('workspaces')
       .update({
@@ -528,7 +568,7 @@ export async function POST(request: NextRequest) {
       .from('messages')
       .insert({
         workspace_id,
-        sender_id: currentUser.id,
+        sender_id: user.id,
         content: `${receiver_name} joined the workspace`,
         is_encrypted: false,
         // is_system_message added by team migration — not in generated types
@@ -545,7 +585,7 @@ export async function POST(request: NextRequest) {
     // to /active-team/{workspace_id}.
 
     const acceptActionData = {
-      sender_id: currentUser.id,
+      sender_id: user.id,
       sender_name: receiver_name,
       sender_avatar: receiver_avatar,
       workspace_id,
@@ -557,7 +597,7 @@ export async function POST(request: NextRequest) {
       .from('notifications')
       .insert({
         user_id: collabRequest.sender_id,
-        sender_id: currentUser.id, // Explicitly set the sender_id for RLS/JOINs
+        sender_id: user.id, // Explicitly set the sender_id for RLS/JOINs
         type: 'collab_accepted',
         reference_id: workspace_id,
         reference_type: 'workspace',
@@ -576,7 +616,7 @@ export async function POST(request: NextRequest) {
         handled: true,
         status: 'accepted'
       } as any)
-      .eq('user_id', currentUser.id)
+      .eq('user_id', user.id)
       .eq('type', 'collab_request')
       .eq('reference_id', request_id)
       .eq('handled', false)

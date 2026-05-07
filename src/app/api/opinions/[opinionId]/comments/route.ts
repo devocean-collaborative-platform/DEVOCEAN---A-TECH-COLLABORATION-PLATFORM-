@@ -157,20 +157,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ opinion
        }
     }
 
-    // ── Increment Comment Count ─────────────────────────────────────────────
-    // Fetch current count and increment it synchronously
-    const { data: opinionData } = await supabase
-      .from('opinions')
-      .select('comment_count')
-      .eq('id', opinionId)
-      .single()
-
-    if (opinionData) {
-      await supabase
-        .from('opinions')
-        .update({ comment_count: (opinionData.comment_count || 0) + 1 })
-        .eq('id', opinionId)
-    }
+    // ── Comment Count handled by DB trigger trg_opinion_comment_count ───────────
 
     const user = Array.isArray(comment.user) ? comment.user[0] : comment.user
     return NextResponse.json({ ...comment, user, user_liked: false })

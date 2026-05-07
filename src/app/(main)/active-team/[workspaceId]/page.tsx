@@ -224,7 +224,7 @@ export default async function WorkspacePage({ params }: PageProps) {
     .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: false })
 
-  const polls: Poll[] = (pollsRaw ?? []).map(row => ({
+  const polls: Poll[] = (pollsRaw ?? []).map((row: any) => ({
     id: row.id as string,
     message_id: (row.message_id as string) ?? null,
     workspace_id: row.workspace_id as string,
@@ -243,7 +243,7 @@ export default async function WorkspacePage({ params }: PageProps) {
     .in('poll_id', pollIds.length > 0 ? pollIds : ['none'])
 
   const pollOptions: Record<string, PollOption[]> = {}
-  optionsRaw?.forEach(row => {
+  optionsRaw?.forEach((row: any) => {
     if (!pollOptions[row.poll_id]) pollOptions[row.poll_id] = []
     pollOptions[row.poll_id].push(row as PollOption)
   })
@@ -254,7 +254,7 @@ export default async function WorkspacePage({ params }: PageProps) {
     .in('poll_id', pollIds.length > 0 ? pollIds : ['none'])
 
   const pollResponses: Record<string, PollResponse[]> = {}
-  responsesRaw?.forEach(row => {
+  responsesRaw?.forEach((row: any) => {
     if (!pollResponses[row.poll_id]) pollResponses[row.poll_id] = []
     pollResponses[row.poll_id].push(row as PollResponse)
   })
@@ -265,7 +265,7 @@ export default async function WorkspacePage({ params }: PageProps) {
     .eq('workspace_id', workspaceId)
     .order('starts_at', { ascending: true })
 
-  const events: MeetingEvent[] = (eventsRaw ?? []).map(row => ({
+  const events: MeetingEvent[] = (eventsRaw ?? []).map((row: any) => ({
     id: row.id,
     message_id: row.message_id,
     workspace_id: row.workspace_id,
@@ -297,7 +297,7 @@ export default async function WorkspacePage({ params }: PageProps) {
     <WorkspaceClient
       workspace={workspace as Workspace}
       currentUserId={currentUser.id}
-      currentUserRole={membership.role as WorkspaceMember['role']}
+      currentUserRole={(membership as any).role as WorkspaceMember['role']}
       members={members}
       initialMessages={messages}
       threads={threads}

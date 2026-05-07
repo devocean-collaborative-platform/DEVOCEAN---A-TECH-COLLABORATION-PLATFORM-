@@ -90,27 +90,15 @@ export function useHiringPosts(options: UseHiringPostsOptions = {}) {
           const clientIds = [...new Set(posts.map((p: any) => p.client_id))];
           
           if (clientIds.length > 0) {
-            const [profilesRes, usersRes] = await Promise.all([
-              supabase
-                .from("client_profiles")
-                .select(`
-                  user_id,
-                  display_name,
-                  avatar_url,
-                  is_verified,
-                  company_name,
-                  avg_developer_rating,
-                  total_completed
-                `)
-                .in("user_id", clientIds),
-              supabase
-                .from("users")
-                .select("id, full_name, username, avatar_url, is_verified")
-                .in("id", clientIds)
-            ]);
-
-            const profiles = profilesRes.data;
-            const users = usersRes.data;
+            const batchRes = await fetch(`/api/users/batch-profiles?ids=${clientIds.join(',')}`);
+            let profiles = [];
+            let users = [];
+            
+            if (batchRes.ok) {
+              const data = await batchRes.json();
+              profiles = data.profiles || [];
+              users = data.users || [];
+            }
 
             if (profiles || users) {
               combinedData = posts.map((post: any) => {
@@ -121,11 +109,11 @@ export function useHiringPosts(options: UseHiringPostsOptions = {}) {
                   ...post,
                   client_profiles: profile ? {
                     ...profile,
-                    display_name: profile.display_name || user?.full_name || user?.username || "Unknown Client",
+                    display_name: profile.display_name || user?.full_name || user?.username || user?.email || "Unknown Client",
                     avatar_url: profile.avatar_url || user?.avatar_url || null,
                     is_verified: profile.is_verified || user?.is_verified || false
                   } : user ? {
-                    display_name: user.full_name || user.username || "Unknown Client",
+                    display_name: user.full_name || user.username || user.email || "Unknown Client",
                     avatar_url: user.avatar_url || null,
                     is_verified: user.is_verified || false,
                     company_name: null,

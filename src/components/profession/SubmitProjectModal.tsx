@@ -135,7 +135,7 @@ export default function SubmitProjectModal({ isOpen, onClose, onSuccess, userId,
       }
 
       if (res.status === 429) {
-        window.dispatchEvent(new CustomEvent('DEVSYNQ-upgrade-trigger', { detail: 'project_limit' }))
+        window.dispatchEvent(new CustomEvent('DEVOCEAN-upgrade-trigger', { detail: 'project_limit' }))
         onSuccess() // Close modal
         return
       }
@@ -163,7 +163,7 @@ export default function SubmitProjectModal({ isOpen, onClose, onSuccess, userId,
         <div className="flex items-center justify-between p-8 pb-4">
           <div>
             <h2 className="text-3xl font-bold text-white tracking-tight">{editData ? 'Edit Project' : 'Share Your Project'}</h2>
-            <p className="text-[15px] text-gray-400 mt-1">Showcase your engineering journey to the DEVSYNQ network.</p>
+            <p className="text-[15px] text-gray-400 mt-1">Showcase your engineering journey to the DEVOCEAN network.</p>
           </div>
           <button 
             onClick={onClose}
@@ -240,7 +240,7 @@ export default function SubmitProjectModal({ isOpen, onClose, onSuccess, userId,
                 <input 
                   required
                   type="text"
-                  placeholder="e.g. DEVSYNQ Core Dashboard"
+                  placeholder="e.g. DEVOCEAN Core Dashboard"
                   value={formData.title}
                   onChange={e => setFormData({...formData, title: e.target.value})}
                   className="w-full bg-[#111113] border border-white/5 rounded-xl px-4 py-3.5 text-white placeholder:text-gray-600 focus:outline-none focus:border-[#b490ff]/50 transition-colors"

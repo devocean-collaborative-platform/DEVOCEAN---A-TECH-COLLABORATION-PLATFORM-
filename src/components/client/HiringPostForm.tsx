@@ -2,26 +2,27 @@
 
 import React, { useState } from "react";
 import { Plus, X, Loader2 } from "lucide-react";
-import { createHiringPost } from "@/app/actions/hiring-posts";
+import { createHiringPost, updateHiringPost } from "@/app/actions/hiring-posts";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
 interface HiringPostFormProps {
   onSuccess?: () => void;
   isPage?: boolean;
+  initialData?: any;
 }
 
-export function HiringPostForm({ onSuccess, isPage = false }: HiringPostFormProps) {
+export function HiringPostForm({ onSuccess, isPage = false, initialData }: HiringPostFormProps) {
   const router = useRouter();
-  const [title, setTitle] = useState("");
-  const [summary, setSummary] = useState("");
-  const [description, setDescription] = useState("");
+  const [title, setTitle] = useState(initialData?.title || "");
+  const [summary, setSummary] = useState(initialData?.short_summary || "");
+  const [description, setDescription] = useState(initialData?.full_description || "");
   const [techInput, setTechInput] = useState("");
-  const [skills, setSkills] = useState<string[]>([]);
-  const [deadline, setDeadline] = useState("");
-  const [budgetType, setBudgetType] = useState("");
-  const [budgetMin, setBudgetMin] = useState("");
-  const [budgetMax, setBudgetMax] = useState("");
+  const [skills, setSkills] = useState<string[]>(initialData?.required_skills || []);
+  const [deadline, setDeadline] = useState(initialData?.project_deadline ? new Date(initialData.project_deadline).toISOString().split('T')[0] : "");
+  const [budgetType, setBudgetType] = useState(initialData?.budget_type || "");
+  const [budgetMin, setBudgetMin] = useState(initialData?.budget_min?.toString() || "");
+  const [budgetMax, setBudgetMax] = useState(initialData?.budget_max?.toString() || "");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -47,7 +48,7 @@ export function HiringPostForm({ onSuccess, isPage = false }: HiringPostFormProp
 
     setIsSubmitting(true);
     
-    const res = await createHiringPost({
+    const payload = {
       title,
       short_summary: summary,
       full_description: description,
@@ -56,29 +57,38 @@ export function HiringPostForm({ onSuccess, isPage = false }: HiringPostFormProp
       budget_type: budgetType || undefined,
       budget_min: budgetMin ? parseFloat(budgetMin) : undefined,
       budget_max: budgetMax ? parseFloat(budgetMax) : undefined,
-    });
+    };
+
+    let res;
+    if (initialData?.id) {
+      res = await updateHiringPost(initialData.id, payload);
+    } else {
+      res = await createHiringPost(payload);
+    }
 
     setIsSubmitting(false);
     
     if (res.error) {
       toast.error(res.error);
     } else {
-      toast.success("Hiring post created successfully!");
+      toast.success(initialData?.id ? "Hiring post updated successfully!" : "Hiring post created successfully!");
       if (onSuccess) {
         onSuccess();
       } else if (isPage) {
         router.push("/client-portal");
       }
       
-      // Reset
-      setTitle("");
-      setSummary("");
-      setDescription("");
-      setSkills([]);
-      setDeadline("");
-      setBudgetType("");
-      setBudgetMin("");
-      setBudgetMax("");
+      if (!initialData) {
+        // Reset
+        setTitle("");
+        setSummary("");
+        setDescription("");
+        setSkills([]);
+        setDeadline("");
+        setBudgetType("");
+        setBudgetMin("");
+        setBudgetMax("");
+      }
     }
   };
 
@@ -87,15 +97,15 @@ export function HiringPostForm({ onSuccess, isPage = false }: HiringPostFormProp
       {/* 1. Title */}
       <div className="flex flex-col gap-2">
         <div className="flex justify-between items-end">
-          <label className="font-lexend font-bold text-[14px] text-white">Hiring Post Title <span className="text-brand-red">*</span></label>
-          <span className={`font-mono text-[11px] ${title.length > 150 ? 'text-brand-red' : 'text-[#555]'}`}>{title.length}/150</span>
+          <label className="font-lexend font-bold text-[13px] text-white">Hiring Post Title <span className="text-brand-red">*</span></label>
+          <span className={`font-lexend text-[10px] ${title.length > 150 ? 'text-brand-red' : 'text-[#555]'}`}>{title.length}/150</span>
         </div>
         <input
           type="text"
           value={title}
           onChange={e => setTitle(e.target.value)}
           placeholder="e.g. Senior React Native Engineer for FinTech Migration"
-          className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white placeholder-[#555] focus:outline-none focus:border-brand-cyan"
+          className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-lexend text-[13px] text-white placeholder-[#555] focus:outline-none focus:border-brand-cyan"
           maxLength={150}
         />
       </div>
@@ -103,14 +113,14 @@ export function HiringPostForm({ onSuccess, isPage = false }: HiringPostFormProp
       {/* 2. Short Summary */}
       <div className="flex flex-col gap-2">
         <div className="flex justify-between items-end">
-          <label className="font-lexend font-bold text-[14px] text-white">Short Project Summary <span className="text-brand-red">*</span></label>
-          <span className={`font-mono text-[11px] ${summary.length > 300 ? 'text-brand-red' : 'text-[#555]'}`}>{summary.length}/300</span>
+          <label className="font-lexend font-bold text-[13px] text-white">Short Project Summary <span className="text-brand-red">*</span></label>
+          <span className={`font-lexend text-[10px] ${summary.length > 300 ? 'text-brand-red' : 'text-[#555]'}`}>{summary.length}/300</span>
         </div>
         <textarea
           value={summary}
           onChange={e => setSummary(e.target.value)}
           placeholder="Briefly describe what you need built and the core objective..."
-          className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white placeholder-[#555] min-h-[80px] focus:outline-none focus:border-brand-cyan"
+          className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-lexend text-[13px] text-white placeholder-[#555] min-h-[80px] focus:outline-none focus:border-brand-cyan"
           maxLength={300}
         />
       </div>
@@ -118,21 +128,21 @@ export function HiringPostForm({ onSuccess, isPage = false }: HiringPostFormProp
       {/* 3. Full Description */}
       <div className="flex flex-col gap-2">
         <div className="flex justify-between items-end">
-          <label className="font-lexend font-bold text-[14px] text-white">Full Project Description <span className="font-mona font-normal text-[12px] text-[#A0A0A0]">(optional)</span></label>
-          <span className={`font-mono text-[11px] ${description.length > 5000 ? 'text-brand-red' : 'text-[#555]'}`}>{description.length}/5000</span>
+          <label className="font-lexend font-bold text-[13px] text-white">Full Project Description <span className="font-lexend font-normal text-[11px] text-[#A0A0A0]">(optional)</span></label>
+          <span className={`font-lexend text-[10px] ${description.length > 5000 ? 'text-brand-red' : 'text-[#555]'}`}>{description.length}/5000</span>
         </div>
         <textarea
           value={description}
           onChange={e => setDescription(e.target.value)}
           placeholder="Provide full details, responsibilities, architectural needs, etc."
-          className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white placeholder-[#555] min-h-[150px] focus:outline-none focus:border-brand-cyan"
+          className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-lexend text-[13px] text-white placeholder-[#555] min-h-[150px] focus:outline-none focus:border-brand-cyan"
           maxLength={5000}
         />
       </div>
 
       {/* 4. Required Skills */}
       <div className="flex flex-col gap-2">
-        <label className="font-lexend font-bold text-[14px] text-white">Required Skills <span className="font-mona font-normal text-[12px] text-[#A0A0A0]">(optional)</span></label>
+        <label className="font-lexend font-bold text-[13px] text-white">Required Skills <span className="font-lexend font-normal text-[11px] text-[#A0A0A0]">(optional)</span></label>
         <div className="flex gap-2">
           <input
             type="text"
@@ -140,7 +150,7 @@ export function HiringPostForm({ onSuccess, isPage = false }: HiringPostFormProp
             onChange={(e) => setTechInput(e.target.value)}
             onKeyDown={handleAddTech}
             placeholder="e.g. Next.js, PostgreSQL"
-            className="flex-1 bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white placeholder-[#555] focus:outline-none focus:border-brand-cyan"
+            className="flex-1 bg-[#111] border border-white/10 rounded-xl p-3 font-lexend text-[13px] text-white placeholder-[#555] focus:outline-none focus:border-brand-cyan"
           />
           <button
             type="button"
@@ -166,23 +176,23 @@ export function HiringPostForm({ onSuccess, isPage = false }: HiringPostFormProp
 
       {/* 5. Project Deadline */}
       <div className="flex flex-col gap-2">
-        <label className="font-lexend font-bold text-[14px] text-white">Project Deadline <span className="font-mona font-normal text-[12px] text-[#A0A0A0]">(optional)</span></label>
+        <label className="font-lexend font-bold text-[13px] text-white">Project Deadline <span className="font-lexend font-normal text-[11px] text-[#A0A0A0]">(optional)</span></label>
         <input
           type="date"
           value={deadline}
           onChange={e => setDeadline(e.target.value)}
-          className="w-full sm:w-1/2 bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white focus:outline-none focus:border-brand-cyan"
+          className="w-full sm:w-1/2 bg-[#111] border border-white/10 rounded-xl p-3 font-lexend text-[13px] text-white focus:outline-none focus:border-brand-cyan"
         />
       </div>
 
       {/* 6 & 7. Budget */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="flex flex-col gap-2">
-          <label className="font-lexend font-bold text-[14px] text-white">Budget Type <span className="font-mona font-normal text-[12px] text-[#A0A0A0]">(optional)</span></label>
+          <label className="font-lexend font-bold text-[13px] text-white">Budget Type <span className="font-lexend font-normal text-[11px] text-[#A0A0A0]">(optional)</span></label>
           <select
             value={budgetType}
             onChange={e => setBudgetType(e.target.value)}
-            className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white focus:outline-none focus:border-brand-cyan"
+            className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-lexend text-[13px] text-white focus:outline-none focus:border-brand-cyan"
           >
             <option value="">Select type...</option>
             <option value="hourly">Hourly Rate</option>
@@ -192,14 +202,14 @@ export function HiringPostForm({ onSuccess, isPage = false }: HiringPostFormProp
         
         {budgetType && (
           <div className="flex flex-col gap-2">
-            <label className="font-lexend font-bold text-[14px] text-white">Budget Range <span className="font-mona font-normal text-[12px] text-[#A0A0A0]">(optional)</span></label>
+            <label className="font-lexend font-bold text-[13px] text-white">Budget Range <span className="font-lexend font-normal text-[11px] text-[#A0A0A0]">(optional)</span></label>
             <div className="flex items-center gap-2">
               <input
                 type="number"
                 value={budgetMin}
                 onChange={e => setBudgetMin(e.target.value)}
                 placeholder="Min"
-                className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white focus:outline-none focus:border-brand-cyan"
+                className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-lexend text-[13px] text-white focus:outline-none focus:border-brand-cyan"
               />
               <span className="text-[#555]">-</span>
               <input
@@ -207,7 +217,7 @@ export function HiringPostForm({ onSuccess, isPage = false }: HiringPostFormProp
                 value={budgetMax}
                 onChange={e => setBudgetMax(e.target.value)}
                 placeholder="Max"
-                className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-mona text-[14px] text-white focus:outline-none focus:border-brand-cyan"
+                className="w-full bg-[#111] border border-white/10 rounded-xl p-3 font-lexend text-[13px] text-white focus:outline-none focus:border-brand-cyan"
               />
             </div>
           </div>

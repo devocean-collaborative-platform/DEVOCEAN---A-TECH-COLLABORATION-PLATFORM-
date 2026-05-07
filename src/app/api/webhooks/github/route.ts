@@ -26,7 +26,7 @@ async function verifySignature(req: NextRequest, body: string): Promise<boolean>
 }
 
 /** Fetch fresh GitHub metrics via GraphQL and write to Supabase */
-async function resyncGithubMetrics(githubUsername: string, DEVSYNQUserId: string): Promise<void> {
+async function resyncGithubMetrics(githubUsername: string, DEVOCEANUserId: string): Promise<void> {
   const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
   if (!GITHUB_TOKEN) throw new Error('GITHUB_TOKEN not configured');
 
@@ -52,7 +52,7 @@ async function resyncGithubMetrics(githubUsername: string, DEVSYNQUserId: string
     headers: {
       'Authorization': `Bearer ${GITHUB_TOKEN}`,
       'Content-Type': 'application/json',
-      'User-Agent': 'DEVSYNQ-Trust-Engine'
+      'User-Agent': 'DEVOCEAN-Trust-Engine'
     },
     body: JSON.stringify({ query, variables: { username: githubUsername } })
   });
@@ -73,7 +73,7 @@ async function resyncGithubMetrics(githubUsername: string, DEVSYNQUserId: string
       github_verified: true,
       updated_at: new Date().toISOString()
     })
-    .eq('id', DEVSYNQUserId);
+    .eq('id', DEVOCEANUserId);
 
   if (error) throw new Error(`Supabase update error: ${error.message}`);
 }
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No repository owner found in payload' }, { status: 400 });
     }
 
-    // Find the matching DEVSYNQ user
+    // Find the matching DEVOCEAN user
     const { data: user, error: lookupError } = await supabase
       .from('users')
       .select('id, github_username')
@@ -110,8 +110,8 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (lookupError || !user) {
-      // No DEVSYNQ user linked to this GitHub account — safe to ignore
-      return NextResponse.json({ skipped: true, reason: 'No linked DEVSYNQ user found' }, { status: 200 });
+      // No DEVOCEAN user linked to this GitHub account — safe to ignore
+      return NextResponse.json({ skipped: true, reason: 'No linked DEVOCEAN user found' }, { status: 200 });
     }
 
     // Trigger the re-sync

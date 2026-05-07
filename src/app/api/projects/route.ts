@@ -169,7 +169,7 @@ export async function GET(request: NextRequest) {
         *,
         project_tech_stack ( id, tech, subdomain ),
         project_resources ( id, link_url, message ),
-        users:user_id ( id, full_name, username, avatar_url, primary_domain )
+        creator:user_id ( id, full_name, username, avatar_url, primary_domain )
         `,
         { count: 'exact' }
       )

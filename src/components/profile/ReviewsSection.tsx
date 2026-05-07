@@ -241,7 +241,7 @@ export default function ReviewsSection({ reviews, profile, currentUserId }: Revi
             <div className="mt-6 pt-4 border-t border-white/5 text-center">
               <p className="text-sm text-gray-400">
                 🏅 <span className="font-semibold text-white">{profile.review_count}+ Successful Collaborations</span>
-                {' '}— Highly valued for technical excellence and communication on DEVSYNQ.
+                {' '}— Highly valued for technical excellence and communication on DEVOCEAN.
               </p>
             </div>
           )}

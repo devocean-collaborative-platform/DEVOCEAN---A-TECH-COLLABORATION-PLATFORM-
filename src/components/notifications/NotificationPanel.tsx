@@ -108,7 +108,7 @@ export function NotificationPanel({ notifications, onClose }: NotificationPanelP
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -10 }}
-      className="fixed md:fixed top-16 md:top-14 inset-x-0 md:left-auto md:right-8 w-screen md:w-[400px] rounded-none md:rounded-[14px] border-b md:border border-white/[0.09] shadow-2xl flex flex-col z-[99999] overflow-hidden"
+      className="fixed top-20 right-4 left-4 md:top-14 md:left-auto md:right-8 w-auto md:w-[400px] rounded-[24px] md:rounded-[14px] border border-white/[0.09] shadow-2xl flex flex-col z-[99999] overflow-hidden"
       style={{
         background: 'linear-gradient(145deg, #1A1A1A, #0A0A0A, #111111)',
         maxHeight: 'calc(100vh - 64px)'
@@ -266,7 +266,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
       if (action === 'accepted') {
         toast.success('Collaboration accepted! Workspace is now active.')
         // Refresh Active Team page so the workspace card updates to 'active'
-        window.dispatchEvent(new CustomEvent('NEBULA:workspace:refresh'))
+        window.dispatchEvent(new CustomEvent('DEVOCEAN:workspace:refresh'))
         // Navigate to the workspace after short delay
         if (data.workspace_id || workspace_id) {
           setTimeout(() => router.push(`/active-team/${data.workspace_id || workspace_id}`), 1500)
@@ -330,7 +330,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
       ))
 
       if (action === 'APPROVED') {
-        window.dispatchEvent(new CustomEvent('NEBULA:workspace:refresh'))
+        window.dispatchEvent(new CustomEvent('DEVOCEAN:workspace:refresh'))
       }
 
     } catch (err: any) {
@@ -380,7 +380,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
       ))
 
       if (action === 'accepted') {
-        window.dispatchEvent(new CustomEvent('NEBULA:workspace:refresh'))
+        window.dispatchEvent(new CustomEvent('DEVOCEAN:workspace:refresh'))
       }
 
     } catch (err: any) {

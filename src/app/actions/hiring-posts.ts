@@ -178,3 +178,61 @@ export async function toggleHiringPostLike(postId: string) {
   
   return { success: true, isLiked: !existingLike };
 }
+
+export async function updateHiringPost(postId: string, params: CreateHiringPostParams) {
+  const { userId } = await auth();
+  if (!userId) {
+    return { error: "Unauthorized" };
+  }
+
+  const role = await getServerUserRole();
+  if (role !== "client" && role !== "admin") {
+    return { error: "Only clients can update hiring posts." };
+  }
+
+  // Validate inputs securely
+  if (!params.title || params.title.length < 5 || params.title.length > 150) {
+    return { error: "Invalid title length" };
+  }
+  if (!params.short_summary || params.short_summary.length < 20 || params.short_summary.length > 300) {
+    return { error: "Invalid summary length" };
+  }
+
+  const supabase = await createAdminClient();
+  
+  // Resolve the Supabase UUID
+  const { data: userRow } = await supabase
+    .from("users")
+    .select("id")
+    .eq("clerk_id", userId)
+    .single();
+
+  if (!userRow) return { error: "User not found" };
+
+  // Update the hiring post
+  const { error: updateError } = await supabase
+    .from("hiring_posts")
+    .update({
+      title: params.title,
+      short_summary: params.short_summary,
+      full_description: params.full_description || null,
+      required_skills: params.required_skills || [],
+      project_deadline: params.project_deadline || null,
+      budget_type: params.budget_type || null,
+      budget_min: params.budget_min || null,
+      budget_max: params.budget_max || null,
+    })
+    .eq("id", postId)
+    .eq("client_id", userRow.id);
+
+  if (updateError) {
+    console.error("Hiring post update failed:", updateError);
+    return { error: `Failed to update hiring post: ${updateError.message}` };
+  }
+
+  revalidatePath("/client-portal");
+  revalidatePath("/client-reach");
+  revalidatePath(`/client-reach/${postId}`);
+
+  return { success: true };
+}

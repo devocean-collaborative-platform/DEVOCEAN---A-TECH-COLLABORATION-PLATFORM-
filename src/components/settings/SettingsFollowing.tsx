@@ -1,7 +1,9 @@
 "use client"
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { createClient as createSupabaseJsClient } from '@supabase/supabase-js'
+import { useAuth } from '@clerk/nextjs'
 import { Skeleton } from '@/components/ui/Skeleton'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -44,15 +46,26 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
   const [following, setFollowing] = useState<FollowedUser[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [unfollowingIds, setUnfollowingIds] = useState<Set<string>>(new Set())
-  const supabase = createClient()
+  const { getToken } = useAuth()
+  const supabase = useMemo(() => createClient(), [])
 
   const fetchFollowing = useCallback(async () => {
     try {
-      // Step 1: Get all clerk_ids this user is following
-      const { data: followRows, error: followError } = await supabase
+      const token = await getToken({ template: 'supabase' })
+      const supabaseAuth = token 
+        ? createSupabaseJsClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+            { global: { headers: { Authorization: `Bearer ${token}` } } }
+          )
+        : supabase;
+
+      // Step 1: Get all ids this user is following
+      // Support both clerkId and supabaseId in case old data exists
+      const { data: followRows, error: followError } = await supabaseAuth
         .from('user_follows' as any)
         .select('following_id')
-        .eq('follower_id', clerkId)   // ← clerkId matches user_follows.follower_id
+        .or(`follower_id.eq.${clerkId},follower_id.eq.${supabaseId}`)
 
       if (followError) throw followError
       if (!followRows || (followRows as any[]).length === 0) {
@@ -61,22 +74,44 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
         return
       }
 
-      const followingClerkIds = (followRows as any[]).map((r) => r.following_id)
+      const followingIds = (followRows as any[]).map((r) => r.following_id)
+      
+      // Separate UUIDs from clerk_ids to avoid Postgres casting errors
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const uuids = followingIds.filter(id => uuidRegex.test(id));
+      const clerkIds = followingIds.filter(id => !uuidRegex.test(id));
 
-      // Step 2: Fetch full user details including both id (UUID) and clerk_id
-      const { data: users, error: usersError } = await supabase
-        .from('users')
-        .select('id, clerk_id, full_name, avatar_url, primary_profession, tagline')
-        .in('clerk_id', followingClerkIds)
+      // Step 2: Fetch full user details
+      let allUsers: FollowedUser[] = [];
+      
+      if (clerkIds.length > 0) {
+        const { data: cUsers, error: cError } = await supabaseAuth
+          .from('users')
+          .select('id, clerk_id, full_name, avatar_url, primary_profession, tagline')
+          .in('clerk_id', clerkIds)
+        if (!cError && cUsers) allUsers = [...allUsers, ...(cUsers as FollowedUser[])]
+      }
+      
+      if (uuids.length > 0) {
+        const { data: uUsers, error: uError } = await supabaseAuth
+          .from('users')
+          .select('id, clerk_id, full_name, avatar_url, primary_profession, tagline')
+          .in('id', uuids)
+        if (!uError && uUsers) {
+          // Merge unique users
+          const existingIds = new Set(allUsers.map(u => u.id));
+          const newUsers = (uUsers as FollowedUser[]).filter(u => !existingIds.has(u.id));
+          allUsers = [...allUsers, ...newUsers];
+        }
+      }
 
-      if (usersError) throw usersError
-      setFollowing((users as FollowedUser[]) || [])
+      setFollowing(allUsers)
     } catch (err) {
       console.error('[SettingsFollowing] fetch error:', err)
     } finally {
       setIsLoading(false)
     }
-  }, [clerkId, supabase])
+  }, [clerkId, supabaseId, getToken, supabase])
 
   // Initial fetch
   useEffect(() => {
@@ -85,27 +120,41 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
 
   // Realtime: refresh when user_follows changes for this user
   useEffect(() => {
-    const channel = supabase
-      .channel(`settings-following-${clerkId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'user_follows',
-          filter: `follower_id=eq.${clerkId}`,
-        },
-        () => {
-          // Re-fetch on any change (INSERT = new follow, DELETE = unfollow)
-          fetchFollowing()
-        }
-      )
-      .subscribe()
+    let channel: any = null;
+
+    const setupRealtime = async () => {
+      const token = await getToken({ template: 'supabase' })
+      const supabaseAuth = token 
+        ? createSupabaseJsClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+            { global: { headers: { Authorization: `Bearer ${token}` } } }
+          )
+        : supabase;
+
+      channel = supabaseAuth
+        .channel(`settings-following-${clerkId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'user_follows',
+            filter: `follower_id=eq.${clerkId}`,
+          },
+          () => {
+            fetchFollowing()
+          }
+        )
+        .subscribe()
+    }
+
+    setupRealtime()
 
     return () => {
-      supabase.removeChannel(channel)
+      if (channel) supabase.removeChannel(channel)
     }
-  }, [clerkId, supabase, fetchFollowing])
+  }, [clerkId, supabase, fetchFollowing, getToken])
 
   const handleUnfollow = async (targetUser: FollowedUser) => {
     // The API DELETE route expects the target's Supabase UUID in [userId]

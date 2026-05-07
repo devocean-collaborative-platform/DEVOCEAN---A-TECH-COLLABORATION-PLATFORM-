@@ -1,6 +1,6 @@
 import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
-import { unauthorizedResponse } from '@/lib/auth'
+import { unauthorizedResponse, getSupabaseUserId } from '@/lib/auth'
 import * as z from 'zod'
 import type { NextRequest } from 'next/server'
 
@@ -24,8 +24,8 @@ export async function POST(request: NextRequest) {
     const adminClient = await createAdminClient()
 
     // 1. Resolve User
-    const { data: currentUser } = await supabase.from('users').select('id').eq('clerk_id', clerkId).single()
-    if (!currentUser) return Response.json({ error: 'User not found' }, { status: 404 })
+    const supabaseUserId = await getSupabaseUserId(clerkId)
+    if (!supabaseUserId) return Response.json({ error: 'User not found' }, { status: 404 })
 
     // 2. Clear existing responses if allow_multiple is false (simplification for v1)
     // The UNIQUE constraint in DB (poll_id, option_id, user_id) allows one vote per option.
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
       .from('poll_responses')
       .delete()
       .eq('poll_id', poll_id)
-      .eq('user_id', currentUser.id)
+      .eq('user_id', supabaseUserId)
 
     // 3. Insert new response
     const { data: vote, error: voteError } = await adminClient
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
       .insert({
         poll_id,
         option_id,
-        user_id: currentUser.id
+        user_id: supabaseUserId
       } as never)
       .select('id')
       .single()

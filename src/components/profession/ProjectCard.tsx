@@ -42,13 +42,14 @@ export interface ProjectCardProps {
 
 export default function ProjectCard({ project, currentUserId, isLiked = false, className }: ProjectCardProps) {
   const domain = getDomainBySlug(project.tech_domain)
-  const creatorDomain = getDomainBySlug(project.creator.primary_domain)
+  const creator = project.creator || (project as any).users
+  const creatorDomain = getDomainBySlug(creator?.primary_domain || 'general')
   
   const accentColor = domain?.accentColor || '#3B82F6'
   const creatorAccent = creatorDomain?.accentColor || '#3B82F6'
   
   const router = useRouter()
-  const isOwner = currentUserId === project.creator.id
+  const isOwner = currentUserId === creator?.id
 
   const [showMenu, setShowMenu] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
@@ -211,7 +212,7 @@ export default function ProjectCard({ project, currentUserId, isLiked = false, c
             </a>
           </div>
           
-          <Link href={`/profile/${project.creator.id}`} className="w-full">
+          <Link href={`/profile/${creator?.id || '#'}`} className="w-full">
             <button className="w-full h-[40px] flex items-center justify-center text-[12px] md:text-[13px] font-bold tracking-wider text-[#0a0a0c] bg-[#00E5FF] shadow-[0_0_15px_rgba(0,229,255,0.3)] rounded-xl transition-all hover:bg-white">
               See Profile to collaborate
             </button>
@@ -222,18 +223,18 @@ export default function ProjectCard({ project, currentUserId, isLiked = false, c
       {/* Footer */}
       <div className="px-4 md:px-6 py-3 md:py-4 border-t border-white/5 mt-auto flex items-center justify-between bg-[#151518]/50 overflow-hidden">
         {/* User Profile Navigation Image */}
-        <Link href={`/profile/${project.creator.id}`} className="flex items-center gap-2 group/profile min-w-0 flex-1">
+        <Link href={`/profile/${creator?.id || '#'}`} className="flex items-center gap-2 group/profile min-w-0 flex-1">
           <div className="w-[28px] h-[28px] md:w-8 md:h-8 rounded-full border-2 border-[#00E5FF] overflow-hidden relative cursor-pointer group-hover/profile:scale-105 shrink-0 transition-transform shadow-[0_0_10px_rgba(0,229,255,0.2)]">
-            {project.creator.avatar_url ? (
-                <Image src={project.creator.avatar_url} alt={project.creator.full_name} fill className="object-cover" />
+            {creator?.avatar_url ? (
+                <Image src={creator.avatar_url} alt={creator?.full_name || 'User'} fill className="object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center bg-gray-800 text-[10px] text-white font-bold uppercase">
-                {project.creator.full_name.charAt(0)}
+                {(creator?.full_name || 'U').charAt(0)}
               </div>
             )}
           </div>
           <span className="text-[11px] md:text-[14px] font-lexend font-medium text-gray-300 group-hover/profile:text-[#00E5FF] transition-colors truncate">
-            {project.creator.full_name}
+            {creator?.full_name || 'Unknown User'}
           </span>
           <span className="hidden md:inline-block ml-1 text-[9px] font-bold uppercase tracking-wider text-[#00E5FF]/70 bg-[#00E5FF]/10 px-1.5 py-0.5 rounded shadow-[inset_1px_1px_2px_rgba(0,0,0,0.5)] opacity-0 group-hover/profile:opacity-100 transition-opacity">
             Profile

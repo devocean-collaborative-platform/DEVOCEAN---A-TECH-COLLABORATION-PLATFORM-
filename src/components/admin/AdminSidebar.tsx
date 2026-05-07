@@ -38,7 +38,7 @@ const ADMIN_NAVIGATION = [
   { label: 'Activity Log', href: '/admin/activity-log', icon: ScrollText },
 ]
 
-const LS_KEY = 'DEVSYNQ_admin_sidebar_collapsed'
+const LS_KEY = 'DEVOCEAN_admin_sidebar_collapsed'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // AdminSidebar
@@ -101,8 +101,8 @@ export function AdminSidebar() {
         {/* Actual Logo Image */}
         <div className="flex-shrink-0 w-9 h-9 relative rounded-lg overflow-hidden shadow-[0_0_15px_rgba(123,47,255,0.3)]">
           <Image 
-            src="/devsynqlogo.png" 
-            alt="DEVSYNQ Logo" 
+            src="/logo-original.png" 
+            alt="DEVOCEAN Logo" 
             fill 
             className="object-contain" 
             priority
@@ -115,7 +115,7 @@ export function AdminSidebar() {
           style={{ opacity: collapsed ? 0 : 1, width: collapsed ? 0 : 'auto' }}
         >
           <span className="font-lexend font-bold text-[17px] tracking-tight text-white/90 whitespace-nowrap">
-            DEVSYNQ
+            DEVOCEAN
           </span>
           <span className="font-mono text-[#7B2FFF] text-[11px] uppercase font-bold tracking-[0.15em] whitespace-nowrap">
             Admin Panel

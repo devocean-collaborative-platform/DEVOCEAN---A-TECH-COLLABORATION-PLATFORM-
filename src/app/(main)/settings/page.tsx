@@ -10,8 +10,8 @@ export const dynamic = 'force-dynamic'
 export const fetchCache = 'force-no-store'
 
 export const metadata: Metadata = {
-  title: 'Settings | DEVSYNQ',
-  description: 'Manage your professional identity on DEVSYNQ.',
+  title: 'Settings | DEVOCEAN',
+  description: 'Manage your professional identity on DEVOCEAN.',
 }
 
 async function SettingsDataWrapper({ profile }: { profile: any }) {

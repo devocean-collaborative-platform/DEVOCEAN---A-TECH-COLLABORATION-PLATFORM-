@@ -51,7 +51,7 @@ export default function SettingsPrivacy({ userId, initialSettings }: { userId: s
             <Eye className="w-5 h-5 text-muted-foreground mt-0.5 shrink-0" />
             <div>
               <p className="text-sm font-medium text-foreground">Public Profile</p>
-              <p className="text-xs text-muted-foreground mt-1">When enabled, your profile can be discovered and viewed by other users on DEVSYNQ.</p>
+              <p className="text-xs text-muted-foreground mt-1">When enabled, your profile can be discovered and viewed by other users on DEVOCEAN.</p>
             </div>
           </div>
           <Switch checked={isProfilePublic} onCheckedChange={setIsProfilePublic} />

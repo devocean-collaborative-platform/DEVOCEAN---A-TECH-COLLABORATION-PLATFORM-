@@ -151,16 +151,16 @@ export default function AIChatPanel({
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: "100%", opacity: 0 }}
             transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className="fixed inset-x-0 bottom-0 z-50 flex flex-col w-full h-[95vh] md:h-auto md:max-h-[85vh] md:w-[700px] md:mx-auto md:top-1/2 md:-translate-y-1/2 md:bottom-auto bg-gradient-to-b from-[#161616] via-[#0A0A0A] to-[#111111] border border-cyan-500/30 md:rounded-2xl rounded-t-2xl shadow-2xl overflow-hidden"
+            className="fixed inset-x-0 bottom-0 z-50 flex flex-col w-full h-[95vh] md:h-auto md:max-h-[85vh] md:w-[700px] md:mx-auto md:top-1/2 md:-translate-y-1/2 md:bottom-auto bg-gradient-to-b from-[#161616] via-[#0A0A0A] to-[#111111] border border-cyan-500/30 md:rounded-2xl rounded-t-2xl shadow-2xl overflow-hidden font-openSans"
           >
             {/* ── HEADER ── */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 bg-black/40">
               <div className="flex flex-col">
                 <div className="flex items-center gap-2">
                   <Bot className="w-5 h-5 text-cyan-400" />
-                  <h2 className="font-lexend font-bold text-lg text-white">Gemini AI</h2>
+                  <h2 className="font-openSans font-bold text-lg text-white">Gemini AI</h2>
                 </div>
-                <p className="font-mona text-xs text-cyan-500/80 mt-0.5 truncate max-w-[250px] md:max-w-[400px]">
+                <p className="font-openSans text-xs text-cyan-500/80 mt-0.5 truncate max-w-[250px] md:max-w-[400px]">
                   Analyzing proposals for: {postTitle}
                 </p>
               </div>
@@ -179,7 +179,7 @@ export default function AIChatPanel({
                   key={q.label}
                   onClick={() => handleSend(q.query)}
                   disabled={isLoading}
-                  className={`px-3 py-1.5 rounded-full border text-xs font-mono transition-all ${COLOR_MAP[q.color]} disabled:opacity-50 disabled:cursor-not-allowed`}
+                  className={`px-3 py-1.5 rounded-full border text-xs font-openSans transition-all ${COLOR_MAP[q.color]} disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
                   {q.label}
                 </button>
@@ -191,7 +191,7 @@ export default function AIChatPanel({
               {messages.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center text-gray-500 space-y-4">
                   <Bot className="w-12 h-12 text-cyan-500/30" />
-                  <p className="font-mona text-sm max-w-sm">
+                  <p className="font-openSans text-sm max-w-sm">
                     Select a quick query above or ask a specific question to start analyzing developer proposals.
                   </p>
                 </div>
@@ -216,11 +216,11 @@ export default function AIChatPanel({
                             <div className="w-6 h-6 rounded-full bg-cyan-500/20 flex items-center justify-center border border-cyan-500/30">
                               <Bot className="w-3.5 h-3.5 text-cyan-400" />
                             </div>
-                            <span className="font-lexend font-medium text-xs text-cyan-400">NEBULA AI</span>
+                            <span className="font-openSans font-medium text-xs text-cyan-400">DEVOCEAN AI</span>
                           </div>
                         )}
 
-                        <div className={`font-mona text-sm leading-relaxed ${!isUser && "prose prose-invert prose-p:my-1 prose-a:text-cyan-400 prose-strong:text-white max-w-none"}`}>
+                        <div className={`font-openSans text-sm leading-relaxed ${!isUser && "prose prose-invert prose-p:my-1 prose-a:text-cyan-400 prose-strong:text-white max-w-none"}`}>
                           {isUser ? (
                             text
                           ) : (
@@ -243,24 +243,24 @@ export default function AIChatPanel({
                                   </div>
                                 )}
                                 <div className="flex-1 min-w-0">
-                                  <p className="font-lexend text-xs text-white truncate flex items-center gap-1">
+                                  <p className="font-openSans text-xs text-white truncate flex items-center gap-1">
                                     {dev.developer_name}
                                     <BadgeCheck className="w-3 h-3 text-blue-400 shrink-0" />
                                   </p>
-                                  <p className="font-mona text-[10px] text-gray-400 truncate">{dev.developer_domain || "Developer"}</p>
+                                  <p className="font-openSans text-[10px] text-gray-400 truncate">{dev.developer_domain || "Developer"}</p>
                                 </div>
                               </div>
                               <div className="flex gap-2 mt-1">
                                 <Link 
                                   href={`/profile/developer/${dev.developer_id}`} 
                                   target="_blank"
-                                  className="flex-1 text-center py-1.5 px-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-xs font-mona text-gray-300 transition-colors"
+                                  className="flex-1 text-center py-1.5 px-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-xs font-openSans text-gray-300 transition-colors"
                                 >
                                   View Profile
                                 </Link>
                                 <button
                                   onClick={() => onApproveProposal(dev.id, dev.developer_name)}
-                                  className="flex-1 text-center py-1.5 px-2 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 rounded-lg text-xs font-mona text-cyan-400 transition-colors"
+                                  className="flex-1 text-center py-1.5 px-2 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 rounded-lg text-xs font-openSans text-cyan-400 transition-colors"
                                 >
                                   Approve
                                 </button>
@@ -286,7 +286,7 @@ export default function AIChatPanel({
                       <motion.div className="w-1.5 h-1.5 rounded-full bg-cyan-500" animate={{ y: [0, -4, 0] }} transition={{ duration: 0.6, repeat: Infinity, delay: 0.2 }} />
                       <motion.div className="w-1.5 h-1.5 rounded-full bg-cyan-500" animate={{ y: [0, -4, 0] }} transition={{ duration: 0.6, repeat: Infinity, delay: 0.4 }} />
                     </div>
-                    <span className="font-mono text-xs text-cyan-500/70 ml-2">NEBULA AI is analyzing...</span>
+                    <span className="font-openSans text-xs text-cyan-500/70 ml-2">DEVOCEAN AI is analyzing...</span>
                   </div>
                 </div>
               )}
@@ -302,11 +302,11 @@ export default function AIChatPanel({
                   onChange={(e) => setInput(e.target.value.slice(0, 500))}
                   onKeyDown={handleKeyDown}
                   placeholder="Ask about proposals... e.g. 'Who has React experience?'"
-                  className="flex-1 max-h-[100px] min-h-[44px] bg-transparent border-none text-white placeholder-gray-500 text-sm font-mona resize-none py-2 px-3 focus:outline-none focus:ring-0"
+                  className="flex-1 max-h-[100px] min-h-[44px] bg-transparent border-none text-white placeholder-gray-500 text-sm font-openSans resize-none py-2 px-3 focus:outline-none focus:ring-0"
                   rows={1}
                 />
                 <div className="flex flex-col items-center gap-1 px-2 pb-1">
-                  <span className={`text-[10px] font-mono ${input.length >= 500 ? "text-red-400" : "text-gray-500"}`}>
+                  <span className={`text-[10px] font-openSans ${input.length >= 500 ? "text-red-400" : "text-gray-500"}`}>
                     {input.length}/500
                   </span>
                   <button
@@ -322,7 +322,7 @@ export default function AIChatPanel({
               {/* ── DISCLAIMER ── */}
               <div className="mt-3 flex items-center justify-center gap-1.5 text-[#444444]">
                 <Shield className="w-3 h-3 text-green-500" />
-                <span className="font-mona text-[10px]">
+                <span className="font-openSans text-[10px]">
                   AI analysis uses only public profile data. No personal info shared.
                 </span>
               </div>

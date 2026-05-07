@@ -1,0 +1,347 @@
+'use client'
+
+import React, { useEffect, useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import { Star, Briefcase, Clock, ChevronRight } from 'lucide-react'
+import Link from 'next/link'
+
+interface ClientRealtimeStatsProps {
+  userId: string
+  initialTotalPosts: number
+  initialTotalApproved: number
+  initialTotalCompleted: number
+  initialAvgRating: number
+  initialReviews: any[]
+  initialActivePosts: any[]
+  initialCompletedProjects: any[]
+  role: string
+}
+
+export function ClientRealtimeStats({
+  userId,
+  initialTotalPosts,
+  initialTotalApproved,
+  initialTotalCompleted,
+  initialAvgRating,
+  initialReviews,
+  initialActivePosts,
+  initialCompletedProjects,
+  role
+}: ClientRealtimeStatsProps) {
+  const [totalPosts, setTotalPosts] = useState(initialTotalPosts)
+  const [totalApproved, setTotalApproved] = useState(initialTotalApproved)
+  const [totalCompleted, setTotalCompleted] = useState(initialTotalCompleted)
+  const [avgRating, setAvgRating] = useState(initialAvgRating)
+  const [reviews, setReviews] = useState(initialReviews)
+  const [activePosts, setActivePosts] = useState(initialActivePosts)
+  const [completedProjects, setCompletedProjects] = useState(initialCompletedProjects)
+  
+  const supabase = createClient()
+
+  useEffect(() => {
+    // Refresh stats when changes happen
+    const refreshStats = async () => {
+      const [
+        { count: postsCount },
+        { count: approvedCount },
+        { count: completedCount }
+      ] = await Promise.all([
+        supabase.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', userId),
+        supabase.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', userId).not('approved_developer_id', 'is', null),
+        supabase.from('workspaces').select('*', { count: 'exact', head: true }).eq('created_by', userId).eq('workspace_status', 'completed')
+      ])
+      
+      if (postsCount !== null) setTotalPosts(postsCount)
+      if (approvedCount !== null) setTotalApproved(approvedCount)
+      if (completedCount !== null) setTotalCompleted(completedCount)
+
+      // Fetch reviews
+      const { data: reviewsData } = await supabase
+        .from('collaboration_reviews')
+        .select(`*, reviewer:users!reviewer_id(full_name, avatar_url)`)
+        .eq('reviewed_id', userId)
+        .order('created_at', { ascending: false })
+
+      if (reviewsData) {
+        const mappedReviews = reviewsData.map((r: any) => ({
+          id: r.id,
+          author: r.reviewer?.full_name || 'Anonymous Developer',
+          avatar: r.reviewer?.avatar_url,
+          date: new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          rating: r.overall_rating,
+          text: r.comment || "No comment provided.",
+          metrics: {
+            communication: r.communication,
+            reliability: r.reliability,
+            technical: r.technical_skill,
+            teamwork: r.teamwork,
+            transparency: r.transparency
+          }
+        }))
+        setReviews(mappedReviews)
+        
+        const avg = mappedReviews.length > 0 
+          ? mappedReviews.reduce((acc, r) => acc + (r.rating || 0), 0) / mappedReviews.length 
+          : 0
+        setAvgRating(avg)
+      }
+
+      // Fetch Active Posts
+      const { data: activePostsData } = await supabase
+        .from('hiring_posts')
+        .select('*')
+        .eq('client_id', userId)
+        .eq('status', 'open')
+        .order('created_at', { ascending: false })
+        .limit(3)
+        
+      if (activePostsData) {
+        setActivePosts(activePostsData.map(post => ({
+          id: post.id,
+          title: post.title,
+          summary: post.short_summary,
+          skills: post.required_skills || [],
+          budget: post.budget_max ? `${post.budget_currency} ${post.budget_min}-${post.budget_max}` : (post.budget_type || "Negotiable"),
+          posted_at: new Date(post.created_at).toLocaleDateString()
+        })))
+      }
+
+      // Fetch Completed Projects via admin-backed API (bypasses RLS on completed workspaces)
+      const res = await fetch(`/api/users/${userId}/completed-projects`, { cache: 'no-store' })
+      if (res.ok) {
+        const { projects } = await res.json()
+        if (Array.isArray(projects)) {
+          setCompletedProjects(projects)
+        }
+      }
+    }
+
+    const channel = supabase
+      .channel(`client-stats-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'collaboration_reviews', filter: `reviewed_id=eq.${userId}` }, refreshStats)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'workspaces', filter: `created_by=eq.${userId}` }, refreshStats)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'hiring_posts', filter: `client_id=eq.${userId}` }, refreshStats)
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [userId, supabase])
+
+  return (
+    <>
+      {/* ═══ SECTION 3: HIRING PERFORMANCE ═══ */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="rounded-xl p-5 bg-[#111] border border-white/10 shadow-lg flex flex-col justify-center">
+          <div className="font-lexend font-bold text-[30px] md:text-[36px] text-brand-cyan leading-none mb-1">
+            {totalPosts}
+          </div>
+          <div className="font-mona text-[13px] text-[#A0A0A0]">Total Posts</div>
+        </div>
+        <div className="rounded-xl p-5 bg-[#111] border border-white/10 shadow-lg flex flex-col justify-center">
+          <div className="font-lexend font-bold text-[30px] md:text-[36px] text-brand-green leading-none mb-1">
+            {totalApproved}
+          </div>
+          <div className="font-mona text-[13px] text-[#A0A0A0]">Approved Projects</div>
+        </div>
+        <div className="rounded-xl p-5 bg-[#111] border border-white/10 shadow-lg flex flex-col justify-center">
+          <div className="font-lexend font-bold text-[30px] md:text-[36px] text-brand-purple leading-none mb-1">
+            {totalCompleted}
+          </div>
+          <div className="font-mona text-[13px] text-[#A0A0A0]">Completed Projects</div>
+        </div>
+        <div className="rounded-xl p-5 bg-[#111] border border-white/10 shadow-lg flex flex-col justify-center">
+          <div className="flex items-end gap-1 mb-1">
+            <div className="font-lexend font-bold text-[30px] md:text-[36px] text-brand-amber leading-none">
+              {Number(avgRating).toFixed(1)}
+            </div>
+            <div className="font-lexend font-bold text-lg text-brand-amber/50 leading-none pb-1">
+              / 5
+            </div>
+          </div>
+          <div className="flex gap-1 mb-2">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <Star 
+                key={star} 
+                className={`w-3.5 h-3.5 ${star <= Math.round(avgRating) ? 'text-brand-amber fill-brand-amber drop-shadow-[0_0_5px_rgba(251,191,36,0.5)]' : 'text-white/20'}`} 
+              />
+            ))}
+          </div>
+          <div className="font-mona text-[13px] text-[#A0A0A0]">Avg Dev Rating</div>
+        </div>
+      </div>
+
+      {/* ═══ SECTION 4: ACTIVE HIRING ═══ */}
+      <div className="w-full mt-6 md:mt-8">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <h2 className="font-lexend font-bold text-[20px] text-white">Active Hiring</h2>
+            <span className="px-2 py-0.5 rounded-full bg-brand-amber/20 text-brand-amber font-mono text-[10px] uppercase font-bold tracking-wider">
+              {activePosts.length} Open
+            </span>
+          </div>
+          {activePosts.length > 3 && (
+            <button className="text-brand-cyan font-mona text-sm hover:underline flex items-center gap-1">
+              View All <ChevronRight className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {activePosts.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {activePosts.slice(0, 3).map((post: any) => (
+              <div key={post.id} className="rounded-xl p-5 bg-[#111] border border-brand-purple/20 shadow-lg flex flex-col hover:border-brand-purple/50 transition-colors">
+                <h3 className="font-lexend font-bold text-[15px] text-white mb-2 line-clamp-1">{post.title}</h3>
+                <p className="font-mona text-[13px] text-[#A0A0A0] line-clamp-1 mb-4">{post.summary}</p>
+                <div className="flex flex-wrap gap-1.5 mb-4">
+                  {post.skills.map((skill: string) => (
+                    <span key={skill} className="px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[10px] text-[#C0C0C0]">
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+                <div className="mt-auto flex items-center justify-between border-t border-white/5 pt-4">
+                  <div className="flex flex-col">
+                    {post.budget && (
+                      <span className="font-mona text-[13px] text-brand-amber font-medium">{post.budget}</span>
+                    )}
+                    <span className="font-mona text-[11px] text-[#555555]">Posted {post.posted_at}</span>
+                  </div>
+                  {role === 'client' ? (
+                    <Link 
+                      href={`/client-reach/${post.id}`}
+                      className="px-3 py-1.5 rounded bg-brand-purple hover:bg-brand-purple/80 text-white font-mona text-xs font-medium transition-colors shadow-[0_0_15px_rgba(163,82,255,0.4)]"
+                    >
+                      Manage Post
+                    </Link>
+                  ) : (
+                    <div className="px-3 py-1.5 rounded bg-white/5 border border-white/10 text-white/40 font-mona text-[10px] uppercase font-bold">
+                      Client Invite Only
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl p-8 bg-[#111] border border-white/10 flex flex-col items-center justify-center text-center">
+            <Briefcase className="w-8 h-8 text-[#555555] mb-3" />
+            <p className="font-mona text-[#555555]">No active hiring posts at the moment.</p>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8 mt-6 md:mt-8">
+        {/* ═══ SECTION 5: COMPLETED PROJECTS ═══ */}
+        <div className="w-full">
+          <h2 className="font-lexend font-bold text-[20px] text-white mb-4">Completed Projects</h2>
+          <div className="space-y-3">
+            {completedProjects.length > 0 ? (
+              completedProjects.map((proj: any) => (
+                <div key={proj.id} className="rounded-xl p-4 bg-[#111] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+                  <div>
+                    <h4 className="font-lexend font-bold text-[14px] text-white">{proj.title}</h4>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="font-mona text-[12px] text-[#A0A0A0]">with {proj.developer_name}</span>
+                      <span className="w-1 h-1 rounded-full bg-[#555555]" />
+                      <span className="font-mona text-[12px] text-[#555555] flex items-center gap-1">
+                        <Clock className="w-3 h-3" /> {proj.completed_at}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex gap-0.5">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star 
+                        key={star} 
+                        className={`w-3.5 h-3.5 ${star <= proj.rating ? 'text-brand-amber fill-brand-amber' : 'text-white/20'}`} 
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="rounded-xl p-6 bg-[#111] border border-white/10 text-center shadow-lg">
+                <p className="font-mona text-sm text-[#555555]">No completed projects yet.</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ═══ SECTION 6: DEVELOPER REVIEWS ═══ */}
+        <div className="w-full">
+          <h2 className="font-lexend font-bold text-[20px] text-white mb-4">Developer Reviews</h2>
+          <div className="space-y-4">
+            {reviews.length > 0 ? (
+              reviews.map((review: any) => (
+                <div key={review.id} className="rounded-xl p-5 bg-[#111] border border-white/10 shadow-lg">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-white/5 overflow-hidden flex-shrink-0 border border-white/10">
+                        {review.avatar ? (
+                          <img src={review.avatar} alt={review.author} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-xs font-bold bg-brand-purple/20 text-brand-purple">
+                            {review.author.charAt(0)}
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <div className="font-lexend font-bold text-[14px] text-white">{review.author}</div>
+                        <div className="font-mona text-[11px] text-[#555555]">{review.date}</div>
+                      </div>
+                    </div>
+                    <div className="flex gap-0.5">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star 
+                          key={star} 
+                          className={`w-3.5 h-3.5 ${star <= Math.round(review.rating) ? 'text-brand-amber fill-brand-amber drop-shadow-[0_0_5px_rgba(251,191,36,0.5)]' : 'text-white/20'}`} 
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <p className="font-mona text-[13px] text-[#C0C0C0] leading-relaxed mb-4 italic">
+                    "{review.text}"
+                  </p>
+                  <div className="flex flex-wrap gap-x-4 gap-y-2 pt-3 border-t border-white/5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mona text-[11px] text-[#A0A0A0]">Communication</span>
+                      <div className="flex gap-0.5 items-center">
+                         <Star className="w-2.5 h-2.5 text-brand-amber fill-brand-amber" />
+                         <span className="font-mono text-[10px] text-white">{review.metrics.communication}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mona text-[11px] text-[#A0A0A0]">Reliability</span>
+                      <div className="flex gap-0.5 items-center">
+                         <Star className="w-2.5 h-2.5 text-brand-amber fill-brand-amber" />
+                         <span className="font-mono text-[10px] text-white">{review.metrics.reliability}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mona text-[11px] text-[#A0A0A0]">Teamwork</span>
+                      <div className="flex gap-0.5 items-center">
+                         <Star className="w-2.5 h-2.5 text-brand-amber fill-brand-amber" />
+                         <span className="font-mono text-[10px] text-white">{review.metrics.teamwork}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mona text-[11px] text-[#A0A0A0]">Transparency</span>
+                      <div className="flex gap-0.5 items-center">
+                         <Star className="w-2.5 h-2.5 text-brand-amber fill-brand-amber" />
+                         <span className="font-mono text-[10px] text-white">{review.metrics.transparency}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="rounded-xl p-6 bg-[#111] border border-white/10 text-center shadow-lg">
+                <p className="font-mona text-sm text-[#555555]">No reviews received yet.</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}

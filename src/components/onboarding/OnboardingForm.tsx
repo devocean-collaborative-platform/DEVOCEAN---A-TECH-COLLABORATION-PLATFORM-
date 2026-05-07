@@ -324,7 +324,7 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                         onChange={handleChange}
                         required
                         className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 transition-all text-sm"
-                        placeholder="e.g. Nebula Labs"
+                        placeholder="e.g. DEVOCEAN Labs"
                       />
                     </div>
 

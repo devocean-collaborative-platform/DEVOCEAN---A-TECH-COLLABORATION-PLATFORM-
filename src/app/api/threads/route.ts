@@ -1,6 +1,6 @@
 import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
-import { unauthorizedResponse } from '@/lib/auth'
+import { unauthorizedResponse, getSupabaseUserId } from '@/lib/auth'
 import type { NextRequest } from 'next/server'
 
 export async function POST(request: NextRequest) {
@@ -14,15 +14,11 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: 'workspace_id and title are required' }, { status: 400 })
     }
 
-    // 1. Resolve internal user ID
-    const supabase = await createClient()
-    const { data: user, error: userError } = await supabase
-      .from('users')
-      .select('id')
-      .eq('clerk_id', clerkId)
-      .single()
+    // 1. Resolve internal user ID using robust helper
+    const supabaseUserId = await getSupabaseUserId(clerkId)
 
-    if (userError || !user) {
+    if (!supabaseUserId) {
+      console.error('[threads/create] Supabase User ID not found for clerkId:', clerkId)
       return Response.json({ error: 'User not found' }, { status: 404 })
     }
 
@@ -32,7 +28,7 @@ export async function POST(request: NextRequest) {
       .from('workspace_members')
       .select('id')
       .eq('workspace_id', workspace_id)
-      .eq('user_id', user.id)
+      .eq('user_id', supabaseUserId)
       .eq('status', 'active')
       .maybeSingle()
 
@@ -47,7 +43,7 @@ export async function POST(request: NextRequest) {
         workspace_id,
         title,
         body: body || null,
-        created_by: user.id,
+        created_by: supabaseUserId,
       })
       .select('*')
       .single()

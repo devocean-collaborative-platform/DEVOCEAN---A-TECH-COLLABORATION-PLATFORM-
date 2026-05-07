@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { toggleHiringPostLike } from "@/app/actions/hiring-posts";
 import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 
 import { RoleGuard } from "@/components/providers/RoleGuard";
 import { createClient } from "@/lib/supabase/client";
@@ -23,6 +24,7 @@ export default function ClientReachPage() {
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [stats, setStats] = useState({ openPosts: 0, hiringThisWeek: 0, proposalsToday: 0 });
+  const router = useRouter();
   const { user } = useUser();
   const { profile } = useUserStore();
   const { posts, isLoading } = useHiringPosts({ 
@@ -140,27 +142,26 @@ export default function ClientReachPage() {
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
             <div>
-              <h1 className="font-lexend font-bold text-[28px] md:text-[42px] text-white leading-tight mb-2">
+              <h1 className="font-lexend font-bold text-[24px] md:text-[32px] text-white leading-tight mb-1">
                 Client Reach
               </h1>
-              <p className="font-mona text-[15px] md:text-[16px] text-[#A0A0A0]">
+              <p className="font-lexend text-[13px] md:text-[14px] text-[#A0A0A0]">
                 Discover hiring opportunities from real clients
               </p>
             </div>
             
-            {/* Stats Row */}
-            <div className="flex gap-3 overflow-x-auto pb-2 md:pb-0 hide-scrollbar">
-              <div className="min-w-[140px] p-4 rounded-xl bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center shrink-0">
-                <div className="font-lexend font-bold text-2xl text-brand-cyan mb-0.5">{stats.openPosts}</div>
-                <div className="font-mona text-[11px] text-[#A0A0A0]">Open Posts</div>
+            <div className="flex gap-2 overflow-x-auto pb-2 md:pb-0 hide-scrollbar">
+              <div className="min-w-[120px] p-3 rounded-xl bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center shrink-0">
+                <div className="font-lexend font-bold text-xl text-brand-cyan mb-0.5">{stats.openPosts}</div>
+                <div className="font-lexend text-[10px] text-[#A0A0A0] uppercase tracking-wider">Open Posts</div>
               </div>
-              <div className="min-w-[140px] p-4 rounded-xl bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center shrink-0">
-                <div className="font-lexend font-bold text-2xl text-brand-purple mb-0.5">{stats.hiringThisWeek}</div>
-                <div className="font-mona text-[11px] text-[#A0A0A0]">Hiring This Week</div>
+              <div className="min-w-[120px] p-3 rounded-xl bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center shrink-0">
+                <div className="font-lexend font-bold text-xl text-brand-purple mb-0.5">{stats.hiringThisWeek}</div>
+                <div className="font-lexend text-[10px] text-[#A0A0A0] uppercase tracking-wider">Hiring This Week</div>
               </div>
-              <div className="min-w-[140px] p-4 rounded-xl bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center shrink-0">
-                <div className="font-lexend font-bold text-2xl text-white mb-0.5">{stats.proposalsToday}</div>
-                <div className="font-mona text-[11px] text-[#A0A0A0]">Proposals Today</div>
+              <div className="min-w-[120px] p-3 rounded-xl bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center shrink-0">
+                <div className="font-lexend font-bold text-xl text-white mb-0.5">{stats.proposalsToday}</div>
+                <div className="font-lexend text-[10px] text-[#A0A0A0] uppercase tracking-wider">Proposals Today</div>
               </div>
             </div>
           </div>
@@ -179,7 +180,7 @@ export default function ClientReachPage() {
                   <button
                     key={filter.id}
                     onClick={() => setActiveFilter(filter.id as FilterType)}
-                    className={`whitespace-nowrap px-4 py-2 rounded-full font-mona text-sm transition-colors ${
+                    className={`whitespace-nowrap px-4 py-1.5 rounded-full font-lexend text-[13px] transition-colors ${
                       activeFilter === filter.id
                         ? "bg-brand-purple text-white shadow-glow-purple border border-brand-purple"
                         : "bg-white/5 text-[#A0A0A0] border border-transparent hover:bg-white/10 hover:text-white"
@@ -198,7 +199,7 @@ export default function ClientReachPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search posts, skills..." 
-                className="w-full h-[40px] bg-[#111111] border border-white/10 rounded-lg pl-9 pr-9 text-sm text-white font-mona focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple"
+                className="w-full h-[40px] bg-[#111111] border border-white/10 rounded-lg pl-9 pr-9 text-[13px] text-white font-lexend focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple"
               />
               {searchQuery && (
                 <button 
@@ -216,8 +217,26 @@ export default function ClientReachPage() {
       {/* ═══ POST GRID ═══ */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
         {isLoading ? (
-           <div className="py-20 text-center font-mono text-[#A0A0A0] flex items-center justify-center">
-             <Loader2 className="w-5 h-5 animate-spin mr-3"/> Loading open opportunities...
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+             {[...Array(4)].map((_, i) => (
+               <div key={i} className="bg-[#0D0D0D] border border-white/5 rounded-[14px] p-5 h-[280px] relative overflow-hidden">
+                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent -translate-x-full animate-shimmer" />
+                 <div className="flex items-center gap-3 mb-6">
+                   <div className="w-10 h-10 rounded-full bg-white/5" />
+                   <div className="space-y-2">
+                     <div className="w-24 h-3 bg-white/5 rounded" />
+                     <div className="w-16 h-2 bg-white/5 rounded" />
+                   </div>
+                 </div>
+                 <div className="w-3/4 h-5 bg-white/5 rounded mb-3" />
+                 <div className="w-full h-3 bg-white/5 rounded mb-2" />
+                 <div className="w-5/6 h-3 bg-white/5 rounded mb-6" />
+                 <div className="mt-auto flex justify-between items-center">
+                   <div className="w-20 h-4 bg-white/5 rounded" />
+                   <div className="w-32 h-2 bg-white/5 rounded-full" />
+                 </div>
+               </div>
+             ))}
            </div>
         ) : filteredPosts.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6">
@@ -227,7 +246,7 @@ export default function ClientReachPage() {
                 className={`relative rounded-[14px] p-4 md:p-5 bg-shiny-card shadow-shiny-card flex flex-col transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-purple/25
                   ${post.status === 'approved' 
                     ? 'border border-white/5 border-l-4 border-l-brand-green' 
-                    : post.status === 'open' && post.proposal_count >= 100
+                    : post.status === 'open' && post.proposal_count >= 50
                     ? 'border border-white/5 border-l-4 border-l-brand-amber'
                     : 'border border-white/5'
                   }`}
@@ -282,10 +301,10 @@ export default function ClientReachPage() {
                 </div>
 
                 {/* Title & Summary */}
-                <h3 className="font-lexend font-bold text-[15px] md:text-[18px] text-white leading-snug mb-2 line-clamp-2">
+                <h3 className="font-lexend font-bold text-[15px] md:text-[17px] text-white leading-snug mb-2 line-clamp-2">
                   {post.title}
                 </h3>
-                <p className="font-mona text-[12px] md:text-[14px] text-[#A0A0A0] leading-relaxed mb-4 line-clamp-2">
+                <p className="font-lexend text-[12px] md:text-[13px] text-[#A0A0A0] leading-relaxed mb-4 line-clamp-2">
                   {post.short_summary}
                 </p>
 
@@ -300,18 +319,18 @@ export default function ClientReachPage() {
                     </div>
                   )}
                   {post.project_deadline && (
-                    <div className="flex items-center gap-1 font-mona text-[13px] text-brand-electricBlue">
+                    <div className="flex items-center gap-1 font-lexend text-[12px] text-brand-electricBlue">
                       <Calendar className="w-3.5 h-3.5" /> {post.project_deadline}
                     </div>
                   )}
                   <div className="flex flex-wrap gap-1.5 items-center w-full sm:w-auto mt-1 sm:mt-0">
                     {post.required_skills.slice(0, 3).map(skill => (
-                      <span key={skill} className="px-2 py-0.5 rounded bg-brand-purple/10 border border-brand-purple/20 text-brand-purple font-mono text-[10px]">
+                      <span key={skill} className="px-2 py-0.5 rounded bg-brand-purple/10 border border-brand-purple/20 text-brand-purple font-lexend text-[10px]">
                         {skill}
                       </span>
                     ))}
                     {post.required_skills.length > 3 && (
-                      <span className="font-mono text-[10px] text-[#555555]">+{post.required_skills.length - 3} more</span>
+                      <span className="font-lexend text-[10px] text-[#555555]">+{post.required_skills.length - 3} more</span>
                     )}
                   </div>
                 </div>
@@ -325,7 +344,7 @@ export default function ClientReachPage() {
                           ? 'text-brand-red fill-brand-red' 
                           : 'text-[#555555]'
                       }`} />
-                      <span className={`font-mono text-[11px] ${
+                      <span className={`font-lexend text-[11px] ${
                         (optimisticLikes[post.id]?.isLiked ?? post.is_liked_by_me) 
                           ? 'text-brand-red' 
                           : 'text-[#A0A0A0]'
@@ -337,19 +356,19 @@ export default function ClientReachPage() {
                     <div className="flex items-center gap-2 flex-1 max-w-[200px] ml-auto">
                       <div className="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden">
                         <div 
-                          className={`h-full rounded-full transition-all ${post.proposal_count >= 100 ? 'bg-brand-red' : 'bg-brand-cyan'}`}
-                          style={{ width: `${Math.min((post.proposal_count / 100) * 100, 100)}%` }}
+                          className={`h-full rounded-full transition-all ${post.proposal_count >= 50 ? 'bg-brand-red' : 'bg-brand-cyan'}`}
+                          style={{ width: `${Math.min((post.proposal_count / 50) * 100, 100)}%` }}
                         />
                       </div>
-                      <span className={`font-mono text-[10px] whitespace-nowrap ${post.proposal_count >= 100 ? 'text-brand-red' : 'text-[#A0A0A0]'}`}>
-                        {post.proposal_count >= 100 ? 'Closed (100)' : `${post.proposal_count}/100 proposals`}
+                      <span className={`font-lexend text-[10px] whitespace-nowrap ${post.proposal_count >= 50 ? 'text-brand-red font-bold' : 'text-[#A0A0A0]'}`}>
+                        {post.proposal_count >= 50 ? 'CAPACITY REACHED (50)' : `${post.proposal_count}/50 proposals`}
                       </span>
                     </div>
                   </div>
 
                   {post.status === 'approved' && post.approved_developer_id && (
                     <div className="w-full px-3 py-2 bg-brand-green/5 border border-brand-green/20 rounded text-center">
-                      <span className="font-mona text-[12px] text-brand-green">
+                      <span className="font-lexend text-[11px] text-brand-green">
                         Project awarded to developer
                       </span>
                     </div>
@@ -374,13 +393,13 @@ export default function ClientReachPage() {
                     
                     <Link 
                       href={`/client-reach/${post.id}`}
-                      className="px-3 py-1.5 rounded bg-white/5 hover:bg-white/10 border border-white/10 font-mona text-[12px] text-white transition-colors flex-1 text-center whitespace-nowrap"
+                      className="px-3 py-1.5 rounded bg-white/5 hover:bg-white/10 border border-white/10 font-lexend text-[12px] text-white transition-colors flex-1 text-center whitespace-nowrap"
                     >
                       View Details
                     </Link>
 
-                    {post.status === 'open' && post.proposal_count < 100 && (
-                      <Link href={`/client-reach/${post.id}`} className="px-3 py-1.5 rounded bg-brand-cyan hover:bg-brand-cyan/80 text-black font-lexend font-bold text-[12px] transition-colors shadow-glow-cyan text-center flex-1 whitespace-nowrap">
+                    {post.status === 'open' && post.proposal_count < 50 && (
+                      <Link href={`/client-reach/${post.id}`} className="px-3 py-1.5 rounded bg-brand-cyan hover:bg-brand-cyan/80 text-black font-lexend font-bold text-[11px] transition-colors shadow-glow-cyan text-center flex-1 whitespace-nowrap">
                         Apply Now
                       </Link>
                     )}

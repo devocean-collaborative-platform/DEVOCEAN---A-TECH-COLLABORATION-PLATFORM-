@@ -4,8 +4,8 @@ import { requireAdmin } from '@/lib/admin/requireAdmin'
 import { AdminSidebar } from '@/components/admin/AdminSidebar'
 
 export const metadata = {
-  title: 'DEVSYNQ Admin',
-  description: 'DEVSYNQ Platform Administration',
+  title: 'DEVOCEAN Admin',
+  description: 'DEVOCEAN Platform Administration',
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

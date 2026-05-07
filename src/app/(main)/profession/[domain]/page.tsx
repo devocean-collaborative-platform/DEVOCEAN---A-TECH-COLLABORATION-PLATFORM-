@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import { Metadata } from 'next'
 import { getDomainBySlug } from '@/constants/domains'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { auth } from '@clerk/nextjs/server'
 import ProfessionClient from './ProfessionClient'
 
@@ -15,13 +15,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (!domain) {
     return {
-      title: 'Domain Not Found | DEVSYNQ'
+      title: 'Domain Not Found | DEVOCEAN'
     }
   }
 
   return {
-    title: `${domain.name} Projects & Professionals | DEVSYNQ`,
-    description: `Discover top projects, connect with experts, and collaborate in the ${domain.name} domain on DEVSYNQ.`,
+    title: `${domain.name} Projects & Professionals | DEVOCEAN`,
+    description: `Discover top projects, connect with experts, and collaborate in the ${domain.name} domain on DEVOCEAN.`,
   }
 }
 
@@ -35,6 +35,7 @@ export default async function ProfessionDomainPage({ params }: Props) {
   }
 
   const supabase = await createClient()
+  const adminClient = await createAdminClient()
 
   // Authenticate current user to pass down
   let currentUserId: string | undefined = undefined
@@ -42,11 +43,13 @@ export default async function ProfessionDomainPage({ params }: Props) {
   const { userId: clerkId } = await auth()
   
   if (clerkId) {
-    const { data: user } = await supabase
+    const { data: userRaw } = (await adminClient
       .from('users')
       .select('id, user_role')
       .eq('clerk_id', clerkId)
-      .single()
+      .single()) as { data: any, error: any }
+      
+    const user = userRaw as any
       
     if (user) {
       currentUserId = user.id
@@ -55,7 +58,7 @@ export default async function ProfessionDomainPage({ params }: Props) {
   }
 
   // 1. Fetch Projects for this domain (latest 12)
-  const { data: projectsData } = await supabase
+  const { data: projectsData } = await adminClient
     .from('projects')
     .select(`
       id, title, description, image_url, live_url, github_url,
@@ -79,14 +82,14 @@ export default async function ProfessionDomainPage({ params }: Props) {
   // Uses a CASE expression via .order() chaining:
   // Supabase client doesn't support raw CASE in ORDER BY, so we fetch with
   // subscription_tier + overall_rating and sort in JS after fetching.
-  const { data: usersRaw } = await supabase
+  const { data: usersRaw } = await adminClient
     .from('users')
     .select('id, full_name, avatar_url, tagline, primary_domain, is_active, subscription_tier, is_verified, overall_rating')
     .eq('primary_domain', domain.id)
     .limit(40) // over-fetch so priority sort has enough candidates
 
   // Priority sort: Pro = 1, Free = 2 → within tier, sort by overall_rating DESC
-  const usersData = (usersRaw ?? []).sort((a, b) => {
+  const usersData = ((usersRaw as any[]) ?? []).sort((a, b) => {
     const aPriority = a.subscription_tier === 'pro' ? 1 : 2
     const bPriority = b.subscription_tier === 'pro' ? 1 : 2
     if (aPriority !== bPriority) return aPriority - bPriority
@@ -94,12 +97,12 @@ export default async function ProfessionDomainPage({ params }: Props) {
   }).slice(0, 20)
 
   // 3. Fetch Domain Stats
-  const { count: projectsCount } = await supabase
+  const { count: projectsCount } = await adminClient
     .from('projects')
     .select('*', { count: 'exact', head: true })
     .eq('tech_domain', domain.id)
 
-  const { count: usersCount } = await supabase
+  const { count: usersCount } = await adminClient
     .from('users')
     .select('*', { count: 'exact', head: true })
     .eq('primary_domain', domain.id)

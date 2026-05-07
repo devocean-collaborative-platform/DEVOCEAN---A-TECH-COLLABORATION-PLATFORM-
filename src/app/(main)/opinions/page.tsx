@@ -91,7 +91,7 @@ export default function OpinionsPage() {
 
   React.useEffect(() => {
     setIsClient(true)
-    const stored = localStorage.getItem('DEVSYNQ_opinions_last_seen')
+    const stored = localStorage.getItem('DEVOCEAN_opinions_last_seen')
     if (stored) {
       try { setLastSeen(JSON.parse(stored)) } catch (e) {}
     }
@@ -119,7 +119,7 @@ export default function OpinionsPage() {
     if (cat !== 'All') {
       const updated = { ...lastSeen, [cat]: new Date().toISOString() }
       setLastSeen(updated)
-      localStorage.setItem('DEVSYNQ_opinions_last_seen', JSON.stringify(updated))
+      localStorage.setItem('DEVOCEAN_opinions_last_seen', JSON.stringify(updated))
     }
   }
 
@@ -162,9 +162,9 @@ export default function OpinionsPage() {
                 />
               </div>
             </div>
-            <h2 className="text-white font-bold text-base tracking-tight truncate w-full">{myProfile?.full_name || user?.fullName || 'DEVSYNQ USER'}</h2>
+            <h2 className="text-white font-bold text-base tracking-tight truncate w-full">{myProfile?.full_name || user?.fullName || 'DEVOCEAN USER'}</h2>
             <p className="text-purple-400 font-bold text-[9px] tracking-widest uppercase mt-1 mb-2">
-              {myProfile?.primary_profession || 'DEVSYNQ MEMBER'}
+              {myProfile?.primary_profession || 'DEVOCEAN MEMBER'}
             </p>
             {myProfile?.tagline && (
               <p className="text-[10px] text-white/50 italic text-center w-full px-2 mb-3 font-medium leading-relaxed">
@@ -194,7 +194,7 @@ export default function OpinionsPage() {
               </div>
             ) : (
               <SignInButton mode="modal">
-                <button className="w-full py-3 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold flex items-center justify-center gap-2 border border-white/5 text-[10px] tracking-widest h-11 transition-colors">
+                <button suppressHydrationWarning className="w-full py-3 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold flex items-center justify-center gap-2 border border-white/5 text-[10px] tracking-widest h-11 transition-colors">
                   <Plus className="w-4 h-4 text-purple-400" /> Join
                 </button>
               </SignInButton>

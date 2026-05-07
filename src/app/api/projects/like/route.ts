@@ -134,14 +134,32 @@ export async function POST(request: NextRequest) {
         // ── Send Notification ──────────────────────────────────────────────
         // Only send if someone ELSE likes the project
         if (project.user_id !== supabaseUserId) {
-          await supabase.from('notifications').insert({
-            user_id:        project.user_id,
-            sender_id:      supabaseUserId, // [STABILITY] Explicit sender ID
-            type:           'project_liked',
-            reference_id:   project_id,
-            reference_type: 'projects',
-            message:        `${currentUser.full_name} liked your project: ${project.title}`,
-          })
+          // Check for existing unread notification to prevent spam
+          const { data: existingNotif } = await supabase
+            .from('notifications')
+            .select('id')
+            .eq('user_id', project.user_id)
+            .eq('sender_id', supabaseUserId)
+            .eq('type', 'project_liked')
+            .eq('reference_id', project_id)
+            .eq('is_read', false)
+            .maybeSingle()
+
+          if (!existingNotif) {
+            await supabase.from('notifications').insert({
+              user_id:        project.user_id,
+              sender_id:      supabaseUserId, // [STABILITY] Explicit sender ID
+              type:           'project_liked',
+              reference_id:   project_id,
+              reference_type: 'projects',
+              message:        `${currentUser.full_name} liked your project: ${project.title}`,
+              action_data: {
+                sender_id: supabaseUserId,
+                sender_name: currentUser.full_name,
+                project_title: project.title || 'project'
+              }
+            })
+          }
         }
       }
     }
@@ -154,8 +172,8 @@ export async function POST(request: NextRequest) {
 
     const finalLikeCount = countError || actualLikeCount === null ? (liked ? (project.like_count || 0) + 1 : Math.max(0, (project.like_count || 0) - 1)) : actualLikeCount
 
-    // ── Update the projects table explicitly as fallback to missing trigger
-    await supabase.from('projects').update({ like_count: finalLikeCount }).eq('id', project_id)
+    // ── Update the projects table explicitly (NOT NEEDED, handled by trigger)
+    // await supabase.from('projects').update({ like_count: finalLikeCount }).eq('id', project_id)
 
     return Response.json(
       {

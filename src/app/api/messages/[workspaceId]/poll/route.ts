@@ -1,6 +1,7 @@
 import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
+import { PollSchema } from '@/lib/validations/message.schema'
 import { NextRequest } from 'next/server'
 
 type Params = { params: Promise<{ workspaceId: string }> }
@@ -16,11 +17,15 @@ export async function POST(request: NextRequest, { params }: Params) {
       return Response.json({ error: 'User not found' }, { status: 404 })
     }
 
-    const { question, options, allowMultiple, expiresAt, encryptedContent } = await request.json()
-
-    if (!question || !options || !Array.isArray(options) || options.length < 2) {
-      return Response.json({ error: 'Invalid poll data' }, { status: 400 })
-    }
+    const body = await request.json()
+    
+    // Validate using central schema
+    const { 
+      question, 
+      options, 
+      allow_multiple, 
+      expires_at 
+    } = PollSchema.parse({ ...body, workspace_id: workspaceId })
 
     const adminClient = await createAdminClient()
 
@@ -33,8 +38,8 @@ export async function POST(request: NextRequest, { params }: Params) {
       .eq('status', 'active')
       .maybeSingle()
 
-    if (!membership || membership.role !== 'owner') {
-      return Response.json({ error: 'Only owners can create polls' }, { status: 403 })
+    if (!membership || (membership.role !== 'owner' && membership.role !== 'lead')) {
+      return Response.json({ error: 'Only owners and leads can create polls' }, { status: 403 })
     }
 
     // 2. Create message
@@ -43,9 +48,9 @@ export async function POST(request: NextRequest, { params }: Params) {
       .insert({
         workspace_id: workspaceId,
         sender_id: supabaseUserId,
-        content: encryptedContent || question,
+        content: question,
         message_type: 'poll',
-        is_encrypted: !!encryptedContent,
+        is_encrypted: true,
       })
       .select()
       .single()
@@ -60,8 +65,8 @@ export async function POST(request: NextRequest, { params }: Params) {
         workspace_id: workspaceId,
         created_by: supabaseUserId,
         question: question,
-        allow_multiple: allowMultiple || false,
-        expires_at: expiresAt || null,
+        allow_multiple: allow_multiple || false,
+        expires_at: expires_at || null,
       })
       .select()
       .single()

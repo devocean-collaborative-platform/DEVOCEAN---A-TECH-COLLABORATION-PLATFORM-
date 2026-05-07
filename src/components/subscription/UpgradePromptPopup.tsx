@@ -150,9 +150,9 @@ export function UpgradePromptPopup({ isOpen, trigger, onClose, limits }: Upgrade
       const rzp = new (window as any).Razorpay({
         key: subData.key_id,
         subscription_id: subData.subscription_id,
-        name: 'DEVSYNQ',
+        name: 'DEVOCEAN',
         description: 'Pro Plan — ₹199/month',
-        image: '/DEVSYNQ-logo.png',
+        image: '/logo-original.png',
         theme: { color: '#7B2FFF' },
         prefill: {
           name: subData.user_name || '',
@@ -211,11 +211,11 @@ export function UpgradePromptPopup({ isOpen, trigger, onClose, limits }: Upgrade
 
   const getHeadline = () => {
     switch (trigger) {
-      case '24h_cycle': return 'Unlock the Full DEVSYNQ Experience'
+      case '24h_cycle': return 'Unlock the Full DEVOCEAN Experience'
       case 'collab_limit': return `You've Built ${limits?.collaboration?.used || 3} Real Teams 🎉`
       case 'project_limit': return `${limits?.projects?.uploaded || 3} Projects Shared with the Community 🎉`
       case 'save_profile_attempt': return 'Save Profiles for Future Collaboration'
-      default: return 'Unlock DEVSYNQ Pro'
+      default: return 'Unlock DEVOCEAN Pro'
     }
   }
 
@@ -278,7 +278,7 @@ export function UpgradePromptPopup({ isOpen, trigger, onClose, limits }: Upgrade
                   <CheckCircle2 size={32} />
                 </motion.div>
                 <h2 className="font-lexend font-bold text-[24px] text-white tracking-tight mb-2">
-                  🎉 Welcome to DEVSYNQ Pro!
+                  🎉 Welcome to DEVOCEAN Pro!
                 </h2>
                 <div className="flex items-center gap-2 mb-2">
                   <p className="font-mona text-[14px] text-cyan-400 font-medium">
@@ -321,7 +321,7 @@ export function UpgradePromptPopup({ isOpen, trigger, onClose, limits }: Upgrade
 
                 {/* Achievement Section */}
                 <ShinyCard className="mb-4 p-3 rounded-xl border border-white/5 bg-[#1A1A1A]/50">
-                  <p className="font-mona text-[11px] text-[#A0A0A0] mb-2">Your DEVSYNQ activity so far:</p>
+                  <p className="font-mona text-[11px] text-[#A0A0A0] mb-2">Your DEVOCEAN activity so far:</p>
                   <ul className="space-y-1.5 font-mona text-[11px] text-white">
                     <li className="flex items-center gap-1.5">
                       <CheckCircle2 size={12} className="text-green-500" />

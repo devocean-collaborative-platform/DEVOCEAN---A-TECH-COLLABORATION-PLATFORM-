@@ -50,15 +50,16 @@ export default function ProjectDetailClient({ project, otherProjects, currentUse
     if (url.startsWith('http://') || url.startsWith('https://')) return url
     return `https://${url}`
   }
-  const domain = getDomainBySlug(project.tech_domain)
-  const creatorDomain = getDomainBySlug(project.creator.primary_domain)
+  const domain = getDomainBySlug(project?.tech_domain || 'general')
+  const creator = project?.creator
+  const creatorDomain = getDomainBySlug(creator?.primary_domain || 'general')
   
-  const isOwner = currentUserId === project.creator.id
+  const isOwner = creator ? currentUserId === creator.id : false
 
   const { isLiked: optimisticLiked, likeCount, toggleLike, isPending } = useOptimisticLike({
-    projectId: project.id,
+    projectId: project?.id || '',
     initialIsLiked: false,
-    initialLikeCount: project.like_count ?? 0,
+    initialLikeCount: project?.like_count ?? 0,
   })
 
   // Format date
@@ -189,38 +190,40 @@ export default function ProjectDetailClient({ project, otherProjects, currentUse
             )}
             
             {/* Creator Card - Responsive & Circular */}
-            <div className="bg-[#1b1b20]/40 border border-white/5 rounded-[24px] p-5 relative overflow-hidden flex items-center justify-between group hover:border-white/10 transition-all">
-              <div className="flex items-center gap-4 relative z-10 overflow-hidden">
-                <div className="relative w-12 h-12 md:w-14 md:h-14 shrink-0">
-                  <div 
-                    className="w-full h-full rounded-full p-[2px] transition-transform"
-                    style={{ background: `linear-gradient(135deg, ${creatorDomain?.accentColor || '#3b82f6'}, transparent)` }}
-                  >
-                    <div className="w-full h-full rounded-full bg-[#111] overflow-hidden relative">
-                      {project.creator.avatar_url ? (
-                          <Image src={project.creator.avatar_url} alt={project.creator.full_name} fill className="object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-white/5 text-lg text-white/70 font-bold">
-                          {project.creator.full_name.charAt(0)}
-                        </div>
-                      )}
+            {creator && (
+              <div className="bg-[#1b1b20]/40 border border-white/5 rounded-[24px] p-5 relative overflow-hidden flex items-center justify-between group hover:border-white/10 transition-all">
+                <div className="flex items-center gap-4 relative z-10 overflow-hidden">
+                  <div className="relative w-12 h-12 md:w-14 md:h-14 shrink-0">
+                    <div 
+                      className="w-full h-full rounded-full p-[2px] transition-transform"
+                      style={{ background: `linear-gradient(135deg, ${creatorDomain?.accentColor || '#3b82f6'}, transparent)` }}
+                    >
+                      <div className="w-full h-full rounded-full bg-[#111] overflow-hidden relative">
+                        {creator.avatar_url ? (
+                            <Image src={creator.avatar_url} alt={creator.full_name} fill className="object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-white/5 text-lg text-white/70 font-bold">
+                            {(creator.full_name || 'U').charAt(0)}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-[9px] font-black text-[#00E5FF] tracking-[0.2em] uppercase mb-1">Created By</span>
+                    <h3 className="text-lg md:text-xl font-bold font-lexend text-white truncate group-hover:text-[#b490ff] transition-colors leading-none">{creator.full_name}</h3>
+                    {creator.tagline && (
+                      <p className="text-[11px] text-gray-500 mt-1 line-clamp-1 italic">{creator.tagline}</p>
+                    )}
+                  </div>
                 </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="text-[9px] font-black text-[#00E5FF] tracking-[0.2em] uppercase mb-1">Created By</span>
-                  <h3 className="text-lg md:text-xl font-bold font-lexend text-white truncate group-hover:text-[#b490ff] transition-colors leading-none">{project.creator.full_name}</h3>
-                  {project.creator.tagline && (
-                    <p className="text-[11px] text-gray-500 mt-1 line-clamp-1 italic">{project.creator.tagline}</p>
-                  )}
-                </div>
+                <Link href={`/profile/${creator.id}`} className="relative z-10 shrink-0">
+                  <button className="h-10 px-4 rounded-xl bg-white/5 border border-white/5 hover:border-white/10 text-[11px] font-black text-white transition-all uppercase tracking-widest whitespace-nowrap">
+                    Profile
+                  </button>
+                </Link>
               </div>
-              <Link href={`/profile/${project.creator.id}`} className="relative z-10 shrink-0">
-                <button className="h-10 px-4 rounded-xl bg-white/5 border border-white/5 hover:border-white/10 text-[11px] font-black text-white transition-all uppercase tracking-widest whitespace-nowrap">
-                  Profile
-                </button>
-              </Link>
-            </div>
+            )}
             
           </div>
         </div>
@@ -353,11 +356,11 @@ export default function ProjectDetailClient({ project, otherProjects, currentUse
       </div>
 
       {/* More from Author */}
-      {otherProjects && otherProjects.length > 0 && (
+      {creator && otherProjects && otherProjects.length > 0 && (
         <div className="mt-20 pt-10 border-t border-white/10">
           <div className="flex items-center justify-between mb-8">
-            <h2 className="text-2xl font-black font-lexend text-white">More from {project.creator.full_name}</h2>
-            <Link href={`/profile/${project.creator.id}`}>
+            <h2 className="text-2xl font-black font-lexend text-white">More from {creator.full_name}</h2>
+            <Link href={`/profile/${creator.id}`}>
               <button className="text-sm font-bold text-[#b490ff] hover:text-[#d8b4ff] transition-colors">See all</button>
             </Link>
           </div>

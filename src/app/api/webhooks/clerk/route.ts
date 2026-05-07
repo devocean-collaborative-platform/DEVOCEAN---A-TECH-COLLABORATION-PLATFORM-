@@ -91,7 +91,7 @@ export async function POST(request: Request) {
     const fullName = [data.first_name, data.last_name]
       .filter(Boolean)
       .join(' ')
-      .trim() || 'DEVSYNQ User'
+      .trim() || 'DEVOCEAN User'
 
     // Generate a unique username from Clerk username or name fallback
     const baseUsername = (

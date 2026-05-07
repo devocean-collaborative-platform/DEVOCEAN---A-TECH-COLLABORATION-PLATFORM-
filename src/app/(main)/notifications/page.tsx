@@ -171,7 +171,7 @@ function ActivityItem({ notification }: { notification: any }) {
       ))
 
       if (action === 'APPROVED') {
-        window.dispatchEvent(new CustomEvent('NEBULA:workspace:refresh'))
+        window.dispatchEvent(new CustomEvent('DEVOCEAN:workspace:refresh'))
       }
     } catch (err: any) {
       toast.error(err.message || 'Something went wrong')

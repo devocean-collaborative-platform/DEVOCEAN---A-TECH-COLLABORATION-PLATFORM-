@@ -344,7 +344,7 @@ export function WorkspaceClient({
         </div>
 
         <div className="absolute bottom-12 left-0 right-0 text-center">
-           <p className="font-jetbrains text-[10px] text-white/20 uppercase tracking-widest">DevSynq Archive Protocol Activated</p>
+           <p className="font-jetbrains text-[10px] text-white/20 uppercase tracking-widest">DEVOCEAN Archive Protocol Activated</p>
         </div>
       </div>
     )

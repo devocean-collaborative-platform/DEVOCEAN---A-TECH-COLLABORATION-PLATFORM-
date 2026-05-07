@@ -25,19 +25,24 @@ export async function POST(request: NextRequest, { params }: Params) {
     const supabaseUserId = await getSupabaseUserId(clerkId)
     if (!supabaseUserId) return Response.json({ error: 'User not found' }, { status: 404 })
 
-    const supabase = await createClient()
+    const adminSupabase = await createAdminClient()
 
     // 1. Verify membership and NOT owner
-    const { data: membership, error: memError } = await supabase
+    const { data: membership, error: memError } = await adminSupabase
       .from('workspace_members')
-      .select('role')
+      .select('role, status')
       .eq('workspace_id', workspaceId)
       .eq('user_id', supabaseUserId)
-      .eq('status', 'active')
       .single()
 
     if (memError || !membership) {
       return Response.json({ error: 'Forbidden', message: 'You are not a member of this workspace.' }, { status: 403 })
+    }
+
+    // Allow 'active' or 'joined' status
+    const allowedStatuses = ['active', 'joined']
+    if (!membership.status || !allowedStatuses.includes(membership.status)) {
+      return Response.json({ error: 'Forbidden', message: `Your membership status is "${membership.status}". You must be active to rate the owner.` }, { status: 403 })
     }
 
     if (membership.role === 'owner') {
@@ -45,7 +50,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     }
 
     // 2. Fetch Owner ID
-    const { data: workspace } = await supabase
+    const { data: workspace } = await adminSupabase
       .from('workspaces')
       .select('created_by, name')
       .eq('id', workspaceId)
@@ -61,7 +66,7 @@ export async function POST(request: NextRequest, { params }: Params) {
     const { communication, reliability, technical_skill, teamwork, transparency, comment } = parsed.data
     const overall_rating = (communication + reliability + technical_skill + teamwork + transparency) / 5
 
-    const adminSupabase = await createAdminClient()
+
 
     // 4. Check if already rated
     const { data: existing } = await adminSupabase

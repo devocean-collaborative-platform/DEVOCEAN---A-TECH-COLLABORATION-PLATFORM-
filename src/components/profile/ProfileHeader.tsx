@@ -20,7 +20,8 @@ import { DirectMessageModal } from './DirectMessageModal'
 import { useSearchParams } from 'next/navigation'
 import { ProfileImageOverlay } from './ProfileImageOverlay'
 import { useFollow } from '@/hooks/useFollow'
-import { UserPlus, UserCheck, Search } from 'lucide-react'
+import { UserPlus, UserCheck, Search, UserMinus, MoreHorizontal } from 'lucide-react'
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 
 interface SubRating {
   label: string
@@ -54,7 +55,9 @@ interface ProfileHeaderProps {
     github_verified?: boolean
     github_stars?: number
     github_contributions?: number
+    banner_url: string | null
     user_role?: 'developer' | 'client' | 'admin'
+    follower_count?: number
   }
   isOwner: boolean
   currentUserId: string | undefined
@@ -87,10 +90,12 @@ const formatUrl = (url: string | null | undefined) => {
 
 function StatusDropdown({ 
   currentStatus, 
-  onStatusChange 
+  onStatusChange,
+  trigger
 }: { 
   currentStatus: keyof typeof STATUS_CONFIG;
   onStatusChange: (status: string) => void;
+  trigger?: React.ReactNode;
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const dropdownRef = React.useRef<HTMLDivElement>(null)
@@ -109,16 +114,22 @@ function StatusDropdown({
 
   return (
     <div className="relative" ref={dropdownRef}>
-      <button
-        type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className="inline-flex items-center gap-3 text-[10px] uppercase tracking-[0.2em] font-black px-4 py-2 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.08] transition-all shadow-[0_4px_20px_rgba(0,0,0,0.3)] group relative overflow-hidden"
-      >
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.02] to-transparent -translate-x-full group-hover:animate-shimmer" />
-        <div className={cn("w-2 h-2 rounded-full relative z-10", config.dot)} />
-        <span className="relative z-10" style={{ color: config.color }}>{config.label}</span>
-        <ChevronDown className={cn("w-3.5 h-3.5 text-white/40 transition-transform duration-500 relative z-10", isOpen && "rotate-180")} />
-      </button>
+      {trigger ? (
+        <div onClick={() => setIsOpen(!isOpen)} className="cursor-pointer">
+          {trigger}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setIsOpen(!isOpen)}
+          className="inline-flex items-center gap-3 text-[10px] uppercase tracking-[0.2em] font-black px-4 py-2 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.08] transition-all shadow-[0_4px_20px_rgba(0,0,0,0.3)] group relative overflow-hidden"
+        >
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.02] to-transparent -translate-x-full group-hover:animate-shimmer" />
+          <div className={cn("w-2 h-2 rounded-full relative z-10", config.dot)} />
+          <span className="relative z-10" style={{ color: config.color }}>{config.label}</span>
+          <ChevronDown className={cn("w-3.5 h-3.5 text-white/40 transition-transform duration-500 relative z-10", isOpen && "rotate-180")} />
+        </button>
+      )}
 
       <AnimatePresence>
         {isOpen && (
@@ -195,38 +206,59 @@ export default function ProfileHeader({
   const [activeWorkspaceCount, setActiveWorkspaceCount] = useState(initialWsCount)
   const [projectCount, setProjectCount] = useState(initialProjCount)
   const [opinionCount, setOpinionCount] = useState(initialOpCount)
+  const [overallRating, setOverallRating] = useState(profile.overall_rating || 0)
+  const [reviewCount, setReviewCount] = useState(profile.review_count || 0)
   const [localStatus, setLocalStatus] = useState(profile.current_status)
   const [imgError, setImgError] = useState(false)
   const defaultAvatar = "https://api.dicebear.com/7.x/avataaars/svg?seed=" + (profile.id || "default")
 
-  const { isFollowing, followerCount, isActionLoading, toggleFollow } = useFollow(profile.id, currentUserId)
-
-  const supabase = createClient()
+  const { isFollowing, followerCount, isActionLoading, toggleFollow } = useFollow(profile.id, currentUserId, profile.follower_count || 0)
+  const supabase = createClient() as any
 
   // Sync with props if they change (e.g. on navigation)
   useEffect(() => {
     setActiveWorkspaceCount(initialWsCount)
     setProjectCount(initialProjCount)
     setOpinionCount(initialOpCount)
+    setOverallRating(profile.overall_rating || 0)
+    setReviewCount(profile.review_count || 0)
     setLocalStatus(profile.current_status)
-  }, [initialWsCount, initialProjCount, initialOpCount, profile.current_status])
+  }, [initialWsCount, initialProjCount, initialOpCount, profile.overall_rating, profile.review_count, profile.current_status])
 
   useEffect(() => {
     setMounted(true)
 
-    // Helper to refresh counts
-    const refreshStats = async () => {
+    // Subscribe directly to the users row for this profile.
+    // The DB triggers (fn_sync_active_workspace_count, fn_update_follower_count)
+    // already update active_workspace_count and follower_count atomically,
+    // so we just read from the payload instead of running extra count queries.
+    const usersChannel = supabase
+      .channel(`profile-user-row-${profile.id}`)
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'users',
+        filter: `id=eq.${profile.id}`
+      }, (payload: any) => {
+        const newRow = payload.new
+        if (newRow.active_workspace_count !== undefined) {
+          setActiveWorkspaceCount(newRow.active_workspace_count)
+        }
+        if (newRow.overall_rating !== undefined) {
+          setOverallRating(newRow.overall_rating)
+        }
+        if (newRow.review_count !== undefined) {
+          setReviewCount(newRow.review_count)
+        }
+      })
+      .subscribe()
+
+    // Also watch projects and opinions for counts (no triggers on users table for these)
+    const refreshProjectOpinionCounts = async () => {
       const [
-        { count: wsCount },
         { count: projCount },
         { count: opCount }
       ] = await Promise.all([
-        supabase
-          .from('workspace_members')
-          .select('workspace!inner(workspace_status)', { count: 'exact', head: true })
-          .eq('user_id', profile.id)
-          .eq('status', 'active')
-          .eq('workspace.workspace_status', 'active'),
         supabase
           .from('projects')
           .select('id', { count: 'exact', head: true })
@@ -237,37 +269,24 @@ export default function ProfileHeader({
           .eq('user_id', profile.id)
       ])
 
-      if (wsCount !== null) setActiveWorkspaceCount(wsCount)
       if (projCount !== null) setProjectCount(projCount)
       if (opCount !== null) setOpinionCount(opCount)
     }
 
-    // Subscribe to changes
-    const channel = supabase
+    const statsChannel = supabase
       .channel(`profile-stats-${profile.id}`)
-      .on('postgres_changes', { 
-        event: '*', 
-        schema: 'public', 
-        table: 'workspace_members',
-        filter: `user_id=eq.${profile.id}` 
-      }, () => refreshStats())
-      .on('postgres_changes', { 
-        event: '*', 
-        schema: 'public', 
-        table: 'projects',
-        filter: `user_id=eq.${profile.id}` 
-      }, () => refreshStats())
-      .on('postgres_changes', { 
-        event: '*', 
-        schema: 'public', 
-        table: 'opinions',
-        filter: `user_id=eq.${profile.id}` 
-      }, () => refreshStats())
       .on('postgres_changes', {
-        event: 'UPDATE',
+        event: '*',
         schema: 'public',
-        table: 'workspaces'
-      }, () => refreshStats())
+        table: 'projects',
+        filter: `user_id=eq.${profile.id}`
+      }, () => refreshProjectOpinionCounts())
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'opinions',
+        filter: `user_id=eq.${profile.id}`
+      }, () => refreshProjectOpinionCounts())
       .subscribe()
 
     // Fetch initial saved status
@@ -285,15 +304,16 @@ export default function ProfileHeader({
     }
 
     return () => {
-      supabase.removeChannel(channel)
+      supabase.removeChannel(usersChannel)
+      supabase.removeChannel(statsChannel)
     }
   }, [profile.id, supabase])
 
 
   const handleShare = async () => {
     const shareData = {
-      title: `${profile.full_name} on DEVSYNQ`,
-      text: `Check out ${profile.full_name}'s professional profile on DEVSYNQ: ${profile.tagline || ''}`,
+      title: `${profile.full_name} on DEVOCEAN`,
+      text: `Check out ${profile.full_name}'s professional profile on DEVOCEAN: ${profile.tagline || ''}`,
       url: typeof window !== 'undefined' ? window.location.href : '',
     }
 
@@ -362,7 +382,7 @@ export default function ProfileHeader({
       if (!res.ok) {
         // Trigger Upgrade Popup for free tier users
         if (res.status === 403 && data.code === 'UPGRADE_REQUIRED') {
-          window.dispatchEvent(new CustomEvent('DEVSYNQ-upgrade-trigger', { detail: 'save_profile_attempt' }))
+          window.dispatchEvent(new CustomEvent('DEVOCEAN-upgrade-trigger', { detail: 'save_profile_attempt' }))
           setIsSaved(originalState)
           setIsSaving(false)
           return
@@ -383,15 +403,17 @@ export default function ProfileHeader({
 
   return (
     <div className="rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] transform-gpu relative z-30">
-      <div className="w-full aspect-[2/1] sm:aspect-[3/1] md:aspect-[4/1] relative bg-[var(--card-bg)] overflow-hidden border-b border-[var(--card-border)] rounded-t-2xl">
+      <div className="w-full h-[200px] sm:h-[280px] md:h-[350px] lg:h-[400px] relative bg-[#0a0a0a] overflow-hidden border-b border-white/5 rounded-t-2xl group/banner">
         <Image 
-          src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=2072&auto=format&fit=crop" 
+          src={profile.banner_url || "/default-banner.png"} 
           alt="DEVOCEAN Collaboration Banner" 
           fill 
-          className="object-cover opacity-80 sm:opacity-100" 
+          className="object-cover opacity-60 sm:opacity-90 transition-all duration-700 group-hover/banner:scale-105 group-hover/banner:opacity-100" 
           priority
+          unoptimized={profile.banner_url ? profile.banner_url.startsWith('http') : false}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[var(--background)] via-[var(--background)]/40 to-transparent"></div>
+        <div className="absolute inset-0 bg-gradient-to-t from-[#060606] via-transparent to-transparent opacity-100"></div>
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_120%,rgba(0,229,255,0.1),transparent_70%)]"></div>
       </div>
 
       <div className="px-6 md:px-10 pb-8 relative">
@@ -462,7 +484,7 @@ export default function ProfileHeader({
               {/* Tagline / About */}
               {profile.tagline && (
                 <p className="text-gray-400 text-[12px] sm:text-[15px] font-lexend font-medium leading-relaxed max-w-2xl opacity-80 mt-2 mx-auto sm:mx-0">
-                  {profile.tagline || profile.about || "Crafting the future of collaborative architectures on the DEVSYNQ network."}
+                  {profile.tagline || profile.about || "Crafting the future of collaborative architectures on the DEVOCEAN network."}
                 </p>
               )}
 
@@ -498,22 +520,28 @@ export default function ProfileHeader({
 
               <div className="flex items-center text-gray-400 text-sm font-medium mb-6 bg-white/[0.02] rounded-2xl p-4 sm:bg-transparent sm:p-0">
                 <div className="flex flex-col items-center">
-                  <span className="text-[14px] sm:text-[18px] font-black text-white leading-none">
+                  <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
                     {followerCount}
                   </span>
                   <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Followers</span>
                 </div>
                 <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
-                  <span className="text-foreground font-black text-base sm:text-lg block">{projectCount}</span>
+                  <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
+                    {opinionCount}
+                  </span>
+                  <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Opinions</span>
+                </div>
+                <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
+                  <span className="text-foreground font-medium font-lexend text-base sm:text-lg block">{projectCount}</span>
                   <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Projects</span>
                 </div>
                 <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
-                  <span className="text-foreground font-black text-base sm:text-lg block">{activeWorkspaceCount}</span>
+                  <span className="text-foreground font-medium font-lexend text-base sm:text-lg block">{activeWorkspaceCount}</span>
                   <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Workspaces</span>
                 </div>
                 {profile.github_verified && profile.github_contributions !== null && profile.github_contributions !== undefined && (
                   <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
-                    <span className="text-foreground font-black text-base sm:text-lg block text-[#2ea44f]">{profile.github_contributions}</span>
+                    <span className="text-foreground font-medium font-lexend text-base sm:text-lg block text-[#2ea44f]">{profile.github_contributions}</span>
                     <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Contribs</span>
                   </div>
                 )}
@@ -670,33 +698,70 @@ export default function ProfileHeader({
                   </AnimatePresence>
                 </div>
 
-                {/* ── Follow Button — next to link icons ── */}
+                {/* ── Follow Button Area ── */}
                 {!isOwner && profile.user_role !== 'client' && !isDevViewingClient && (
-                  <button
-                    type="button"
-                    onClick={toggleFollow}
-                    disabled={isActionLoading}
-                    style={isFollowing ? {} : {
-                      background: 'linear-gradient(160deg, #1e1e1e 0%, #0a0a0a 100%)',
-                      boxShadow: '4px 4px 10px rgba(0,0,0,0.85), -2px -2px 6px rgba(255,255,255,0.06), inset 0 1px 1px rgba(255,255,255,0.12), inset 0 -1px 2px rgba(0,0,0,0.7)'
-                    }}
-                    className={cn(
-                      "h-10 px-4 rounded-xl flex items-center gap-2 text-[11px] font-bold tracking-wider uppercase transition-all duration-200 select-none border",
-                      isActionLoading && "opacity-50 cursor-not-allowed",
-                      isFollowing
-                        ? "bg-black/60 border-[#00e5ff]/30 text-[#00e5ff] shadow-[4px_4px_10px_rgba(0,0,0,0.85),-2px_-2px_6px_rgba(255,255,255,0.04),inset_0_1px_1px_rgba(0,229,255,0.08)] hover:border-[#00e5ff]/50 hover:shadow-[4px_4px_12px_rgba(0,0,0,0.9),-2px_-2px_6px_rgba(0,229,255,0.06)]"
-                        : "border-white/[0.08] text-white hover:shadow-[6px_6px_14px_rgba(0,0,0,0.9),-3px_-3px_8px_rgba(255,255,255,0.07),inset_0_1px_2px_rgba(255,255,255,0.14),inset_0_-1px_3px_rgba(0,0,0,0.8)] active:shadow-[2px_2px_5px_rgba(0,0,0,0.85),-1px_-1px_3px_rgba(255,255,255,0.04),inset_0_2px_5px_rgba(0,0,0,0.7)]"
-                    )}
-                  >
-                    {isActionLoading ? (
-                      <div className="w-3 h-3 border border-white/30 border-t-white/80 rounded-full animate-spin" />
-                    ) : isFollowing ? (
-                      <><UserCheck className="w-3.5 h-3.5" /><span>Following</span></>
+                  <div className="flex items-center gap-2">
+                    {isFollowing ? (
+                      <DropdownMenu.Root>
+                        <DropdownMenu.Trigger asChild>
+                          <button
+                            type="button"
+                            disabled={isActionLoading}
+                            className={cn(
+                              "h-10 px-4 rounded-xl flex items-center gap-2 text-[11px] font-bold tracking-wider uppercase transition-all duration-200 select-none border bg-black/60 border-[#00e5ff]/30 text-[#00e5ff] shadow-[4px_4px_10px_rgba(0,0,0,0.85),-2px_-2px_6px_rgba(255,255,255,0.04),inset_0_1px_1px_rgba(0,229,255,0.08)] hover:border-[#00e5ff]/50",
+                              isActionLoading && "opacity-50 cursor-not-allowed"
+                            )}
+                          >
+                            <UserCheck className="w-3.5 h-3.5" />
+                            <span>Following</span>
+                            <ChevronDown className="w-3.5 h-3.5 opacity-50" />
+                          </button>
+                        </DropdownMenu.Trigger>
+
+                        <DropdownMenu.Portal>
+                          <DropdownMenu.Content
+                            align="end"
+                            sideOffset={8}
+                            className="z-[1000] w-[180px] rounded-[16px] p-2 bg-[#0a0a0a]/95 backdrop-blur-xl border border-white/10 shadow-2xl font-mona animate-in fade-in zoom-in-95 duration-200"
+                          >
+                            <DropdownMenu.Item
+                              onSelect={() => toggleFollow()}
+                              className="flex items-center gap-3 w-full p-2.5 rounded-[8px] outline-none select-none transition-colors focus:bg-white/[0.08] hover:bg-white/[0.08] cursor-pointer group"
+                            >
+                              <UserMinus className="w-[15px] h-[15px] text-red-400 group-hover:scale-110 transition-transform" />
+                              <span className="text-[13px] font-medium text-red-400">Unfollow</span>
+                            </DropdownMenu.Item>
+                          </DropdownMenu.Content>
+                        </DropdownMenu.Portal>
+                      </DropdownMenu.Root>
                     ) : (
-                      <><UserPlus className="w-3.5 h-3.5" /><span>Follow</span></>
+                      <button
+                        type="button"
+                        onClick={toggleFollow}
+                        disabled={isActionLoading}
+                        style={{
+                          background: 'linear-gradient(160deg, #1e1e1e 0%, #0a0a0a 100%)',
+                          boxShadow: '4px 4px 10px rgba(0,0,0,0.85), -2px -2px 6px rgba(255,255,255,0.06), inset 0 1px 1px rgba(255,255,255,0.12), inset 0 -1px 2px rgba(0,0,0,0.7)'
+                        }}
+                        className={cn(
+                          "h-10 px-4 rounded-xl flex items-center gap-2 text-[11px] font-bold tracking-wider uppercase transition-all duration-200 select-none border border-white/[0.08] text-white hover:shadow-[6px_6px_14px_rgba(0,0,0,0.9),-3px_-3px_8px_rgba(255,255,255,0.07)]",
+                          isActionLoading && "opacity-50 cursor-not-allowed"
+                        )}
+                      >
+                        {isActionLoading ? (
+                          <div className="w-3 h-3 border border-white/30 border-t-white/80 rounded-full animate-spin" />
+                        ) : (
+                          <>
+                            <UserPlus className="w-3.5 h-3.5" />
+                            <span>Follow</span>
+                          </>
+                        )}
+                      </button>
                     )}
-                  </button>
+                  </div>
                 )}
+
+
 
               </div>
             </div>
@@ -707,7 +772,7 @@ export default function ProfileHeader({
             {/* Overall Rating Premium Badge */}
             <div className="flex flex-col items-end w-full mb-2">
                <div className="flex items-center gap-4 bg-white/[0.03] border border-white/10 p-2 px-5 rounded-2xl group/rating transition-all hover:bg-white/[0.05] min-h-[64px]">
-                 {profile.review_count === 0 ? (
+                 {reviewCount === 0 ? (
                     <div className="flex flex-col items-end justify-center py-1">
                       <span className="text-[13px] font-lexend font-bold text-white/60 tracking-tight">No reviews yet by users</span>
                       <span className="text-[9px] font-lexend font-black text-white/20 uppercase tracking-[0.2em] mt-1">First evaluation pending</span>
@@ -716,7 +781,7 @@ export default function ProfileHeader({
                     <div className="flex flex-col items-end">
                       <div className="flex items-center gap-2">
                         <span className="text-[22px] font-black text-white font-lexend">
-                          {(profile.overall_rating || 5.0).toFixed(1)}
+                          {overallRating.toFixed(1)}
                         </span>
                         <div className="flex gap-0.5">
                           {[1, 2, 3, 4, 5].map((i) => (
@@ -724,7 +789,7 @@ export default function ProfileHeader({
                               key={i} 
                               className={cn(
                                 "w-3.5 h-3.5",
-                                i <= Math.round(profile.overall_rating || 5) 
+                                i <= Math.round(overallRating) 
                                   ? "text-amber-400 fill-amber-400 drop-shadow-[0_0_5px_rgba(251,191,36,0.5)]" 
                                   : "text-white/10"
                               )} 
@@ -733,7 +798,7 @@ export default function ProfileHeader({
                         </div>
                       </div>
                       <span className="text-[9px] font-lexend font-black text-white/30 uppercase tracking-[0.2em]">
-                        From {profile.review_count} Professional Peer Reviews
+                        From {reviewCount} Professional Peer Reviews
                       </span>
                     </div>
                  )}
@@ -777,24 +842,44 @@ export default function ProfileHeader({
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mt-4 pt-4 border-t border-white/5 relative z-40">
               {mounted && (
                 isOwner ? (
-                  <div className="flex-1 flex gap-3">
-                    <Link 
-                      href="/settings"
-                      className="h-10 px-6 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.08] hover:border-white/20 text-white text-[12px] font-bold tracking-wider uppercase transition-all duration-200 flex items-center justify-center gap-2 group shadow-[4px_4px_10px_rgba(0,0,0,0.85),-2px_-2px_6px_rgba(255,255,255,0.04),inset_0_1px_1px_rgba(255,255,255,0.06)]"
-                    >
-                      <Settings2 className="w-3.5 h-3.5 text-white/50 group-hover:rotate-90 transition-transform duration-500" />
-                      Edit Profile
+                  <div className="flex-1 flex flex-col sm:flex-row gap-3">
+                    <Link href="/settings" className="flex-1">
+                      <button
+                        type="button"
+                        className="w-full h-[52px] inline-flex items-center justify-center gap-3 text-[10px] uppercase tracking-[0.2em] font-black px-6 py-2 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.08] transition-all shadow-[0_4px_20px_rgba(0,0,0,0.3)] group relative overflow-hidden text-white"
+                      >
+                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.02] to-transparent -translate-x-full group-hover:animate-shimmer" />
+                        <div className="w-2 h-2 rounded-full bg-brand-purple relative z-10 shadow-[0_0_10px_rgba(163,82,255,0.8)]" />
+                        <Settings2 className="w-3.5 h-3.5 text-white/50 group-hover:rotate-90 transition-transform duration-500 relative z-10" />
+                        <span className="relative z-10">EDIT PROFILE</span>
+                      </button>
                     </Link>
                     <div className="group/tip relative flex-1">
-                      <ShinyButton 
-                        onClick={() => toast.info('Availability status updated!')}
-                        className="w-full h-[52px] bg-white/5 hover:bg-white/10 border-white/10 text-[#555] flex items-center justify-center"
-                      >
-                        STATUS
-                      </ShinyButton>
-                      <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-black/90 border border-white/10 text-white text-[10px] font-bold rounded-md opacity-0 group-hover/tip:opacity-100 transition-all duration-200 whitespace-nowrap pointer-events-none z-50">
-                        Coming Soon
-                      </div>
+                      <StatusDropdown 
+                        currentStatus={localStatus}
+                        onStatusChange={async (newStatus) => {
+                          setLocalStatus(newStatus as any)
+                          try {
+                            await fetch('/api/users/me', { 
+                              method: 'PUT', 
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ current_status: newStatus }) 
+                            });
+                            toast.success('Availability status updated real-time');
+                          } catch (err) {
+                            setLocalStatus(profile.current_status)
+                            toast.error('Failed to update status')
+                          }
+                        }}
+                        trigger={
+                          <ShinyButton
+                            className="w-full h-[52px] flex items-center justify-center gap-3 text-[10px] uppercase tracking-[0.2em] font-black bg-white/[0.03] border-white/10 hover:bg-white/[0.08] text-white"
+                          >
+                            <Activity className="w-3.5 h-3.5 text-white/50" />
+                            STATUS: {localStatus?.toUpperCase()}
+                          </ShinyButton>
+                        }
+                      />
                     </div>
                   </div>
                 ) : (
@@ -804,9 +889,9 @@ export default function ProfileHeader({
                       {!isDevViewingClient && (
                         <ShinyButton
                           onClick={() => setIsDMOpen(true)}
-                          className="flex-1 h-[52px] bg-brand-purple/10 hover:bg-brand-purple/20 border-brand-purple/30 text-brand-purple flex items-center justify-center gap-2 group shadow-glow-purple/10"
+                          className="flex-1 h-[52px] bg-brand-purple/10 hover:bg-brand-purple/20 border-[#00e5ff]/30 text-[#00e5ff] flex items-center justify-center gap-2 group shadow-[0_0_20px_rgba(0,229,255,0.15)]"
                         >
-                          <MessageSquare className="w-4 h-4 transition-transform group-hover:scale-110" />
+                          <MessageSquare className="w-4 h-4 transition-transform group-hover:scale-110 text-[#00e5ff]" />
                           MESSAGE
                         </ShinyButton>
                       )}

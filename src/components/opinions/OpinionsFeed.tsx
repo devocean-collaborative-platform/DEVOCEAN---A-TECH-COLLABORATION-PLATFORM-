@@ -99,6 +99,42 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
     return () => observer.disconnect()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
 
+  // ── Real-time Comment Counts ──────────────────────────────────────────────
+  const queryClient = require('@tanstack/react-query').useQueryClient()
+  useEffect(() => {
+    const { createClient } = require('@/lib/supabase/client')
+    const supabase = createClient()
+
+    const channel = supabase
+      .channel('opinion_metrics_realtime')
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'opinions' },
+        (payload: any) => {
+          // Manually update the infinite query cache
+          queryClient.setQueryData(['opinions', sortOption, category, searchQuery], (oldData: any) => {
+            if (!oldData) return oldData
+            return {
+              ...oldData,
+              pages: oldData.pages.map((page: any) => ({
+                ...page,
+                items: page.items.map((item: any) => 
+                  item.id === payload.new.id 
+                    ? { ...item, comment_count: payload.new.comment_count } 
+                    : item
+                )
+              }))
+            }
+          })
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [queryClient, sortOption, category, searchQuery])
+
   const opinions = data?.pages.flatMap((page) => page.items) as OpinionFeedItem[] || []
 
   // Reusable Login Required UI
@@ -130,7 +166,7 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
               variant="primary"
               className="px-8 py-3.5 text-[12px] font-bold tracking-widest uppercase rounded-xl"
             >
-              Join DEVSYNQ
+              Join DEVOCEAN
             </ShinyButton>
           </SignInButton>
         </div>

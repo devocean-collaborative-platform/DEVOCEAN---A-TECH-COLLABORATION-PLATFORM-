@@ -42,6 +42,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ opinion
       if (commentOwner && commentOwner.user_id !== dbUser.id) {
          await supabase.from('notifications').insert({
             user_id: commentOwner.user_id,
+            sender_id: dbUser.id,
             type: 'comment_liked',
             reference_id: opinionId,
             reference_type: 'opinion',

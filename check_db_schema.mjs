@@ -10,25 +10,11 @@ const supabase = createClient(
 )
 
 async function check() {
-  const { data: user } = await supabase.from('users').select('id, clerk_id').limit(1).single()
-  console.log('Real User:', user);
-
-  if (user) {
-    let { error } = await supabase.from('client_profiles').insert({
-      user_id: user.id, // UUID
-      display_name: 'Test UUID'
-    });
-    console.log('UUID insert error:', error?.message);
-
-    let { error: err2 } = await supabase.from('client_profiles').insert({
-      user_id: user.clerk_id, // TEXT
-      display_name: 'Test ClerkID'
-    });
-    console.log('ClerkID insert error:', err2?.message);
-    
-    // clean up
-    await supabase.from('client_profiles').delete().eq('display_name', 'Test UUID');
-    await supabase.from('client_profiles').delete().eq('display_name', 'Test ClerkID');
-  }
+  const { data: res, error } = await supabase.rpc('execute_sql', { sql: "SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE tgname = 'trg_sync_follower_count';" })
+  console.log('Trigger:', res, error)
+  
+  // also check if the function exists
+  const { data: res2, error: err2 } = await supabase.rpc('execute_sql', { sql: "SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname = 'sync_follower_count';" })
+  console.log('Function:', res2, err2)
 }
 check()

@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // notification.types.ts
-// Must stay in sync with the CHECK constraint in DEVSYNQ_collab_fix.sql
+// Must stay in sync with the CHECK constraint in DEVOCEAN_collab_fix.sql
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type NotificationType =
@@ -59,7 +59,7 @@ export interface Notification {
   type: NotificationType
   message: string
 
-  // Metadata stored as JSONB — added by DEVSYNQ_collab_fix.sql
+  // Metadata stored as JSONB — added by DEVOCEAN_collab_fix.sql
   // Contains: sender_id, workspace_id, request_id, sender_name, etc.
   action_data?: Record<string, any> | null
 

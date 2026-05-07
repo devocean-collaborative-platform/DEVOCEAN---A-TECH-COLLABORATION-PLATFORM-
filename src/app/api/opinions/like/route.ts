@@ -159,9 +159,6 @@ export async function POST(request: NextRequest) {
       ? (liked ? (opinion.like_count || 0) + 1 : Math.max(0, (opinion.like_count || 0) - 1)) 
       : actualLikeCount
 
-    // ── Update the opinions table explicitly ──────────────────────────────
-    await supabase.from('opinions').update({ like_count: finalLikeCount }).eq('id', opinion_id)
-
     return Response.json(
       {
         liked,

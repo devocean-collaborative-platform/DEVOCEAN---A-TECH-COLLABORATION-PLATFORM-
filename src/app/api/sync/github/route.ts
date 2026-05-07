@@ -47,7 +47,7 @@ export async function POST(req: Request) {
       headers: {
         'Authorization': `Bearer ${GITHUB_TOKEN}`,
         'Content-Type': 'application/json',
-        'User-Agent': 'DEVSYNQ-Trust-Engine'
+        'User-Agent': 'DEVOCEAN-Trust-Engine'
       },
       body: JSON.stringify({
         query,

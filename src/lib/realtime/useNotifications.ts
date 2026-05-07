@@ -158,8 +158,8 @@ const MAX_RETRIES = 4
 const BASE_RETRY_DELAY_MS = 2000
 // If Supabase hasn't confirmed SUBSCRIBED within this time, start retry cycle
 const SUBSCRIBE_TIMEOUT_MS = 8000
-// Polling interval — 60s base + random jitter (0-30s) to spread load at scale
-const POLL_INTERVAL_MS = 60_000 + Math.floor(Math.random() * 30_000)
+// Polling interval — 15s base + random jitter (0-10s) to spread load
+const POLL_INTERVAL_MS = 15_000 + Math.floor(Math.random() * 10_000)
 // Max size of the seen-IDs set to prevent unbounded memory growth
 const MAX_SEEN_IDS = 1_000
 
@@ -193,10 +193,30 @@ export function useNotifications({
       if (!showToasts) return
       const a = parseActionData(row)
       const { type, message } = row
+      
+      let displayMessage = message
+
+      // Format based on type if message is missing or generic
+      if (type === 'opinion_liked') {
+        const sender = a.sender_name || 'Someone'
+        displayMessage = `${sender} liked your opinion`
+      } else if (type === 'project_liked') {
+        const sender = a.sender_name || 'Someone'
+        displayMessage = `${sender} liked your project`
+      } else if (type === 'hiring_post_liked') {
+        const sender = a.sender_name || 'Someone'
+        displayMessage = `${sender} liked your hiring post`
+      } else if (type === 'opinion_commented') {
+        const sender = a.sender_name || 'Someone'
+        displayMessage = `${sender} commented on your opinion`
+      } else if (type === 'comment_replied') {
+        const sender = a.sender_name || 'Someone'
+        displayMessage = `${sender} replied to your comment`
+      }
 
       switch (type as NotificationType) {
         case 'collab_request':
-          toast(message, {
+          toast(displayMessage, {
             duration: 8000,
             description: a.project_title ? `Project: ${a.project_title}` : undefined,
             action: { label: 'View Request', onClick: () => setOpen(true) },
@@ -233,7 +253,7 @@ export function useNotifications({
               { duration: 8000, description: rReason ? `Message: ${rReason}` : undefined },
             )
             // Re-fetch so panel has enriched data from DB with JOIN
-            window.dispatchEvent(new CustomEvent('DEVSYNQ:notifications:refresh'))
+            window.dispatchEvent(new CustomEvent('DEVOCEAN:notifications:refresh'))
           }
           break
 
@@ -279,7 +299,7 @@ export function useNotifications({
                 label: 'View',
                 onClick: () =>
                   window.dispatchEvent(
-                    new CustomEvent('DEVSYNQ:notification:click', {
+                    new CustomEvent('DEVOCEAN:notification:click', {
                       detail: toNotification(row),
                     }),
                   ),
@@ -509,17 +529,21 @@ export function useNotifications({
     setupAuthAndSubscribe()
 
     // Start polling fallback — always runs as a backstop
-    // Interval is 60s + jitter to spread the load across 10k+ users
     if (pollingRef.current) clearInterval(pollingRef.current)
     pollingRef.current = setInterval(pollNotifications, POLL_INTERVAL_MS)
 
     // Immediate poll on mount
     void pollNotifications()
 
+    // Poll on window focus — instant catch-up when user switches back to tab
+    const handleFocus = () => { void pollNotifications() }
+    window.addEventListener('focus', handleFocus)
+
     return () => {
       isTornDownRef.current = true
       clearTimers()
       removeCurrentChannel()
+      window.removeEventListener('focus', handleFocus)
       if (pollingRef.current) {
         clearInterval(pollingRef.current)
         pollingRef.current = null

@@ -18,7 +18,7 @@ const SettingsAppearanceForm = () => {
     <div className="neumorphic-container p-4 md:p-6 lg:p-8 space-y-8">
       <div>
         <h2 className="text-xl font-bold text-foreground mb-1">Appearance</h2>
-        <p className="text-muted-foreground text-sm">Customize how DEVSYNQ looks on your device.</p>
+        <p className="text-muted-foreground text-sm">Customize how DEVOCEAN looks on your device.</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -92,10 +92,10 @@ export default function AIAnalysisPage() {
     if (window.confirm("Are you sure you want to clear your chat history? This cannot be undone.")) {
       setMessages([{
         role: "assistant",
-        content: "Hello! I'm your Nebula Analyst. I've indexed the proposals for your project. How can I help you analyze them today?"
+        content: "Hello! I'm your DevOcean Analyst. I've indexed the top 50 proposals for your project. How can I help you analyze them today?"
       }]);
       if (postId) {
-        localStorage.removeItem(`nebula_chat_${postId}`);
+        localStorage.removeItem(`devocean_chat_${postId}`);
       }
       toast.success("Chat history cleared.");
     }
@@ -116,7 +116,7 @@ export default function AIAnalysisPage() {
   useEffect(() => {
     if (!postId) return;
     
-    const STORAGE_KEY = `nebula_chat_${postId}`;
+    const STORAGE_KEY = `devocean_chat_${postId}`;
     const stored = localStorage.getItem(STORAGE_KEY);
     
     if (stored) {
@@ -139,13 +139,13 @@ export default function AIAnalysisPage() {
     // Default greeting if no valid history found
     setMessages([{
       role: "assistant",
-      content: "Hello! I'm your Nebula Analyst. I've indexed the proposals for your project. How can I help you analyze them today?"
+      content: "Hello! I'm your DevOcean Analyst. I've indexed the top 50 proposals for your project. How can I help you analyze them today?"
     }]);
   }, [postId]);
 
   useEffect(() => {
     if (postId && messages.length > 0) {
-      const STORAGE_KEY = `nebula_chat_${postId}`;
+      const STORAGE_KEY = `devocean_chat_${postId}`;
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         messages,
         timestamp: Date.now()
@@ -186,7 +186,7 @@ export default function AIAnalysisPage() {
   return (
     <div 
       suppressHydrationWarning
-      className={`fixed inset-0 flex font-lexend transition-colors duration-300 ${isDarkMode ? 'bg-[#0A0A0A] text-white' : 'bg-[#F9FAFB] text-slate-900'}`}
+      className={`fixed inset-0 flex font-openSans transition-colors duration-300 ${isDarkMode ? 'bg-[#0A0A0A] text-white' : 'bg-[#F9FAFB] text-slate-900'}`}
     >
       
       {/* ═══ LEFT SIDEBAR ═══ */}
@@ -203,7 +203,7 @@ export default function AIAnalysisPage() {
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-purple to-brand-cyan flex items-center justify-center">
                   <Bot className="w-5 h-5 text-white" />
                 </div>
-                <span className="font-bold text-lg tracking-tight">Nebula Analyst</span>
+                <span className="font-bold text-lg tracking-tight">DevOcean Analyst</span>
               </div>
               <button 
                 onClick={() => setIsSidebarOpen(false)} 
@@ -285,8 +285,8 @@ export default function AIAnalysisPage() {
                   <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-[#0F0F0F] rounded-full" />
                 </div>
                 <div className="flex-1 overflow-hidden">
-                  <p className="text-[13px] font-bold truncate tracking-tight">{profile?.full_name || "Client User"}</p>
-                  <p className="text-[10px] opacity-40 truncate uppercase tracking-widest font-medium">Verified Client</p>
+                  <p className="text-[13px] font-bold truncate tracking-tight font-openSans">{profile?.full_name || "Client User"}</p>
+                  <p className="text-[10px] opacity-40 truncate uppercase tracking-widest font-medium font-openSans">Verified Client</p>
                 </div>
                 <ChevronRight className="w-3.5 h-3.5 opacity-20 group-hover:opacity-100 transition-all group-hover:translate-x-0.5" />
               </div>
@@ -296,7 +296,7 @@ export default function AIAnalysisPage() {
       </AnimatePresence>
 
       {/* ═══ MAIN CHAT AREA ═══ */}
-      <main className="flex-1 flex flex-col relative overflow-hidden h-full">
+      <main className="flex-1 flex flex-col relative overflow-hidden h-full font-openSans">
         {/* Top Header */}
         <header 
           suppressHydrationWarning
@@ -313,8 +313,8 @@ export default function AIAnalysisPage() {
               </button>
             )}
             <div>
-              <h2 className="font-bold text-lg">AI Smart Analyst</h2>
-              <p className="text-[10px] opacity-40 uppercase tracking-tighter">Real-time Proposal Intelligence</p>
+              <h2 className="font-bold text-lg font-openSans">AI Smart Analyst</h2>
+              <p className="text-[10px] opacity-40 uppercase tracking-tighter font-openSans">Real-time Proposal Intelligence</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -348,7 +348,7 @@ export default function AIAnalysisPage() {
                   <h1 className="text-3xl md:text-4xl font-black mb-4 tracking-tight">
                     How can I help you hire?
                   </h1>
-                  <p className="text-sm md:text-base text-slate-500 mb-12 max-w-md">
+                  <p className="text-sm md:text-base text-slate-500 mb-12 max-w-md font-openSans">
                     Analyze project proposals instantly. Select a shortcut below or ask anything about your candidates.
                   </p>
 
@@ -454,7 +454,7 @@ export default function AIAnalysisPage() {
             <div className="flex items-center gap-2 mb-4 overflow-x-auto no-scrollbar pb-1 px-1">
               <div className="flex items-center gap-1.5 text-brand-purple mr-2 shrink-0">
                 <Lightbulb className="w-3.5 h-3.5 fill-current" />
-                <span className="text-[10px] font-bold uppercase tracking-wider">Smart Suggestions:</span>
+                 <span className="text-[10px] font-bold uppercase tracking-wider font-openSans">Smart Suggestions:</span>
               </div>
               {smartPrompts.map((p) => (
                 <button 
@@ -495,7 +495,7 @@ export default function AIAnalysisPage() {
                       <button type="button" className="text-[10px] md:text-xs font-bold hover:text-brand-cyan transition-colors uppercase tracking-widest opacity-60">System Context</button>
                    </div>
                    <div className="flex items-center gap-3 md:gap-4">
-                      <span className="hidden xs:inline text-[9px] opacity-20 font-mono tracking-tighter">{query.length} / 3k</span>
+                      <span className="hidden xs:inline text-[9px] opacity-20 font-openSans tracking-tighter">{query.length} / 3k</span>
                       <button 
                         type="submit"
                         disabled={!query.trim() || isAnalyzing}
@@ -508,7 +508,7 @@ export default function AIAnalysisPage() {
               </div>
             </form>
             <p className="mt-4 text-[9px] text-center opacity-20 uppercase tracking-[0.2em] font-bold">
-              NEBULA Intelligence — Secure & Private Analyst
+              DEVOCEAN Intelligence — Secure & Private Analyst
             </p>
           </div>
         </footer>

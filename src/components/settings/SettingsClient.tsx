@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { cn } from '@/lib/utils/cn'
-import { User, Share2, Cpu, Briefcase, GitBranch, Bookmark, CreditCard, Bell, Shield, HelpCircle, Palette, ChevronRight, ChevronLeft, UserCheck } from 'lucide-react'
+import { User, Share2, Cpu, Briefcase, GitBranch, Bookmark, CreditCard, Bell, Shield, HelpCircle, Palette, ChevronRight, ChevronLeft } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 import SettingsIdentityForm from '@/components/settings/SettingsIdentityForm'
@@ -21,13 +21,14 @@ import SettingsSecurity from '@/components/settings/SettingsSecurity'
 import SettingsHelp from '@/components/settings/SettingsHelp'
 import SettingsFollowing from '@/components/settings/SettingsFollowing'
 
+
 const NAV_ITEMS = [
   { id: 'identity',    label: 'Identity',              icon: User },
   { id: 'role',        label: 'Role & Experience',     icon: Briefcase },
   { id: 'opensource',  label: 'Open Source',           icon: GitBranch },
   { id: 'links',       label: 'External Links',        icon: Share2 },
+  { id: 'following',   label: 'Following',             icon: User },
   { id: 'saved',       label: 'Saved Profiles',        icon: Bookmark },
-  { id: 'following',   label: 'Following',             icon: UserCheck },
   { id: 'notifications', label: 'Notifications',       icon: Bell },
   { id: 'privacy',     label: 'Privacy',               icon: Shield },
   { id: 'appearance',  label: 'Appearance',            icon: Palette },
@@ -108,10 +109,11 @@ export default function SettingsClient({
         )
       case 'links':
         return <SettingsSocialForm profile={profile} />
-      case 'saved':
-        return <SettingsSavedProfiles userId={profile.id} />
       case 'following':
         return <SettingsFollowing clerkId={profile.clerk_id} supabaseId={profile.id} />
+      case 'saved':
+        return <SettingsSavedProfiles userId={profile.id} />
+
       case 'notifications':
         return <SettingsNotifications userId={profile.id} initialSettings={profile} />
       case 'privacy':

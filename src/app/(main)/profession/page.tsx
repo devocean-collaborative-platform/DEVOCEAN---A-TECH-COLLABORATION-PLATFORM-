@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/Badge'
 import { ChevronRight } from 'lucide-react'
 
 export const metadata = {
-  title: 'Browse Professions | DEVSYNQ',
+  title: 'Browse Professions | DEVOCEAN',
   description: 'Explore various tech domains and find your perfect co-builder.',
 }
 

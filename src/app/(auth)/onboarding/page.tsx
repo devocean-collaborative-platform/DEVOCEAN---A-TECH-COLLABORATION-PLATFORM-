@@ -8,8 +8,8 @@ export const dynamic = 'force-dynamic'
 export const fetchCache = 'force-no-store'
 
 export const metadata: Metadata = {
-  title: 'Complete Your Profile | DEVSYNQ',
-  description: 'Finish setting up your DEVSYNQ profile to get started.',
+  title: 'Complete Your Profile | DEVOCEAN',
+  description: 'Finish setting up your DEVOCEAN profile to get started.',
 }
 
 export default async function OnboardingPage() {
@@ -21,11 +21,11 @@ export default async function OnboardingPage() {
   }
 
   const supabase = await createAdminClient()
-  const { data: user } = await supabase
+  const { data: user } = (await supabase
     .from('users')
     .select('onboarding_done, username, full_name')
     .eq('clerk_id', clerkId)
-    .single()
+    .single()) as { data: any, error: any }
 
   if (user?.onboarding_done) {
     redirect('/home')
@@ -51,7 +51,7 @@ export default async function OnboardingPage() {
       <div className="z-10 w-full max-w-2xl bg-[#080808] border border-white/5 rounded-3xl p-8 md:p-12 shadow-2xl">
         <div className="text-center mb-10">
           <h1 className="text-3xl md:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-white/60 mb-3">
-            Welcome to DEVSYNQ
+            Welcome to DEVOCEAN
           </h1>
           <p className="text-gray-400 text-sm md:text-base max-w-md mx-auto">
             Let's get your profile set up so you can start discovering projects, forming teams, and collaborating.

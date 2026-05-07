@@ -839,6 +839,7 @@ export type Database = {
           read_at: string | null
           reference_id: string | null
           reference_type: string | null
+          sender_id: string | null
           type: string
           user_id: string
         }
@@ -851,6 +852,7 @@ export type Database = {
           read_at?: string | null
           reference_id?: string | null
           reference_type?: string | null
+          sender_id?: string | null
           type: string
           user_id: string
         }
@@ -863,6 +865,7 @@ export type Database = {
           read_at?: string | null
           reference_id?: string | null
           reference_type?: string | null
+          sender_id?: string | null
           type?: string
           user_id?: string
         }
@@ -1608,6 +1611,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      user_follows: {
+        Row: {
+          id: string
+          follower_id: string
+          following_id: string
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          follower_id: string
+          following_id: string
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          follower_id?: string
+          following_id?: string
+          created_at?: string | null
+        }
+        Relationships: []
       }
       user_certificates: {
         Row: {

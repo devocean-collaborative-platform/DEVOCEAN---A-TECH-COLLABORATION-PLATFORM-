@@ -344,47 +344,78 @@ export async function callGemini(
     throw new Error("GEMINI_API_KEY is not defined in environment variables.");
   }
 
-  try {
-    const genAI = new GoogleGenerativeAI(apiKey.trim());
-    
-    // Using gemini-2.5-flash: the 2026 stable flagship efficiency model
-    const model = genAI.getGenerativeModel({ 
-      model: "gemini-2.5-flash",
-      systemInstruction: systemPrompt 
-    });
+  const maxRetries = 4;
+  let lastError: any;
 
-    const result = await model.generateContent({
-      contents: [
-        ...conversationHistory,
-        { role: "user", parts: [{ text: userQuery }] }
-      ],
-      generationConfig: {
-        maxOutputTokens: 4096,
-        temperature: 0.3,
-        topP: 0.8,
-        topK: 40,
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const genAI = new GoogleGenerativeAI(apiKey.trim());
+      
+      // gemini-2.0-flash is the confirmed stable model for this API key / v1beta endpoint
+      const model = genAI.getGenerativeModel({ 
+        model: "gemini-2.0-flash",
+        systemInstruction: systemPrompt 
+      });
+
+      const result = await model.generateContent({
+        contents: [
+          ...conversationHistory,
+          { role: "user", parts: [{ text: userQuery }] }
+        ],
+        generationConfig: {
+          maxOutputTokens: 1500,
+          temperature: 0.2,
+          topP: 0.95,
+        }
+      });
+
+      const response = await result.response;
+      const text = response.text();
+
+      if (!text) {
+        throw new Error("AI Analyst returned an empty response.");
       }
-    });
 
-    const response = result.response;
-    const text = response.text();
+      return `${text}\n\n[DEVOCEAN-v2.9]`;
 
-    if (!text) {
-      throw new Error("AI Analyst returned an empty response. Please try rephrasing your query.");
-    }
+    } catch (error: any) {
+      lastError = error;
+      const errMsg = error.message || "";
+      console.error(`[DEVOCEAN AI] Attempt ${attempt} failed:`, errMsg);
 
-    return `${text}\n\n[DEVOCEAN-v2.3]`;
-  } catch (error: any) {
-    console.error("[DEVOCEAN AI] Gemini SDK failure:", error);
-    
-    // Handle specific error types for better user feedback
-    if (error.message?.includes("429")) {
-      throw new Error("The AI Analyst is currently handling too many requests. Please wait a minute and try again.");
+      const isRetryable = 
+        errMsg.includes("429") || 
+        errMsg.includes("quota") || 
+        errMsg.includes("503") || 
+        errMsg.includes("overloaded") || 
+        errMsg.includes("busy") ||
+        errMsg.includes("Socket hang up");
+
+      if (isRetryable && attempt < maxRetries) {
+        // Longer backoff: 3s, 6s, 12s, 24s to avoid quota bursts
+        const delay = Math.pow(2, attempt) * 1500; 
+        console.log(`[DEVOCEAN AI] Retrying in ${delay}ms (Attempt ${attempt}/${maxRetries})...`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
+      }
+      break; 
     }
-    if (error.message?.includes("503")) {
-      throw new Error("Google's AI servers are currently overloaded. Please try again in a few moments.");
-    }
-    
-    throw new Error(`Gemini API Error: ${error.message || "An unexpected error occurred"}`);
   }
+
+  // If we reach here, it failed after all attempts
+  const finalError = lastError?.message || "Unknown Error";
+  
+  if (finalError.includes("429") || finalError.includes("quota")) {
+    throw new Error("The AI Analyst is under heavy load (Rate Limit reached). Please wait 30 seconds and try again.");
+  }
+  
+  if (finalError.includes("503") || finalError.includes("overloaded") || finalError.includes("busy")) {
+    throw new Error("Google's AI servers are momentarily busy. Please try again in 10 seconds.");
+  }
+
+  if (finalError.includes("safety") || finalError.includes("finishReason")) {
+     throw new Error("The query was flagged by AI safety filters. Please ensure your request is professional.");
+  }
+
+  throw new Error(`AI Service Unavailable: ${finalError.split(':').pop()?.trim() || "Please try again later."}`);
 }

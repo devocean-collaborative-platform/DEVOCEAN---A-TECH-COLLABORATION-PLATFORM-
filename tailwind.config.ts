@@ -14,6 +14,7 @@ const config: Config = {
         mono: ["var(--font-jetbrains-mono)", "monospace"],
         orbitron: ["var(--font-orbitron)", "sans-serif"],
         michroma: ["var(--font-michroma)", "sans-serif"],
+        openSans: ["var(--font-open-sans)", "sans-serif"],
       },
       colors: {
         background: "#000000",

@@ -1,6 +1,6 @@
 /**
  * ═══════════════════════════════════════════════════════════════
- * NEBULA — Workspace Leave Request System
+ * DEVOCEAN — Workspace Leave Request System
  * /api/workspaces/[workspaceId]/leave-request
  * ═══════════════════════════════════════════════════════════════
  *

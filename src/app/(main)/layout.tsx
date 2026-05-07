@@ -39,8 +39,10 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   const isOpinionsPage = pathname?.startsWith('/opinions')
   const isProfessionPage = pathname?.startsWith('/profession')
   const isProjectDetailPage = pathname?.startsWith('/projects/')
+  const isClientReach = pathname?.startsWith('/client-reach')
+  const isClientPortal = pathname?.startsWith('/client-portal')
   
-  const shouldHideFooter = isWorkspaceInterior || isProfilePage || isOpinionsPage || isProfessionPage || isProjectDetailPage || isAIAnalysisPage
+  const shouldHideFooter = isWorkspaceInterior || isProfilePage || isOpinionsPage || isProfessionPage || isProjectDetailPage || isAIAnalysisPage || isClientReach || isClientPortal
   const shouldHideNavbar = isWorkspaceInterior || isAIAnalysisPage
 
   useEffect(() => {
@@ -140,7 +142,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         onClose={() => setShowUpgradePopup(false)}
       />
 
-      <PlatformReviewPopup 
+      <PlatformReviewPopup
         isOpen={showReviewPopup && !showUpgradePopup}
         sessionRecordId={sessionRecordId}
         onClose={() => setShowReviewPopup(false)}

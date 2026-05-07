@@ -230,8 +230,41 @@
   50% { opacity: 0.85; transform: scale(1.05); filter: brightness(130%); }
 }
 
+@keyframes pulse-slow {
+  0%, 100% { opacity: 0.4; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(1.05); }
+}
+
+.animate-pulse-slow {
+  animation: pulse-slow 10s infinite ease-in-out;
+}
+
 @keyframes floatBadge {
   0%, 100% { transform: translateY(0px) rotate(0deg); }
   50% { transform: translateY(-10px) rotate(2deg); }
 }
+
+.custom-auth-card {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+
+.custom-glow-button::after {
+  content: "";
+  position: absolute;
+  right: -20px;
+  top: -20px;
+  bottom: -20px;
+  width: 100px;
+  background: radial-gradient(circle, rgba(255,107,0,0.8) 0%, transparent 70%);
+  filter: blur(8px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.custom-glow-button > * {
+  position: relative;
+  z-index: 1;
+}
+
 

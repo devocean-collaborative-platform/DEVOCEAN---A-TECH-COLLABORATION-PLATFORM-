@@ -39,7 +39,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const [targetResult, callerResult] = await Promise.all([
       supabase
         .from('users')
-        .select('id, clerk_id, full_name, avatar_url, primary_domain, username')
+        .select('id, clerk_id, full_name, avatar_url, primary_domain, username, follower_count')
         .eq('id', targetSupabaseId)
         .single(),
       supabase
@@ -96,16 +96,19 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       )
     }
 
-    // 6. Manually update follower count (belt-and-suspenders in case trigger is stale)
-    const { error: countError } = await supabase
-      .from('users')
-      .update({ follower_count: (target.follower_count ?? 0) + 1 } as any)
-      .eq('id', targetSupabaseId)
-
-    if (countError) {
-      // Non-fatal: trigger should handle this. Log and continue.
-      console.warn('[follow/POST] manual follower_count update failed (trigger fallback):', countError.message)
+    // 6. STRICT MANUAL UPDATE: Increment follower_count directly
+    // This serves as a fail-safe in case the database trigger (fn_sync_follower_count) 
+    // is delayed or missing in the target environment.
+    try {
+      await supabase
+        .from('users')
+        .update({ follower_count: (target.follower_count || 0) + 1 } as any)
+        .eq('id', target.id);
+      console.log(`[DEVOCEAN] 📈 Manually incremented follower_count for ${target.id}`);
+    } catch (e) {
+      console.error('[DEVOCEAN] ❌ Manual follower_count increment failed:', e);
     }
+
 
     // 7. Insert notification
     const { error: notifError } = await supabase
@@ -192,14 +195,17 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       )
     }
 
-    // 4. Manually decrement follower count (belt-and-suspenders)
-    const { error: countError } = await supabase
-      .from('users')
-      .update({ follower_count: Math.max((tu.follower_count ?? 1) - 1, 0) } as any)
-      .eq('id', targetSupabaseId)
-
-    if (countError) {
-      console.warn('[follow/DELETE] manual follower_count decrement failed:', countError.message)
+    // 4. STRICT MANUAL UPDATE: Decrement follower_count directly
+    // This serves as a fail-safe in case the database trigger (fn_handle_user_follow_sync)
+    // is delayed or missing in the target environment.
+    try {
+      await supabase
+        .from('users')
+        .update({ follower_count: Math.max((tu.follower_count || 0) - 1, 0) } as any)
+        .eq('id', tu.id);
+      console.log(`[DEVOCEAN] 📉 Manually decremented follower_count for ${tu.id}`);
+    } catch (e) {
+      console.error('[DEVOCEAN] ❌ Manual follower_count decrement failed:', e);
     }
 
     return NextResponse.json({ message: 'Unfollowed successfully' }, { status: 200 })

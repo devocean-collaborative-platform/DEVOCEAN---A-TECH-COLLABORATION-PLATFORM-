@@ -2,14 +2,14 @@ import React from "react";
 import Link from "next/link";
 import { 
   BadgeCheck, MapPin, ExternalLink, Linkedin, Twitter, Github, 
-  Info, Star, Briefcase, Clock, CheckCircle2, ShieldCheck, 
-  AlertCircle, ChevronRight 
+  Info, Star, Briefcase, Clock, CheckCircle2, 
+  AlertCircle, ChevronRight, User, Building2 
 } from "lucide-react";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { getServerUserRole, getServerUserId } from "@/lib/auth-utils";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
-
+import { ClientRealtimeStats } from "@/components/profile/ClientRealtimeStats";
 // In a real application, fetch this data from Supabase using the userId
 // Example: const { data: profile } = await supabase.from('client_profiles').select('*').eq('user_id', params.userId).single();
 
@@ -24,6 +24,7 @@ interface ClientProfileData {
   location: string;
   timezone: string;
   bio: string;
+  company_description: string;
   is_verified: boolean;
   verified_at?: string;
   is_hiring: boolean;
@@ -87,7 +88,8 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
       *,
       users:user_id (
         full_name,
-        avatar_url
+        avatar_url,
+        about
       )
     `)
     .eq('user_id', uuidForLookup)
@@ -128,7 +130,8 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
       company_size: '1-10',
       location: 'Remote',
       timezone: 'UTC',
-      about: 'No bio provided. Please update your profile in settings.',
+      about: null, // Personal bio from users table
+      company_description: 'No company description provided.',
       is_verified: false,
       verification_status: null,
       verification_type: 'manual',
@@ -148,14 +151,15 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
       updated_at: new Date().toISOString(),
       users: {
         full_name: userData.full_name,
-        avatar_url: userData.avatar_url
+        avatar_url: userData.avatar_url,
+        about: 'No bio provided.'
       }
-    };
+    } as any;
   }
 
   // 3. Visibility enforcement
   const isOwner = uuidForLookup === myId;
-  if (!isOwner) {
+  if (!isOwner && profileData) {
     // If private, nobody but owner can see
     if (profileData.profile_visibility === 'private') {
       redirect("/client-portal");
@@ -177,28 +181,52 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     adminClient.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', uuidForLookup).not('approved_developer_id', 'is', null),
     adminClient.from('workspaces').select('*', { count: 'exact', head: true }).eq('created_by', uuidForLookup).eq('workspace_status', 'completed')
   ]);
+  
+  if (!profileData) {
+    redirect("/client-portal");
+  }
+
+  // Fetch real reviews for the client
+  const { data: reviewsData } = await adminClient
+    .from('collaboration_reviews')
+    .select(`
+      *,
+      reviewer:users!reviewer_id (
+        full_name,
+        avatar_url
+      )
+    `)
+    .eq('reviewed_id', uuidForLookup)
+    .order('created_at', { ascending: false });
+
+  // Calculate real-time stats from fetched data
+  const totalReviews = reviewsData?.length || 0;
+  const avgRating = totalReviews > 0 
+    ? (reviewsData?.reduce((acc, r) => acc + (r.overall_rating || 0), 0) || 0) / totalReviews 
+    : 0;
 
   // Map the DB data to our UI structure
   const profile: ClientProfileData = {
-    id: profileData.id,
-    display_name: profileData.display_name,
-    position: profileData.position_in_company || "Company Representative",
-    company_name: profileData.company_name || "Confidential Company",
-    company_website: profileData.company_website || undefined,
-    industry: profileData.industry || "Technology",
-    company_size: profileData.company_size || "1-10",
-    location: profileData.location || "Remote",
-    timezone: profileData.timezone || "UTC",
-    bio: profileData.about || "No bio provided.",
-    is_verified: profileData.is_verified,
-    verified_at: profileData.verified_at || undefined,
-    is_hiring: profileData.is_hiring,
-    avatar_url: profileData.avatar_url || profileData.users?.avatar_url || undefined,
-    banner_url: profileData.banner_url || undefined,
+    id: (profileData as any).id,
+    display_name: (profileData as any).display_name,
+    position: (profileData as any).position_in_company || "Company Representative",
+    company_name: (profileData as any).company_name || "Confidential Company",
+    company_website: (profileData as any).company_website || undefined,
+    industry: (profileData as any).industry || "Technology",
+    company_size: (profileData as any).company_size || "1-10",
+    location: (profileData as any).location || "Remote",
+    timezone: (profileData as any).timezone || "UTC",
+    bio: ((profileData as any).users as any)?.about || (profileData as any).about || "No bio provided.",
+    company_description: (profileData as any).company_description || (profileData as any).about || "No company description provided.",
+    is_verified: (profileData as any).is_verified,
+    verified_at: (profileData as any).verified_at || undefined,
+    is_hiring: (profileData as any).is_hiring,
+    avatar_url: (profileData as any).avatar_url || ((profileData as any).users as any)?.avatar_url || undefined,
+    banner_url: (profileData as any).banner_url || undefined,
     total_posts: totalPostsCount || 0,
     total_approved: approvedPostsCount || 0,
     total_completed: completedWorkspacesCount || 0,
-    avg_developer_rating: Number(profileData.avg_developer_rating) || 0,
+    avg_developer_rating: avgRating || Number((profileData as any).avg_developer_rating) || 0,
     social_links: {
       linkedin: profileData.linkedin_url || undefined,
       twitter: profileData.twitter_url || undefined,
@@ -224,20 +252,42 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     posted_at: new Date(post.created_at).toLocaleDateString()
   }));
 
-  // Fetch completed projects
-  const { data: completedWorkspaces } = await supabase
-    .from('workspaces')
-    .select(`id, name, created_at`)
-    .eq('created_by', uuidForLookup)
-    .eq('workspace_status', 'completed')
+  // Fetch completed projects where this user is an owner/client — using membership join for reliability
+  const { data: memberWorkspaces } = await adminClient
+    .from('workspace_members')
+    .select(`
+      workspace:workspaces!inner (
+        id, name, updated_at, workspace_status
+      )
+    `)
+    .eq('user_id', uuidForLookup)
+    .eq('workspaces.workspace_status', 'completed')
+    .order('workspaces(updated_at)', { ascending: false })
     .limit(5);
 
-  const completedProjects = (completedWorkspaces || []).map(w => ({
-    id: w.id,
-    title: w.name,
+  const completedProjects = (memberWorkspaces || []).map((m: any) => ({
+    id: m.workspace.id,
+    title: m.workspace.name,
     developer_name: "Team Member",
-    completed_at: w.created_at ? new Date(w.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Recently',
+    completed_at: m.workspace.updated_at ? new Date(m.workspace.updated_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Recently',
     rating: 5
+  }));
+
+  // Map reviews for display
+  const developerReviews = (reviewsData || []).map(r => ({
+    id: r.id,
+    author: (r.reviewer as any)?.full_name || 'Anonymous Developer',
+    avatar: (r.reviewer as any)?.avatar_url,
+    date: new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+    rating: r.overall_rating,
+    text: r.comment || "No comment provided.",
+    metrics: {
+      communication: r.communication,
+      reliability: r.reliability,
+      technical: r.technical_skill,
+      teamwork: r.teamwork,
+      transparency: r.transparency
+    }
   }));
 
 
@@ -247,18 +297,19 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
       <div className="w-full relative">
         {/* Banner */}
         <div 
-          className="w-full h-[140px] md:h-[200px]"
-          style={profile.banner_url ? {
-            backgroundImage: `url(${profile.banner_url})`,
+          className="w-full h-[200px] sm:h-[280px] md:h-[350px] lg:h-[450px] relative overflow-hidden transition-all duration-500 group/banner"
+          style={{
+            backgroundImage: `url('${profile.banner_url || '/default-banner.png'}')`,
             backgroundSize: 'cover',
-            backgroundPosition: 'center',
-          } : {
-            background: 'linear-gradient(135deg, #0D0D1A, #1A0D2E, #0D1A1A)'
+            backgroundPosition: 'center 40%',
           }}
-        />
+        >
+          <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-100" />
+          <div className="absolute inset-0 bg-black/20 group-hover/banner:bg-black/0 transition-colors duration-700" />
+        </div>
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-          <div className="flex flex-col md:flex-row md:items-end justify-between -mt-12 md:-mt-16 mb-8 gap-4 md:gap-0">
+          <div className="flex flex-col md:flex-row md:items-end justify-between -mt-24 md:-mt-32 mb-8 gap-4 md:gap-0">
             
             {/* Left/Center: Avatar & Info */}
             <div className="flex flex-col md:flex-row gap-4 md:gap-6 items-center md:items-end text-center md:text-left">
@@ -354,248 +405,58 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 md:space-y-8">
         {/* ═══ SECTION 2: ABOUT CLIENT ═══ */}
-        <div className="w-full rounded-xl p-5 md:p-6 bg-shiny-card border border-white/10 shadow-shiny-card">
-          <div className="flex items-center gap-2 mb-4">
-            <Info className="w-5 h-5 text-brand-cyan" />
-            <h2 className="font-lexend font-bold text-lg text-white">About</h2>
-          </div>
-          <p className="font-mona text-[15px] text-[#C0C0C0] leading-[1.8] mb-5">
-            {profile.bio}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <span className="px-2.5 py-1 rounded bg-white/5 border border-white/10 font-mono text-[11px] text-[#A0A0A0]">
-              Size: {profile.company_size}
-            </span>
-            {profile.is_hiring && (
-              <span className="px-2.5 py-1 rounded bg-brand-green/10 border border-brand-green/30 font-mono text-[11px] text-brand-green flex items-center gap-1">
-                <div className="w-1.5 h-1.5 rounded-full bg-brand-green animate-pulse" />
-                Actively Hiring
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* ═══ SECTION 3: HIRING PERFORMANCE ═══ */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="rounded-xl p-5 bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center">
-            <div className="font-lexend font-bold text-[30px] md:text-[36px] text-brand-cyan leading-none mb-1">
-              {profile.total_posts}
-            </div>
-            <div className="font-mona text-[13px] text-[#A0A0A0]">Total Posts</div>
-          </div>
-          <div className="rounded-xl p-5 bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center">
-            <div className="font-lexend font-bold text-[30px] md:text-[36px] text-brand-green leading-none mb-1">
-              {profile.total_approved}
-            </div>
-            <div className="font-mona text-[13px] text-[#A0A0A0]">Approved Projects</div>
-          </div>
-          <div className="rounded-xl p-5 bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center">
-            <div className="font-lexend font-bold text-[30px] md:text-[36px] text-brand-purple leading-none mb-1">
-              {profile.total_completed}
-            </div>
-            <div className="font-mona text-[13px] text-[#A0A0A0]">Completed Projects</div>
-          </div>
-          <div className="rounded-xl p-5 bg-shiny-card border border-white/10 shadow-shiny-card flex flex-col justify-center">
-            <div className="flex items-end gap-1 mb-1">
-              <div className="font-lexend font-bold text-[30px] md:text-[36px] text-brand-amber leading-none">
-                {profile.avg_developer_rating}
-              </div>
-              <div className="font-lexend font-bold text-lg text-brand-amber/50 leading-none pb-1">
-                / 5
-              </div>
-            </div>
-            <div className="flex gap-1 mb-2">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <Star 
-                  key={star} 
-                  className={`w-3.5 h-3.5 ${star <= Math.round(profile.avg_developer_rating) ? 'text-brand-amber fill-brand-amber' : 'text-white/20'}`} 
-                />
-              ))}
-            </div>
-            <div className="font-mona text-[13px] text-[#A0A0A0]">Avg Dev Rating</div>
-          </div>
-        </div>
-
-        {/* ═══ SECTION 4: ACTIVE HIRING ═══ */}
-        <div className="w-full">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              <h2 className="font-lexend font-bold text-[20px] text-white">Active Hiring</h2>
-              <span className="px-2 py-0.5 rounded-full bg-brand-amber/20 text-brand-amber font-mono text-[10px] uppercase font-bold tracking-wider">
-                {activeHiringPosts.length} Open
-              </span>
-            </div>
-            {activeHiringPosts.length > 3 && (
-              <button className="text-brand-cyan font-mona text-sm hover:underline flex items-center gap-1">
-                View All <ChevronRight className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-
-          {activeHiringPosts.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {activeHiringPosts.slice(0, 3).map((post) => (
-                <div key={post.id} className="rounded-xl p-5 bg-shiny-card border border-brand-purple/20 shadow-shiny-card flex flex-col hover:border-brand-purple/50 transition-colors">
-                  <h3 className="font-lexend font-bold text-[15px] text-white mb-2 line-clamp-1">{post.title}</h3>
-                  <p className="font-mona text-[13px] text-[#A0A0A0] line-clamp-1 mb-4">{post.summary}</p>
-                  <div className="flex flex-wrap gap-1.5 mb-4">
-                    {post.skills.map((skill) => (
-                      <span key={skill} className="px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[10px] text-[#C0C0C0]">
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="mt-auto flex items-center justify-between border-t border-white/5 pt-4">
-                    <div className="flex flex-col">
-                      {post.budget && (
-                        <span className="font-mona text-[13px] text-brand-amber font-medium">{post.budget}</span>
-                      )}
-                      <span className="font-mona text-[11px] text-[#555555]">Posted {post.posted_at}</span>
-                    </div>
-                    {role === 'client' ? (
-                      <Link 
-                        href={`/client-reach/${post.id}`}
-                        className="px-3 py-1.5 rounded bg-brand-purple hover:bg-brand-purple/80 text-white font-mona text-xs font-medium transition-colors shadow-glow-purple"
-                      >
-                        Manage Post
-                      </Link>
-                    ) : (
-                      <div className="px-3 py-1.5 rounded bg-white/5 border border-white/10 text-white/40 font-mona text-[10px] uppercase font-bold">
-                        Client Invite Only
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-xl p-8 bg-shiny-card border border-white/10 flex flex-col items-center justify-center text-center">
-              <Briefcase className="w-8 h-8 text-[#555555] mb-3" />
-              <p className="font-mona text-[#555555]">No active hiring posts at the moment.</p>
-            </div>
-          )}
-        </div>
-
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
-          {/* ═══ SECTION 5: COMPLETED PROJECTS ═══ */}
-          <div className="w-full">
-            <h2 className="font-lexend font-bold text-[20px] text-white mb-4">Completed Projects</h2>
-            <div className="space-y-3">
-              {completedProjects.length > 0 ? (
-                completedProjects.map((proj) => (
-                  <div key={proj.id} className="rounded-xl p-4 bg-shiny-card border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <h4 className="font-lexend font-bold text-[14px] text-white">{proj.title}</h4>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="font-mona text-[12px] text-[#A0A0A0]">with {proj.developer_name}</span>
-                        <span className="w-1 h-1 rounded-full bg-[#555555]" />
-                        <span className="font-mona text-[12px] text-[#555555] flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> {proj.completed_at}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex gap-0.5">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <Star 
-                          key={star} 
-                          className={`w-3.5 h-3.5 ${star <= proj.rating ? 'text-brand-amber fill-brand-amber' : 'text-white/20'}`} 
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="rounded-xl p-6 bg-white/5 border border-white/10 text-center">
-                  <p className="font-mona text-sm text-[#555555]">No completed projects yet.</p>
-                </div>
+          {/* Personal Bio */}
+          <div className="w-full rounded-[24px] p-6 md:p-8 bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] relative overflow-hidden group">
+            <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="relative z-10">
+            <div className="flex items-center gap-2 mb-4">
+              <User className="w-5 h-5 text-brand-purple" />
+              <h2 className="font-lexend font-bold text-lg text-white">About Me</h2>
+            </div>
+            <p className="font-lexend text-[12px] leading-relaxed md:font-mona md:text-[15px] text-[#C0C0C0] md:leading-[1.8]">
+              {profile.bio}
+            </p>
+          </div>
+          </div>
+
+          {/* Company Description */}
+          <div className="w-full rounded-[24px] p-6 md:p-8 bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] relative overflow-hidden group">
+            <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+            <div className="relative z-10">
+            <div className="flex items-center gap-2 mb-4">
+              <Building2 className="w-5 h-5 text-brand-cyan" />
+              <h2 className="font-lexend font-bold text-lg text-white">Company Bio</h2>
+            </div>
+            <p className="font-lexend text-[12px] leading-relaxed md:font-mona md:text-[15px] text-[#C0C0C0] md:leading-[1.8] mb-5">
+              {profile.company_description}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <span className="px-2.5 py-1 rounded bg-white/5 border border-white/10 font-mono text-[11px] text-[#A0A0A0]">
+                Size: {profile.company_size}
+              </span>
+              {profile.is_hiring && (
+                <span className="px-2.5 py-1 rounded bg-brand-green/10 border border-brand-green/30 font-mono text-[11px] text-brand-green flex items-center gap-1">
+                  <div className="w-1.5 h-1.5 rounded-full bg-brand-green animate-pulse" />
+                  Actively Hiring
+                </span>
               )}
             </div>
           </div>
-
-          {/* ═══ SECTION 6: DEVELOPER REVIEWS ═══ */}
-          <div className="w-full">
-            <h2 className="font-lexend font-bold text-[20px] text-white mb-4">Developer Reviews</h2>
-            <div className="space-y-4">
-              {[] /* Real reviews integration needed later */.length > 0 ? (
-                [].map((review: any) => (
-                  <div key={review.id} className="rounded-xl p-5 bg-shiny-card border border-white/10 shadow-shiny-card">
-                    <div className="flex items-start justify-between mb-3">
-                      <div>
-                        <div className="font-lexend font-bold text-[14px] text-white">{review.author}</div>
-                        <div className="font-mona text-[11px] text-[#555555]">{review.date}</div>
-                      </div>
-                      <div className="flex gap-0.5">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <Star 
-                            key={star} 
-                            className={`w-3.5 h-3.5 ${star <= review.rating ? 'text-brand-amber fill-brand-amber' : 'text-white/20'}`} 
-                          />
-                        ))}
-                      </div>
-                    </div>
-                    <p className="font-mona text-[13px] text-[#C0C0C0] leading-relaxed mb-4">
-                      "{review.text}"
-                    </p>
-                    <div className="flex flex-wrap gap-3 pt-3 border-t border-white/5">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mona text-[11px] text-[#A0A0A0]">Communication</span>
-                        <div className="flex gap-0.5">
-                           <Star className="w-2.5 h-2.5 text-brand-amber fill-brand-amber" />
-                           <span className="font-mono text-[10px] text-white">{review.metrics.communication}</span>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mona text-[11px] text-[#A0A0A0]">Clarity</span>
-                        <div className="flex gap-0.5">
-                           <Star className="w-2.5 h-2.5 text-brand-amber fill-brand-amber" />
-                           <span className="font-mono text-[10px] text-white">{review.metrics.clarity}</span>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mona text-[11px] text-[#A0A0A0]">Payment</span>
-                        <div className="flex gap-0.5">
-                           <Star className="w-2.5 h-2.5 text-brand-amber fill-brand-amber" />
-                           <span className="font-mono text-[10px] text-white">{review.metrics.payment}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="rounded-xl p-6 bg-white/5 border border-white/10 text-center">
-                  <p className="font-mona text-sm text-[#555555]">No reviews received yet.</p>
-                </div>
-              )}
-            </div>
           </div>
         </div>
 
-        {/* ═══ SECTION 7: VERIFICATION STATUS ═══ */}
-        <div className="mt-8 mb-12">
-          {profile.is_verified ? (
-            <div className="rounded-xl p-4 bg-brand-green/5 border border-brand-green/20 flex items-center gap-3 w-fit">
-              <div className="w-8 h-8 rounded-full bg-brand-green/10 flex items-center justify-center flex-shrink-0">
-                <ShieldCheck className="w-4 h-4 text-brand-green" />
-              </div>
-              <div>
-                <div className="font-lexend font-bold text-[13px] text-brand-green">Client Identity Verified</div>
-                {profile.verified_at && (
-                  <div className="font-mona text-[11px] text-brand-green/60">Verified since {new Date(profile.verified_at).toLocaleDateString()}</div>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-xl p-4 bg-brand-amber/5 border border-brand-amber/20 flex items-center gap-3 w-fit">
-              <div className="w-8 h-8 rounded-full bg-brand-amber/10 flex items-center justify-center flex-shrink-0">
-                <AlertCircle className="w-4 h-4 text-brand-amber" />
-              </div>
-              <div>
-                <div className="font-lexend font-bold text-[13px] text-brand-amber">Verification Pending</div>
-                <div className="font-mona text-[11px] text-brand-amber/60">Identity verification in progress</div>
-              </div>
-            </div>
-          )}
-        </div>
+        <ClientRealtimeStats
+          userId={uuidForLookup}
+          initialTotalPosts={profile.total_posts}
+          initialTotalApproved={profile.total_approved}
+          initialTotalCompleted={profile.total_completed}
+          initialAvgRating={profile.avg_developer_rating}
+          initialReviews={developerReviews}
+          initialActivePosts={activeHiringPosts}
+          initialCompletedProjects={completedProjects}
+          role={role || 'guest'}
+        />
 
       </div>
     </div>

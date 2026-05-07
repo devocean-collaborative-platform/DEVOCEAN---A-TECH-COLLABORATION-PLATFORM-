@@ -36,6 +36,19 @@ async function getActiveMembership(
   workspaceId: string,
   supabaseUserId: string
 ) {
+  // 1. First, check if the user is the explicit creator/owner in the workspaces table.
+  // This serves as a "god mode" for the owner to prevent "not a member" lockouts.
+  const { data: wsData } = await supabase
+    .from('workspaces')
+    .select('created_by')
+    .eq('id', workspaceId)
+    .maybeSingle()
+
+  if (wsData?.created_by === supabaseUserId) {
+    return { role: 'owner', status: 'active', id: 'owner-synthetic' }
+  }
+
+  // 2. Fallback to standard membership table check
   const { data, error } = await supabase
     .from('workspace_members')
     .select('id, role, status')
@@ -84,10 +97,10 @@ export async function GET(_request: NextRequest, { params }: Params) {
       return Response.json({ error: 'User not found' }, { status: 404 })
     }
 
-    const supabase = await createClient()
+    const adminSupabase = await createAdminClient()
 
     // ── Verify membership ─────────────────────────────────────────────────
-    const membership = await getActiveMembership(supabase, workspaceId, supabaseUserId)
+    const membership = await getActiveMembership(adminSupabase as any, workspaceId, supabaseUserId)
     if (!membership) {
       return Response.json(
         { error: 'Forbidden', message: 'You are not a member of this workspace.' },
@@ -96,7 +109,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
     }
 
     // ── Fetch workspace row ───────────────────────────────────────────────
-    const { data: workspace, error: wsError } = await supabase
+    const { data: workspace, error: wsError } = await adminSupabase
       .from('workspaces')
       .select('*')
       .eq('id', workspaceId)
@@ -120,7 +133,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
     }
 
     // ── Fetch all active members with user profiles ────────────────────────
-    const { data: members, error: membersError } = await supabase
+    const { data: members, error: membersError } = await adminSupabase
       .from('workspace_members')
       .select(
         `
@@ -200,10 +213,10 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       return Response.json({ error: 'User not found' }, { status: 404 })
     }
 
-    const supabase = await createClient()
+    const adminSupabase = await createAdminClient()
 
     // ── Verify membership ─────────────────────────────────────────────────
-    const membership = await getActiveMembership(supabase, workspaceId, supabaseUserId)
+    const membership = await getActiveMembership(adminSupabase as any, workspaceId, supabaseUserId)
     if (!membership) {
       return Response.json(
         { error: 'Forbidden', message: 'You are not a member of this workspace.' },
@@ -273,7 +286,6 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     if (parsed.data.workspace_status !== undefined) updatePayload.workspace_status = parsed.data.workspace_status
     if (parsed.data.completion_message !== undefined) updatePayload.completion_message = parsed.data.completion_message
 
-    const adminSupabase = await createAdminClient()
 
     // Get current record for comparison
     const { data: currentWs } = await adminSupabase

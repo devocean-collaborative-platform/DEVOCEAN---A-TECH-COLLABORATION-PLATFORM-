@@ -1,6 +1,6 @@
 import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
-import { unauthorizedResponse } from '@/lib/auth'
+import { unauthorizedResponse, getSupabaseUserId } from '@/lib/auth'
 import { PollSchema } from '@/lib/validations/message.schema'
 import type { NextRequest } from 'next/server'
 
@@ -21,20 +21,20 @@ export async function POST(request: NextRequest) {
     const adminClient = await createAdminClient()
 
     // 1. Resolve User
-    const { data: currentUser } = await supabase.from('users').select('id').eq('clerk_id', clerkId).single()
-    if (!currentUser) return Response.json({ error: 'User not found' }, { status: 404 })
+    const supabaseUserId = await getSupabaseUserId(clerkId)
+    if (!supabaseUserId) return Response.json({ error: 'User not found' }, { status: 404 })
 
     // 2. Verify Owner
     const { data: membership } = await adminClient
       .from('workspace_members')
       .select('role')
       .eq('workspace_id', workspace_id)
-      .eq('user_id', currentUser.id)
+      .eq('user_id', supabaseUserId)
       .eq('status', 'active')
       .single()
 
-    if (!membership || membership.role !== 'owner') {
-      return Response.json({ error: 'Forbidden', message: 'Only workspace owners can create polls.' }, { status: 403 })
+    if (!membership || (membership.role !== 'owner' && membership.role !== 'lead')) {
+      return Response.json({ error: 'Forbidden', message: 'Only workspace owners and leads can create polls.' }, { status: 403 })
     }
 
     // 3. Create Message (Encrypted placeholder for question)
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
       .from('messages')
       .insert({
         workspace_id,
-        sender_id: currentUser.id,
+        sender_id: supabaseUserId,
         content: question, // Base64 Ciphertext
         is_encrypted: true,
         message_type: 'poll'

@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// types/index.ts — barrel re-export for all DEVSYNQ domain types
+// types/index.ts — barrel re-export for all DEVOCEAN domain types
 // Import from '@/types' to get everything. For specific slices, import
 // directly from the sub-file (e.g. '@/types/message.types')
 // ─────────────────────────────────────────────────────────────────────────────

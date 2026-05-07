@@ -24,27 +24,29 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { userId } = await params
-  const adminClient = await createAdminClient()
+  const adminClient = (await createAdminClient()) as any
 
   let uuidForLookup = userId;
   if (userId.startsWith('user_')) {
-    const { data: u } = await adminClient.from('users').select('id').eq('clerk_id', userId).single();
+    const { data: u } = (await adminClient.from('users').select('id').eq('clerk_id', userId).single()) as { data: any, error: any };
     if (u) uuidForLookup = u.id;
   }
 
-  const { data: user } = await adminClient
+  const { data: userRaw } = (await adminClient
     .from('users')
     .select('full_name, tagline, primary_domain, primary_profession')
     .eq('id', uuidForLookup)
-    .single()
+    .single()) as { data: any, error: any }
 
-  if (!user) return { title: 'Profile Not Found | DEVSYNQ' }
+  const user = userRaw as any;
+
+  if (!user) return { title: 'Profile Not Found | DEVOCEAN' }
 
   return {
-    title: `${user.full_name} — ${user.primary_profession || user.primary_domain} | DEVSYNQ`,
-    description: user.tagline || `View ${user.full_name}'s professional profile on DEVSYNQ.`,
+    title: `${user.full_name} — ${user.primary_profession || user.primary_domain} | DEVOCEAN`,
+    description: user.tagline || `View ${user.full_name}'s professional profile on DEVOCEAN.`,
     openGraph: {
-      title: `${user.full_name} on DEVSYNQ`,
+      title: `${user.full_name} on DEVOCEAN`,
       description: user.tagline || '',
       type: 'profile',
     },
@@ -55,19 +57,19 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   const { userId } = await params
   const { tab: searchTab } = await searchParams
   const currentTab = searchTab || 'overview'
-  const supabase = await createClient()
+  const supabase = (await createClient()) as any
 
   // Get current visitor's Supabase ID
   let currentUserId: string | undefined = undefined
   const { userId: clerkId } = await auth()
-  const adminClient = await createAdminClient()
+  const adminClient = (await createAdminClient()) as any
 
   if (clerkId) {
-    const { data: me } = await adminClient
+    const { data: me } = (await adminClient
       .from('users')
       .select('id')
       .eq('clerk_id', clerkId)
-      .single()
+      .single()) as { data: any, error: any }
     if (me) currentUserId = me.id
   }
 
@@ -78,7 +80,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   
   let uuidForLookup = userId;
   if (userId.startsWith('user_')) {
-    const { data: u } = await adminClient.from('users').select('id').eq('clerk_id', userId).single();
+    const { data: u } = (await adminClient.from('users').select('id').eq('clerk_id', userId).single()) as { data: any, error: any };
     if (u) {
       uuidForLookup = u.id;
     } else {
@@ -89,12 +91,11 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   const { data: profileData } = await adminClient
     .from('users')
     .select(`
-      id, full_name, username, tagline, about, avatar_url, 
+      id, full_name, username, tagline, about, avatar_url, banner_url,
       primary_domain, primary_profession, github_url, linkedin_url, 
       portfolio_url, twitter_url, user_role, is_verified, 
-      profile_complete, collab_count, overall_rating, 
       profile_views, search_appearances, last_active_at, created_at,
-      subscription_tier
+      subscription_tier, follower_count, active_workspace_count
     `)
     .eq('id', uuidForLookup)
     .single()
@@ -160,37 +161,37 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     supabase
       .from('user_tech_stack')
       .select('*')
-      .eq('user_id', userId)
+      .eq('user_id', uuidForLookup)
       .order('created_at', { ascending: false }),
 
     supabase
       .from('user_skills')
       .select('*')
-      .eq('user_id', userId)
+      .eq('user_id', uuidForLookup)
       .limit(20),
 
     supabase
       .from('user_experience')
       .select('*')
-      .eq('user_id', userId)
+      .eq('user_id', uuidForLookup)
       .order('start_date', { ascending: false }),
 
     supabase
       .from('user_education')
       .select('*')
-      .eq('user_id', userId)
+      .eq('user_id', uuidForLookup)
       .order('end_year', { ascending: false }),
 
     supabase
       .from('user_certificates')
       .select('*')
-      .eq('user_id', userId)
+      .eq('user_id', uuidForLookup)
       .order('issued_at', { ascending: false }),
 
     supabase
       .from('open_source_contributions')
       .select('*')
-      .eq('user_id', userId)
+      .eq('user_id', uuidForLookup)
       .order('contributed_at', { ascending: false }),
 
     supabase
@@ -201,7 +202,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         project_tech_stack ( tech ),
         creator:users!user_id(id, full_name, avatar_url, primary_domain)
       `)
-      .eq('user_id', userId)
+      .eq('user_id', uuidForLookup)
       .order('created_at', { ascending: false })
       .limit(6),
 
@@ -211,7 +212,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         *,
         reviewer:users!reviewer_id(id, full_name, avatar_url, primary_domain)
       `)
-      .eq('reviewed_id', userId)
+      .eq('reviewed_id', uuidForLookup)
       .order('created_at', { ascending: false })
       .limit(10),
 
@@ -221,32 +222,36 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         id, title, body, image_urls, link_urls, link_titles, like_count, comment_count, created_at,
         opinion_hashtags(hashtag)
       `)
-      .eq('user_id', userId)
+      .eq('user_id', uuidForLookup)
       .order('created_at', { ascending: false })
       .limit(3),
 
     supabase
       .from('workspace_members')
       .select(`
-        workspace:workspaces(id, name, tech_domain, workspace_status)
+        workspace:workspaces!inner(id, name, tech_domain, workspace_status)
       `)
-      .eq('user_id', userId)
+      .eq('user_id', uuidForLookup)
       .eq('status', 'active')
-      .in('workspace.workspace_status' as any, ['active']),
+      .in('workspace.workspace_status' as any, ['active', 'completed']),
       
     supabase
       .from('projects')
       .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId),
+      .eq('user_id', uuidForLookup),
       
     supabase
       .from('opinions')
       .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId),
+      .eq('user_id', uuidForLookup),
   ])
 
   const isOwner = currentUserId === uuidForLookup
   const viewerRole = await getServerUserRole()
+
+  const avgRating = reviews && reviews.length > 0 
+    ? reviews.reduce((acc: any, r: any) => acc + (r.overall_rating || 0), 0) / reviews.length 
+    : 0;
 
   return (
     <div className="min-h-screen bg-[#060606] pt-24 pb-20 font-lexend">
@@ -258,12 +263,13 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           profile={{
             ...profile,
             is_admin: isAdmin,
-            subscription_tier: subscriptionTier
+            subscription_tier: subscriptionTier,
+            overall_rating: profile.review_count > 0 ? avgRating : 0
           } as any}
           isOwner={isOwner}
           currentUserId={currentUserId}
           currentUserRole={(viewerRole as "developer" | "client" | "admin") || undefined}
-          activeWorkspaceCount={activeWorkspaces?.length || 0}
+          activeWorkspaceCount={(profile as any).active_workspace_count ?? activeWorkspaces?.length ?? 0}
           projectCount={totalProjectsCount || 0}
           opinionCount={totalOpinionsCount || 0}
         />

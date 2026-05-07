@@ -118,7 +118,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
                 </h2>
                 <p className="font-mona text-sm text-[#A0A0A0] mt-1">
                   {type === 'feedback' 
-                    ? 'Help us improve DEVSYNQ with your ideas.'
+                    ? 'Help us improve DEVOCEAN with your ideas.'
                     : 'Found a bug? Let us know so we can fix it.'}
                 </p>
               </div>

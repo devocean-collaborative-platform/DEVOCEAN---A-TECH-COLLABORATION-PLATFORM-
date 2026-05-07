@@ -73,7 +73,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     if (currentUser.subscription_tier === 'free') {
       return Response.json({ 
         error: 'Pro Feature Required', 
-        message: 'Saving profiles is a DEVSYNQ Pro feature. Upgrade to build your network.',
+        message: 'Saving profiles is a DEVOCEAN Pro feature. Upgrade to build your network.',
         code: 'UPGRADE_REQUIRED'
       }, { status: 403 })
     }

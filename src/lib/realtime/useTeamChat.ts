@@ -99,6 +99,7 @@ interface UseTeamChatOptions {
 interface UseTeamChatReturn {
   isConnected: boolean
   sendTypingIndicator: (name: string) => void
+  broadcastMessage: (row: MessageRow) => void
 }
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
@@ -134,28 +135,43 @@ export function useTeamChat({
 
   const processMessage = useCallback(
     async (row: MessageRow, key: CryptoKey | null): Promise<void> => {
-      const { appendMessage } = useTeamStore.getState()
+      try {
+        console.log(`[DEVOCEAN] 📩 Real-time message received: ${row.id}`);
+        const { appendMessage } = useTeamStore.getState();
 
-      // Register this message ID so reaction events can be filtered
-      workspaceMessageIds.current.add(row.id)
+        // Register this message ID so reaction events can be filtered
+        // AND to avoid duplicates from dual streams (Broadcast + Postgres)
+        if (workspaceMessageIds.current.has(row.id)) {
+          console.log(`[DEVOCEAN] ⏩ Skipping duplicate message: ${row.id}`);
+          return;
+        }
+        workspaceMessageIds.current.add(row.id);
 
-      if (row.is_system_message || !row.is_encrypted) {
-        appendMessage(row.workspace_id, toDecryptedMessage(row, row.content))
-        return
+        if (row.is_system_message || !row.is_encrypted) {
+          appendMessage(row.workspace_id, toDecryptedMessage(row, row.content));
+          return;
+        }
+
+        if (!key) {
+          console.warn('[DEVOCEAN] 🔑 Message received but team key is not yet derived. Queuing...');
+          appendMessage(row.workspace_id, toDecryptedMessage(row, null));
+          pendingDecryptionQueue.current.push({ row, messageId: row.id });
+          return;
+        }
+
+        const plaintext = await decryptMessage(row.content, key);
+        appendMessage(row.workspace_id, toDecryptedMessage(row, plaintext));
+      } catch (err) {
+        console.error('[DEVOCEAN] ❌ Failed to process real-time message:', err);
+        // Fallback: append the message with its raw content if decryption fails
+        const { appendMessage } = useTeamStore.getState();
+        appendMessage(row.workspace_id, toDecryptedMessage(row, row.content));
       }
-
-      if (!key) {
-        appendMessage(row.workspace_id, toDecryptedMessage(row, null))
-        pendingDecryptionQueue.current.push({ row, messageId: row.id })
-        return
-      }
-
-      const plaintext = await decryptMessage(row.content, key)
-      appendMessage(row.workspace_id, toDecryptedMessage(row, plaintext))
     },
     // processMessage only uses getState() — no hook deps needed
     [],
   )
+
 
   // ── When teamKey arrives: flush the pending queue ─────────────────────────
 
@@ -243,6 +259,14 @@ export function useTeamChat({
           config: {
             broadcast: { self: false },
             presence: { key: currentUserId || 'anonymous' }
+          }
+        })
+
+        // ── 0. Broadcast message (Real-time speed fallback) ──────────────────────
+        .on('broadcast', { event: 'new_message' }, (payload: any) => {
+          if (payload.payload && payload.payload.sender_id !== currentUserId) {
+             console.log('[DEVOCEAN] 🚀 Instant message received via Broadcast');
+             void processMessage(payload.payload, teamKeyRef.current);
           }
         })
 
@@ -368,15 +392,23 @@ export function useTeamChat({
           if (status === 'SUBSCRIBED') {
             console.log(`[useTeamChat] ✅ Subscribed to messages for workspace ${workspaceId}`)
           }
-          if (status === 'CHANNEL_ERROR') {
-            console.error(
-              `[useTeamChat] ❌ Channel error for workspace ${workspaceId}:`, 
-              err || 'Unknown rejection (check RLS and Publication)'
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            console.warn(
+              `[useTeamChat] ⚠️ ${status} for workspace ${workspaceId}:`,
+              err || 'Check RLS and supabase_realtime publication'
             )
-            // If the connection drops silently, we just rely on heartbeat.
+            // Auto-reconnect after 3 seconds
+            if (isSubscribed) {
+              setTimeout(() => {
+                if (isSubscribed) {
+                  console.log('[useTeamChat] Attempting reconnect...')
+                  setupRealtime()
+                }
+              }, 3000)
+            }
           }
-          if (status === 'TIMED_OUT') {
-            console.warn(`[useTeamChat] ⚠️ Connection timed out for workspace ${workspaceId}`)
+          if (status === 'CLOSED') {
+            console.warn(`[useTeamChat] 🔴 Channel closed for workspace ${workspaceId}`)
           }
         })
 
@@ -387,8 +419,13 @@ export function useTeamChat({
         if (!isSubscribed) return
         
         try {
-          // 1. Check channel state and reconnect if dropped silently
-          // Note: state is a string like 'joined', 'closed', 'errored'
+          // 1. Refresh Auth Token to prevent expiry (Belt and Suspenders)
+          const newToken = await getToken({ template: 'supabase' })
+          if (newToken && localSupabaseClient) {
+            void localSupabaseClient.realtime.setAuth(newToken)
+          }
+
+          // 2. Check channel state and reconnect if dropped silently
           if (channel && channel.state) {
             const state = channel.state
             if (state !== 'joined' && state !== 'joining') {
@@ -433,6 +470,18 @@ export function useTeamChat({
     [currentUserId],
   )
 
-  return { isConnected, sendTypingIndicator }
+  const broadcastMessage = useCallback(
+    (row: MessageRow) => {
+      if (!channelRef.current) return
+      void channelRef.current.send({
+        type: 'broadcast',
+        event: 'new_message',
+        payload: row
+      })
+    },
+    []
+  )
+
+  return { isConnected, sendTypingIndicator, broadcastMessage }
 }
 

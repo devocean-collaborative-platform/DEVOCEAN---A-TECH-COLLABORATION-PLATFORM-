@@ -12,7 +12,7 @@ export default function CareersPage() {
         </div>
 
         <h1 className="font-lexend text-5xl md:text-6xl font-bold tracking-tight mb-6 bg-gradient-to-b from-white to-white/60 bg-clip-text text-transparent">
-          Join the DEVSYNQ Core
+          Join the DEVOCEAN Core
         </h1>
         
         <p className="font-mona text-lg text-white/50 max-w-2xl mb-12">

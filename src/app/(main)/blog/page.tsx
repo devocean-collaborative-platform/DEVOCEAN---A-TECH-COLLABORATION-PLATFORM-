@@ -11,7 +11,7 @@ export default function BlogPage() {
 
         <h1 className="font-lexend text-5xl font-bold mb-6">Engineering Blog</h1>
         <p className="font-mona text-lg text-white/50 max-w-2xl mb-12">
-          Deep dives into the architecture, security protocols, and development journey of the DEVSYNQ platform.
+          Deep dives into the architecture, security protocols, and development journey of the DEVOCEAN platform.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full text-left">

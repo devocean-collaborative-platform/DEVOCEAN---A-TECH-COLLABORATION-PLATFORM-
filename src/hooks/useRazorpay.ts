@@ -83,7 +83,7 @@ export function useRazorpay(options?: UseRazorpayOptions) {
 
       if (!res.ok) {
         if (data.error === 'ALREADY_PRO') {
-          toast.info('You are already subscribed to DEVSYNQ Pro!')
+          toast.info('You are already subscribed to DEVOCEAN Pro!')
           return
         }
         toast.error(data.message || 'Failed to start subscription')
@@ -94,14 +94,14 @@ export function useRazorpay(options?: UseRazorpayOptions) {
       const rzp = new window.Razorpay({
         key: data.key_id,
         subscription_id: data.subscription_id,
-        name: 'DEVSYNQ',
-        description: 'DEVSYNQ Pro — Monthly Subscription',
-        image: '/DEVSYNQ-logo.png',
+        name: 'DEVOCEAN',
+        description: 'DEVOCEAN Pro — Monthly Subscription',
+        image: '/logo-original.png',
         prefill: {
           name: data.user_name ?? '',
           email: data.user_email ?? '',
         },
-        theme: { color: '#7c3aed' }, // Violet — matches DEVSYNQ branding
+        theme: { color: '#7c3aed' }, // Violet — matches DEVOCEAN branding
         handler: async (response: RazorpaySuccessResponse) => {
           // 4. Verify signature on backend
           try {
@@ -116,7 +116,7 @@ export function useRazorpay(options?: UseRazorpayOptions) {
             })
 
             if (verifyRes.ok) {
-              toast.success('Welcome to DEVSYNQ Pro! 🚀')
+              toast.success('Welcome to DEVOCEAN Pro! 🚀')
               options?.onSuccess?.()
             } else {
               toast.error('Payment verification failed. Contact support.')

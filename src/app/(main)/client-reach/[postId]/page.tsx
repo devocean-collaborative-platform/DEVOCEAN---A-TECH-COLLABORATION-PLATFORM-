@@ -25,6 +25,7 @@ interface HiringPostDetail {
   client_id: string;
   client_name: string;
   client_avatar?: string;
+  client_banner?: string;
   client_verified: boolean;
   company_name: string;
   client_rating: number;
@@ -66,10 +67,10 @@ export default function ClientReachDetailPage() {
   const userRole = profile?.user_role || (user?.publicMetadata?.role as string);
 
   useEffect(() => {
-    if (post && userRole === "client" && post.client_id !== user?.id) {
+    if (post && userRole === "client" && profile?.id && post.client_id !== profile.id) {
       router.replace("/client-portal");
     }
-  }, [post, userRole, user, router]);
+  }, [post, userRole, profile?.id, router]);
 
   useEffect(() => {
     if (!postId || !user?.id) return;
@@ -79,7 +80,7 @@ export default function ClientReachDetailPage() {
     const fetchPostData = async () => {
       try {
         // 1. Fetch Post Data
-        const { data: postData, error: postError } = await supabase
+        const { data: postDataRaw, error: postError } = await supabase
           .from("hiring_posts")
           .select("*")
           .eq("id", postId)
@@ -87,9 +88,31 @@ export default function ClientReachDetailPage() {
 
         if (postError) throw postError;
 
+        const postData = postDataRaw as any;
+
         if (isMounted && postData) {
-          // 2. Fetch Client Profile separately since no direct FK exists in DB for auto-join
-          const { data: clientProf } = await supabase
+          // Determine if client_id is UUID or Clerk ID
+          const isClerkId = postData.client_id.startsWith('user_');
+          
+          // Fetch from users table first to get the correct UUID
+          let clientUser = null;
+          let supabaseUserId = postData.client_id;
+
+          const { data: userDataRaw } = await supabase
+            .from("users")
+            .select("id, clerk_id, full_name, username, email, avatar_url, is_verified")
+            .eq(isClerkId ? "clerk_id" : "id", postData.client_id)
+            .maybeSingle();
+            
+          const userData = userDataRaw as any;
+
+          if (userData) {
+            clientUser = userData;
+            supabaseUserId = userData.id; // Correct Supabase UUID
+          }
+
+          // 2. Fetch Client Profile using the guaranteed Supabase UUID
+          const { data: clientProfRaw } = await supabase
             .from("client_profiles")
             .select(`
               display_name,
@@ -97,26 +120,33 @@ export default function ClientReachDetailPage() {
               is_verified,
               company_name,
               avg_developer_rating,
-              total_completed
+              total_completed,
+              banner_url
             `)
-            .eq("user_id", postData.client_id)
-            .single();
+            .eq("user_id", supabaseUserId)
+            .maybeSingle();
+
+          const clientProf = clientProfRaw as any;
 
           // Fetch my proposal if exists
-          const { data: proposalData } = await supabase
+          const { data: proposalDataRaw } = await supabase
             .from("developer_proposals")
             .select("status")
             .eq("post_id", postId)
-            .eq("developer_id", user.id)
+            .eq("developer_id", profile?.id || user.id)
             .maybeSingle();
+          
+          const proposalData = proposalDataRaw as any;
 
           // Check if liked by me
-          const { data: likeData } = await supabase
+          const { data: likeDataRaw } = await supabase
             .from("hiring_post_likes")
             .select("post_id")
             .eq("post_id", postId)
-            .eq("user_id", user.id)
+            .eq("user_id", profile?.id || user.id)
             .maybeSingle();
+            
+          const likeData = likeDataRaw as any;
 
           const budgetRangeStr = postData.budget_min && postData.budget_max 
             ? `${postData.budget_currency || '$'}${postData.budget_min} - ${postData.budget_max}${postData.budget_type === 'hourly' ? '/hr' : ''}`
@@ -127,13 +157,17 @@ export default function ClientReachDetailPage() {
              expiresDays = differenceInDays(new Date(postData.expires_at), new Date());
           }
 
+          const clientName = clientProf?.display_name || clientUser?.full_name || clientUser?.username || clientUser?.email?.split('@')[0] || "Verified Client";
+          const clientAvatar = clientProf?.avatar_url || clientUser?.avatar_url || undefined;
+
           setPost({
             id: postData.id,
             client_id: postData.client_id,
-            client_name: clientProf?.display_name || "Unknown Client",
-            client_avatar: clientProf?.avatar_url || undefined,
-            client_verified: clientProf?.is_verified || false,
-            company_name: clientProf?.company_name || "",
+            client_name: clientName,
+            client_avatar: clientAvatar,
+            client_banner: clientProf?.banner_url || undefined,
+            client_verified: clientProf?.is_verified || clientUser?.is_verified || false,
+            company_name: clientProf?.company_name || (clientUser ? "DEVOCEAN Member" : "Independent Client"),
             client_rating: Number(clientProf?.avg_developer_rating) || 0,
             client_completed_projects: clientProf?.total_completed || 0,
             title: postData.title,
@@ -176,7 +210,10 @@ export default function ClientReachDetailPage() {
   }, [postId, user?.id]);
 
   const toggleLike = async () => {
-    if (!user?.id) return;
+    if (!profile?.id) {
+      toast.error("Please log in to like posts");
+      return;
+    }
     
     // Optimistic UI update
     setPost(prev => prev ? {
@@ -214,6 +251,7 @@ export default function ClientReachDetailPage() {
   return (
     <RoleGuard allowedRole={["developer", "client", "admin"]} redirectTo="/client-portal">
       <div className="min-h-screen bg-black text-white pb-24 pt-[60px] md:pt-[72px]">
+
         {/* ═══ STICKY HEADER ═══ */}
         <div className="sticky top-[52px] md:top-[60px] z-40 h-[48px] bg-[#0A0A0A]/90 backdrop-blur-md border-b border-white/10 flex items-center px-4 sm:px-6 lg:px-8">
           <div className="max-w-6xl mx-auto w-full flex items-center gap-4">
@@ -253,52 +291,74 @@ export default function ClientReachDetailPage() {
             {/* ═══ LEFT COLUMN (60%) ═══ */}
             <div className="w-full lg:w-[60%] flex flex-col gap-8">
               
-              {/* Client Info Strip */}
-              <div className="bg-shiny-card border border-white/10 rounded-[16px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="relative">
-                    <div className="w-12 h-12 rounded-full overflow-hidden bg-brand-purple/20 flex items-center justify-center">
-                      {post.client_avatar ? (
-                        <img src={post.client_avatar} alt={post.client_name} className="w-full h-full object-cover" />
-                      ) : (
-                        <span className="text-brand-purple font-lexend font-bold text-xl">{post.client_name.charAt(0)}</span>
-                      )}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <h3 className="font-lexend font-bold text-[16px] text-white">{post.client_name}</h3>
-                      {post.client_verified && <BadgeCheck className="w-4 h-4 text-brand-electricBlue fill-brand-electricBlue/20" />}
-                    </div>
-                    <div className="font-mona text-[13px] text-[#A0A0A0] mb-1">
-                      {post.company_name}
-                    </div>
-                    <div className="flex items-center gap-3 font-mono text-[11px] text-[#A0A0A0]">
-                      <div className="flex items-center gap-1">
-                        <Star className="w-3.5 h-3.5 fill-brand-amber text-brand-amber" />
-                        <span className="text-white">{post.client_rating}</span> rating
+              {/* Client Banner & Info Section */}
+              <div className="relative w-full rounded-[24px] overflow-hidden border border-white/10 bg-white/[0.03] backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.37)]">
+                {/* Banner Background */}
+                <div 
+                  className="w-full h-[140px] sm:h-[180px] md:h-[220px] lg:h-[260px] relative transition-all duration-500"
+                  style={{
+                    backgroundImage: `url('/default-banner.png')`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center 35%',
+                  }}
+                >
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                </div>
+
+                {/* Profile Info Overlay */}
+                <div className="px-6 pb-6 -mt-10 relative z-10">
+                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+                    <div className="flex items-end gap-4">
+                      {/* Avatar */}
+                      <div className="relative">
+                        <div className="w-20 h-20 md:w-24 md:h-24 rounded-full border-4 border-black overflow-hidden bg-surface-dark flex-shrink-0">
+                          {post.client_avatar ? (
+                            <img src={post.client_avatar} alt={post.client_name} className="w-full h-full object-cover" />
+                          ) : (
+                            <img 
+                              src="https://api.dicebear.com/7.x/micah/svg?seed=Felix&backgroundColor=b6e3f4" 
+                              alt="Placeholder Avatar" 
+                              className="w-full h-full object-cover scale-110" 
+                            />
+                          )}
+                        </div>
                       </div>
-                      <span>•</span>
-                      <div>
-                        <span className="text-white">{post.client_completed_projects}</span> projects completed
+
+                      {/* Name & Title */}
+                      <div className="pb-1">
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <h3 className="font-lexend font-bold text-[18px] md:text-[22px] text-white">{post.client_name}</h3>
+                          {post.client_verified && <BadgeCheck className="w-5 h-5 text-brand-electricBlue fill-brand-electricBlue/20" />}
+                        </div>
+                        <div className="flex items-center gap-2 font-mona text-[13px] text-[#A0A0A0]">
+                          <span>{post.company_name || "Independent Client"}</span>
+                          <span>•</span>
+                          <div className="flex items-center gap-1">
+                            <Star className="w-3 h-3 fill-brand-amber text-brand-amber" />
+                            <span className="text-white font-mono">{post.client_rating}</span>
+                          </div>
+                          <span>•</span>
+                          <span className="text-white font-mono">{post.client_completed_projects}</span>
+                        </div>
                       </div>
                     </div>
+
+                    <Link 
+                      href={`/profile/client/${post.client_id}`}
+                      className="h-[44px] px-6 rounded-xl bg-[#84E143] hover:bg-[#70C436] font-lexend font-bold text-sm text-white flex items-center justify-center transition-all shadow-lg backdrop-blur-sm"
+                    >
+                      View Profile
+                    </Link>
                   </div>
                 </div>
-                <Link 
-                  href={`/profile/client/${post.client_id}`}
-                  className="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 font-mona text-sm text-white text-center transition-colors shrink-0"
-                >
-                  View Profile
-                </Link>
               </div>
 
               {/* Post Header */}
               <div>
-                <h1 className="font-lexend font-bold text-[20px] md:text-[32px] text-white leading-tight mb-4">
+                <h1 className="font-lexend font-bold text-[20px] md:text-[24px] text-white leading-tight mb-2">
                   {post.title}
                 </h1>
-                <p className="font-mona text-[16px] text-[#C0C0C0] leading-relaxed">
+                <p className="font-lexend text-[12px] md:text-[13px] text-[#A0A0A0] leading-relaxed">
                   {post.short_summary}
                 </p>
               </div>
@@ -310,8 +370,8 @@ export default function ClientReachDetailPage() {
                     <DollarSign className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="font-mono text-[10px] text-[#A0A0A0] uppercase mb-0.5">Budget ({post.budget_type})</div>
-                    <div className="font-lexend font-medium text-[15px] text-white">{post.budget_range}</div>
+                    <div className="font-mono text-[9px] text-[#888888] uppercase mb-0.5 tracking-tight">Budget ({post.budget_type})</div>
+                    <div className="font-lexend font-medium text-[14px] text-white">{post.budget_range}</div>
                   </div>
                 </div>
                 <div className="bg-shiny-card border border-white/10 rounded-xl p-4 flex items-start gap-3">
@@ -319,8 +379,8 @@ export default function ClientReachDetailPage() {
                     <Calendar className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="font-mono text-[10px] text-[#A0A0A0] uppercase mb-0.5">Deadline</div>
-                    <div className="font-lexend font-medium text-[15px] text-white">{post.deadline}</div>
+                    <div className="font-mono text-[9px] text-[#888888] uppercase mb-0.5 tracking-tight">Deadline</div>
+                    <div className="font-lexend font-medium text-[14px] text-white">{post.deadline}</div>
                   </div>
                 </div>
                 <div className="bg-shiny-card border border-white/10 rounded-xl p-4 flex items-start gap-3 col-span-2 md:col-span-1">
@@ -328,8 +388,8 @@ export default function ClientReachDetailPage() {
                     <Briefcase className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="font-mono text-[10px] text-[#A0A0A0] uppercase mb-0.5">Project Type</div>
-                    <div className="font-lexend font-medium text-[15px] text-white capitalize">{post.budget_type === 'hourly' ? 'Ongoing / Hourly' : 'Fixed Scope'}</div>
+                    <div className="font-mono text-[9px] text-[#888888] uppercase mb-0.5 tracking-tight">Project Type</div>
+                    <div className="font-lexend font-medium text-[14px] text-white capitalize">{post.budget_type === 'hourly' ? 'Ongoing / Hourly' : 'Fixed Scope'}</div>
                   </div>
                 </div>
               </div>
@@ -349,11 +409,11 @@ export default function ClientReachDetailPage() {
               {/* Full Description */}
               {post.full_description && (
                 <div>
-                  <h3 className="font-lexend font-bold text-[18px] text-white mb-4 flex items-center">
-                    <div className="w-1 h-5 bg-brand-purple rounded-full mr-3" />
+                  <h3 className="font-lexend font-bold text-[14px] text-white mb-3 flex items-center uppercase tracking-wide">
+                    <div className="w-1 h-3 bg-brand-purple rounded-full mr-2" />
                     Project Details
                   </h3>
-                  <div className="font-mona text-[15px] text-[#C0C0C0] leading-[1.8] whitespace-pre-wrap">
+                  <div className="font-lexend text-[12px] text-[#A0A0A0] leading-[1.6] whitespace-pre-wrap opacity-90">
                     {post.full_description}
                   </div>
                 </div>
@@ -365,7 +425,53 @@ export default function ClientReachDetailPage() {
             <div className="w-full lg:w-[40%] flex flex-col gap-6">
               
               {/* Submit Proposal Card */}
-              {post.status === 'open' && post.proposal_count < 100 && !post.has_submitted_proposal ? (
+              {/* Case 1: My proposal was ACCEPTED 🎉 */}
+              {post.has_submitted_proposal && post.my_proposal_status === 'approved' ? (
+                <div className="relative bg-[#0D0D0D] border border-brand-amber/40 rounded-[16px] p-6 text-center overflow-hidden shadow-[0_0_40px_rgba(255,180,0,0.15)]">
+                  <div className="absolute inset-0 bg-gradient-to-b from-brand-amber/10 via-transparent to-transparent pointer-events-none" />
+                  <div className="relative z-10">
+                    <div className="text-4xl mb-2">🏆</div>
+                    <h3 className="font-lexend font-bold text-[18px] text-brand-amber mb-1.5">Proposal Accepted!</h3>
+                    <p className="font-lexend text-[13px] text-[#C0C0C0] mb-4 opacity-80">
+                      Congratulations! The client has chosen you for this project. Check your workspace to get started.
+                    </p>
+                    <div className="inline-flex items-center px-4 py-1.5 rounded-full bg-brand-amber/20 border border-brand-amber/30 font-lexend text-[11px] text-brand-amber mb-4 uppercase font-bold tracking-wider">
+                      ✓ Hired
+                    </div>
+                  </div>
+                </div>
+
+              /* Case 2: My proposal is pending review */
+              ) : post.has_submitted_proposal ? (
+                <div className="bg-shiny-card border border-brand-green/30 rounded-[16px] p-6 text-center">
+                  <div className="w-10 h-10 rounded-full bg-brand-green/20 mx-auto flex items-center justify-center mb-3">
+                    <CheckCircle2 className="w-5 h-5 text-brand-green" />
+                  </div>
+                  <h3 className="font-lexend font-bold text-[16px] text-white mb-2">Proposal Submitted</h3>
+                  <p className="font-lexend text-[12px] text-[#A0A0A0] mb-4 opacity-80">
+                    You have already applied to this project. The client is currently reviewing applications.
+                  </p>
+                  <div className="inline-flex items-center px-3 py-1 rounded-full bg-white/5 border border-white/10 font-lexend text-[11px] text-white uppercase">
+                    Status: <span className={`ml-1 font-bold ${post.my_proposal_status === 'approved' ? 'text-brand-amber' : 'text-brand-electricBlue'}`}>
+                      {post.my_proposal_status || 'Under Review'}
+                    </span>
+                  </div>
+                </div>
+
+              /* Case 3: Post is closed/not accepting – developer hasn't submitted */
+              ) : post.status !== 'open' || post.proposal_count >= 50 ? (
+                <div className="bg-shiny-card border border-brand-red/20 rounded-[16px] p-6 text-center">
+                  <div className="w-12 h-12 rounded-full bg-brand-red/10 mx-auto flex items-center justify-center mb-4">
+                    <AlertCircle className="w-6 h-6 text-brand-red" />
+                  </div>
+                  <h3 className="font-lexend font-bold text-[18px] text-white mb-2">No Longer Accepting Proposals</h3>
+                  <p className="font-mona text-[14px] text-[#A0A0A0]">
+                    {post.status === 'closed' ? 'A developer has already been hired for this project.' : 'This post has reached its maximum proposal limit.'}
+                  </p>
+                </div>
+
+              /* Case 4: Open for submissions */
+              ) : post.status === 'open' && post.proposal_count < 50 && post.client_id !== profile?.id ? (
                 <div className="bg-shiny-card border border-white/10 rounded-[16px] p-6 shadow-glow-cyan relative overflow-hidden group">
                   <div className="absolute inset-0 bg-brand-cyan/5 group-hover:bg-brand-cyan/10 transition-colors" />
                   <div className="relative z-10">
@@ -384,22 +490,6 @@ export default function ClientReachDetailPage() {
                     </p>
                   </div>
                 </div>
-              ) : post.has_submitted_proposal ? (
-                <div className="bg-shiny-card border border-brand-green/30 rounded-[16px] p-6 text-center">
-                  <div className="w-12 h-12 rounded-full bg-brand-green/20 mx-auto flex items-center justify-center mb-4">
-                    <CheckCircle2 className="w-6 h-6 text-brand-green" />
-                  </div>
-                  <h3 className="font-lexend font-bold text-[18px] text-white mb-2">Proposal Submitted</h3>
-                  <p className="font-mona text-[14px] text-[#A0A0A0] mb-6">
-                    You have already applied to this project. The client is currently reviewing applications.
-                  </p>
-                  <div className="inline-flex items-center px-3 py-1 rounded-full bg-white/5 border border-white/10 font-mono text-[12px] text-white mb-6 uppercase">
-                    Status: <span className="text-brand-electricBlue ml-1 font-bold">{post.my_proposal_status || 'Pending'}</span>
-                  </div>
-                  <button className="w-full h-[44px] rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 font-mona text-white transition-colors">
-                    View My Proposal
-                  </button>
-                </div>
               ) : null}
 
               {/* Proposal Progress Card */}
@@ -407,27 +497,27 @@ export default function ClientReachDetailPage() {
                 <h4 className="font-lexend font-medium text-[14px] text-white mb-4 uppercase tracking-wider">Proposal Limits</h4>
                 
                 <div className="flex items-end justify-between mb-2">
-                  <div className="font-lexend font-bold text-2xl text-white">
-                    {post.proposal_count} <span className="text-[14px] text-[#A0A0A0] font-mona font-normal">/ 100 max</span>
+                  <div className="font-lexend font-bold text-xl text-white">
+                    {post.proposal_count} <span className="text-[12px] text-[#A0A0A0] font-lexend font-normal">/ 50 max</span>
                   </div>
-                  <div className="font-mono text-[11px] text-[#A0A0A0]">Submitted</div>
+                  <div className="font-lexend text-[10px] text-[#A0A0A0] uppercase tracking-wider">Submitted</div>
                 </div>
                 
-                <div className="w-full h-2.5 bg-white/5 rounded-full overflow-hidden mb-3 border border-white/5">
+                <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden mb-3 border border-white/5">
                   <div 
                     className={`h-full transition-all duration-1000 ${calculateProgressColor(post.proposal_count)}`}
-                    style={{ width: `${Math.min((post.proposal_count / 100) * 100, 100)}%` }}
+                    style={{ width: `${Math.min((post.proposal_count / 50) * 100, 100)}%` }}
                   />
                 </div>
 
-                {post.proposal_count >= 100 ? (
+                {post.proposal_count >= 50 ? (
                   <div className="flex items-start gap-2 text-brand-red mt-4 bg-brand-red/10 p-3 rounded-lg border border-brand-red/20">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <p className="font-mona text-[12px]">This post has reached its maximum proposal limit and is no longer accepting new applications.</p>
+                    <p className="font-lexend text-[11px]">This post has reached its maximum proposal limit and is no longer accepting new applications.</p>
                   </div>
                 ) : (
-                  <p className="font-mono text-[11px] text-[#555555]">
-                    Clients can only receive up to 100 proposals per post to ensure high-quality review.
+                  <p className="font-lexend text-[10px] text-[#555555] opacity-80 italic">
+                    Clients can only receive up to 50 proposals per post to ensure high-quality review.
                   </p>
                 )}
               </div>

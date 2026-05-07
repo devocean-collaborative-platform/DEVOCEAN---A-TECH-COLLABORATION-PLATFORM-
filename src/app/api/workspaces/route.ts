@@ -21,6 +21,7 @@ const CreateWorkspaceSchema = z.object({
     'startup_equity',
     'freelance',
     'hackathon',
+    'learning',
   ]),
   compensation_terms: z.string().max(300).optional(),
 })

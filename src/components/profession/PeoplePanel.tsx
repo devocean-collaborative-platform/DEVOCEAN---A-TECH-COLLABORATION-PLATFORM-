@@ -105,11 +105,11 @@ export default function PeoplePanel({ users, domainSlug, className }: PeoplePane
                       style={{ background: `linear-gradient(135deg, ${userAccent}, transparent)` }}
                     >
                       <div className="w-full h-full rounded-full bg-[#1b1b20] overflow-hidden relative border border-white/5">
-                        {user.avatar_url ? (
-                          <Image src={user.avatar_url} alt={user.full_name} fill className="object-cover" />
+                          {user.avatar_url ? (
+                          <Image src={user.avatar_url} alt={user.full_name || 'User'} fill className="object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center bg-white/5 text-xs text-white/70 font-bold">
-                            {user.full_name.charAt(0)}
+                            {(user.full_name || 'U').charAt(0)}
                           </div>
                         )}
                       </div>
@@ -124,23 +124,23 @@ export default function PeoplePanel({ users, domainSlug, className }: PeoplePane
                   </div>
 
                   <div className="flex flex-col overflow-hidden w-full">
-                    <span className="flex items-center gap-1 text-sm font-medium text-white truncate group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-white group-hover:to-white/70 transition-colors">
-                      <span className="truncate">{user.full_name}</span>
+                    <span className="flex items-center flex-wrap gap-1.5 text-sm font-medium text-white group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-white group-hover:to-white/70 transition-colors">
+                      <span className="truncate max-w-[120px]">{user.full_name || 'Developer'}</span>
                       <VerifiedBadge 
                         tier={user.subscription_tier} 
                         isAdmin={user.is_admin} 
                         isVerified={user.is_verified}
                         size="sm" 
                       />
+                      {userDomain?.name && (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-white/[0.05] text-[#00E5FF] border border-[#00E5FF]/20 font-bold uppercase tracking-wider">
+                          {userDomain.name}
+                        </span>
+                      )}
                     </span>
-                    <span className="text-[11px] text-gray-400 truncate w-full">
-                      {user.tagline || user.primary_domain}
+                    <span className="text-[11px] text-gray-400 truncate w-full mt-0.5 opacity-60">
+                      {user.tagline || 'Developer'}
                     </span>
-                    <div className="flex min-w-0 flex-wrap gap-1 mt-1">
-                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-[#00E5FF] border border-[#00E5FF]/20 truncate line-clamp-1 max-w-[100%]">
-                         {userDomain?.name || 'Pro'}
-                       </span>
-                    </div>
                   </div>
                 </div>
 

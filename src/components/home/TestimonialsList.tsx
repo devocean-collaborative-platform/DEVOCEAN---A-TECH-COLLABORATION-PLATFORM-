@@ -182,7 +182,7 @@ export function TestimonialsList({ reviews }: TestimonialsListProps) {
               <div className="mt-10 pt-6 border-t border-white/10 flex items-center justify-between">
                 <div className="flex items-center gap-2 text-[#22C55E]">
                   <CheckCircle2 className="w-5 h-5" />
-                  <span className="text-xs font-bold uppercase tracking-wider">Verified DEVSYNQ User</span>
+                  <span className="text-xs font-bold uppercase tracking-wider">Verified DEVOCEAN User</span>
                 </div>
                 <span className="text-sm text-gray-500">
                   {formatDistanceToNow(new Date(selectedReview.created_at), { addSuffix: true })}

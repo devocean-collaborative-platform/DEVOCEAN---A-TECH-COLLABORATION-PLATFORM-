@@ -44,25 +44,15 @@ export function useProposals(postId: string | null) {
     const fetchProposals = async () => {
       setIsLoading(true);
       try {
-        const { data, error: fetchError } = await (supabase as any)
-          .from("developer_proposals")
-          .select(`
-            *,
-            developer:users!developer_proposals_developer_id_fkey (
-              id,
-              full_name,
-              avatar_url,
-              is_verified
-            )
-          `)
-          .eq("post_id", postId)
-          .order("created_at", { ascending: false });
+        // Use the server action to fetch proposals. 
+        // This bypasses RLS issues for developer profiles while ensuring the requester owns the post.
+        const { getProposals } = await import("@/app/actions/proposals");
+        const res = await getProposals(postId);
 
-        if (fetchError) throw fetchError;
+        if (res.error) throw new Error(res.error);
 
         if (isMounted) {
-          // Normalize developer info depending on the 'users' table structure
-          setProposals(data as any);
+          setProposals(res.proposals as any);
           setError(null);
         }
       } catch (err: any) {
