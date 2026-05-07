@@ -6,7 +6,7 @@ import { useGSAP } from '@gsap/react'
 import { ScrollTrigger } from 'gsap/dist/ScrollTrigger'
 import { motion } from 'framer-motion'
 import { ShinyCard } from '@/components/ui/ShinyCard'
-import { LayoutDashboard, Filter, Users2, ShieldCheck, HeartHandshake, Eye } from 'lucide-react'
+import { AnimatedIcon } from '@/components/ui/AnimatedIcon'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -50,32 +50,32 @@ export function SolutionSection() {
 
   const solutions = [
     {
-      icon: <LayoutDashboard className="w-7 h-7 text-brand-electric-blue" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/ofdfurwu.json" size={28} colors="primary:#3B82F6,secondary:#3B82F6" />,
       title: "Real Projects, Not Resumes",
       desc: "Showcase the actual applications you've built. Let your code, designs, and deployments speak for your skill."
     },
     {
-      icon: <Filter className="w-7 h-7 text-brand-purple" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/vhyenaxr.json" size={28} colors="primary:#8B5CF6,secondary:#8B5CF6" />,
       title: "Filter by Exact Tech Stack",
       desc: "Looking for a Python backend engineer? Filter specifically by domains and tech tokens to find the perfect match."
     },
     {
-      icon: <Users2 className="w-7 h-7 text-brand-cyan" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/uukerhlv.json" size={28} colors="primary:#00e5ff,secondary:#00e5ff" />,
       title: "Realtime Collaboration Requests",
       desc: "Send standardized collaboration proposals with compensation splits, equity promises, and timeline expectations."
     },
     {
-      icon: <ShieldCheck className="w-7 h-7 text-[#8B5CF6]" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/qhwikmru.json" size={28} colors="primary:#8B5CF6,secondary:#8B5CF6" />,
       title: "AES-256 Encrypted Team Workspace",
       desc: "Military-grade End-to-End Encryption for all your team chat. We literally cannot read your intellectual property."
     },
     {
-      icon: <Eye className="w-7 h-7 text-[#0EA5E9]" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/tyounuzx.json" size={28} colors="primary:#0EA5E9,secondary:#0EA5E9" />,
       title: "Multi-Team Support",
       desc: "Actively co-build in parallel across 5 different projects with entirely different distinct teams."
     },
     {
-      icon: <HeartHandshake className="w-7 h-7 text-brand-green" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/yxyampgu.json" size={28} colors="primary:#10B981,secondary:#10B981" />,
       title: "Public Collaboration Reputation",
       desc: "Earn verification badges and peer reviews after a successful project to prove you're reliable to work with."
     }
@@ -94,7 +94,7 @@ export function SolutionSection() {
             whileInView={{ opacity: 1, scale: 1 }}
             className="inline-block px-4 py-1.5 rounded-full bg-brand-cyan/10 border border-brand-cyan/20 text-brand-cyan text-[11px] font-bold tracking-[0.2em] uppercase mb-6"
           >
-            The DEVSYNQ Ecosystem
+            The DEVOCEAN Ecosystem
           </motion.div>
           <h2 className="font-lexend font-bold text-[32px] md:text-[42px] xl:text-[56px] text-white leading-tight max-w-3xl mx-auto">
             Everything you need to <span className="text-brand-purple">ship faster</span>.

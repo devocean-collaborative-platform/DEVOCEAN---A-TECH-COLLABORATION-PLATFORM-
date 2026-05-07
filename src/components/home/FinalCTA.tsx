@@ -1,7 +1,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { ShinyButton } from '@/components/ui/ShinyButton'
-import { Lock, Zap, Sparkles } from 'lucide-react'
+import { AnimatedIcon } from '@/components/ui/AnimatedIcon'
 
 export function FinalCTA() {
   return (
@@ -46,26 +46,26 @@ export function FinalCTA() {
         {/* Feature Grid Trust Strip */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 w-full py-12 border-t border-white/5">
           <div className="flex flex-col items-center gap-2">
-            <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/5 flex items-center justify-center mb-2">
-              <Lock className="w-5 h-5 text-brand-cyan" />
+            <div className="w-12 h-12 flex items-center justify-center mb-2">
+              <AnimatedIcon src="https://cdn.lordicon.com/qhwikmru.json" size={40} colors="primary:#00e5ff,secondary:#00e5ff" trigger="loop" delay={1500} />
             </div>
             <span className="font-lexend text-[12px] font-bold text-white/30 uppercase tracking-widest">AES-256 Crypto</span>
           </div>
           <div className="flex flex-col items-center gap-2">
-            <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/5 flex items-center justify-center mb-2">
-              <Zap className="w-5 h-5 text-brand-purple" />
+            <div className="w-12 h-12 flex items-center justify-center mb-2">
+              <AnimatedIcon src="https://cdn.lordicon.com/hukvuvqy.json" size={40} colors="primary:#8B5CF6,secondary:#8B5CF6" trigger="loop" delay={2000} />
             </div>
             <span className="font-lexend text-[12px] font-bold text-white/30 uppercase tracking-widest">Real-Time Sync</span>
           </div>
           <div className="flex flex-col items-center gap-2">
-            <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/5 flex items-center justify-center mb-2">
-              <Sparkles className="w-5 h-5 text-brand-cyan" />
+            <div className="w-12 h-12 flex items-center justify-center mb-2">
+              <AnimatedIcon src="https://cdn.lordicon.com/ofwpzftr.json" size={40} colors="primary:#00e5ff,secondary:#00e5ff" trigger="loop" delay={2500} />
             </div>
             <span className="font-lexend text-[12px] font-bold text-white/30 uppercase tracking-widest">Free to Start</span>
           </div>
           <div className="flex flex-col items-center gap-2">
-            <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/5 flex items-center justify-center mb-2">
-               <span className="font-lexend font-black text-brand-purple text-xl">27</span>
+            <div className="w-12 h-12 flex items-center justify-center mb-2">
+               <span className="font-lexend font-black text-brand-purple text-3xl">27</span>
             </div>
             <span className="font-lexend text-[12px] font-bold text-white/30 uppercase tracking-widest">Tech Domains</span>
           </div>

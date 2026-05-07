@@ -6,7 +6,7 @@ import { useGSAP } from '@gsap/react'
 import { ScrollTrigger } from 'gsap/dist/ScrollTrigger'
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils/cn'
-import { UserPlus, Upload, Search, Rocket } from 'lucide-react'
+import { AnimatedIcon } from '@/components/ui/AnimatedIcon'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -53,7 +53,7 @@ export function HowItWorks() {
     {
       num: '01',
       color: 'rgba(123,47,255,0.12)',
-      icon: <UserPlus className="w-8 h-8 text-brand-purple" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/bhfjfgqz.json" size={32} colors="primary:#8B5CF6,secondary:#8B5CF6" />,
       title: 'Create Your Tech Profile',
       desc: 'Set up your developer profile, select your tech stack, and set your status.',
       mockupBg: 'bg-brand-purple/10 border-brand-purple/20'
@@ -61,7 +61,7 @@ export function HowItWorks() {
     {
       num: '02',
       color: 'rgba(0,212,255,0.12)',
-      icon: <Upload className="w-8 h-8 text-brand-cyan" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/nocovwne.json" size={32} colors="primary:#00e5ff,secondary:#00e5ff" />,
       title: 'Upload Real Projects',
       desc: 'Show actual projects with screenshots and live demos instead of just linking GitHub.',
       mockupBg: 'bg-brand-cyan/10 border-brand-cyan/20'
@@ -69,7 +69,7 @@ export function HowItWorks() {
     {
       num: '03',
       color: 'rgba(59,130,246,0.12)',
-      icon: <Search className="w-8 h-8 text-brand-electric-blue" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/msoeawqm.json" size={32} colors="primary:#3B82F6,secondary:#3B82F6" />,
       title: 'Discover Co-Builders',
       desc: 'Filter by exact tech stack, find verified builders, and send collaboration requests.',
       mockupBg: 'bg-brand-electric-blue/10 border-brand-electric-blue/20'
@@ -77,7 +77,7 @@ export function HowItWorks() {
     {
       num: '04',
       color: 'rgba(34,197,94,0.12)',
-      icon: <Rocket className="w-8 h-8 text-brand-green" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/itpkvxhq.json" size={32} colors="primary:#10B981,secondary:#10B981" />,
       title: 'Build Together',
       desc: 'Jump into AES-256 encrypted workspaces, real-time chat, and ship together.',
       mockupBg: 'bg-brand-green/10 border-brand-green/20'
@@ -100,7 +100,7 @@ export function HowItWorks() {
             The Workflow
           </motion.div>
           <h2 className="font-lexend font-bold text-[32px] md:text-[42px] xl:text-[56px] text-white leading-tight max-w-3xl mx-auto">
-            How DEVSYNQ <span className="text-brand-electric-blue">powers</span> your team.
+            How DEVOCEAN <span className="text-brand-electric-blue">powers</span> your team.
           </h2>
         </div>
 

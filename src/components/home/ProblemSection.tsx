@@ -6,7 +6,7 @@ import { useGSAP } from '@gsap/react'
 import { ScrollTrigger } from 'gsap/dist/ScrollTrigger'
 import { motion } from 'framer-motion'
 import { ShinyCard } from '@/components/ui/ShinyCard'
-import { Search, MessagesSquare, Users, Code, Lock, ShieldAlert } from 'lucide-react'
+import { AnimatedIcon } from '@/components/ui/AnimatedIcon'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -50,32 +50,32 @@ export function ProblemSection() {
 
   const problems = [
     {
-      icon: <Users className="w-7 h-7 text-brand-cyan" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/ljvqlmvh.json" size={28} colors="primary:#00e5ff,secondary:#00e5ff" />,
       title: "LinkedIn shows resumes, not real work.",
       desc: "It's impossible to tell how good an engineer or designer actually is just by scrolling their corporate timeline."
     },
     {
-      icon: <Code className="w-7 h-7 text-brand-purple" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/rvivbkqf.json" size={28} colors="primary:#8B5CF6,secondary:#8B5CF6" />,
       title: "GitHub is a maze, not a portfolio.",
       desc: "Great code gets buried. Finding collaborators for a specific tech stack requires endlessly crawling repositories."
     },
     {
-      icon: <MessagesSquare className="w-7 h-7 text-brand-electric-blue" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/hpivxauj.json" size={28} colors="primary:#3B82F6,secondary:#3B82F6" />,
       title: "Discord servers are too noisy.",
       desc: "LFG (Looking For Group) channels are flooded with spam. Quality tech professionals are drowned out."
     },
     {
-      icon: <Search className="w-7 h-7 text-brand-green" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/msoeawqm.json" size={28} colors="primary:#10B981,secondary:#10B981" />,
       title: "No tech stack filtering exists.",
       desc: "Finding exactly a 'React Native frontend engineer who knows tRPC' is practically impossible on traditional platforms."
     },
     {
-      icon: <Lock className="w-7 h-7 text-brand-amber" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/khheayfj.json" size={28} colors="primary:#F59E0B,secondary:#F59E0B" />,
       title: "No private team space.",
       desc: "Finding someone is only step one. Managing the actual project chat and milestones requires 5 different scattered tools."
     },
     {
-      icon: <ShieldAlert className="w-7 h-7 text-brand-red" />,
+      icon: <AnimatedIcon src="https://cdn.lordicon.com/tdrtiskw.json" size={28} colors="primary:#EF4444,secondary:#EF4444" />,
       title: "Solo building is slow and lonely.",
       desc: "Projects die in local development. Brilliant backends lack frontends. Beautiful designs lack implementations."
     }

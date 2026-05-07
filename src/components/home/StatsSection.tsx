@@ -7,6 +7,8 @@ import { ScrollTrigger } from 'gsap/dist/ScrollTrigger'
 import { cn } from '@/lib/utils/cn'
 import { createClient } from '@/lib/supabase/client'
 
+import { AnimatedIcon } from '@/components/ui/AnimatedIcon'
+
 gsap.registerPlugin(ScrollTrigger)
 
 interface StatsSectionProps {
@@ -31,10 +33,10 @@ export function StatsSection({
   const [collabsCount, setCollabsCount] = useState(initialCollabs)
 
   const stats = [
-    { id: 'teams', label: 'Teams Formed', value: teamsFormed, color: 'text-brand-cyan' },
-    { id: 'projects', label: 'Projects Shared', value: projectsCount, color: 'text-brand-purple' },
-    { id: 'users', label: 'Tech Professionals', value: usersCount, color: 'text-brand-electric-blue' },
-    { id: 'collabs', label: 'Collaborations Successful', value: collabsCount, color: 'text-brand-green' },
+    { id: 'teams', label: 'Teams Formed', value: teamsFormed, color: 'text-brand-cyan', icon: "https://cdn.lordicon.com/uukerhlv.json", iconColor: "primary:#00e5ff,secondary:#00e5ff" },
+    { id: 'projects', label: 'Projects Shared', value: projectsCount, color: 'text-brand-purple', icon: "https://cdn.lordicon.com/pxruonkw.json", iconColor: "primary:#8B5CF6,secondary:#8B5CF6" },
+    { id: 'users', label: 'Tech Professionals', value: usersCount, color: 'text-brand-electric-blue', icon: "https://cdn.lordicon.com/ljvqlmvh.json", iconColor: "primary:#3B82F6,secondary:#3B82F6" },
+    { id: 'collabs', label: 'Collaborations Successful', value: collabsCount, color: 'text-brand-green', icon: "https://cdn.lordicon.com/yxyampgu.json", iconColor: "primary:#10B981,secondary:#10B981" },
   ]
 
   // Real-time Fetcher
@@ -135,6 +137,15 @@ export function StatsSection({
           {stats.map((stat, index) => (
             <div key={stat.id} className="relative group transition-all duration-500 hover:scale-105">
               <div className="flex flex-col items-center text-center p-4 sm:p-6 rounded-2xl bg-white/[0.02] border border-white/5 backdrop-blur-sm group-hover:border-white/10 group-hover:bg-white/[0.04] transition-all">
+                <div className="mb-4">
+                  <AnimatedIcon 
+                    src={stat.icon} 
+                    size={48} 
+                    colors={stat.iconColor} 
+                    trigger="loop"
+                    delay={1000}
+                  />
+                </div>
                 <div 
                   className={cn(
                     'stat-counter font-lexend font-bold text-[36px] sm:text-[40px] xl:text-[56px] leading-tight mb-2',

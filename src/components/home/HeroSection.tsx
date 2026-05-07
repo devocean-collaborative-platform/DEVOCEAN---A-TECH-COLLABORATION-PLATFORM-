@@ -7,10 +7,15 @@ import { useGSAP } from '@gsap/react'
 import { ScrollTrigger } from 'gsap/dist/ScrollTrigger'
 import Link from 'next/link'
 import Image from 'next/image'
+import dynamic from 'next/dynamic'
 import { ShinyButton } from '@/components/ui/ShinyButton'
 import { SmokyBackground } from '@/components/ui/SmokyBackground'
 import { createClient } from '@/lib/supabase/client'
 import { LaserFlow } from '@/components/ui/LaserFlow'
+import { AnimatedIcon } from '@/components/ui/AnimatedIcon'
+
+// Dynamically import Particles to avoid SSR issues with WebGL
+const Particles = dynamic(() => import('@/components/ui/Particles'), { ssr: false })
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -51,6 +56,16 @@ export function HeroSection({
   const [projectsCount, setProjectsCount] = useState(initialProjects)
   const [usersCount, setUsersCount] = useState(initialUsers)
   const [collabsCount, setCollabsCount] = useState(initialCollabs)
+
+  // Responsive detection
+  const [isMobile, setIsMobile] = useState(false)
+
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 768)
+    checkMobile()
+    window.addEventListener('resize', checkMobile)
+    return () => window.removeEventListener('resize', checkMobile)
+  }, [])
 
   // Real-time Fetcher
   const fetchGlobalStats = async () => {
@@ -173,78 +188,156 @@ export function HeroSection({
 
   return (
     <section ref={containerRef} className="relative min-h-[65vh] sm:min-h-[80vh] lg:min-h-[110vh] w-full flex items-center overflow-hidden pt-20 sm:pt-28 md:pt-36 lg:pt-48">
-      <SmokyBackground />
-      
-      {/* LaserFlow Background - Focused Center Beam (Searchlight Style) */}
-      <div className="absolute inset-0 z-0 pointer-events-none opacity-80">
-        <LaserFlow 
-          color="#00c8ffff"
-          fogIntensity={2.5}
-          horizontalSizing={0.8} 
-          verticalSizing={2.5}
-          wispDensity={1.5}
-          horizontalBeamOffset={0} 
-          verticalBeamOffset={-0.05}
-          flowSpeed={0.8}
+      {/* Misty Background Elements */}
+      <div className="absolute inset-0 z-0 bg-[#020202]">
+        
+        {/* Hexagon Grid Background (Very Small) */}
+        <div 
+          className="absolute inset-0 z-[1] opacity-30 pointer-events-none"
+          style={{
+            backgroundImage: `url("data:image/svg+xml,%3Csvg width='40' height='69.282032' viewBox='0 0 40 69.282032' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.1' stroke-width='1'%3E%3Cpath d='M0 11.547l20-11.547 20 11.547v23.094l-20 11.547L0 34.641z'/%3E%3Cpath d='M20 46.188l20 11.547v23.094M0 57.735v23.094l20-11.547'/%3E%3C/g%3E%3C/svg%3E")`,
+            backgroundSize: '40px 69.282px',
+            backgroundPosition: 'center center',
+          }}
         />
-      </div>
-      
-      {/* Particle Canvas */}
-      <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none z-[1]" />
-      
-      {/* CSS Grid Overlay */}
-      <div 
-        className="absolute inset-0 pointer-events-none z-[2]"
-        style={{
-          backgroundImage: 'linear-gradient(rgba(11, 214, 150, 0.06) 2px, transparent 2px), linear-gradient(90deg, rgba(11, 243, 185, 0.06) 2px, transparent 2px)',
-          backgroundSize: '40px 40px'
-        }}
-      />
 
-      {/* Massive Background Glow */}
-      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-[-20%] left-1/2 -translate-x-1/2 w-[1000px] h-[700px] bg-brand-purple/20 blur-[120px] rounded-full opacity-50" />
-        <div className="absolute bottom-[10%] left-[20%] w-[600px] h-[600px] bg-brand-cyan/10 blur-[100px] rounded-full opacity-30 animate-pulse" />
-      </div>
-
-      <div className="max-w-[1600px] mx-auto px-6 w-full relative z-10 flex flex-col items-center">
-        {/* Domain Badge - Centered */}
-        <motion.div 
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="flex mb-8 sm:mb-10 lg:mb-12 font-lexend text-[11px] sm:text-[13px] font-bold tracking-[0.2em] text-brand-cyan uppercase bg-brand-cyan/5 border border-brand-cyan/20 rounded-full px-5 sm:px-6 py-2 sm:py-2.5 items-center gap-2 order-1"
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-brand-cyan animate-pulse" />
-          The Web's Premier Tech Collaboration Network
-        </motion.div>
-        {/* Headline - Centered & Color Coded */}
-        <div ref={headlineRef} className="max-w-[95vw] sm:max-w-6xl text-center flex flex-col items-center mb-6 lg:mb-10 order-2">
-          <div className="text-[16px] xs:text-[20px] sm:text-[32px] md:text-[40px] lg:text-[42px] xl:text-[48px] 2xl:text-[56px] font-orbitron font-extrabold leading-[1.05] tracking-tight uppercase text-white whitespace-nowrap overflow-visible">
-            {splitText('Collaborate. Innovate. Build Future.')}
-          </div>
-          <div className="text-brand-cyan text-[16px] xs:text-[18px] sm:text-[22px] md:text-[28px] lg:text-[28px] xl:text-[32px] mt-4 tracking-tight font-orbitron font-medium uppercase">
-             {splitText('find the best tech partner')}
-          </div>
+        {/* White Misty Light Patches (matching the screenshot) */}
+        <div className="absolute top-[5%] right-[10%] w-[600px] h-[400px] bg-white/10 blur-[120px] rounded-full opacity-60 animate-pulse-slow" />
+        <div className="absolute bottom-[10%] left-[-5%] w-[500px] h-[500px] bg-white/5 blur-[100px] rounded-full opacity-40" />
+        <div className="absolute top-[20%] left-[20%] w-[400px] h-[300px] bg-brand-cyan/10 blur-[130px] rounded-full opacity-30" />
+        
+        {/* NEW: Particle System Integration (MAX VISIBILITY) */}
+        <div className="absolute inset-0 z-[5] opacity-100 pointer-events-auto">
+          <Particles
+            particleColors={["#ffffff", "#00D4FF", "#7B2FFF", "#ffffff", "#00D4FF"]}
+            particleCount={500}
+            particleSpread={18}
+            speed={0.25}
+            particleBaseSize={220}
+            moveParticlesOnHover
+            alphaParticles={true}
+            disableRotation={false}
+          />
         </div>
 
-        {/* Subhead / Tagline - Centered */}
-        <p ref={subheadRef} className="text-white/60 font-lexend text-[15px] sm:text-[18px] xl:text-[22px] max-w-2xl mb-10 lg:mb-14 leading-relaxed text-center font-medium order-3">
-          The all-in-one ecosystem for developers, AI engineers, and designers to find verified partners and ship real-world tech products.
-        </p>
+        {/* Vertical Light Streaks (mimicking the image) */}
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-full h-[60%] flex justify-center gap-24 opacity-20">
+          <div className="w-[1px] h-full bg-gradient-to-t from-white/40 via-white/5 to-transparent" />
+          <div className="w-[1px] h-[80%] bg-gradient-to-t from-white/30 via-white/5 to-transparent mt-20" />
+          <div className="w-[1px] h-[90%] bg-gradient-to-t from-white/30 via-white/5 to-transparent mt-10" />
+        </div>
 
-        {/* CTA Buttons - Centered */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-5 w-full sm:w-auto mb-16 lg:mb-20 order-5 sm:order-4">
-          <Link href="#domains-showcase" className="w-full sm:w-auto">
-            <ShinyButton variant="primary" size="xl" className="w-full sm:w-auto font-lexend text-sm sm:text-base px-10 sm:px-12 h-14 sm:h-16 rounded-full shadow-[0_0_50px_rgba(0,200,255,0.3)] border-white/20">
-              Start Building Now &rarr;
-            </ShinyButton>
-          </Link>
-          <Link href="#how-it-works" className="w-full sm:w-auto">
-            <button className="w-full sm:w-auto h-14 sm:h-16 px-8 sm:px-10 rounded-full font-lexend text-sm sm:text-base font-bold text-white/80 hover:text-white border border-white/10 hover:border-white/20 transition-all hover:bg-white/5 backdrop-blur-md whitespace-nowrap">
-              Explore 27 Domains
-            </button>
-          </Link>
+        {/* LaserFlow Background - Focused Center Beam (Shifted Downward) */}
+        <div className="absolute inset-0 z-[1] pointer-events-none opacity-50">
+          <LaserFlow 
+            color="#00c8ffff"
+            fogIntensity={1.5}
+            horizontalSizing={1.0} 
+            verticalSizing={2.0}
+            wispDensity={1.2}
+            horizontalBeamOffset={0} 
+            verticalBeamOffset={isMobile ? -0.12 : -0.05}
+            flowSpeed={0.5}
+          />
+        </div>
+
+
+        {/* Tech Nodes (Decorative) */}
+        <div className="absolute inset-0 pointer-events-none opacity-40 hidden md:block">
+          {/* Node 1: Top Left */}
+          <div className="absolute top-[25%] left-[15%] flex flex-col items-end">
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <div className="text-[10px] text-white/40 uppercase tracking-widest mb-1">Cortex</div>
+                <div className="text-[12px] text-white/80 font-mono">20.945</div>
+              </div>
+              <div className="w-2 h-2 rounded-full bg-brand-cyan shadow-[0_0_10px_rgba(34,211,238,0.8)]" />
+            </div>
+            <svg className="w-32 h-16 -mr-1 mt-2 rotate-180 opacity-20" viewBox="0 0 100 50">
+              <path d="M0 0 L50 0 L100 50" fill="none" stroke="white" strokeWidth="0.5" />
+            </svg>
+          </div>
+
+          {/* Node 2: Bottom Left */}
+          <div className="absolute bottom-[30%] left-[10%] flex flex-col items-start">
+             <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full border border-white/20 flex items-center justify-center bg-white/5">
+                <div className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_10px_white]" />
+              </div>
+              <div>
+                <div className="text-[10px] text-white/40 uppercase tracking-widest mb-1">Aelf</div>
+                <div className="text-[12px] text-white/80 font-mono">19.346</div>
+              </div>
+            </div>
+             <svg className="w-32 h-16 ml-4 mt-2 opacity-20" viewBox="0 0 100 50">
+              <path d="M0 0 L50 50 L100 50" fill="none" stroke="white" strokeWidth="0.5" />
+            </svg>
+          </div>
+
+          {/* Node 3: Top Right */}
+          <div className="absolute top-[30%] right-[12%] flex flex-col items-start">
+            <div className="flex items-center gap-3">
+              <div className="w-2 h-2 rounded-full bg-white/20" />
+              <div>
+                <div className="text-[10px] text-white/40 uppercase tracking-widest mb-1">Quant</div>
+                <div className="text-[12px] text-white/80 font-mono">2.945</div>
+              </div>
+            </div>
+             <svg className="w-32 h-16 -ml-4 mt-2 opacity-20" viewBox="0 0 100 50">
+              <path d="M0 0 L50 50 L100 50" fill="none" stroke="white" strokeWidth="0.5" />
+            </svg>
+          </div>
+
+           {/* Node 4: Bottom Right */}
+           <div className="absolute bottom-[35%] right-[15%] flex flex-col items-end">
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <div className="text-[10px] text-white/40 uppercase tracking-widest mb-1">Meeton</div>
+                <div className="text-[12px] text-white/80 font-mono">440</div>
+              </div>
+              <div className="w-6 h-6 rounded-full border border-white/10 flex items-center justify-center bg-white/5">
+                 <div className="w-1 h-1 rounded-full bg-white/40" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-[1600px] mx-auto px-6 w-full relative z-10 flex flex-col items-center pt-2 sm:pt-4 lg:pt-8">
+        {/* Domain Badge - Centered */}
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.6 }}
+          className="flex mb-10 lg:mb-12 font-lexend text-[10px] sm:text-[11px] font-bold tracking-[0.1em] text-white/90 bg-white/5 backdrop-blur-xl border border-white/10 rounded-full px-6 py-2 items-center gap-2.5 order-1 group cursor-pointer hover:bg-white/10 transition-all shadow-[0_0_20px_rgba(255,255,255,0.05)]"
+        >
+          <AnimatedIcon 
+            src="https://cdn.lordicon.com/tqywkdcz.json" 
+            size={20} 
+            colors="primary:#ffffff,secondary:#00e5ff" 
+            trigger="loop" 
+          />
+          The Premier Tech Collaboration Network
+          <span className="ml-1 opacity-40 group-hover:translate-x-1 transition-transform">&rarr;</span>
+        </motion.div>
+
+        {/* Headline - Centered & Premium Typography with Vision-style Gradient */}
+        <div ref={headlineRef} className="max-w-[95vw] sm:max-w-5xl xl:max-w-7xl text-center flex flex-col items-center mb-8 lg:mb-12 order-2 relative">
+           {/* Creative Backdrop Glow for Text */}
+           <div className="absolute inset-0 bg-brand-cyan/5 blur-[100px] rounded-full -z-10" />
+           
+          <div className="mb-4 sm:mb-6 lg:mb-8 font-lexend text-[10px] sm:text-[12px] font-medium tracking-[0.15em] text-white/60">
+            Choose your tech partner wisely with <span className="text-brand-cyan font-bold">DEVOCEAN</span>
+          </div>
+          <h1 className="text-[32px] xs:text-[36px] sm:text-[48px] md:text-[64px] lg:text-[76px] xl:text-[90px] font-lexend font-bold leading-[1.05] tracking-tight text-white mb-4 sm:mb-6 drop-shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
+            Collaborate. <br className="hidden sm:block" />
+            <span className="bg-gradient-to-r from-[#e0e7ff] via-[#9333ea] to-[#4f46e5] bg-clip-text text-transparent drop-shadow-[0_0_30px_rgba(147,51,234,0.3)]">
+              Innovate. Build the Future.
+            </span>
+          </h1>
+          <p ref={subheadRef} className="text-white/40 font-lexend text-[14px] sm:text-[16px] xl:text-[18px] max-w-3xl leading-relaxed text-center font-medium mb-6 sm:mb-10">
+            DEVOCEAN is the premier ecosystem for <span className="text-white/80">Tech Collaboration</span>. We bridge the gap between visionary clients and elite engineering teams through our integrated <span className="text-white/80">Client Portal</span> and <span className="text-white/80">Developer Reach</span> infrastructure.
+          </p>
         </div>
 
         {/* Product Mockup Image */}
@@ -253,11 +346,11 @@ export function HeroSection({
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.8, duration: 1 }}
-          className="relative w-full max-w-[1400px] mt-1 sm:mt-2 md:mt-4 lg:mt-24 aspect-video rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_80px_rgba(0,200,255,0.15)] mb-12 lg:mb-32 flex items-center justify-center bg-black/40 order-4 sm:order-5"
+          className="relative w-full max-w-[1400px] -mt-10 xs:-mt-12 sm:mt-2 md:mt-4 lg:mt-16 aspect-video rounded-2xl overflow-hidden border border-white/10 shadow-[0_0_80px_rgba(0,200,255,0.15)] mb-6 sm:mb-8 lg:mb-16 flex items-center justify-center bg-black/40 order-3"
         >
           <Image 
             src="/Screenshot 2026-04-16 031819.png"
-            alt="DevSynq Platform Interface"
+            alt="DEVOCEAN Platform Interface"
             fill
             className="object-contain opacity-95 hover:opacity-100 transition-opacity duration-700 p-1 md:p-2"
             priority
@@ -266,32 +359,58 @@ export function HeroSection({
           <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
         </motion.div>
 
-        {/* BOTTOM STRIP: Identity Stripe */}
-        <motion.div 
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1, duration: 1 }}
-          className="w-full max-w-4xl border-t border-white/5 pt-12 order-6"
-        >
-          <div className="flex flex-wrap justify-center items-center gap-x-12 sm:gap-x-16 opacity-30 tracking-[0.3em] font-lexend font-black text-xs sm:text-sm uppercase text-white pointer-events-none">
-            <span>Collaboration .</span>
-            <span>Innovation .</span>
-            <span>Build the future</span>
-          </div>
-        </motion.div>
+        {/* CTA Buttons - Centered (Pill Style with Glass Effect) */}
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full sm:w-auto mb-10 sm:mb-16 lg:mb-24 order-4">
+          <Link href="#domains-showcase" className="w-full sm:w-auto">
+            <button className="w-full sm:w-auto h-12 sm:h-14 px-14 sm:px-20 rounded-full font-lexend text-[14px] font-bold text-white bg-gradient-to-b from-[#00D4FF] to-[#0055FF] shadow-[0_0_20px_rgba(0,212,255,0.4),inset_0_2px_4px_rgba(255,255,255,0.4),inset_0_-4px_4px_rgba(0,0,0,0.2)] hover:shadow-[0_0_30px_rgba(0,212,255,0.6),inset_0_2px_4px_rgba(255,255,255,0.6),inset_0_-4px_4px_rgba(0,0,0,0.2)] hover:-translate-y-1 transition-all duration-300 active:scale-95 group relative overflow-hidden">
+               <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
+              Start Building
+            </button>
+          </Link>
+          <Link href="#how-it-works" className="w-full sm:w-auto">
+            <button className="w-full sm:w-auto h-12 sm:h-14 px-10 sm:px-12 rounded-full font-lexend text-[14px] font-bold text-white bg-white/5 border border-white/10 hover:bg-white/10 transition-all active:scale-95 flex items-center justify-center gap-2 backdrop-blur-md">
+              Explore 27 Domains <span className="opacity-40 rotate-[-45deg]">&rarr;</span>
+            </button>
+          </Link>
+        </div>
+
+        {/* BOTTOM STRIP: Removed as per request */}
       </div>
 
       {/* Under-glow for Section transition */}
-      <div className="absolute -bottom-[10%] left-1/2 -translate-x-1/2 w-[80%] h-32 bg-brand-cyan/20 blur-[100px] rounded-full pointer-events-none z-0" />
 
-      {/* Scroll Down Indicator */}
+      {/* Under-glow for Section transition */}
+      <div className="absolute -bottom-[10%] left-1/2 -translate-x-1/2 w-[80%] h-32 bg-brand-cyan/10 blur-[100px] rounded-full pointer-events-none z-0" />
+
+      {/* Scroll Down Indicator - Bottom Left */}
       <motion.div 
-        className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 pointer-events-none"
-        animate={{ y: [0, 10, 0] }}
-        transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
+        className="absolute bottom-10 left-10 hidden xl:flex items-center gap-4 pointer-events-none text-white/20 font-lexend text-[11px] uppercase tracking-[0.2em]"
+        initial={{ opacity: 0, x: -20 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ delay: 1.5 }}
       >
-        <div className="w-[1px] h-12 bg-gradient-to-b from-brand-cyan to-transparent"></div>
+        <div className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center">
+           <motion.div 
+            animate={{ y: [0, 4, 0] }}
+            transition={{ duration: 1.5, repeat: Infinity }}
+            className="w-[1px] h-3 bg-white/40"
+          />
+        </div>
+        02/03 . Scroll down
       </motion.div>
+
+      {/* NEW: DeFi Horizons Progress Indicator (Bottom Right) */}
+      <div className="absolute bottom-10 right-10 hidden xl:flex flex-col items-end gap-2 pointer-events-none">
+        <div className="text-white/40 font-lexend text-[10px] uppercase tracking-widest">DeFi horizons</div>
+        <div className="flex gap-1.5">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div 
+              key={i} 
+              className={`h-1 rounded-full transition-all duration-1000 ${i === 1 ? 'w-8 bg-white' : 'w-4 bg-white/10'}`} 
+            />
+          ))}
+        </div>
+      </div>
     </section>
   )
 }
