@@ -50,17 +50,20 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const [targetResult, callerSupabaseId] = await Promise.all([
       supabase
         .from('users')
-        .select('clerk_id')
-        .eq('id', targetSupabaseId)
-        .single(),
+        .select('id, clerk_id')
+        .or(`id.eq.${targetSupabaseId},clerk_id.eq.${targetSupabaseId}`)
+        .maybeSingle(),
       getSupabaseUserId(callerClerkId)
     ])
 
     if (targetResult.error || !targetResult.data) {
+      console.warn('[follow/GET] Target user not found:', targetSupabaseId)
       return NextResponse.json({ isFollowing: false }, { status: 200 })
     }
 
-    const targetClerkId = targetResult.data.clerk_id
+    const targetUser = targetResult.data as { id: string; clerk_id: string }
+    const resolvedTargetSupabaseId = targetUser.id
+    const targetClerkId = targetUser.clerk_id
 
     // 2. Check follow record with ANY combination of IDs
     // Some records might have been created with Clerk IDs, some with Supabase UUIDs
@@ -74,7 +77,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       query = query.eq('follower_id', callerClerkId)
     }
 
-    query = query.or(`following_id.eq.${targetClerkId},following_id.eq.${targetSupabaseId}`)
+    query = query.or(`following_id.eq.${targetClerkId},following_id.eq.${resolvedTargetSupabaseId}`)
 
     const { data: existing } = await query.maybeSingle()
 
@@ -136,12 +139,14 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'You cannot follow yourself' }, { status: 400 })
     }
 
-    // 4. Idempotency — already following?
+    const followerIds = [callerClerkId]
+    const followingIds = [targetClerkId, targetSupabaseId]
+    
     const { data: existing } = await supabase
       .from('user_follows' as any)
       .select('id')
-      .eq('follower_id', callerClerkId)
-      .eq('following_id', targetClerkId)
+      .in('follower_id', followerIds)
+      .in('following_id', followingIds)
       .maybeSingle()
 
     if (existing) {
@@ -246,12 +251,14 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     const tu = targetUser as any
     const targetClerkId: string = tu.clerk_id
 
-    // 3. Delete follow record
+    const followerIds = [callerClerkId]
+    const followingIds = [targetClerkId, targetSupabaseId]
+
     const { error: deleteError } = await supabase
       .from('user_follows' as any)
       .delete()
-      .eq('follower_id', callerClerkId)
-      .eq('following_id', targetClerkId)
+      .in('follower_id', followerIds)
+      .in('following_id', followingIds)
 
     if (deleteError) {
       console.error('[follow/DELETE] delete error:', deleteError)

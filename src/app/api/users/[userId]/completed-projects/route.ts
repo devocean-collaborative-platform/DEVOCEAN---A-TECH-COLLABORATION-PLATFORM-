@@ -17,8 +17,21 @@ export async function GET(
     return Response.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const { userId } = await params
+  const { userId: incomingId } = await params
   const adminClient = await createAdminClient()
+
+  // 0. Resolve the incoming ID to a Supabase UUID if it's a Clerk ID
+  const { data: targetUser } = await adminClient
+    .from('users')
+    .select('id')
+    .or(`id.eq.${incomingId},clerk_id.eq.${incomingId}`)
+    .maybeSingle()
+  
+  if (!targetUser) {
+    return Response.json({ projects: [] })
+  }
+
+  const userId = targetUser.id
 
   // 1. Get all workspace IDs where this user is a member
   const { data: memberships } = await adminClient
@@ -47,16 +60,16 @@ export async function GET(
     `)
 
   // Construct a safe OR filter
-  const conditions = [`created_by.eq.${userId}`]
   if (wsIds.length > 0) {
-    // Format UUIDs for the IN filter: ("uuid1","uuid2")
-    const formattedIds = wsIds.map(id => `"${id}"`).join(',')
-    conditions.push(`id.in.(${formattedIds})`)
+    // Combine ownership and membership in a single OR condition
+    query = query.or(`created_by.eq.${userId},id.in.(${wsIds.join(',')})`)
+  } else {
+    // Only check ownership if no other memberships found
+    query = query.eq('created_by', userId)
   }
-  
+
   const { data: completedWorkspaces, error } = await query
-    .or(conditions.join(','))
-    .or('workspace_status.eq.completed,workspace_status.eq.Completed,workspace_status.eq.complete')
+    .in('workspace_status', ['completed', 'Completed', 'complete', 'Closed', 'closed'])
     .order('updated_at', { ascending: false })
     .limit(20)
 

@@ -354,7 +354,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                       <p className="font-mona text-xs text-white/40 mt-1 leading-relaxed">
                         {existingWorkspaces.length > 0 
                           ? `Add to one of your ${existingWorkspaces.length} teams.`
-                          : "You don't own any active teams yet."}
+                          : "You don't have authority in any active teams yet."}
                       </p>
                     </div>
                     {workspaceOption === 'existing' && (
@@ -447,7 +447,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                         </Select.Root>
                       </div>
                       <p className="text-[11px] text-white/30 font-mona leading-relaxed">
-                        Only workspaces where you are the **Owner** are shown here. Members will be added to this existing space.
+                        Only workspaces where you are the **Owner** or **Admin** are shown here. Members will be added to this existing space.
                       </p>
                     </motion.div>
                   )}

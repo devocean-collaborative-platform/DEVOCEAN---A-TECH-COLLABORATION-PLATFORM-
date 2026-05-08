@@ -58,8 +58,8 @@ export function ClientRealtimeStats({
         supabase.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', userId).not('approved_developer_id', 'is', null),
         supabase.from('workspaces')
           .select('*', { count: 'exact', head: true })
-          .in('id', wsIds.length > 0 ? wsIds : ['none'])
-          .or('workspace_status.eq.completed,workspace_status.eq.Completed')
+          .or(`id.in.(${wsIds.length > 0 ? wsIds.join(',') : 'none'}),created_by.eq.${userId}`)
+          .in('workspace_status', ['completed', 'Completed', 'complete'])
       ])
 
       if (postsCount !== null) setTotalPosts(postsCount)

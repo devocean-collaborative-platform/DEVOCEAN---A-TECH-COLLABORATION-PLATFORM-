@@ -39,7 +39,7 @@ export async function GET() {
       `)
       .eq('user_id', user.id)
       .eq('status', 'active')
-      .eq('role', 'owner')
+      .in('role', ['owner', 'admin'])
 
     if (memberError) {
       console.error('[collab/context] Workspace query error:', memberError)

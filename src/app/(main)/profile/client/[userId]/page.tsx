@@ -188,7 +188,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     adminClient.from('workspaces')
       .select('*', { count: 'exact', head: true })
       .or(`id.in.(${userWsIds.length > 0 ? userWsIds.join(',') : 'none'}),created_by.eq.${uuidForLookup}`)
-      .or('workspace_status.eq.completed,workspace_status.eq.Completed,workspace_status.eq.complete')
+      .in('workspace_status', ['completed', 'Completed', 'complete'])
   ]);
   
   if (!profileData) {
@@ -300,8 +300,8 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
         user:users(full_name, avatar_url)
       )
     `)
-    .or(`id.in.(${wsIdsFromMembership.length > 0 ? wsIdsFromMembership.join(',') : 'none'})${isValidUuid ? `,created_by.eq.${uuidForLookup}` : ''}`)
-    .or('workspace_status.eq.completed,workspace_status.eq.Completed,workspace_status.eq.complete')
+    .or(`id.in.(${wsIdsFromMembership.length > 0 ? wsIdsFromMembership.join(',') : 'none'}),created_by.eq.${uuidForLookup}`)
+    .in('workspace_status', ['completed', 'Completed', 'complete'])
     .order('updated_at', { ascending: false })
     .limit(10);
 

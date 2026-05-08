@@ -66,7 +66,7 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
       const { data: followRows, error: followError } = await (supabaseAuth as any)
         .from('user_follows')
         .select('following_id')
-        .or(`follower_id.eq.${clerkId},follower_id.eq.${supabaseId}`)
+        .in('follower_id', [clerkId, supabaseId])
 
       if (followError) {
         console.error('[SettingsFollowing] follow query error:', followError)
