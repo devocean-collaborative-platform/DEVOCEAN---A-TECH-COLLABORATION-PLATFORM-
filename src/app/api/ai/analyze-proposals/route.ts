@@ -289,13 +289,12 @@ export async function POST(request: NextRequest) {
     let aiResponseText: string;
     try {
       aiResponseText = await callGemini(systemPrompt, safeHistory, mappedQuery);
-    } catch (err) {
+    } catch (err: any) {
       console.error("[DEVOCEAN AI] Gemini call failed:", err);
       return NextResponse.json(
         {
           error: "AI analysis failed",
-          message:
-            "The AI service is temporarily unavailable. Please try again in a few moments.",
+          message: err.message || "The AI service is temporarily unavailable. Please try again in a few moments.",
         },
         { status: 502 }
       );
