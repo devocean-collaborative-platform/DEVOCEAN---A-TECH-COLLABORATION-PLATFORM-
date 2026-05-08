@@ -254,24 +254,50 @@ export function ClientRealtimeStats({
               {completedProjects.length > 0 ? (
                 completedProjects.map((proj: any) => (
                   <div key={proj.id} className="group/item rounded-xl p-4 bg-white/5 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all hover:bg-white/[0.08] hover:border-white/10 shadow-sm">
-                    <div>
-                      <h4 className="font-lexend font-bold text-[14px] text-white group-hover/item:text-brand-cyan transition-colors">{proj.title}</h4>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="font-mona text-[12px] text-[#A0A0A0]">with {proj.developer_name}</span>
-                        <span className="w-1 h-1 rounded-full bg-[#333]" />
-                        <span className="font-mona text-[12px] text-[#555] flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5" /> {proj.completed_at}
-                        </span>
+                    <div className="flex items-center gap-4">
+                      <div className="w-10 h-10 rounded-full bg-brand-purple/10 border border-brand-purple/20 overflow-hidden flex-shrink-0">
+                        {proj.developer_avatar ? (
+                          <img src={proj.developer_avatar} alt={proj.developer_name} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-brand-purple text-xs font-bold">
+                            {proj.developer_name.charAt(0)}
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <h4 className="font-lexend font-bold text-[14px] text-white group-hover/item:text-brand-cyan transition-colors">{proj.title}</h4>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="font-mona text-[12px] text-[#A0A0A0]">with {proj.developer_name}</span>
+                          <span className="w-1 h-1 rounded-full bg-[#333]" />
+                          <span className="font-mona text-[12px] text-[#555] flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5" /> {proj.completed_at}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                    <div className="flex gap-0.5 items-center">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <Star 
-                          key={star} 
-                          className={`w-3.5 h-3.5 ${star <= proj.rating ? 'text-brand-amber fill-brand-amber' : 'text-white/10'}`} 
-                        />
-                      ))}
-                      <ChevronRight className="w-4 h-4 text-[#333] group-hover/item:text-white transition-colors ml-2" />
+                    <div className="flex flex-col items-end gap-2">
+                      <div className="flex gap-0.5 items-center">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star 
+                            key={star} 
+                            className={`w-3.5 h-3.5 ${star <= proj.rating ? 'text-brand-amber fill-brand-amber' : 'text-white/10'}`} 
+                          />
+                        ))}
+                      </div>
+                      {proj.team && proj.team.length > 1 && (
+                        <div className="flex -space-x-2">
+                          {proj.team.slice(0, 3).map((m: any, i: number) => (
+                            <div key={i} className="w-5 h-5 rounded-full border border-black bg-surface-dark overflow-hidden" title={m.name}>
+                              {m.avatar ? <img src={m.avatar} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center bg-brand-cyan/20 text-[8px] text-brand-cyan font-bold">{m.name?.charAt(0)}</div>}
+                            </div>
+                          ))}
+                          {proj.team.length > 3 && (
+                            <div className="w-5 h-5 rounded-full border border-black bg-[#222] flex items-center justify-center text-[7px] font-bold text-[#A0A0A0]">
+                              +{proj.team.length - 3}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))

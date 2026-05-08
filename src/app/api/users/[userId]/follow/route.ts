@@ -19,6 +19,21 @@ interface RouteParams {
   params: Promise<{ userId: string }>
 }
 
+/**
+ * Helper to resolve Clerk ID to Supabase UUID
+ */
+async function getSupabaseUserId(clerkId: string) {
+  const supabase = await createAdminClient()
+  const { data, error } = await supabase
+    .from('users')
+    .select('id')
+    .eq('clerk_id', clerkId)
+    .single()
+  
+  if (error || !data) return null
+  return data.id
+}
+
 export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const { userId: callerClerkId } = await auth()
@@ -49,12 +64,19 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
     // 2. Check follow record with ANY combination of IDs
     // Some records might have been created with Clerk IDs, some with Supabase UUIDs
-    const { data: existing } = await supabase
+    let query = supabase
       .from('user_follows' as any)
       .select('id')
-      .or(`follower_id.eq.${callerClerkId},follower_id.eq.${callerSupabaseId}`)
-      .or(`following_id.eq.${targetClerkId},following_id.eq.${targetSupabaseId}`)
-      .maybeSingle()
+
+    if (callerSupabaseId) {
+      query = query.or(`follower_id.eq.${callerClerkId},follower_id.eq.${callerSupabaseId}`)
+    } else {
+      query = query.eq('follower_id', callerClerkId)
+    }
+
+    query = query.or(`following_id.eq.${targetClerkId},following_id.eq.${targetSupabaseId}`)
+
+    const { data: existing } = await query.maybeSingle()
 
     return NextResponse.json({ isFollowing: !!existing }, { status: 200 })
   } catch (err) {

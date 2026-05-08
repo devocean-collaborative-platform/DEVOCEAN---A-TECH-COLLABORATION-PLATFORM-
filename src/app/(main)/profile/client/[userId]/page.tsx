@@ -171,7 +171,13 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   }
 
   // Fetch real-time stats
-  // NOTE: client_id in hiring_posts is a UUID!
+  // Resolve membership IDs for the target user to include them in the count
+  const { data: userMemberships } = await adminClient
+    .from('workspace_members')
+    .select('workspace_id')
+    .eq('user_id', uuidForLookup);
+  const userWsIds = (userMemberships || []).map((m: any) => m.workspace_id);
+
   const [
     { count: totalPostsCount },
     { count: approvedPostsCount },
@@ -179,7 +185,10 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   ] = await Promise.all([
     adminClient.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', uuidForLookup),
     adminClient.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', uuidForLookup).not('approved_developer_id', 'is', null),
-    adminClient.from('workspaces').select('*', { count: 'exact', head: true }).eq('created_by', uuidForLookup).eq('workspace_status', 'completed')
+    adminClient.from('workspaces')
+      .select('*', { count: 'exact', head: true })
+      .or(`id.in.(${userWsIds.length > 0 ? userWsIds.join(',') : 'none'}),created_by.eq.${uuidForLookup}`)
+      .or('workspace_status.eq.completed,workspace_status.eq.Completed,workspace_status.eq.complete')
   ]);
   
   if (!profileData) {
@@ -297,15 +306,21 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     .limit(10);
 
   const completedProjects = (completedWorkspacesData || []).map((w: any) => {
-    // Find a member who is likely the developer (not the client, and preferably not just 'owner')
-    const developerMember = w.members?.find((m: any) => m.user_id !== uuidForLookup);
+    // Find a member who is likely the developer (not the current user)
+    const developerMember = w.members?.find((m: any) => m.user_id !== uuidForLookup) || w.members?.[0];
     
     return {
       id: w.id,
       title: w.name,
       developer_name: developerMember?.user?.full_name || "Developer",
+      developer_avatar: developerMember?.user?.avatar_url,
       completed_at: w.updated_at ? new Date(w.updated_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Recently',
-      rating: 5
+      rating: 5,
+      team: w.members?.map((m: any) => ({
+        id: m.user_id,
+        name: m.user?.full_name,
+        avatar: m.user?.avatar_url
+      })) || []
     };
   });
 

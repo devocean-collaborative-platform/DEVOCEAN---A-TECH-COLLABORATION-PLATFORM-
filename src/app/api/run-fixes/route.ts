@@ -557,10 +557,148 @@ export async function GET(req: NextRequest) {
     results['fix14_profile_hardening'] = `ERROR: ${e.message}`
   }
 
+  // ── FIX 15: Admin Invitation RPC & Authority Parity ───────────────────────
+  try {
+    await (supabase as any).rpc('exec_sql', {
+      sql: `
+        -- Updates fn_send_collaboration_request to allow Admins to invite
+        CREATE OR REPLACE FUNCTION fn_send_collaboration_request(
+          p_sender_id          UUID,
+          p_receiver_id        UUID,
+          p_workspace_option   TEXT,
+          p_workspace_id       UUID,
+          p_workspace_name     TEXT,
+          p_tech_domain        TEXT,
+          p_project_type       TEXT,
+          p_compensation_terms TEXT,
+          p_sender_role        TEXT,
+          p_receiver_role      TEXT,
+          p_message            TEXT,
+          p_project_description TEXT,
+          p_project_title      TEXT,
+          p_project_purpose    TEXT,
+          p_payment_type       TEXT,
+          p_payment_amount     TEXT,
+          p_payment_terms      TEXT,
+          p_attached_project_id UUID,
+          p_sender_name        TEXT,
+          p_sender_avatar      TEXT,
+          p_sender_domain      TEXT,
+          p_sender_username    TEXT
+        )
+        RETURNS JSONB
+        LANGUAGE plpgsql
+        SECURITY DEFINER
+        SET search_path = public
+        AS $$
+        DECLARE
+          v_workspace_id   UUID;
+          v_workspace_name TEXT;
+          v_request_id     UUID;
+          v_expires_at     TIMESTAMPTZ;
+          v_member_role    TEXT;
+          v_already_member UUID;
+          v_is_admin       BOOLEAN;
+          v_user_sub       user_subscriptions%ROWTYPE;
+          v_plan           subscription_plans%ROWTYPE;
+          v_accepted_count INT;
+        BEGIN
+          -- Self-request check
+          IF p_sender_id = p_receiver_id THEN
+            RETURN jsonb_build_object('error', 'SELF_REQUEST', 'message', 'Cannot send a collaboration request to yourself.');
+          END IF;
+
+          -- Admin bypass
+          SELECT EXISTS (
+            SELECT 1 FROM admin_accounts WHERE user_id = p_sender_id AND is_active = TRUE
+          ) INTO v_is_admin;
+
+          -- Subscription tier limit check (only for non-admins)
+          IF NOT v_is_admin THEN
+            SELECT * INTO v_user_sub FROM user_subscriptions WHERE user_id = p_sender_id;
+            IF NOT FOUND THEN
+              INSERT INTO user_subscriptions (user_id, plan_name, status) VALUES (p_sender_id, 'free', 'active') ON CONFLICT DO NOTHING;
+              SELECT * INTO v_user_sub FROM user_subscriptions WHERE user_id = p_sender_id;
+            END IF;
+            SELECT * INTO v_plan FROM subscription_plans WHERE name = v_user_sub.plan_name;
+            IF v_user_sub.plan_name = 'free' THEN
+              SELECT COUNT(*) INTO v_accepted_count FROM collaboration_requests WHERE sender_id = p_sender_id AND status = 'accepted';
+              IF v_accepted_count >= v_plan.collab_sends_limit THEN
+                RETURN jsonb_build_object('error', 'COLLAB_LIMIT_FREE', 'message', 'Collab limit reached.', 'remaining', 0);
+              END IF;
+            END IF;
+          END IF;
+
+          -- Workspace setup
+          IF p_workspace_option = 'new' THEN
+            v_workspace_name := COALESCE(NULLIF(TRIM(p_workspace_name), ''), NULLIF(TRIM(p_project_title), ''), 'New Workspace');
+            INSERT INTO workspaces (name, created_by, tech_domain, project_type, compensation_terms, workspace_status)
+            VALUES (v_workspace_name, p_sender_id, COALESCE(NULLIF(TRIM(p_tech_domain), ''), 'General'), COALESCE(NULLIF(TRIM(p_project_type), ''), 'personal'), p_compensation_terms, 'pending')
+            RETURNING id, name INTO v_workspace_id, v_workspace_name;
+            INSERT INTO workspace_members (workspace_id, user_id, role, status, project_role)
+            VALUES (v_workspace_id, p_sender_id, 'owner', 'active', COALESCE(NULLIF(TRIM(p_sender_role), ''), 'Member')) ON CONFLICT DO NOTHING;
+          ELSE
+            v_workspace_id := p_workspace_id;
+            SELECT role INTO v_member_role FROM workspace_members WHERE workspace_id = v_workspace_id AND user_id = p_sender_id AND status = 'active';
+            -- ALLOW ADMIN TO INVITE
+            IF v_member_role IS NULL OR (v_member_role != 'owner' AND v_member_role != 'admin') THEN
+              RETURN jsonb_build_object('error', 'NOT_AUTHORITY', 'message', 'Only the workspace owner or admin can invite.');
+            END IF;
+            SELECT id INTO v_already_member FROM workspace_members WHERE workspace_id = v_workspace_id AND user_id = p_receiver_id AND status = 'active';
+            IF v_already_member IS NOT NULL THEN
+              RETURN jsonb_build_object('error', 'ALREADY_MEMBER', 'message', 'User already member.');
+            END IF;
+            SELECT name INTO v_workspace_name FROM workspaces WHERE id = v_workspace_id;
+          END IF;
+
+          -- Cleanup existing
+          DELETE FROM collaboration_requests WHERE workspace_id = v_workspace_id AND ((sender_id = p_sender_id AND receiver_id = p_receiver_id) OR (sender_id = p_receiver_id AND receiver_id = p_sender_id));
+
+          -- Insert request
+          INSERT INTO collaboration_requests (sender_id, receiver_id, workspace_id, message, sender_role, role_needed, project_description, attached_project_id, status, payout_amount, payout_type, payout_terms)
+          VALUES (p_sender_id, p_receiver_id, v_workspace_id, p_message, p_sender_role, p_receiver_role, p_project_description, p_attached_project_id, 'pending', p_payment_amount, p_payment_type, p_payment_terms)
+          RETURNING id, expires_at INTO v_request_id, v_expires_at;
+
+          -- Notification
+          INSERT INTO notifications (user_id, type, reference_id, reference_type, message, action_data)
+          VALUES (p_receiver_id, 'collab_request', v_request_id, 'collaboration_requests', LEFT(COALESCE(p_sender_name, 'Someone') || ' sent you a collaboration request', 300), 
+            jsonb_build_object('sender_id', p_sender_id, 'sender_name', p_sender_name, 'sender_avatar', p_sender_avatar, 'workspace_id', v_workspace_id, 'workspace_name', v_workspace_name, 'request_id', v_request_id));
+
+          RETURN jsonb_build_object('success', TRUE, 'request_id', v_request_id, 'workspace_id', v_workspace_id);
+        END;
+        $$;
+      `
+    })
+    results['fix15_admin_invitation_rpc'] = 'OK'
+  } catch (e: any) {
+    results['fix15_admin_invitation_rpc'] = `ERROR: ${e.message}`
+  }
+
+  // ── FIX 16: Follow Integrity & Settings Cleanup ──────────────────────────
+  try {
+    await (supabase as any).rpc('exec_sql', {
+      sql: `
+        -- 1. Ensure follower_id and following_id are not null
+        DELETE FROM user_follows WHERE follower_id IS NULL OR following_id IS NULL;
+        
+        -- 2. Backfill follower counts for all users (one more time)
+        UPDATE users u
+        SET follower_count = (
+          SELECT count(*) FROM user_follows WHERE following_id = u.clerk_id OR following_id = u.id::text
+        );
+
+        -- 3. Ensure users table has REPLICA IDENTITY FULL for settings page live updates
+        ALTER TABLE users REPLICA IDENTITY FULL;
+      `
+    })
+    results['fix16_follow_integrity'] = 'OK'
+  } catch (e: any) {
+    results['fix16_follow_integrity'] = `ERROR: ${e.message}`
+  }
 
   return Response.json({
     message: 'DB fixes applied. Check results.',
-    note: 'Follow RLS, Client Profile Sync, and Notification Hardening applied.',
+    note: 'Admin RPC, Follow Integrity, and Authority Parity applied.',
     results
   })
 }
