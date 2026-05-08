@@ -81,14 +81,28 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
       }
 
       const followingIds = (followRows as any[]).map((r) => r.following_id)
-      console.log('[SettingsFollowing] Found following IDs:', followingIds)
-      
-      // Step 2: Fetch full user details using a flexible OR query
-      // This handles both Clerk IDs and UUIDs in the following_id column
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const uuids = followingIds.filter(id => uuidRegex.test(id));
+      const clerkIds = followingIds.filter(id => !uuidRegex.test(id));
+
+      const orConditions: string[] = [];
+      if (clerkIds.length > 0) {
+        orConditions.push(`clerk_id.in.(${clerkIds.map(id => `"${id}"`).join(',')})`);
+      }
+      if (uuids.length > 0) {
+        orConditions.push(`id.in.(${uuids.map(id => `"${id}"`).join(',')})`);
+      }
+
+      if (orConditions.length === 0) {
+        setFollowing([]);
+        setIsLoading(false);
+        return;
+      }
+
       const { data: users, error: usersError } = await (supabaseAuth as any)
         .from('users')
         .select('id, clerk_id, user_role, full_name, avatar_url, primary_profession, tagline, client_profiles(position_in_company)')
-        .or(`clerk_id.in.(${followingIds.map(id => `"${id}"`).join(',')}),id.in.(${followingIds.filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)).map(id => `"${id}"`).join(',')})`)
+        .or(orConditions.join(','));
 
       if (usersError) {
         console.error('[SettingsFollowing] users fetch error:', usersError)
