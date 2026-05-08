@@ -53,7 +53,10 @@ export function CreateEventModal({ isOpen, onClose, workspaceId, teamKey, curren
         })
       })
 
-      if (!res.ok) throw new Error('API Error')
+      if (!res.ok) {
+        const errorData = await res.json()
+        throw new Error(errorData.message || errorData.error || 'API Error')
+      }
       const data = await res.json()
 
       // Optimistic Update / Sync
@@ -91,9 +94,9 @@ export function CreateEventModal({ isOpen, onClose, workspaceId, teamKey, curren
       setDate('')
       setStartTime('')
       setLocation('')
-    } catch (err) {
+    } catch (err: any) {
       console.error(err)
-      toast.error('Failed to schedule event.')
+      toast.error(err.message || 'Failed to schedule event.')
     } finally {
       setIsSubmitting(false)
     }

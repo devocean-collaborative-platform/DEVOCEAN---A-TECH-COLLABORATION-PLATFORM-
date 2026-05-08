@@ -29,6 +29,7 @@ export interface TeamItem {
   // Resolves the exact active state matching the status logic requested
   status: 'active' | 'pending' | 'rejected'
   role?: string
+  baseRole?: string
   currentUserId: string
   // For UI accent colors depending on tech domain
   domainColorHex?: string
@@ -100,9 +101,11 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
   const [rating, setRating] = useState({ communication: 5, reliability: 5, technical_skill: 5, teamwork: 5, transparency: 5 })
 
   // Enhanced owner check: Either explicitly role='owner', or they created it, or they are the sender of the first request
-  const isOwner = team.role?.toLowerCase() === 'owner' || 
+  const isOwner = (team.baseRole || team.role)?.toLowerCase() === 'owner' || 
                   workspace.created_by === currentUserId || 
                   team.isSender
+  const isAdmin = (team.baseRole || team.role)?.toLowerCase() === 'admin'
+  const isAuthority = isOwner || isAdmin
 
   const handleManagementAction = async (action: 'rename' | 'complete' | 'archive') => {
     setIsLoading(true)
@@ -331,7 +334,7 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                     {status === 'active' && (
                       <>
                         <DropdownMenu.Separator className="h-px bg-white/5 my-1" />
-                        {isOwner ? (
+                        {isAuthority ? (
                           <>
                             <MenuItem 
                               icon={Pencil} 

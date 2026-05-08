@@ -81,10 +81,9 @@ export default function ActiveTeamPage() {
             message_count: ws.message_count ?? 0,
             thread_count: ws.thread_count ?? 0,
           },
-          // PRIORITIZE: User's individual status (pending invitation vs active member)
-          // over the global workspace_status
           status: (ws.my_status || ws.workspace_status) as 'active' | 'pending' | 'rejected',
-          role: displayRole,
+          role: displayRole, // Keep display role for UI
+          baseRole: myMember?.role || ws.my_role || 'member', // Add base role for auth
           currentUserId: resolvedUserId ?? '',
           pendingRequest: ws.pending_request ?? undefined,
           isSender,

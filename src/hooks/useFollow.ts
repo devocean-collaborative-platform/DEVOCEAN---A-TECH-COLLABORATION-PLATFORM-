@@ -70,20 +70,19 @@ export function useFollow(targetUserId: string, currentUserId?: string, initialC
         targetClerkIdRef.current = tu.clerk_id
         setFollowerCount(tu.follower_count || 0)
 
-        // Step 2: resolve current visitor UUID → clerk_id and check follow status
-        if (currentUserId) {
-          try {
-            const res = await fetch(`/api/users/${targetUserId}/follow`)
-            if (res.ok) {
-              const data = await res.json()
-              if (isMounted) {
-                console.log(`[useFollow] Check follow status via API: ${data.isFollowing ? 'FOLLOWING' : 'NOT FOLLOWING'}`)
-                setIsFollowing(data.isFollowing)
-              }
+        // Step 2: check follow status
+        // We always try to check if the user is authenticated (Clerk handles this)
+        try {
+          const res = await fetch(`/api/users/${targetUserId}/follow`, { cache: 'no-store' })
+          if (res.ok) {
+            const data = await res.json()
+            if (isMounted) {
+              console.log(`[useFollow] Check follow status for ${targetUserId}: ${data.isFollowing ? 'FOLLOWING' : 'NOT FOLLOWING'}`)
+              setIsFollowing(data.isFollowing)
             }
-          } catch (err) {
-            console.error('[useFollow] follow check error:', err)
           }
+        } catch (err) {
+          console.error('[useFollow] follow check error:', err)
         }
       } catch (err) {
         console.error('[useFollow] init error:', err)

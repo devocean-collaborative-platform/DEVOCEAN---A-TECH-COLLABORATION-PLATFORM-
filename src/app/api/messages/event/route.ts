@@ -41,8 +41,8 @@ export async function POST(request: NextRequest) {
       .eq('status', 'active')
       .single()
 
-    if (!membership || (membership.role !== 'owner' && membership.role !== 'lead')) {
-      return Response.json({ error: 'Forbidden', message: 'Only workspace owners and leads can create events.' }, { status: 403 })
+    if (!membership || (membership.role !== 'owner' && membership.role !== 'admin' && membership.role !== 'lead')) {
+      return Response.json({ error: 'Forbidden', message: 'Only workspace authorities can create events.' }, { status: 403 })
     }
 
     // 3. Create Message

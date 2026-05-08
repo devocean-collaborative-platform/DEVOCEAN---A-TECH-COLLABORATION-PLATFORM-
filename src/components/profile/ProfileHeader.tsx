@@ -212,7 +212,7 @@ export default function ProfileHeader({
   const [imgError, setImgError] = useState(false)
   const defaultAvatar = "https://api.dicebear.com/7.x/avataaars/svg?seed=" + (profile.id || "default")
 
-  const { isFollowing, followerCount, isActionLoading, toggleFollow } = useFollow(profile.id, currentUserId, profile.follower_count || 0)
+  const { isFollowing, followerCount, isActionLoading, toggleFollow, isLoading } = useFollow(profile.id, currentUserId, profile.follower_count || 0)
   const supabase = createClient() as any
 
   // Sync with props if they change (e.g. on navigation)
@@ -701,7 +701,9 @@ export default function ProfileHeader({
                 {/* ── Follow Button Area ── */}
                 {!isOwner && profile.user_role !== 'client' && !isDevViewingClient && (
                   <div className="flex items-center gap-2">
-                    {isFollowing ? (
+                    {isLoading ? (
+                      <div className="h-10 w-[110px] rounded-xl bg-white/5 animate-pulse border border-white/5 shadow-[4px_4px_10px_rgba(0,0,0,0.5)]" />
+                    ) : isFollowing ? (
                       <DropdownMenu.Root>
                         <DropdownMenu.Trigger asChild>
                           <button

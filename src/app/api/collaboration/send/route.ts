@@ -226,6 +226,7 @@ export async function POST(request: NextRequest) {
       const statusMap: Record<string, number> = {
         SELF_REQUEST:           400,
         ALREADY_MEMBER:         400,
+        NOT_AUTHORITY:          403,
         NOT_OWNER:              403,
         MONTHLY_LIMIT_EXCEEDED: 429,
         COLLAB_LIMIT_FREE:      429,   // free tier lifetime limit

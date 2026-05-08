@@ -63,53 +63,58 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
         : supabase;
 
       // Step 1: Get all ids this user is following
-      // Support both clerkId and supabaseId in case old data exists
       const { data: followRows, error: followError } = await (supabaseAuth as any)
         .from('user_follows')
         .select('following_id')
         .or(`follower_id.eq.${clerkId},follower_id.eq.${supabaseId}`)
 
-      if (followError) throw followError
+      if (followError) {
+        console.error('[SettingsFollowing] follow query error:', followError)
+        throw followError
+      }
+
       if (!followRows || (followRows as any[]).length === 0) {
+        console.log('[SettingsFollowing] No following records found for:', { clerkId, supabaseId })
         setFollowing([])
         setIsLoading(false)
         return
       }
 
       const followingIds = (followRows as any[]).map((r) => r.following_id)
+      console.log('[SettingsFollowing] Found following IDs:', followingIds)
       
-      // Separate UUIDs from clerk_ids to avoid Postgres casting errors
-      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      const uuids = followingIds.filter(id => uuidRegex.test(id));
-      const clerkIds = followingIds.filter(id => !uuidRegex.test(id));
+      // Step 2: Fetch full user details using a flexible OR query
+      // This handles both Clerk IDs and UUIDs in the following_id column
+      const { data: users, error: usersError } = await (supabaseAuth as any)
+        .from('users')
+        .select('id, clerk_id, user_role, full_name, avatar_url, primary_profession, tagline, client_profiles(position_in_company)')
+        .or(`clerk_id.in.(${followingIds.map(id => `"${id}"`).join(',')}),id.in.(${followingIds.filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)).map(id => `"${id}"`).join(',')})`)
 
-      // Step 2: Fetch full user details
-      let allUsers: FollowedUser[] = [];
-      
-      if (clerkIds.length > 0) {
-        const { data: cUsers, error: cError } = await (supabaseAuth as any)
-          .from('users')
-          .select('id, clerk_id, user_role, full_name, avatar_url, primary_profession, tagline, client_profiles(position_in_company)')
-          .in('clerk_id', clerkIds)
-        if (!cError && cUsers) allUsers = [...allUsers, ...(cUsers as FollowedUser[])]
-      }
-      
-      if (uuids.length > 0) {
-        const { data: uUsers, error: uError } = await (supabaseAuth as any)
-          .from('users')
-          .select('id, clerk_id, user_role, full_name, avatar_url, primary_profession, tagline, client_profiles(position_in_company)')
-          .in('id', uuids)
-        if (!uError && uUsers) {
-          // Merge unique users
-          const existingIds = new Set(allUsers.map(u => u.id));
-          const newUsers = (uUsers as FollowedUser[]).filter(u => !existingIds.has(u.id));
-          allUsers = [...allUsers, ...newUsers];
+      if (usersError) {
+        console.error('[SettingsFollowing] users fetch error:', usersError)
+        // Fallback to separate queries if the OR query is too complex
+        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const uuids = followingIds.filter(id => uuidRegex.test(id));
+        const clerkIds = followingIds.filter(id => !uuidRegex.test(id));
+
+        let allUsers: FollowedUser[] = [];
+        if (clerkIds.length > 0) {
+          const { data: cUsers } = await (supabaseAuth as any).from('users').select('id, clerk_id, user_role, full_name, avatar_url, primary_profession, tagline, client_profiles(position_in_company)').in('clerk_id', clerkIds)
+          if (cUsers) allUsers = [...allUsers, ...(cUsers as any)]
         }
+        if (uuids.length > 0) {
+          const { data: uUsers } = await (supabaseAuth as any).from('users').select('id, clerk_id, user_role, full_name, avatar_url, primary_profession, tagline, client_profiles(position_in_company)').in('id', uuids)
+          if (uUsers) {
+            const existingIds = new Set(allUsers.map(u => u.id))
+            allUsers = [...allUsers, ...(uUsers as any[]).filter(u => !existingIds.has(u.id))]
+          }
+        }
+        setFollowing(allUsers)
+      } else {
+        setFollowing(users || [])
       }
-
-      setFollowing(allUsers)
     } catch (err) {
-      console.error('[SettingsFollowing] fetch error:', err)
+      console.error('[SettingsFollowing] unexpected fetch error:', err)
     } finally {
       setIsLoading(false)
     }

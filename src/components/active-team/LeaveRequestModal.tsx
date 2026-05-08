@@ -431,10 +431,14 @@ export default function LeaveRequestModal({
 
   // Owner only sees the respond view. Members/Admins see the submit view.
   // If owner wants to see pending requests, show the respond view.
-  const showRespondView = myRole === "owner";
-  const showSubmitView  = !showRespondView;
+  const showRespondView = myRole === "owner" || myRole === "admin";
+  // Admins see respond view if there are requests, but can also submit their own.
+  // For simplicity, if there are pending requests, show respond view to authority.
+  // If no requests, show submit view.
+  const effectiveShowRespond = showRespondView && pendingRequests.length > 0;
+  const showSubmitView  = !effectiveShowRespond;
 
-  const title = showRespondView
+  const title = effectiveShowRespond
     ? `Leave Requests — ${workspaceName}`
     : `Request to Leave ${workspaceName}`;
 
@@ -462,7 +466,7 @@ export default function LeaveRequestModal({
             {/* Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-white/5">
               <div className="flex items-center gap-2">
-                <LogOut className={`w-4 h-4 ${showRespondView ? "text-cyan-400" : "text-amber-400"}`} />
+                <LogOut className={`w-4 h-4 ${effectiveShowRespond ? "text-cyan-400" : "text-amber-400"}`} />
                 <h2 className="font-lexend font-bold text-[15px] text-white">{title}</h2>
               </div>
               <button
@@ -474,12 +478,12 @@ export default function LeaveRequestModal({
             </div>
 
             {/* Body */}
-            {showRespondView ? (
+            {effectiveShowRespond ? (
               <RespondLeaveView
                 workspaceId={workspaceId}
                 pendingRequests={pendingRequests}
                 activeMembers={activeMembers}
-                myRole="owner"
+                myRole={myRole as "owner" | "admin"}
                 onClose={onClose}
                 onSuccess={onRequestResponded ?? (() => {})}
               />
@@ -492,25 +496,6 @@ export default function LeaveRequestModal({
                 onSuccess={onRequestSubmitted ?? (() => {})}
               />
             ) : null}
-
-            {/* admin can ALSO see pending requests if any (dual view) */}
-            {myRole === "admin" && pendingRequests.length > 0 && (
-              <div className="border-t border-white/5">
-                <div className="px-6 py-3 bg-black/30">
-                  <p className="font-mono text-[11px] text-purple-400 uppercase tracking-wider">
-                    Pending Member Requests ({pendingRequests.length})
-                  </p>
-                </div>
-                <RespondLeaveView
-                  workspaceId={workspaceId}
-                  pendingRequests={pendingRequests}
-                  activeMembers={activeMembers}
-                  myRole="admin"
-                  onClose={onClose}
-                  onSuccess={onRequestResponded ?? (() => {})}
-                />
-              </div>
-            )}
           </motion.div>
         </>
       )}

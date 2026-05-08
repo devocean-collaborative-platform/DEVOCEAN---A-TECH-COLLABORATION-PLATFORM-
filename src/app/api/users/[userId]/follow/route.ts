@@ -19,7 +19,6 @@ interface RouteParams {
   params: Promise<{ userId: string }>
 }
 
-// ─── GET: Check Follow Status ────────────────────────────────────────────────
 export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
     const { userId: callerClerkId } = await auth()
@@ -30,19 +29,31 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
     const supabase = await createAdminClient()
 
-    const { data: targetUser } = await supabase
-      .from('users')
-      .select('clerk_id')
-      .eq('id', targetSupabaseId)
-      .single()
+    // 1. Resolve both users' IDs
+    // We check both targetSupabaseId and its clerk_id counterpart
+    // We also check caller's clerk_id and its supabase uuid counterpart
+    const [targetResult, callerSupabaseId] = await Promise.all([
+      supabase
+        .from('users')
+        .select('clerk_id')
+        .eq('id', targetSupabaseId)
+        .single(),
+      getSupabaseUserId(callerClerkId)
+    ])
 
-    if (!targetUser) return NextResponse.json({ isFollowing: false }, { status: 200 })
+    if (targetResult.error || !targetResult.data) {
+      return NextResponse.json({ isFollowing: false }, { status: 200 })
+    }
 
+    const targetClerkId = targetResult.data.clerk_id
+
+    // 2. Check follow record with ANY combination of IDs
+    // Some records might have been created with Clerk IDs, some with Supabase UUIDs
     const { data: existing } = await supabase
       .from('user_follows' as any)
       .select('id')
-      .eq('follower_id', callerClerkId)
-      .eq('following_id', targetUser.clerk_id)
+      .or(`follower_id.eq.${callerClerkId},follower_id.eq.${callerSupabaseId}`)
+      .or(`following_id.eq.${targetClerkId},following_id.eq.${targetSupabaseId}`)
       .maybeSingle()
 
     return NextResponse.json({ isFollowing: !!existing }, { status: 200 })

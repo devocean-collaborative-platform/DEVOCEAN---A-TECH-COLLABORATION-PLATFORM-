@@ -72,7 +72,10 @@ export function CreatePollModal({ isOpen, onClose, workspaceId, teamKey, current
         })
       })
 
-      if (!res.ok) throw new Error('API Error')
+      if (!res.ok) {
+        const errorData = await res.json()
+        throw new Error(errorData.message || errorData.error || 'API Error')
+      }
       const data = await res.json()
 
       // Optimistic Update / Sync
@@ -114,9 +117,9 @@ export function CreatePollModal({ isOpen, onClose, workspaceId, teamKey, current
       onClose()
       setQuestion('')
       setOptions(['', ''])
-    } catch (err) {
+    } catch (err: any) {
       console.error(err)
-      toast.error('Failed to create poll.')
+      toast.error(err.message || 'Failed to create poll.')
     } finally {
       setIsSubmitting(false)
     }
