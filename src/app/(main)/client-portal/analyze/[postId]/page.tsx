@@ -407,7 +407,7 @@ export default function AIAnalysisPage() {
                       </div>
                       
                       <div className={`
-                        max-w-[85%] px-6 py-4 rounded-2xl leading-relaxed text-[15px]
+                        max-w-[85%] px-6 py-4 rounded-2xl leading-relaxed text-[13px]
                         ${msg.role === 'user' 
                           ? (isDarkMode ? 'bg-brand-purple/20 text-white border border-brand-purple/30' : 'bg-brand-purple text-white shadow-lg shadow-brand-purple/20') 
                           : (isDarkMode ? 'bg-white/5 text-slate-200 border border-white/5' : 'bg-white border border-slate-200 text-slate-700 shadow-sm')
@@ -416,7 +416,7 @@ export default function AIAnalysisPage() {
                         {msg.role === 'user' ? (
                           <p>{msg.content}</p>
                         ) : (
-                          <div className="prose prose-sm dark:prose-invert max-w-none prose-p:leading-relaxed prose-pre:bg-[#050505] prose-pre:border prose-pre:border-white/5">
+                          <div className="prose prose-sm dark:prose-invert max-w-none prose-p:leading-relaxed prose-p:text-[13px] prose-li:text-[13px] prose-pre:bg-[#050505] prose-pre:border prose-pre:border-white/5">
                             <ReactMarkdown>{msg.content}</ReactMarkdown>
                           </div>
                         )}

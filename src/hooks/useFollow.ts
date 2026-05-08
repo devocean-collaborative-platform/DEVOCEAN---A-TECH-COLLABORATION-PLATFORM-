@@ -52,7 +52,7 @@ export function useFollow(targetUserId: string, currentUserId?: string, initialC
           : createClient()
 
         // Step 1: resolve target UUID → clerk_id + follower_count
-        const { data: targetUser, error: targetError } = await supabase
+        const { data: targetUser, error: targetError } = await (supabase as any)
           .from('users')
           .select('clerk_id, follower_count')
           .eq('id', targetUserId)
@@ -70,42 +70,19 @@ export function useFollow(targetUserId: string, currentUserId?: string, initialC
         targetClerkIdRef.current = tu.clerk_id
         setFollowerCount(tu.follower_count || 0)
 
-        // Step 2: resolve current visitor UUID → clerk_id
+        // Step 2: resolve current visitor UUID → clerk_id and check follow status
         if (currentUserId) {
-          const { data: meUser, error: meError } = await supabase
-            .from('users')
-            .select('clerk_id')
-            .eq('id', currentUserId)
-            .single()
-
-          if (meError) {
-            console.error('[useFollow] current user resolution error:', meError)
-          }
-
-          if (meUser && isMounted) {
-            const mu = meUser as any
-            currentClerkIdRef.current = mu.clerk_id
-
-            // Step 3: check follow status
-            // We use a public read policy, so this should work if the record exists
-            if (mu.clerk_id && tu.clerk_id) {
-              const { data: followData, error: followFetchError } = await supabase
-                .from('user_follows')
-                .select('id')
-                .eq('follower_id', mu.clerk_id)
-                .eq('following_id', tu.clerk_id)
-                .maybeSingle()
-
-              if (followFetchError) {
-                console.error('[useFollow] follow check error:', followFetchError)
-              }
-
+          try {
+            const res = await fetch(`/api/users/${targetUserId}/follow`)
+            if (res.ok) {
+              const data = await res.json()
               if (isMounted) {
-                const following = !!followData
-                console.log(`[useFollow] Check for ${mu.clerk_id} -> ${tu.clerk_id}: ${following ? 'FOLLOWING' : 'NOT FOLLOWING'}`)
-                setIsFollowing(following)
+                console.log(`[useFollow] Check follow status via API: ${data.isFollowing ? 'FOLLOWING' : 'NOT FOLLOWING'}`)
+                setIsFollowing(data.isFollowing)
               }
             }
+          } catch (err) {
+            console.error('[useFollow] follow check error:', err)
           }
         }
       } catch (err) {

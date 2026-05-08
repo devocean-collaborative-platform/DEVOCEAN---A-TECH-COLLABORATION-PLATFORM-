@@ -125,11 +125,14 @@ export function ProjectUpdatePanel({ workspace, isAuthority }: { workspace: Work
                 disabled={!isAuthority}
                 className="w-full bg-[#111] border border-white/[0.08] rounded-xl px-4 py-2.5 text-white font-mona text-[14px] focus:outline-none focus:border-brand-purple/50 transition-colors disabled:opacity-50 appearance-none"
              >
+                <option value="personal">Personal</option>
                 <option value="freelance">Freelance</option>
                 <option value="startup_equity">Startup (Equity)</option>
                 <option value="open_source">Open Source</option>
                 <option value="learning">Learning</option>
                 <option value="hackathon">Hackathon</option>
+                <option value="client_project">Client Project</option>
+                <option value="college">College/Academic</option>
              </select>
           </div>
 

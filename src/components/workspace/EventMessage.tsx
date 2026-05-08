@@ -38,7 +38,7 @@ export function EventMessage({ messageId, workspaceId, currentUserId }: EventMes
       const { data: responsesData } = await supabase
         .from('event_responses')
         .select('user_id, status')
-        .eq('event_id', eventData.id)
+        .eq('event_id', (eventData as any).id)
 
       setEvent(eventData)
       setResponses((responsesData || []) as EventResponse[])

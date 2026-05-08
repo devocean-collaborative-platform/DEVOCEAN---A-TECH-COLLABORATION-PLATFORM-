@@ -60,15 +60,15 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   // 1. Determine if params.userId is a Clerk ID or UUID
   if (params.userId.startsWith('user_')) {
     clerkIdForLookup = params.userId;
-    const { data: u } = await adminClient.from('users').select('id').eq('clerk_id', params.userId).single();
+    const { data: u } = await adminClient.from('users').select('id').eq('clerk_id', params.userId).maybeSingle();
     if (u) {
       uuidForLookup = u.id;
     } else {
       redirect("/client-portal");
     }
-  } else {
+  } else if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.userId)) {
     uuidForLookup = params.userId;
-    const { data: u } = await adminClient.from('users').select('clerk_id').eq('id', params.userId).single();
+    const { data: u } = await adminClient.from('users').select('clerk_id').eq('id', params.userId).maybeSingle();
     if (u) {
       clerkIdForLookup = u.clerk_id;
     } else {
@@ -187,18 +187,32 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   }
 
   // Fetch real reviews for the client
-  const { data: reviewsData } = await adminClient
+  const { data: rawReviews } = await adminClient
     .from('collaboration_reviews')
-    .select(`
-      *,
-      reviewer:users!reviewer_id (
-        full_name,
-        avatar_url,
-        username
-      )
-    `)
+    .select('*')
     .eq('reviewed_id', uuidForLookup)
     .order('created_at', { ascending: false });
+
+  // Resolve reviewer details manually (Intelligent Strategy to avoid Postgres type errors)
+  const reviewerIds = [...new Set((rawReviews || []).map(r => r.reviewer_id))];
+  const uuidReviewers = reviewerIds.filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
+  const clerkReviewers = reviewerIds.filter(id => id.startsWith('user_'));
+
+  let reviewerUsers: any[] = [];
+  
+  if (uuidReviewers.length > 0) {
+    const { data: byUuid } = await adminClient.from('users').select('id, clerk_id, full_name, avatar_url, username').in('id', uuidReviewers);
+    if (byUuid) reviewerUsers = [...reviewerUsers, ...byUuid];
+  }
+  if (clerkReviewers.length > 0) {
+    const { data: byClerk } = await adminClient.from('users').select('id, clerk_id, full_name, avatar_url, username').in('clerk_id', clerkReviewers);
+    if (byClerk) reviewerUsers = [...reviewerUsers, ...byClerk];
+  }
+
+  const reviewsData = (rawReviews || []).map(r => ({
+    ...r,
+    reviewer: reviewerUsers.find(u => u.id === r.reviewer_id || u.clerk_id === r.reviewer_id)
+  }));
 
   // Calculate real-time stats from fetched data
   const totalReviews = reviewsData?.length || 0;
@@ -253,8 +267,17 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     posted_at: new Date(post.created_at).toLocaleDateString()
   }));
 
-  // Fetch completed projects where this user is an owner/client
-  // We join with workspace_members and users to find the developer name (anyone not the client)
+  // Ultimate Fetch: Get workspaces where user is Owner, Admin, OR Creator
+  const isValidUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuidForLookup);
+  let wsIdsFromMembership: string[] = [];
+  if (isValidUuid) {
+    const { data: allMemberships } = await adminClient
+      .from('workspace_members')
+      .select('workspace_id')
+      .eq('user_id', uuidForLookup);
+    wsIdsFromMembership = (allMemberships || []).map((m: any) => m.workspace_id);
+  }
+
   const { data: completedWorkspacesData } = await adminClient
     .from('workspaces')
     .select(`
@@ -262,19 +285,20 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
       name, 
       updated_at, 
       workspace_status,
+      created_by,
       members:workspace_members(
         user_id,
-        user:users(full_name)
+        user:users(full_name, avatar_url)
       )
     `)
-    .eq('created_by', uuidForLookup)
-    .eq('workspace_status', 'completed')
+    .or(`id.in.(${wsIdsFromMembership.length > 0 ? wsIdsFromMembership.join(',') : 'none'})${isValidUuid ? `,created_by.eq.${uuidForLookup}` : ''}`)
+    .or('workspace_status.eq.completed,workspace_status.eq.Completed,workspace_status.eq.complete')
     .order('updated_at', { ascending: false })
-    .limit(5);
+    .limit(10);
 
   const completedProjects = (completedWorkspacesData || []).map((w: any) => {
     // Find a member who is likely the developer (not the client, and preferably not just 'owner')
-    const developerMember = w.members?.find((m: any) => m.user_id !== uuidForLookup) || w.members?.[0];
+    const developerMember = w.members?.find((m: any) => m.user_id !== uuidForLookup);
     
     return {
       id: w.id,

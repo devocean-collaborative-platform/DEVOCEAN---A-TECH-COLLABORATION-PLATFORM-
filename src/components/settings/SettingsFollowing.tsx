@@ -64,8 +64,8 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
 
       // Step 1: Get all ids this user is following
       // Support both clerkId and supabaseId in case old data exists
-      const { data: followRows, error: followError } = await supabaseAuth
-        .from('user_follows' as any)
+      const { data: followRows, error: followError } = await (supabaseAuth as any)
+        .from('user_follows')
         .select('following_id')
         .or(`follower_id.eq.${clerkId},follower_id.eq.${supabaseId}`)
 
@@ -87,7 +87,7 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
       let allUsers: FollowedUser[] = [];
       
       if (clerkIds.length > 0) {
-        const { data: cUsers, error: cError } = await supabaseAuth
+        const { data: cUsers, error: cError } = await (supabaseAuth as any)
           .from('users')
           .select('id, clerk_id, user_role, full_name, avatar_url, primary_profession, tagline, client_profiles(position_in_company)')
           .in('clerk_id', clerkIds)
@@ -95,7 +95,7 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
       }
       
       if (uuids.length > 0) {
-        const { data: uUsers, error: uError } = await supabaseAuth
+        const { data: uUsers, error: uError } = await (supabaseAuth as any)
           .from('users')
           .select('id, clerk_id, user_role, full_name, avatar_url, primary_profession, tagline, client_profiles(position_in_company)')
           .in('id', uuids)

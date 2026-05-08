@@ -36,7 +36,7 @@ export function useThreadReplies({ threadId }: UseThreadRepliesOptions) {
         if (error) throw error
         
         // Reverse to get chronological order (ASC)
-        const replies: ThreadReply[] = (data || []).reverse().map(row => ({
+        const replies: ThreadReply[] = ((data as any) || []).reverse().map((row: any) => ({
           id: row.id,
           thread_id: row.thread_id,
           sender_id: row.sender_id,

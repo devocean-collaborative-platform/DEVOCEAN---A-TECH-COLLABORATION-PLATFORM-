@@ -41,17 +41,17 @@ export function PollMessage({ messageId, workspaceId, currentUserId }: PollMessa
       const { data: optionsData } = await supabase
         .from('poll_options')
         .select('*')
-        .eq('poll_id', pollData.id)
+        .eq('poll_id', (pollData as any).id)
 
       // 3. Fetch responses to calculate counts
       const { data: responsesData } = await supabase
         .from('poll_responses')
         .select('option_id, user_id')
-        .eq('poll_id', pollData.id)
+        .eq('poll_id', (pollData as any).id)
 
       if (optionsData && responsesData) {
-        const mappedOptions = optionsData.map(opt => {
-          const votes = responsesData.filter(r => r.option_id === opt.id)
+        const mappedOptions = (optionsData as any[]).map(opt => {
+          const votes = (responsesData as any[]).filter(r => r.option_id === opt.id)
           return {
             id: opt.id,
             option_text: opt.option_text,

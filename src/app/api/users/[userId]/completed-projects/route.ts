@@ -34,7 +34,7 @@ export async function GET(
       )
     `)
     .eq('created_by', userId)
-    .eq('workspace_status', 'completed')
+    .or('workspace_status.eq.completed,workspace_status.eq.Completed')
     .order('updated_at', { ascending: false })
     .limit(20)
 

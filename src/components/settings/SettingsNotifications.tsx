@@ -16,7 +16,7 @@ export default function SettingsNotifications({ userId, initialSettings }: { use
   const handleSave = async () => {
     setIsSaving(true)
     try {
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from('users')
         .update({
           email_notifications_enabled: emailAlerts,
@@ -57,7 +57,7 @@ export default function SettingsNotifications({ userId, initialSettings }: { use
               <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">Get emails for collaboration requests, messages, and project comments.</p>
             </div>
           </div>
-          <Switch checked={emailAlerts} onCheckedChange={setEmailAlerts} />
+          <Switch checked={emailAlerts} onCheckedChange={(checked) => setEmailAlerts(checked)} />
         </div>
 
         <div className="p-4 rounded-xl bg-[var(--card-bg)] border border-[var(--card-border)] flex items-center justify-between gap-4">
@@ -68,7 +68,7 @@ export default function SettingsNotifications({ userId, initialSettings }: { use
               <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">Receive news about new features, tips, and platform updates.</p>
             </div>
           </div>
-          <Switch checked={marketingAlerts} onCheckedChange={setMarketingAlerts} />
+          <Switch checked={marketingAlerts} onCheckedChange={(checked) => setMarketingAlerts(checked)} />
         </div>
       </div>
 

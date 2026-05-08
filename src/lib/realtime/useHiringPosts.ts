@@ -84,7 +84,7 @@ export function useHiringPosts(options: UseHiringPostsOptions = {}) {
         if (fetchError) throw fetchError;
         
         if (isMounted && posts) {
-          let combinedData = posts;
+          let combinedData: any[] = posts as any[];
 
           // 2. Fetch all unique client profiles AND user names for these posts in one go
           const clientIds = [...new Set(posts.map((p: any) => p.client_id))];

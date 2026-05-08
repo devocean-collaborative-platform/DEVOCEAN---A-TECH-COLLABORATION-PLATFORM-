@@ -19,6 +19,39 @@ interface RouteParams {
   params: Promise<{ userId: string }>
 }
 
+// ─── GET: Check Follow Status ────────────────────────────────────────────────
+export async function GET(req: NextRequest, { params }: RouteParams) {
+  try {
+    const { userId: callerClerkId } = await auth()
+    if (!callerClerkId) return NextResponse.json({ isFollowing: false }, { status: 200 })
+
+    const { userId: targetSupabaseId } = await params
+    if (!targetSupabaseId) return NextResponse.json({ error: 'Target user ID required' }, { status: 400 })
+
+    const supabase = await createAdminClient()
+
+    const { data: targetUser } = await supabase
+      .from('users')
+      .select('clerk_id')
+      .eq('id', targetSupabaseId)
+      .single()
+
+    if (!targetUser) return NextResponse.json({ isFollowing: false }, { status: 200 })
+
+    const { data: existing } = await supabase
+      .from('user_follows' as any)
+      .select('id')
+      .eq('follower_id', callerClerkId)
+      .eq('following_id', targetUser.clerk_id)
+      .maybeSingle()
+
+    return NextResponse.json({ isFollowing: !!existing }, { status: 200 })
+  } catch (err) {
+    console.error('[follow/GET] check error:', err)
+    return NextResponse.json({ isFollowing: false }, { status: 200 })
+  }
+}
+
 // ─── POST: Follow ────────────────────────────────────────────────────────────
 export async function POST(req: NextRequest, { params }: RouteParams) {
   try {

@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
     const supabase = await createClient()
     const adminClient = await createAdminClient()
 
-    const { data: currentUser, error: currentUserError } = await supabase
+    const { data: currentUser, error: currentUserError } = await adminClient
       .from('users')
       .select('id, full_name, avatar_url')
       .eq('clerk_id', clerkId)

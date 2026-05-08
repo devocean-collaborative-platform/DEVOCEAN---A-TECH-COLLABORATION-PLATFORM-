@@ -21,7 +21,7 @@ import { encryptMessage } from '@/lib/encryption/crypto'
 import * as keyCache from '@/lib/encryption/keyCache'
 import { deriveTeamKey } from '@/lib/encryption/keyDerive'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
-import type { Workspace, WorkspaceMember } from '@/types/workspace.types'
+import type { Workspace, WorkspaceMember, MemberWithUser } from '@/types/workspace.types'
 import type { DecryptedMessage, DiscussionThread, SharedLink, TypingUser } from '@/types/message.types'
 import { useTeamStore } from '@/store/useTeamStore'
 import { createClient } from '@/lib/supabase/client'
@@ -202,9 +202,12 @@ interface TeamChatProps {
   workspace: Workspace
   currentUserId: string
   currentUserRole?: WorkspaceMember['role']
+  members: MemberWithUser[]
   messages: DecryptedMessage[]
   threads: DiscussionThread[]
   typingUsers?: TypingUser[]
+  sendTypingIndicator?: (name: string) => void
+  broadcastMessage?: (message: any) => void
 }
 
 // ─── Link icon helper ────────────────────────────────────────────────────────
@@ -253,9 +256,12 @@ export function TeamChat({
   workspace,
   currentUserId,
   currentUserRole,
+  members,
   messages,
   threads,
-  typingUsers = []
+  typingUsers = [],
+  sendTypingIndicator,
+  broadcastMessage
 }: TeamChatProps) {
   const isOwner = currentUserRole === 'owner'
   const router = useRouter()
@@ -391,7 +397,7 @@ export function TeamChat({
       const encryptedBase64 = await encryptMessage(rawText, key)
 
       // 5. Optimistic Push
-      useTeamStore.getState().appendMessage(workspaceId, {
+      const optimisticMsg = {
         id: tempId,
         workspace_id: workspaceId,
         sender_id: currentUserId,
@@ -404,7 +410,9 @@ export function TeamChat({
           full_name: 'You',
           avatar_url: null
         }
-      } as any)
+      } as any;
+
+      useTeamStore.getState().appendMessage(workspaceId, optimisticMsg)
 
       // 6. Robust Server Action
       const { sendMessageAction } = await import('@/app/actions/chat')
@@ -417,6 +425,19 @@ export function TeamChat({
 
       if (!result.success) {
         throw new Error(result.error || 'The server rejected your message.')
+      }
+
+      // 7. FIX: Replace tempId with real ID to prevent duplicates when Realtime event arrives
+      if (result.messageId) {
+        // We update the message in the store. 
+        // When the real-time event arrives with the SAME real ID, 
+        // the useTeamChat hook will skip it because it's already in workspaceMessageIds.
+        useTeamStore.getState().updateMessage(workspaceId, tempId, { id: result.messageId });
+        
+        // Also broadcast for instant delivery to others (optional speedup)
+        if (broadcastMessage && result.message) {
+          broadcastMessage(result.message);
+        }
       }
 
     } catch (err: any) {
@@ -1468,7 +1489,13 @@ export function TeamChat({
                   />
                   <textarea
                     value={inputText}
-                    onChange={e => setInputText(e.target.value)}
+                    onChange={e => {
+                      setInputText(e.target.value);
+                      if (sendTypingIndicator) {
+                        const me = members?.find(m => m.user_id === currentUserId);
+                        sendTypingIndicator(me?.user?.full_name || 'Someone');
+                      }
+                    }}
                     onKeyDown={handleKeyDown}
                     placeholder="Type a message..."
                     className="flex-1 bg-transparent border-none outline-none font-mona text-[12px] md:text-[14px] lg:text-[15px] resize-none max-h-50 min-h-[30px] lg:min-h-6 py-2 px-1 text-white/90 placeholder-white/40 custom-scrollbar mt-0.5"

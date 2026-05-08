@@ -17,7 +17,7 @@ export default function SettingsSecurity({ userId, initialSettings }: { userId: 
   const handleSave = async () => {
     setIsSaving(true)
     try {
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from('users')
         .update({
           security_alerts_enabled: securityAlerts,
@@ -69,7 +69,7 @@ export default function SettingsSecurity({ userId, initialSettings }: { userId: 
               <p className="text-xs text-muted-foreground mt-1">Receive emails when we detect suspicious login activity on your account.</p>
             </div>
           </div>
-          <Switch checked={securityAlerts} onCheckedChange={setSecurityAlerts} />
+          <Switch checked={securityAlerts} onCheckedChange={(checked) => setSecurityAlerts(checked)} />
         </div>
       </div>
 

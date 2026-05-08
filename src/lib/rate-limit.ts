@@ -1,72 +1,87 @@
-import { Ratelimit } from '@upstash/ratelimit'
-import { Redis } from '@upstash/redis'
+import { Ratelimit } from '@upstash/ratelimit';
+import { Redis } from '@upstash/redis';
+import { NextResponse } from 'next/server';
 
-const redis = new Redis({
-  url:   process.env.UPSTASH_REDIS_REST_URL || 'https://dummy.upstash.io',
-  token: process.env.UPSTASH_REDIS_REST_TOKEN || 'dummy',
-})
+export let ratelimit: Ratelimit | null = null;
+export let collabRatelimit: Ratelimit | null = null;
+export let messageRatelimit: Ratelimit | null = null;
 
-/**
- * General API rate limiter — 100 requests per 60 seconds per identifier.
- * Use for most API routes.
- */
-export const ratelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(100, '60 s'),
-  analytics: true,
-  prefix: 'DEVOCEAN:api',
-})
+if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+  const redis = Redis.fromEnv();
+  
+  // Create a new ratelimiter, that allows 100 requests per 60 seconds
+  ratelimit = new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(100, '60 s'),
+    analytics: true,
+  });
 
-/**
- * Strict limiter for collaboration requests — 5 per hour.
- * Prevents spam collaboration requests.
- */
-export const collabRatelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(5, '1 h'),
-  analytics: true,
-  prefix: 'DEVOCEAN:collab',
-})
+  // Limiter for collaboration requests (e.g. 10 per hour)
+  collabRatelimit = new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(10, '60 m'),
+    analytics: true,
+  });
 
-/**
- * Message send limiter — 60 messages per minute per workspace.
- */
-export const messageRatelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(60, '60 s'),
-  analytics: true,
-  prefix: 'DEVOCEAN:message',
-})
-
-/**
- * Check rate limit and return a 429 response if exceeded.
- * @param limiter  - which Ratelimit instance to use
- * @param identifier - usually the user's clerk_id or IP
- */
-export async function checkRateLimit(
-  limiter: Ratelimit,
-  identifier: string
-): Promise<Response | null> {
-  const { success, limit, remaining, reset } = await limiter.limit(identifier)
-
-  if (!success) {
-    return Response.json(
-      {
-        error: 'Too many requests',
-        message: 'Please slow down and try again later.',
-        retryAfter: Math.ceil((reset - Date.now()) / 1000),
-      },
-      {
-        status: 429,
-        headers: {
-          'X-RateLimit-Limit':     String(limit),
-          'X-RateLimit-Remaining': String(remaining),
-          'X-RateLimit-Reset':     String(reset),
-          'Retry-After':           String(Math.ceil((reset - Date.now()) / 1000)),
-        },
-      }
-    )
-  }
-  return null
+  // Limiter for messages (e.g. 50 per minute)
+  messageRatelimit = new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(50, '60 s'),
+    analytics: true,
+  });
 }
 
+/**
+ * checkRateLimit
+ * 
+ * Supports two signatures:
+ * 1. checkRateLimit(ip: string) -> Used in middleware, returns { success, limit, ... }
+ * 2. checkRateLimit(limiter: Ratelimit | null, identifier: string) -> Used in API routes, returns NextResponse if limited, null if allowed
+ */
+export async function checkRateLimit(limiterOrIp: Ratelimit | null | string, identifier?: string): Promise<any> {
+  // Overload 1: Called with a string (from middleware)
+  if (typeof limiterOrIp === 'string') {
+    const ip = limiterOrIp;
+    if (!ratelimit) {
+      return { success: true };
+    }
+    try {
+      const { success, limit, reset, remaining } = await ratelimit.limit(ip);
+      return { success, limit, reset, remaining };
+    } catch (error) {
+      console.error('Rate limit error:', error);
+      return { success: true };
+    }
+  }
+
+  // Overload 2: Called with a limiter and identifier (from API routes)
+  const limiter = limiterOrIp as Ratelimit | null;
+  const ip = identifier || 'anonymous';
+
+  if (!limiter) {
+    return null; // Return null so the route proceeds
+  }
+
+  try {
+    const { success, limit, reset, remaining } = await limiter.limit(ip);
+    if (!success) {
+      return NextResponse.json(
+        { error: 'Too Many Requests', message: 'You have exceeded the rate limit. Please try again later.' },
+        {
+          status: 429,
+          headers: {
+            'X-RateLimit-Limit': limit.toString(),
+            'X-RateLimit-Remaining': remaining.toString(),
+            'X-RateLimit-Reset': reset.toString(),
+          },
+        }
+      );
+    }
+    // Return null on success so the route proceeds
+    return null;
+  } catch (error) {
+    console.error('Rate limit error:', error);
+    // Fail open if Redis fails
+    return null;
+  }
+}

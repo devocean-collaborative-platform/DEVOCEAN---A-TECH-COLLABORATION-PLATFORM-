@@ -66,11 +66,13 @@ const config: Config = {
         "shiny-btn": "linear-gradient(180deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 100%)",
         "shiny-card": "linear-gradient(145deg, #1A1A1A, #0A0A0A, #111111)",
         "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
+        "conic-glow": "conic-gradient(from 0deg at 50% 50%, #00D4FF 0%, transparent 20%, transparent 80%, #00D4FF 100%)",
       },
       boxShadow: {
         "shiny-card": "inset 0 1px 0 0 rgba(255, 255, 255, 0.05), inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 10px 15px -3px rgba(0, 0, 0, 0.5)",
         "shiny-btn": "inset 0 1px 0 0 rgba(255, 255, 255, 0.15), 0 1px 2px 0 rgba(0, 0, 0, 0.05)",
         "glow-cyan": "0 0 20px -5px rgba(0, 212, 255, 0.4)",
+        "glow-cyan-intense": "0 0 40px -10px rgba(0, 212, 255, 0.6)",
         "glow-purple": "0 0 20px -5px rgba(123, 47, 255, 0.4)",
         "glow-accent": "0 0 20px -5px var(--tw-shadow-color)",
       },

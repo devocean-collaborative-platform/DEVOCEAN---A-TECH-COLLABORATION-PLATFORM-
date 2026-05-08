@@ -39,8 +39,16 @@ export function ClientRealtimeStats({
   const supabase = createClient()
 
   useEffect(() => {
-    // Refresh stats when changes happen
     const refreshStats = async () => {
+      // 1. Fetch counts (these are public/RLS-accessible)
+      const { data: memberships } = await supabase
+        .from('workspace_members')
+        .select('workspace_id')
+        .eq('user_id', userId)
+        .in('role', ['owner', 'admin'])
+
+      const wsIds = ((memberships as any) || []).map((m: any) => m.workspace_id)
+
       const [
         { count: postsCount },
         { count: approvedCount },
@@ -48,45 +56,32 @@ export function ClientRealtimeStats({
       ] = await Promise.all([
         supabase.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', userId),
         supabase.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', userId).not('approved_developer_id', 'is', null),
-        supabase.from('workspaces').select('*', { count: 'exact', head: true }).eq('created_by', userId).eq('workspace_status', 'completed')
+        supabase.from('workspaces')
+          .select('*', { count: 'exact', head: true })
+          .in('id', wsIds.length > 0 ? wsIds : ['none'])
+          .or('workspace_status.eq.completed,workspace_status.eq.Completed')
       ])
-      
+
       if (postsCount !== null) setTotalPosts(postsCount)
       if (approvedCount !== null) setTotalApproved(approvedCount)
       if (completedCount !== null) setTotalCompleted(completedCount)
 
-      // Fetch reviews
-      const { data: reviewsData } = await supabase
-        .from('collaboration_reviews')
-        .select(`*, reviewer:users!reviewer_id(full_name, avatar_url)`)
-        .eq('reviewed_id', userId)
-        .order('created_at', { ascending: false })
-
-      if (reviewsData) {
-        const mappedReviews = reviewsData.map((r: any) => ({
-          id: r.id,
-          author: r.reviewer?.full_name || r.reviewer?.username || 'Anonymous Developer',
-          avatar: r.reviewer?.avatar_url || null,
-          date: new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-          rating: r.overall_rating,
-          text: r.comment || "No comment provided.",
-          metrics: {
-            communication: r.communication,
-            reliability: r.reliability,
-            technical: r.technical_skill,
-            teamwork: r.teamwork,
-            transparency: r.transparency
+      // 2. Fetch reviews via SERVER API (uses adminClient → bypasses RLS on users table)
+      //    This is the ONLY way to reliably resolve reviewer names without hitting RLS blocks.
+      try {
+        const reviewsRes = await fetch(`/api/users/${userId}/reviews`, { cache: 'no-store' })
+        if (reviewsRes.ok) {
+          const { reviews: serverReviews, avgRating: serverAvg } = await reviewsRes.json()
+          if (Array.isArray(serverReviews)) {
+            setReviews(serverReviews)
+            if (typeof serverAvg === 'number') setAvgRating(serverAvg)
           }
-        }))
-        setReviews(mappedReviews)
-        
-        const avg = mappedReviews.length > 0 
-          ? mappedReviews.reduce((acc, r) => acc + (r.rating || 0), 0) / mappedReviews.length 
-          : 0
-        setAvgRating(avg)
+        }
+      } catch (_) {
+        // keep initialReviews (server-rendered) if refresh fails
       }
 
-      // Fetch Active Posts
+      // 3. Fetch Active Posts (hiring_posts RLS allows SELECT for relevant rows)
       const { data: activePostsData } = await supabase
         .from('hiring_posts')
         .select('*')
@@ -94,9 +89,9 @@ export function ClientRealtimeStats({
         .eq('status', 'open')
         .order('created_at', { ascending: false })
         .limit(3)
-        
+
       if (activePostsData) {
-        setActivePosts(activePostsData.map(post => ({
+        setActivePosts((activePostsData as any[]).map(post => ({
           id: post.id,
           title: post.title,
           summary: post.short_summary,
@@ -106,17 +101,20 @@ export function ClientRealtimeStats({
         })))
       }
 
-      // Fetch Completed Projects via admin-backed API (bypasses RLS on completed workspaces)
-      const res = await fetch(`/api/users/${userId}/completed-projects`, { cache: 'no-store' })
-      if (res.ok) {
-        const { projects } = await res.json()
-        if (Array.isArray(projects)) {
-          setCompletedProjects(projects)
-          // Also sync the total completed count if the previous query was blocked by RLS
-          if (completedCount === 0 || completedCount === null) {
-            setTotalCompleted(projects.length)
+      // 4. Fetch Completed Projects via server API (uses adminClient → bypasses RLS)
+      try {
+        const res = await fetch(`/api/users/${userId}/completed-projects`, { cache: 'no-store' })
+        if (res.ok) {
+          const { projects } = await res.json()
+          if (Array.isArray(projects)) {
+            setCompletedProjects(projects)
+            if ((completedCount === 0 || completedCount === null) && projects.length > 0) {
+              setTotalCompleted(projects.length)
+            }
           }
         }
+      } catch (_) {
+        // keep initialCompletedProjects if refresh fails
       }
     }
 
@@ -132,7 +130,7 @@ export function ClientRealtimeStats({
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [userId, supabase])
+  }, [userId])
 
   return (
     <>

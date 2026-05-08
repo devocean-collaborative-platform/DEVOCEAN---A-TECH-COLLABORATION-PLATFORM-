@@ -1,6 +1,7 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 import { updateSession } from '@/lib/supabase/middleware'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 // ─── Public routes (no auth required) ────────────────────────────────────────
 const isPublicRoute = createRouteMatcher([
@@ -61,6 +62,20 @@ export default clerkMiddleware(async (auth, request) => {
   // Must bypass early to prevent body consumption by Clerk.
   if (request.nextUrl.pathname.startsWith('/api/payments/webhook')) {
     return NextResponse.next()
+  }
+
+  // 3. Rate Limit API Routes
+  if (request.nextUrl.pathname.startsWith('/api/')) {
+    // Determine the IP. For Vercel Edge, x-forwarded-for works.
+    const ip = request.headers.get('x-forwarded-for') ?? '127.0.0.1'
+    const { success } = await checkRateLimit(ip)
+
+    if (!success) {
+      return NextResponse.json(
+        { error: 'Too Many Requests', message: 'You have exceeded the rate limit. Please try again later.' },
+        { status: 429 }
+      )
+    }
   }
 
   const { userId, redirectToSignIn } = await auth()

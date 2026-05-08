@@ -333,23 +333,30 @@ export interface ChatMessage {
 /**
  * Calls Gemini 1.5/2.0 Flash with the system prompt + conversation history
  * using the official Google Generative AI SDK.
+ * Supports API Key Rotation via GEMINI_API_KEYS (comma separated).
  */
 export async function callGemini(
   systemPrompt: string,
   conversationHistory: ChatMessage[],
   userQuery: string
 ): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
+  const rawKeys = process.env.GEMINI_API_KEYS || process.env.GEMINI_API_KEY || "";
+  const apiKeys = rawKeys.split(",").map(k => k.trim()).filter(k => k.length > 0);
+  
+  if (apiKeys.length === 0) {
     throw new Error("GEMINI_API_KEY is not defined in environment variables.");
   }
 
   const maxRetries = 4;
   let lastError: any;
+  
+  // Start with a random key to distribute load globally across concurrent requests
+  let currentKeyIndex = Math.floor(Math.random() * apiKeys.length);
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const genAI = new GoogleGenerativeAI(apiKey.trim());
+      const apiKey = apiKeys[currentKeyIndex];
+      const genAI = new GoogleGenerativeAI(apiKey);
       
       // gemini-2.0-flash is the confirmed stable model for this API key / v1beta endpoint
       const model = genAI.getGenerativeModel({ 
@@ -381,21 +388,28 @@ export async function callGemini(
     } catch (error: any) {
       lastError = error;
       const errMsg = error.message || "";
-      console.error(`[DEVOCEAN AI] Attempt ${attempt} failed:`, errMsg);
+      console.error(`[DEVOCEAN AI] Attempt ${attempt} failed with key ${currentKeyIndex}:`, errMsg);
 
+      const isRateLimit = errMsg.includes("429") || errMsg.includes("quota");
       const isRetryable = 
-        errMsg.includes("429") || 
-        errMsg.includes("quota") || 
+        isRateLimit || 
         errMsg.includes("503") || 
         errMsg.includes("overloaded") || 
         errMsg.includes("busy") ||
         errMsg.includes("Socket hang up");
 
       if (isRetryable && attempt < maxRetries) {
-        // Longer backoff: 3s, 6s, 12s, 24s to avoid quota bursts
-        const delay = Math.pow(2, attempt) * 1500; 
-        console.log(`[DEVOCEAN AI] Retrying in ${delay}ms (Attempt ${attempt}/${maxRetries})...`);
-        await new Promise(resolve => setTimeout(resolve, delay));
+        if (isRateLimit && apiKeys.length > 1) {
+           // Rotate to the next key immediately with a tiny backoff
+           currentKeyIndex = (currentKeyIndex + 1) % apiKeys.length;
+           console.log(`[DEVOCEAN AI] Rate limit hit. Rotating to API Key Index ${currentKeyIndex}...`);
+           await new Promise(resolve => setTimeout(resolve, 500));
+        } else {
+           // Standard exponential backoff if only 1 key or if it's a 503 error
+           const delay = Math.pow(2, attempt) * 1500; 
+           console.log(`[DEVOCEAN AI] Retrying in ${delay}ms (Attempt ${attempt}/${maxRetries})...`);
+           await new Promise(resolve => setTimeout(resolve, delay));
+        }
         continue;
       }
       break; 

@@ -21,13 +21,13 @@ export function DomainsShowcase() {
     const supabase = createClient()
 
     const fetchCounts = async () => {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('projects')
         .select('tech_domain')
       
       if (!error && data) {
         const counts: Record<string, number> = {}
-        data.forEach(p => {
+        ;(data as any[]).forEach((p: any) => {
           counts[p.tech_domain] = (counts[p.tech_domain] || 0) + 1
         })
         setProjectCounts(counts)

@@ -22,6 +22,10 @@ const CreateWorkspaceSchema = z.object({
     'freelance',
     'hackathon',
     'learning',
+    'client',
+    'client_project',
+    'college',
+    'startup',
   ]),
   compensation_terms: z.string().max(300).optional(),
 })

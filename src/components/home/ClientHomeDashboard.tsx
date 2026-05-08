@@ -58,7 +58,7 @@ export default function ClientHomeDashboard({ profile }: ClientHomeDashboardProp
 
         if (postsRes.data) {
           setPosts(postsRes.data)
-          const totalProposals = postsRes.data.reduce((acc, p) => acc + (p.developer_proposals?.length || 0), 0)
+          const totalProposals = (postsRes.data as any[]).reduce((acc, p) => acc + (p.developer_proposals?.length || 0), 0)
           setStats(prev => ({ ...prev, totalProposals }))
         }
         if (reviewsRes.data) setReviews(reviewsRes.data)

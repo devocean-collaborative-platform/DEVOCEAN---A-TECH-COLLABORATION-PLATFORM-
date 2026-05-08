@@ -222,7 +222,7 @@ export function WorkspaceClient({
 
   // ── 3. Realtime subscriptions ───────────────────────────────────────────────
 
-  const { isConnected: chatConnected, sendTypingIndicator } = useTeamChat({
+  const { isConnected: chatConnected, sendTypingIndicator, broadcastMessage } = useTeamChat({
     workspaceId,
     currentUserId,
     teamKey,
@@ -300,7 +300,10 @@ export function WorkspaceClient({
       const response = await fetch(`/api/workspaces/${workspaceId}/admin/assign`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: member.user_id, role: newRole })
+        body: JSON.stringify({ 
+          target_user_id: member.user_id, 
+          action: newRole === 'admin' ? 'PROMOTE' : 'DEMOTE' 
+        })
       })
 
       if (!response.ok) {
@@ -422,9 +425,12 @@ export function WorkspaceClient({
              workspace={workspace}
              currentUserId={currentUserId}
              currentUserRole={currentUserRole}
+             members={liveMembers}
              messages={currentMessages}
              threads={threads}
              typingUsers={typingUsers}
+             sendTypingIndicator={sendTypingIndicator}
+             broadcastMessage={broadcastMessage}
            />
         )}
 
@@ -481,7 +487,7 @@ export function WorkspaceClient({
                           <ShieldCheck className="w-4 h-4 text-brand-amber" />
                         )}
                         {member.role === 'admin' && (
-                          <ShieldCheck className="w-4 h-4 text-brand-cyan" />
+                          <ShieldCheck className="w-4 h-4 text-[#22c55e] drop-shadow-[0_0_8px_rgba(34,197,94,0.8)]" />
                         )}
                       </div>
                       
@@ -522,19 +528,19 @@ export function WorkspaceClient({
                         {currentUserRole === 'owner' && member.user?.id !== currentUserId && (
                           <button 
                             className={cn(
-                              "p-2.5 rounded-xl transition-all",
+                              "p-3 rounded-xl transition-all shadow-sm",
                               member.role === 'admin' 
-                                ? "bg-brand-cyan/10 text-brand-cyan hover:bg-brand-cyan/20" 
-                                : "hover:bg-brand-cyan/10 text-white/40 hover:text-brand-cyan"
+                                ? "bg-[#22c55e]/20 text-[#22c55e] border border-[#22c55e]/30 shadow-[0_0_15px_rgba(34,197,94,0.2)]" 
+                                : "bg-white/5 hover:bg-[#22c55e]/10 text-white/40 hover:text-[#22c55e] border border-white/5 hover:border-[#22c55e]/20"
                             )}
                             onClick={() => handleToggleAdmin(member)}
                             disabled={isSubmittingAdmin === member.user_id}
                             title={member.role === 'admin' ? "Revoke Admin Position" : "Assign Admin Position"}
                           >
                             {isSubmittingAdmin === member.user_id ? (
-                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <Loader2 className="w-5 h-5 animate-spin" />
                             ) : (
-                              <ShieldCheck className={cn("w-4 h-4", member.role === 'admin' && "fill-brand-cyan/20")} />
+                              <ShieldCheck className={cn("w-5 h-5", member.role === 'admin' && "fill-[#22c55e]/40 drop-shadow-[0_0_8px_rgba(34,197,94,0.8)]")} />
                             )}
                           </button>
                         )}
@@ -543,12 +549,12 @@ export function WorkspaceClient({
                         {((currentUserRole === 'owner' && member.user?.id !== currentUserId) || 
                           (currentUserRole === 'admin' && member.role === 'member')) && (
                           <button 
-                            className="p-2.5 rounded-xl hover:bg-[#EF4444]/10 text-[#EF4444]/60 hover:text-[#EF4444] transition-colors"
+                            className="p-3 rounded-xl bg-white/5 hover:bg-[#EF4444]/10 text-[#EF4444]/60 hover:text-[#EF4444] border border-white/5 hover:border-[#EF4444]/20 transition-colors shadow-sm"
                             onClick={() => setMemberToRemove(member)}
                             disabled={!member.user}
                             title="Remove Member"
                           >
-                            <UserMinus className="w-4 h-4" />
+                            <UserMinus className="w-5 h-5" />
                           </button>
                         )}
                       </div>

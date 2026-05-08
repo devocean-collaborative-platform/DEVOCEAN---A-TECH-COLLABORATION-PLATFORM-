@@ -16,7 +16,7 @@ export default function SettingsPrivacy({ userId, initialSettings }: { userId: s
   const handleSave = async () => {
     setIsSaving(true)
     try {
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from('users')
         .update({
           is_profile_public: isProfilePublic,
@@ -54,7 +54,7 @@ export default function SettingsPrivacy({ userId, initialSettings }: { userId: s
               <p className="text-xs text-muted-foreground mt-1">When enabled, your profile can be discovered and viewed by other users on DEVOCEAN.</p>
             </div>
           </div>
-          <Switch checked={isProfilePublic} onCheckedChange={setIsProfilePublic} />
+          <Switch checked={isProfilePublic} onCheckedChange={(checked) => setIsProfilePublic(checked)} />
         </div>
 
         <div className="p-4 md:p-6 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] flex items-center justify-between gap-4">
@@ -65,7 +65,7 @@ export default function SettingsPrivacy({ userId, initialSettings }: { userId: s
               <p className="text-xs text-muted-foreground mt-1">Display your contact email publicly on your profile page.</p>
             </div>
           </div>
-          <Switch checked={showEmail} onCheckedChange={setShowEmail} />
+          <Switch checked={showEmail} onCheckedChange={(checked) => setShowEmail(checked)} />
         </div>
       </div>
 

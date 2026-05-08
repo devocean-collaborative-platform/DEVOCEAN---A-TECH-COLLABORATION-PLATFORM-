@@ -16,7 +16,7 @@ const UpdateWorkspaceSchema = z
     description: z.string().max(2000).nullable().optional(),
     compensation_terms: z.string().max(2000).nullable().optional(),
     tech_domain: z.string().min(1).max(50).optional(),
-    project_type: z.enum(['personal', 'open_source', 'startup_equity', 'freelance', 'hackathon', 'learning']).optional(),
+    project_type: z.enum(['personal', 'open_source', 'startup_equity', 'freelance', 'hackathon', 'learning', 'client', 'client_project', 'college', 'startup']).optional(),
     workspace_status: z
       .enum(['pending', 'active', 'completed', 'archived'])
       .optional(),
