@@ -412,7 +412,7 @@ export function WorkspaceSidebar({ workspace, members, myRole, myMembership, ini
         pendingRequests={pendingLeaveRequests}
         activeMembers={members.map(m => ({
           id: m.id,
-          user_id: m.user_id,
+          user_id: m.users?.id || '',
           full_name: m.users?.full_name || 'Unknown',
           avatar_url: m.users?.avatar_url || null,
           role: m.role as any
