@@ -45,7 +45,7 @@ const RespondLeaveSchema = z.object({
 
 // ── Authority Roles ─────────────────────────────────────────────
 
-const ELEVATED_ROLES = ['owner', 'team_admin'] as const
+const ELEVATED_ROLES = ['owner', 'admin'] as const
 
 // ══════════════════════════════════════════════════════════════════
 // POST /api/workspaces/[workspaceId]/leave-request
@@ -132,8 +132,8 @@ export async function POST(request: NextRequest, { params }: Params) {
     }
 
     // ── STEP 7: Determine request_type ─────────────────────────
-    const requestType = membership.role === 'team_admin' ? 'admin_leave' : 'member_leave'
-    const memberRole  = membership.role === 'team_admin' ? 'team_admin' : 'member'
+    const requestType = membership.role === 'admin' ? 'admin_leave' : 'member_leave'
+    const memberRole  = membership.role === 'admin' ? 'admin' : 'member'
 
     // ── STEP 8: No duplicate pending requests ───────────────────
     const { data: existing } = await supabase
@@ -205,12 +205,12 @@ export async function POST(request: NextRequest, { params }: Params) {
         message:   `${userRow?.full_name ?? 'Your team admin'} has requested to leave the workspace "${workspace.name}". Approval requires assigning a replacement admin.`,
       })
     } else {
-      // Member leave → notify owner + all team_admins
+      // Member leave → notify owner + all admins
       const { data: admins } = await supabase
         .from('workspace_members')
         .select('user_id')
         .eq('workspace_id', workspaceId)
-        .in('role', ['owner', 'team_admin'])
+        .in('role', ['owner', 'admin'])
         .eq('status', 'active')
         .neq('user_id', supabaseUserId)
 
@@ -258,7 +258,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
 
     const supabase: any = await createAdminClient()
 
-    // Verify requester is owner or team_admin
+    // Verify requester is owner or admin
     const { data: myMembership } = await supabase
       .from('workspace_members')
       .select('role')
@@ -390,7 +390,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       )
     }
 
-    // member_leave → owner or team_admin can approve/deny
+    // member_leave → owner or admin can approve/deny
     if (
       leaveReq.request_type === 'member_leave' &&
       !ELEVATED_ROLES.includes(responderRole as typeof ELEVATED_ROLES[number])
@@ -487,10 +487,10 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         )
       }
 
-      // 1. Promote replacement to team_admin
+      // 1. Promote replacement to admin
       await supabase
         .from('workspace_members')
-        .update({ role: 'team_admin' })
+        .update({ role: 'admin' })
         .eq('workspace_id', workspaceId)
         .eq('user_id', replacement_admin_id)
 

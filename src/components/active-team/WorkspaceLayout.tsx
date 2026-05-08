@@ -9,7 +9,7 @@ import {
   UserMinus, Crown, MessageCircle, Settings, Archive,
   Save, FileText, ClipboardList, Search,
   PanelLeftClose, PanelLeftOpen, X, Video, ExternalLink, ArrowUpRight,
-  Target, Settings2, LogOut, AlertTriangle
+  Target, Settings2, LogOut, AlertTriangle, ShieldAlert
 } from 'lucide-react'
 import { MilestonesModal } from '../workspace/MilestonesModal'
 import { WorkspaceSettingsModal } from '../workspace/WorkspaceSettingsModal'
@@ -25,6 +25,7 @@ import { Badge } from '@/components/ui/Badge'
 import type { Workspace, WorkspaceMember, MemberWithUser } from '@/types/workspace.types'
 import type { DiscussionThread } from '@/types/message.types'
 import { AnimatedIcon } from '@/components/ui/AnimatedIcon'
+import LeaveRequestModal from './LeaveRequestModal'
 
 interface WorkspaceLayoutProps {
   workspace: Workspace
@@ -69,6 +70,8 @@ export function WorkspaceLayout({
   const [isMilestonesOpen, setIsMilestonesOpen] = useState(false)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
+  const [isLeaveRequestsOpen, setIsLeaveRequestsOpen] = useState(false)
+  const [pendingLeaveRequests, setPendingLeaveRequests] = useState<any[]>([])
   const { milestones } = useTeamStore()
 
   // Load state from local storage
@@ -171,6 +174,25 @@ export function WorkspaceLayout({
     }
     fetchNotes()
   }, [workspace.id])
+  
+  const fetchLeaveRequests = async () => {
+    if (currentUserRole !== 'owner' && currentUserRole !== 'admin') return
+    try {
+      const res = await fetch(`/api/workspaces/${workspace.id}/leave-request`)
+      if (res.ok) {
+        const data = await res.json()
+        setPendingLeaveRequests(data.requests || [])
+      }
+    } catch (err) {
+      console.error('Failed to fetch leave requests', err)
+    }
+  }
+
+  useEffect(() => {
+    if (currentUserRole === 'owner' || currentUserRole === 'admin') {
+      fetchLeaveRequests()
+    }
+  }, [workspace.id, currentUserRole])
 
   const handleNotesChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const val = e.target.value
@@ -573,9 +595,34 @@ export function WorkspaceLayout({
                   </div>
                 </div>
 
+                {/* Pending Leave Requests (Authority only) */}
+                {(currentUserRole === 'owner' || currentUserRole === 'admin') && (
+                  <div className="pt-4 border-t border-white/[0.04] mt-auto">
+                    <button
+                      onClick={() => setIsLeaveRequestsOpen(true)}
+                      className="flex items-center gap-3 w-full px-4 py-3 rounded-xl bg-amber-500/5 border border-amber-500/10 hover:bg-amber-500/10 transition-all group relative"
+                    >
+                      <div className="relative">
+                        <ShieldAlert className="w-4 h-4 text-amber-500/60 group-hover:text-amber-500 transition-colors" />
+                        {pendingLeaveRequests.length > 0 && (
+                          <span className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-amber-500 rounded-full border-2 border-[#0D0D0D] animate-pulse" />
+                        )}
+                      </div>
+                      <span className="font-mona text-[13px] font-bold text-amber-500/60 group-hover:text-amber-500 flex-1 text-left">
+                        Leave Requests
+                      </span>
+                      {pendingLeaveRequests.length > 0 && (
+                        <span className="font-jetbrains text-[10px] font-bold text-amber-500/40">
+                          {pendingLeaveRequests.length}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                )}
+
                 {/* Sidebar Footer / Leave Button */}
                 {currentUserRole !== 'owner' && (
-                  <div className="pt-4 border-t border-white/[0.04] mt-auto">
+                  <div className={`pt-4 ${!(currentUserRole === 'owner' || currentUserRole === 'admin') ? 'border-t border-white/[0.04]' : ''} mt-auto`}>
                     <button
                       onClick={() => setIsLeaveModalOpen(true)}
                       className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-brand-red/5 border border-brand-red/10 hover:bg-brand-red/10 transition-all font-mona text-[13px] font-bold text-brand-red/60 hover:text-brand-red group"
@@ -706,6 +753,25 @@ export function WorkspaceLayout({
         workspaceId={workspace.id}
         workspaceName={workspace.name}
         currentUserRole={currentUserRole}
+      />
+
+      <LeaveRequestModal
+        isOpen={isLeaveRequestsOpen}
+        onClose={() => {
+          setIsLeaveRequestsOpen(false)
+          fetchLeaveRequests()
+        }}
+        workspaceId={workspace.id}
+        workspaceName={workspace.name}
+        myRole={currentUserRole as any}
+        pendingRequests={pendingLeaveRequests}
+        activeMembers={members.map(m => ({
+          id: m.id,
+          user_id: m.user?.id || '',
+          full_name: m.user?.full_name || 'Member',
+          avatar_url: m.user?.avatar_url || null,
+          role: m.role as any
+        }))}
       />
     </div>
   )

@@ -264,6 +264,8 @@ export function TeamChat({
   broadcastMessage
 }: TeamChatProps) {
   const isOwner = currentUserRole === 'owner'
+  const isAdmin = currentUserRole === 'admin'
+  const canManageEventsAndPolls = isOwner || isAdmin
   const router = useRouter()
   const workspaceId = workspace.id
   const [inputText, setInputText] = useState('')
@@ -1429,8 +1431,8 @@ export function TeamChat({
                           <Popover.Close asChild>
                             <button
                               onClick={() => {
-                                if (!isOwner) {
-                                  toast.error('Only workspace owners can create polls.')
+                                if (!canManageEventsAndPolls) {
+                                  toast.error('Only workspace owners and admins can create polls.')
                                   return
                                 }
                                 setIsCreatePollOpen(true)
@@ -1442,10 +1444,10 @@ export function TeamChat({
                               </div>
                               <div className="flex flex-col items-start translate-y-0.5">
                                 <span className="font-bold">Polls</span>
-                                {isOwner ? (
+                                {canManageEventsAndPolls ? (
                                   <span className="text-[10px] text-white/30 uppercase tracking-wider font-jetbrains">Real-time vote</span>
                                 ) : (
-                                  <span className="text-[10px] text-red-500/40 uppercase tracking-wider font-jetbrains">Owner Only</span>
+                                  <span className="text-[10px] text-red-500/40 uppercase tracking-wider font-jetbrains">Admin Only</span>
                                 )}
                               </div>
                             </button>
@@ -1454,8 +1456,8 @@ export function TeamChat({
                           <Popover.Close asChild>
                             <button
                               onClick={() => {
-                                if (!isOwner) {
-                                  toast.error('Only workspace owners can schedule events.')
+                                if (!canManageEventsAndPolls) {
+                                  toast.error('Only workspace owners and admins can schedule events.')
                                   return
                                 }
                                 setIsCreateEventOpen(true)
@@ -1467,10 +1469,10 @@ export function TeamChat({
                               </div>
                               <div className="flex flex-col items-start translate-y-0.5">
                                 <span className="font-bold">Events</span>
-                                {isOwner ? (
+                                {canManageEventsAndPolls ? (
                                   <span className="text-[10px] text-white/30 uppercase tracking-wider font-jetbrains">Live meetings</span>
                                 ) : (
-                                  <span className="text-[10px] text-red-500/40 uppercase tracking-wider font-jetbrains">Owner Only</span>
+                                  <span className="text-[10px] text-red-500/40 uppercase tracking-wider font-jetbrains">Admin Only</span>
                                 )}
                               </div>
                             </button>
@@ -1711,8 +1713,8 @@ export function TeamChat({
               </div>
               <button
                 onClick={() => {
-                  if (!isOwner) {
-                    toast.error('Only workspace owners can create polls.')
+                  if (!canManageEventsAndPolls) {
+                    toast.error('Only workspace owners and admins can create polls.')
                     return
                   }
                   setIsCreatePollOpen(true)
@@ -1729,7 +1731,7 @@ export function TeamChat({
                   <BarChart3 className="w-7 h-7" />
                 </div>
                 <p className="font-lexend font-medium text-white/60 mb-1">No polls yet</p>
-                <p className="font-mona text-[13px] text-white/30">Owners can create polls to get team feedback.</p>
+                <p className="font-mona text-[13px] text-white/30">Owners and Admins can create polls to get team feedback.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1761,8 +1763,8 @@ export function TeamChat({
 
               <button
                 onClick={() => {
-                  if (!isOwner) {
-                    toast.error('Only workspace owners can schedule events.')
+                  if (!canManageEventsAndPolls) {
+                    toast.error('Only workspace owners and admins can schedule events.')
                     return
                   }
                   setIsCreateEventOpen(true)

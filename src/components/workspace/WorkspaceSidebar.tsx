@@ -26,6 +26,7 @@ import type { WorkspaceSidebarProps } from './types'
 import { getAccentColor } from '@/lib/utils/domainHelpers'
 import { cn } from '@/lib/utils/cn'
 import { MilestonesModal } from './MilestonesModal'
+import LeaveRequestModal from '@/components/active-team/LeaveRequestModal'
 import { useTeamStore } from '@/store/useTeamStore'
 
 const PROJECT_TYPE_LABELS: Record<string, string> = {
@@ -94,8 +95,28 @@ export function WorkspaceSidebar({ workspace, members, myRole, myMembership, ini
   const [width, setWidth] = useState(320)
   const [isResizing, setIsResizing] = useState(false)
   const [isMilestonesOpen, setIsMilestonesOpen] = useState(false)
+  const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
+  const [pendingLeaveRequests, setPendingLeaveRequests] = useState<any[]>([])
   const { milestones, setMilestones } = useTeamStore()
   const sidebarRef = useRef<HTMLDivElement>(null)
+
+  const fetchLeaveRequests = async () => {
+    if (myRole !== 'owner' && myRole !== 'admin') return
+    try {
+      const res = await fetch(`/api/workspaces/${workspace.id}/leave-request`)
+      if (res.ok) {
+        const data = await res.json()
+        setPendingLeaveRequests(data.requests || [])
+      }
+    } catch (err) {
+      console.error('Failed to fetch leave requests', err)
+    }
+  }
+
+  const handleOpenLeaveModal = () => {
+    setIsLeaveModalOpen(true)
+    fetchLeaveRequests()
+  }
 
   // Hydrate milestones
   useEffect(() => {
@@ -366,9 +387,11 @@ export function WorkspaceSidebar({ workspace, members, myRole, myMembership, ini
 
       {/* Footer / Leave Team */}
       <div className="p-6 border-t border-white/5">
-        <button className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-[#1b1b20] border border-red-500/10 shadow-[4px_4px_10px_rgba(0,0,0,0.4)] hover:bg-red-500/5 transition-all font-mona text-[13px] font-bold text-red-500/60 hover:text-red-400 active:scale-[0.98]">
+        <button 
+          onClick={handleOpenLeaveModal}
+          className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-[#1b1b20] border border-red-500/10 shadow-[4px_4px_10px_rgba(0,0,0,0.4)] hover:bg-red-500/5 transition-all font-mona text-[13px] font-bold text-red-500/60 hover:text-red-400 active:scale-[0.98]">
           <LogOut className="w-4 h-4 shrink-0" />
-          Leave Team
+          {myRole === 'owner' ? 'Leave Requests' : 'Leave Team'}
         </button>
       </div>
 
@@ -378,6 +401,24 @@ export function WorkspaceSidebar({ workspace, members, myRole, myMembership, ini
         workspaceId={workspace.id}
         workspaceName={workspace.name}
         myRole={myRole}
+      />
+
+      <LeaveRequestModal
+        isOpen={isLeaveModalOpen}
+        onClose={() => setIsLeaveModalOpen(false)}
+        workspaceId={workspace.id}
+        workspaceName={workspace.name}
+        myRole={myRole as 'owner' | 'admin' | 'lead' | 'member'}
+        pendingRequests={pendingLeaveRequests}
+        activeMembers={members.map(m => ({
+          id: m.id,
+          user_id: m.user_id,
+          full_name: m.users?.full_name || 'Unknown',
+          avatar_url: m.users?.avatar_url || null,
+          role: m.role as any
+        }))}
+        onRequestSubmitted={() => fetchLeaveRequests()}
+        onRequestResponded={() => fetchLeaveRequests()}
       />
     </div>
   )

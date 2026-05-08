@@ -33,7 +33,7 @@ export function MilestonesModal({ isOpen, onClose, workspaceId, workspaceName, m
   const [newDesc, setNewDesc] = useState('')
   const [actionLoading, setActionLoading] = useState<string | null>(null)
 
-  const isOwnerOrLead = ['owner', 'lead'].includes(myRole)
+  const isOwnerOrLead = ['owner', 'admin', 'lead'].includes(myRole)
   const currentMilestones = milestones[workspaceId] || []
 
   // 1. Fetch milestones
@@ -135,7 +135,7 @@ export function MilestonesModal({ isOpen, onClose, workspaceId, workspaceName, m
   }
 
   const handleDelete = async (id: string) => {
-    if (myRole !== 'owner') return
+    if (myRole !== 'owner' && myRole !== 'admin') return
     if (!confirm('Delete this milestone?')) return
     setActionLoading(id)
     try {
@@ -290,8 +290,8 @@ export function MilestonesModal({ isOpen, onClose, workspaceId, workspaceName, m
                           {m.title}
                         </h4>
                         
-                        {/* Owner Actions */}
-                        {myRole === 'owner' && (
+                        {/* Authority Actions */}
+                        {(myRole === 'owner' || myRole === 'admin') && (
                           <button 
                             onClick={() => handleDelete(m.id)}
                             disabled={isLoading}

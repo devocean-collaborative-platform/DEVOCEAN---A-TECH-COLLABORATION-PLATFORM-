@@ -12,13 +12,13 @@ interface WorkspaceMember {
   user_id:        string;
   full_name:      string;
   avatar_url:     string | null;
-  role:           "owner" | "team_admin" | "lead" | "member";
+  role:           "owner" | "admin" | "lead" | "member";
 }
 
 interface LeaveRequest {
   id:           string;
   request_type: "admin_leave" | "member_leave";
-  member_role:  "team_admin" | "member";
+  member_role:  "admin" | "member";
   message:      string | null;
   created_at:   string;
   requester: {
@@ -36,7 +36,7 @@ interface LeaveRequestModalProps {
   workspaceName:   string;
 
   // The current user's membership details — determines which view to show
-  myRole:          "owner" | "team_admin" | "lead" | "member";
+  myRole:          "owner" | "admin" | "lead" | "member";
 
   // For the owner/admin RESPOND view — pending requests to display
   pendingRequests?: LeaveRequest[];
@@ -90,14 +90,14 @@ function SubmitLeaveView({
 }: {
   workspaceName: string;
   workspaceId:   string;
-  myRole:        "team_admin" | "lead" | "member";
+  myRole:        "admin" | "lead" | "member";
   onClose:       () => void;
   onSuccess:     () => void;
 }) {
   const [message,   setMessage]   = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const isAdmin = myRole === "team_admin";
+  const isAdmin = myRole === "admin";
 
   const handleSubmit = async () => {
     setIsLoading(true);
@@ -207,7 +207,7 @@ function RespondLeaveView({
   workspaceId:     string;
   pendingRequests: LeaveRequest[];
   activeMembers:   WorkspaceMember[];
-  myRole:          "owner" | "team_admin";
+  myRole:          "owner" | "admin";
   onClose:         () => void;
   onSuccess:       () => void;
 }) {
@@ -221,7 +221,7 @@ function RespondLeaveView({
 
   const selectedReq = pendingRequests.find((r) => r.id === selectedRequestId);
 
-  // Eligible replacements: active members who are NOT the requester and NOT already team_admin/owner
+  // Eligible replacements: active members who are NOT the requester and NOT already admin/owner
   const eligibleReplacements = activeMembers.filter(
     (m) =>
       m.user_id !== selectedReq?.requester.id &&
@@ -427,7 +427,7 @@ export default function LeaveRequestModal({
   onRequestResponded,
 }: LeaveRequestModalProps) {
   // Determine which view to show
-  const isOwnerOrAdmin = myRole === "owner" || myRole === "team_admin";
+  const isOwnerOrAdmin = myRole === "owner" || myRole === "admin";
 
   // Owner only sees the respond view. Members/Admins see the submit view.
   // If owner wants to see pending requests, show the respond view.
@@ -487,14 +487,14 @@ export default function LeaveRequestModal({
               <SubmitLeaveView
                 workspaceName={workspaceName}
                 workspaceId={workspaceId}
-                myRole={myRole as "team_admin" | "lead" | "member"}
+                myRole={myRole as "admin" | "lead" | "member"}
                 onClose={onClose}
                 onSuccess={onRequestSubmitted ?? (() => {})}
               />
             ) : null}
 
-            {/* team_admin can ALSO see pending requests if any (dual view) */}
-            {myRole === "team_admin" && pendingRequests.length > 0 && (
+            {/* admin can ALSO see pending requests if any (dual view) */}
+            {myRole === "admin" && pendingRequests.length > 0 && (
               <div className="border-t border-white/5">
                 <div className="px-6 py-3 bg-black/30">
                   <p className="font-mono text-[11px] text-purple-400 uppercase tracking-wider">
@@ -505,7 +505,7 @@ export default function LeaveRequestModal({
                   workspaceId={workspaceId}
                   pendingRequests={pendingRequests}
                   activeMembers={activeMembers}
-                  myRole="team_admin"
+                  myRole="admin"
                   onClose={onClose}
                   onSuccess={onRequestResponded ?? (() => {})}
                 />
