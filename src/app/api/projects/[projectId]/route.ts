@@ -219,14 +219,30 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ proje
       })
     }
 
-    // Delete image from UploadThing
+    // Delete image from Cloudflare R2 / S3
     if (project.image_url) {
       const fileKey = project.image_url.split('/').pop();
       if (fileKey) {
-        // Fire and forget so we don't block the response
-        import('@/lib/uploadthing-server').then(({ utapi }) => {
-          utapi.deleteFiles(fileKey).catch(err => {
-            console.error('Failed to delete project image from UploadThing:', err);
+        import('@/utils/s3').then(({ s3, BUCKET_NAME }) => {
+          import('@aws-sdk/client-s3').then(({ DeleteObjectCommand }) => {
+            // Need to match the path pattern we use for uploading (e.g. imageUploader/userId/file.jpg)
+            // If the image_url was just a simple filename from before, we just use fileKey
+            // For older UploadThing URLs, they usually have `f/<fileKey>`. If it's an R2 url it has the full path.
+            // A simple implementation: extract the path after the domain.
+            try {
+              const url = new URL(project.image_url)
+              const key = url.pathname.startsWith('/') ? url.pathname.substring(1) : url.pathname;
+              const command = new DeleteObjectCommand({
+                Bucket: BUCKET_NAME,
+                Key: key
+              });
+              s3.send(command).catch(err => {
+                console.error('Failed to delete project image from R2:', err);
+              });
+            } catch(e) {
+              // If it's not a valid URL or from old UploadThing, we might not be able to delete it easily without UTApi.
+              console.warn('Could not parse image URL for deletion', project.image_url);
+            }
           });
         });
       }

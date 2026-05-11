@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Star, Briefcase, Clock, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
+import ReviewsSection from './ReviewsSection'
 
 interface ClientRealtimeStatsProps {
   userId: string
@@ -15,6 +16,7 @@ interface ClientRealtimeStatsProps {
   initialActivePosts: any[]
   initialCompletedProjects: any[]
   role: string
+  fullName: string
 }
 
 export function ClientRealtimeStats({
@@ -26,7 +28,8 @@ export function ClientRealtimeStats({
   initialReviews,
   initialActivePosts,
   initialCompletedProjects,
-  role
+  role,
+  fullName
 }: ClientRealtimeStatsProps) {
   const [totalPosts, setTotalPosts] = useState(initialTotalPosts)
   const [totalApproved, setTotalApproved] = useState(initialTotalApproved)
@@ -313,80 +316,21 @@ export function ClientRealtimeStats({
           </div>
         </div>
 
-        {/* ═══ SECTION 6: DEVELOPER REVIEWS ═══ */}
+        {/* ═══ SECTION 6: CLIENT REVIEWS (Next to Projects) ═══ */}
         <div className="w-full">
-          <h2 className="font-lexend font-bold text-[20px] text-white mb-4">Developer Reviews</h2>
-          <div className="space-y-4">
-            {reviews.length > 0 ? (
-              reviews.map((review: any) => (
-                <div key={review.id} className="rounded-xl p-5 bg-[#111] border border-white/10 shadow-lg">
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-white/5 overflow-hidden flex-shrink-0 border border-white/10">
-                        {review.avatar ? (
-                          <img src={review.avatar} alt={review.author} className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-xs font-bold bg-brand-purple/20 text-brand-purple">
-                            {review.author.charAt(0)}
-                          </div>
-                        )}
-                      </div>
-                      <div>
-                        <div className="font-lexend font-bold text-[14px] text-white">{review.author}</div>
-                        <div className="font-mona text-[11px] text-[#555555]">{review.date}</div>
-                      </div>
-                    </div>
-                    <div className="flex gap-0.5">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <Star 
-                          key={star} 
-                          className={`w-3.5 h-3.5 ${star <= Math.round(review.rating) ? 'text-brand-amber fill-brand-amber drop-shadow-[0_0_5px_rgba(251,191,36,0.5)]' : 'text-white/20'}`} 
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  <p className="font-mona text-[13px] text-[#C0C0C0] leading-relaxed mb-4 italic">
-                    "{review.text}"
-                  </p>
-                  <div className="flex flex-wrap gap-x-4 gap-y-2 pt-3 border-t border-white/5">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mona text-[11px] text-[#A0A0A0]">Communication</span>
-                      <div className="flex gap-0.5 items-center">
-                         <Star className="w-2.5 h-2.5 text-brand-amber fill-brand-amber" />
-                         <span className="font-mono text-[10px] text-white">{review.metrics.communication}</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mona text-[11px] text-[#A0A0A0]">Reliability</span>
-                      <div className="flex gap-0.5 items-center">
-                         <Star className="w-2.5 h-2.5 text-brand-amber fill-brand-amber" />
-                         <span className="font-mono text-[10px] text-white">{review.metrics.reliability}</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mona text-[11px] text-[#A0A0A0]">Teamwork</span>
-                      <div className="flex gap-0.5 items-center">
-                         <Star className="w-2.5 h-2.5 text-brand-amber fill-brand-amber" />
-                         <span className="font-mono text-[10px] text-white">{review.metrics.teamwork}</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mona text-[11px] text-[#A0A0A0]">Transparency</span>
-                      <div className="flex gap-0.5 items-center">
-                         <Star className="w-2.5 h-2.5 text-brand-amber fill-brand-amber" />
-                         <span className="font-mono text-[10px] text-white">{review.metrics.transparency}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="rounded-xl p-6 bg-[#111] border border-white/10 text-center shadow-lg">
-                <p className="font-mona text-sm text-[#555555]">No reviews received yet.</p>
-              </div>
-            )}
-          </div>
+          <ReviewsSection 
+            reviews={reviews}
+            profile={{
+              overall_rating: avgRating,
+              review_count: reviews.length,
+              user_role: 'client',
+              full_name: fullName
+            }}
+            currentUserId={userId}
+            isCompact={true}
+          />
         </div>
+
       </div>
     </>
   )

@@ -200,7 +200,7 @@ export default function SubmitProjectModal({ isOpen, onClose, onSuccess, userId,
                     <div className="flex flex-col items-center w-full h-full justify-center group pointer-events-auto">
                       <UploadDropzone
                         endpoint="imageUploader"
-                        onClientUploadComplete={(res) => {
+                        onClientUploadComplete={(res: any) => {
                           if (res && res[0]) {
                             setFormData({...formData, image_url: res[0].url})
                           }
@@ -215,7 +215,7 @@ export default function SubmitProjectModal({ isOpen, onClose, onSuccess, userId,
                           allowedContent: "text-[11px] text-gray-600 mt-2 font-mono uppercase tracking-wider hidden"
                         }}
                         content={{
-                          label({ ready, isUploading }) {
+                          label({ ready, isUploading }: any) {
                             if (isUploading) return "Uploading...";
                             return (
                               <div className="flex flex-col items-center justify-center transition-opacity hover:opacity-80 mt-4 cursor-pointer">

@@ -91,11 +91,12 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   const { data: profileData } = await adminClient
     .from('users')
     .select(`
-      id, full_name, username, tagline, about, avatar_url, banner_url,
+      id, clerk_id, full_name, username, tagline, about, avatar_url, banner_url,
       primary_domain, primary_profession, github_url, linkedin_url, 
       portfolio_url, twitter_url, user_role, is_verified, 
       profile_views, search_appearances, last_active_at, created_at,
-      subscription_tier, follower_count, active_workspace_count
+      subscription_tier, follower_count, active_workspace_count,
+      github_stars, github_contributions, github_verified
     `)
     .eq('id', uuidForLookup)
     .single()

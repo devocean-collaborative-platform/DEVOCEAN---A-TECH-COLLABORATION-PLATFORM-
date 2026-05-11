@@ -67,26 +67,27 @@ export async function GET(
     )
     return {
       id: r.id,
-      author: reviewer?.full_name || reviewer?.username || 'Developer',
-      avatar: reviewer?.avatar_url || null,
-      date: new Date(r.created_at).toLocaleDateString('en-US', {
-        month: 'short', day: 'numeric', year: 'numeric'
-      }),
-      rating: r.overall_rating,
-      text: r.comment || 'No comment provided.',
-      metrics: {
-        communication: r.communication,
-        reliability: r.reliability,
-        technical: r.technical_skill,
-        teamwork: r.teamwork,
-        transparency: r.transparency
+      overall_rating: r.overall_rating,
+      communication: r.communication,
+      reliability: r.reliability,
+      technical_skill: r.technical_skill,
+      teamwork: r.teamwork,
+      transparency: r.transparency,
+      comment: r.comment,
+      created_at: r.created_at,
+      reviewer_id: r.reviewer_id,
+      reviewer: {
+        id: reviewer?.id || r.reviewer_id,
+        full_name: reviewer?.full_name || reviewer?.username || 'Developer',
+        avatar_url: reviewer?.avatar_url || null,
+        primary_domain: reviewer?.primary_domain || null
       }
     }
   })
 
   const avgRating =
     reviews.length > 0
-      ? reviews.reduce((acc, r) => acc + (r.rating || 0), 0) / reviews.length
+      ? reviews.reduce((acc, r) => acc + (r.overall_rating || 0), 0) / reviews.length
       : 0
 
   return Response.json({ reviews, avgRating })

@@ -364,10 +364,10 @@ export function CreateOpinionModal({ isOpen, onClose, profile }: CreateOpinionMo
               <UploadButton 
                 endpoint="opinionImageUploader"
                 onUploadBegin={() => setIsUploading(true)}
-                onClientUploadComplete={(res) => {
+                onClientUploadComplete={(res: any) => {
                   setIsUploading(false)
                   if (res && res.length > 0) {
-                    const newImages = res.map(r => r.url)
+                    const newImages = res.map((r: any) => r.url)
                     setImages(prev => [...prev, ...newImages].slice(0, 4)) // max 4
                   }
                   setShowImageUpload(false)

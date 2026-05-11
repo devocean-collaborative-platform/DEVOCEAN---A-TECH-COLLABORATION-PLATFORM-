@@ -3,6 +3,7 @@ import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { WorkspaceSidebar } from '@/components/workspace/WorkspaceSidebar'
 import { WorkspaceHeader } from '@/components/workspace/WorkspaceHeader'
 import { WorkspaceChat } from '@/components/workspace/WorkspaceChat'
+import { WorkspaceViewManager } from '@/components/workspace/WorkspaceViewManager'
 import { notFound, redirect } from 'next/navigation'
 import type { WorkspaceMemberInfo } from '@/components/workspace/types'
 
@@ -71,10 +72,12 @@ export default async function WorkspacePage({ params }: { params: Promise<{ work
         initialMilestones={milestones}
       />
       
-      <div className="flex-1 flex flex-col min-w-0 border-l border-white/5 relative z-0">
-        <WorkspaceHeader workspace={workspace as any} members={members} myRole={membership.role ?? 'member'} />
-        <WorkspaceChat workspace={workspace as any} currentUserId={user.id} members={members} />
-      </div>
+      <WorkspaceViewManager 
+        workspace={workspace as any} 
+        members={members} 
+        myRole={membership.role ?? 'member'} 
+        currentUserId={user.id} 
+      />
     </div>
   )
 }

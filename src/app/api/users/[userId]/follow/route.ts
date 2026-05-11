@@ -39,51 +39,55 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const { userId: callerClerkId } = await auth()
     if (!callerClerkId) return NextResponse.json({ isFollowing: false }, { status: 200 })
 
-    const { userId: targetSupabaseId } = await params
-    if (!targetSupabaseId) return NextResponse.json({ error: 'Target user ID required' }, { status: 400 })
+    const { userId: targetUserIdParam } = await params
+    if (!targetUserIdParam) return NextResponse.json({ error: 'Target user ID required' }, { status: 400 })
 
     const supabase = await createAdminClient()
 
-    // 1. Resolve both users' IDs
-    // We check both targetSupabaseId and its clerk_id counterpart
-    // We also check caller's clerk_id and its supabase uuid counterpart
-    const [targetResult, callerSupabaseId] = await Promise.all([
+    // 1. Resolve BOTH users' full identities (UUID + Clerk ID)
+    // This handles cases where targetUserIdParam is either a UUID or a Clerk ID
+    const [targetResult, callerResult] = await Promise.all([
       supabase
         .from('users')
         .select('id, clerk_id')
-        .or(`id.eq.${targetSupabaseId},clerk_id.eq.${targetSupabaseId}`)
+        .or(`id.eq.${targetUserIdParam},clerk_id.eq.${targetUserIdParam}`)
         .maybeSingle(),
-      getSupabaseUserId(callerClerkId)
+      supabase
+        .from('users')
+        .select('id, clerk_id')
+        .eq('clerk_id', callerClerkId)
+        .maybeSingle()
     ])
 
     if (targetResult.error || !targetResult.data) {
-      console.warn('[follow/GET] Target user not found:', targetSupabaseId)
+      console.warn('[follow/GET] Target user not found:', targetUserIdParam)
       return NextResponse.json({ isFollowing: false }, { status: 200 })
     }
 
     const targetUser = targetResult.data as { id: string; clerk_id: string }
-    const resolvedTargetSupabaseId = targetUser.id
-    const targetClerkId = targetUser.clerk_id
+    const callerUser = callerResult.data as { id: string; clerk_id: string } | null
+
+    const targetIds = [targetUser.id, targetUser.clerk_id].filter(Boolean)
+    const callerIds = [callerClerkId]
+    if (callerUser) callerIds.push(callerUser.id)
 
     // 2. Check follow record with ANY combination of IDs
-    // Some records might have been created with Clerk IDs, some with Supabase UUIDs
-    let query = supabase
+    // user_follows stores clerk_ids by default, but some older records might have UUIDs
+    const { data: existing, error: checkError } = await supabase
       .from('user_follows' as any)
       .select('id')
+      .in('follower_id', callerIds)
+      .in('following_id', targetIds)
+      .maybeSingle()
 
-    if (callerSupabaseId) {
-      query = query.or(`follower_id.eq.${callerClerkId},follower_id.eq.${callerSupabaseId}`)
-    } else {
-      query = query.eq('follower_id', callerClerkId)
+    if (checkError) {
+      console.error('[follow/GET] Check error:', checkError)
+      return NextResponse.json({ isFollowing: false }, { status: 200 })
     }
-
-    query = query.or(`following_id.eq.${targetClerkId},following_id.eq.${resolvedTargetSupabaseId}`)
-
-    const { data: existing } = await query.maybeSingle()
 
     return NextResponse.json({ isFollowing: !!existing }, { status: 200 })
   } catch (err) {
-    console.error('[follow/GET] check error:', err)
+    console.error('[follow/GET] unexpected error:', err)
     return NextResponse.json({ isFollowing: false }, { status: 200 })
   }
 }
@@ -139,8 +143,8 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'You cannot follow yourself' }, { status: 400 })
     }
 
-    const followerIds = [callerClerkId]
-    const followingIds = [targetClerkId, targetSupabaseId]
+    const followerIds = [callerClerkId, caller.id]
+    const followingIds = [targetClerkId, target.id]
     
     const { data: existing } = await supabase
       .from('user_follows' as any)
@@ -251,8 +255,17 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     const tu = targetUser as any
     const targetClerkId: string = tu.clerk_id
 
-    const followerIds = [callerClerkId]
-    const followingIds = [targetClerkId, targetSupabaseId]
+    const [callerResult] = await Promise.all([
+      supabase
+        .from('users')
+        .select('id')
+        .eq('clerk_id', callerClerkId)
+        .single(),
+    ])
+
+    const caller = callerResult.data as any
+    const followerIds = [callerClerkId, caller?.id].filter(Boolean)
+    const followingIds = [targetClerkId, tu.id]
 
     const { error: deleteError } = await supabase
       .from('user_follows' as any)

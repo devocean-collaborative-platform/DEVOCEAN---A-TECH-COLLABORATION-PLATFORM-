@@ -35,7 +35,8 @@ export function WorkspaceSettingsModal({
     setSaving(true)
     setSaved(false)
     try {
-      await fetch(`/api/workspaces/${workspace.id}/settings`, {
+      // 1. Basic Settings Update
+      const res = await fetch(`/api/workspaces/${workspace.id}/settings`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
@@ -44,10 +45,32 @@ export function WorkspaceSettingsModal({
           github_repo_url: githubRepoUrl.trim()
         }),
       })
+
+      if (!res.ok) throw new Error('Failed to update settings')
+
+      // 2. Automatic GitHub Webhook Setup (if URL is provided)
+      if (githubRepoUrl.trim()) {
+        try {
+          const githubRes = await fetch(`/api/workspaces/${workspace.id}/github/setup-repo`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ repoUrl: githubRepoUrl.trim() }),
+          })
+          
+          if (!githubRes.ok) {
+            const errData = await githubRes.json()
+            console.warn('GitHub Setup Warning:', errData.error)
+            // We don't alert here because the main settings might have saved successfully
+          }
+        } catch (err) {
+          console.error('GitHub Setup Network Error:', err)
+        }
+      }
+
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
-    } catch {
-      alert('Failed to save settings.')
+    } catch (err: any) {
+      alert(err.message || 'Failed to save settings.')
     } finally {
       setSaving(false)
     }
@@ -129,13 +152,25 @@ export function WorkspaceSettingsModal({
           </div>
 
           {/* GitHub Repo URL */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <Github className="w-3.5 h-3.5 text-white/40" />
-              <label className="text-[11px] font-bold text-white/40 uppercase tracking-widest font-mona">
-                GitHub Repository URL
-              </label>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Github className="w-3.5 h-3.5 text-white/40" />
+                <label className="text-[11px] font-bold text-white/40 uppercase tracking-widest font-mona">
+                  GitHub Integration
+                </label>
+              </div>
+              {isAuthority && (
+                <button
+                  type="button"
+                  onClick={() => window.location.href = `/api/workspaces/${workspace.id}/github/connect`}
+                  className="text-[10px] font-bold font-mona text-white/40 hover:text-white px-2 py-1 rounded bg-white/5 border border-white/5 transition-all"
+                >
+                  {workspace.github_repo_url ? 'Reconnect' : 'Connect GitHub'}
+                </button>
+              )}
             </div>
+            
             <input
               type="url"
               value={githubRepoUrl}
@@ -148,7 +183,7 @@ export function WorkspaceSettingsModal({
               placeholder="https://github.com/user/repo"
             />
             <p className="text-[10px] text-white/20 font-mona pl-1">
-              Link your repository to enable automated Proof of Work tracking (Phase 2).
+              Link your repository to enable automated PR tracking, commit history, and real-time team notifications.
             </p>
           </div>
 

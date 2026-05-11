@@ -221,7 +221,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
                           <div className="flex items-center justify-center w-full h-20 border-2 border-dashed border-white/10 rounded-xl bg-[#111] hover:bg-[#151515] hover:border-brand-cyan/30 transition-colors relative overflow-hidden group">
                             <UploadButton
                                 endpoint="feedbackAttachmentUploader"
-                                onClientUploadComplete={(res) => {
+                                onClientUploadComplete={(res: any) => {
                                   if (res?.[0]) setAttachmentUrl(res[0].url)
                                   toast.success("Image attached successfully!")
                                 }}
@@ -233,7 +233,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
                                   allowedContent: "hidden"
                                 }}
                                 content={{
-                                  button({ ready }) {
+                                  button({ ready }: any) {
                                     if (ready) return <div className="flex gap-2 items-center"><ImagePlus className="w-5 h-5 text-brand-cyan"/> <span className="mt-0.5">Add Screenshot</span></div>;
                                     return "Getting ready...";
                                   },

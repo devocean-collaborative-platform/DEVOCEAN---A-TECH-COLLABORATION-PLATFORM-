@@ -9,17 +9,17 @@ interface LogoProps {
 
 export const Logo: React.FC<LogoProps> = ({ className, size = 'md' }) => {
   const dimensions = {
-    sm: { w: 22, h: 22 },
-    md: { w: 32, h: 32 },
-    lg: { w: 42, h: 42 },
-    xl: { w: 72, h: 72 },
+    sm: { w: 28, h: 28 },
+    md: { w: 42, h: 42 },
+    lg: { w: 48, h: 48 },
+    xl: { w: 84, h: 84 },
   };
 
   const sizeClasses = {
-    sm: 'text-[14px]',
-    md: 'text-[18px]',
-    lg: 'text-[20px]',
-    xl: 'text-[42px]',
+    sm: 'text-[18px]',
+    md: 'text-[24px]',
+    lg: 'text-[24px]',
+    xl: 'text-[48px]',
   };
 
   const { w, h } = dimensions[size];
@@ -37,7 +37,7 @@ export const Logo: React.FC<LogoProps> = ({ className, size = 'md' }) => {
         "font-lexend tracking-[-0.05em] select-none flex items-baseline",
         sizeClasses[size]
       )}>
-        <span className="text-white font-black italic">DEV</span>
+        <span className="text-white font-black">DEV</span>
         <span className="text-cyan-400 font-light opacity-80 ml-0.5">OCEAN</span>
       </div>
     </div>

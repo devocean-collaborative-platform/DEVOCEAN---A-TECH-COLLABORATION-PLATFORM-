@@ -27,6 +27,34 @@ export default function ClientPortalPage() {
   const [expandedPostId, setExpandedPostId] = useState<string | null>(null);
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
   const [editingPost, setEditingPost] = useState<HiringPostDetailed | null>(null);
+  const [filterDropdownId, setFilterDropdownId] = useState<string | null>(null);
+  const [selectedFilters, setSelectedFilters] = useState<string[]>([]);
+
+  const filterOptions = [
+    { id: 'collaboration', label: 'Highest Collaboration Workspace' },
+    { id: 'projects', label: 'Highest Projects No.' },
+    { id: 'tech_stack', label: 'Tech Stack Match' },
+    { id: 'rating', label: 'Avg. Client Rating' },
+    { id: 'verified', label: 'Verified Skills' },
+    { id: 'timeline', label: 'Timeline Alignment' },
+  ];
+
+  const toggleFilter = (filterId: string) => {
+    setSelectedFilters(prev => 
+      prev.includes(filterId) 
+        ? prev.filter(id => id !== filterId) 
+        : [...prev, filterId]
+    );
+  };
+
+  const handleBestProposalOrder = (postId: string) => {
+    if (selectedFilters.length === 0) {
+      toast.error("Please select at least one filter.");
+      return;
+    }
+    const filterQuery = selectedFilters.join(',');
+    window.location.href = `/client-portal/filtered-proposals/${postId}?filters=${filterQuery}`;
+  };
 
 
   const activePosts = posts.filter(p => p.status === 'open').length;
@@ -112,10 +140,12 @@ export default function ClientPortalPage() {
           {posts.map((post) => (
             <div 
               key={post.id}
-              className="group relative bg-[#0D0D0D] border border-white/5 rounded-[24px] overflow-hidden transition-all duration-500 hover:border-white/20 hover:shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+              className="group relative bg-[#0D0D0D] border border-white/5 rounded-[24px] transition-all duration-500 hover:border-white/20 hover:shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
             >
-              {/* Premium Background Accent */}
-              <div className="absolute top-0 right-0 w-[300px] h-[300px] bg-brand-cyan/5 blur-[100px] rounded-full -mr-32 -mt-32 pointer-events-none group-hover:bg-brand-cyan/10 transition-all duration-700" />
+              {/* Premium Background Accent - Contained within a nested div to avoid clipping the dropdown */}
+              <div className="absolute inset-0 rounded-[24px] overflow-hidden pointer-events-none">
+                <div className="absolute top-0 right-0 w-[300px] h-[300px] bg-brand-cyan/5 blur-[100px] rounded-full -mr-32 -mt-32 group-hover:bg-brand-cyan/10 transition-all duration-700" />
+              </div>
               
               <div className="relative p-6 md:p-8">
                 {/* Post Header */}
@@ -214,29 +244,71 @@ export default function ClientPortalPage() {
 
                 {/* Actions Footer */}
                 <div className="flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-white/5">
-                  <div className="flex flex-wrap items-center gap-3">
-                    {post.status === 'open' && (
-                      <>
-                        <Link 
-                          href={`/client-portal/analyze/${post.id}`}
-                          className="px-6 py-3 rounded-xl bg-brand-cyan text-black font-lexend font-bold text-[14px] flex items-center gap-2 hover:scale-[1.02] transition-all shadow-glow-cyan"
-                        >
-                          <Bot className="w-5 h-5" /> Analyze Proposals with AI
-                        </Link>
-                        <button 
-                          onClick={() => toggleExpand(post.id)}
-                          className={`px-6 py-3 rounded-xl font-lexend font-medium text-[14px] flex items-center gap-2 transition-all border
-                            ${expandedPostId === post.id 
-                              ? 'bg-white/10 border-white/20 text-white' 
-                              : 'bg-white/5 border-white/5 text-[#A0A0A0] hover:text-white hover:border-white/10'}
-                          `}
-                        >
-                          View All Proposals ({post.proposal_count})
-                          {expandedPostId === post.id ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                        </button>
-                      </>
-                    )}
-                  </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {post.status === 'open' && (
+                        <>
+                          <div className="relative">
+                            <button 
+                              onClick={() => setFilterDropdownId(filterDropdownId === post.id ? null : post.id)}
+                              className="px-6 py-3 rounded-xl bg-brand-purple text-white font-lexend font-bold text-[14px] flex items-center gap-2 hover:scale-[1.02] transition-all shadow-glow-purple"
+                            >
+                              <Plus className="w-5 h-5" /> Filter Proposals
+                            </button>
+
+                            <AnimatePresence>
+                              {filterDropdownId === post.id && (
+                                <motion.div
+                                  initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                                  exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                                  className="absolute left-0 bottom-full mb-4 w-72 bg-[#0D0D0D] border border-white/10 rounded-2xl shadow-2xl p-4 z-50 overflow-hidden"
+                                >
+                                  {/* Premium Background Accent */}
+                                  <div className="absolute top-0 right-0 w-24 h-24 bg-brand-purple/10 blur-3xl rounded-full -mr-12 -mt-12 pointer-events-none" />
+                                  
+                                  <h4 className="font-lexend font-bold text-[14px] text-white mb-3">Sort Criteria</h4>
+                                  <div className="space-y-2 mb-4">
+                                    {filterOptions.map((opt) => (
+                                      <label 
+                                        key={opt.id}
+                                        className="flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 cursor-pointer transition-all"
+                                      >
+                                        <input 
+                                          type="checkbox" 
+                                          checked={selectedFilters.includes(opt.id)}
+                                          onChange={() => toggleFilter(opt.id)}
+                                          className="w-4 h-4 rounded border-white/20 bg-transparent text-brand-purple focus:ring-brand-purple transition-all"
+                                        />
+                                        <span className="font-lexend text-[13px] text-[#A0A0A0]">{opt.label}</span>
+                                      </label>
+                                    ))}
+                                  </div>
+                                  
+                                  <button 
+                                    onClick={() => handleBestProposalOrder(post.id)}
+                                    className="w-full py-3 rounded-xl bg-brand-cyan text-black font-lexend font-bold text-[13px] hover:scale-[1.02] transition-all"
+                                  >
+                                    See Best Proposal Order
+                                  </button>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </div>
+
+                          <button 
+                            onClick={() => toggleExpand(post.id)}
+                            className={`px-6 py-3 rounded-xl font-lexend font-medium text-[14px] flex items-center gap-2 transition-all border
+                              ${expandedPostId === post.id 
+                                ? 'bg-white/10 border-white/20 text-white' 
+                                : 'bg-white/5 border-white/5 text-[#A0A0A0] hover:text-white hover:border-white/10'}
+                            `}
+                          >
+                            View All Proposals ({post.proposal_count})
+                            {expandedPostId === post.id ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                          </button>
+                        </>
+                      )}
+                    </div>
 
                   {post.status === 'open' && (
                     <button 

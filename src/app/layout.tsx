@@ -7,9 +7,6 @@ import { Provider as QueryProvider } from '@/providers/QueryProvider'
 import '../styles/globals.css'
 import '../styles/shiny.css'
 import '../styles/smoky.css'
-import { NextSSRPlugin } from "@uploadthing/react/next-ssr-plugin";
-import { extractRouterConfig } from "uploadthing/server";
-import { ourFileRouter } from "@/lib/uploadthing";
 
 const lexend = Lexend({
   subsets: ['latin'],
@@ -57,7 +54,14 @@ export const metadata: Metadata = {
   title: 'DEVOCEAN | Find Your Perfect Tech Co-Builder',
   description: 'Connect with developers, AI engineers, designers, and every type of tech professional to build the future together.',
   icons: {
-    icon: '/logo-original.png',
+    icon: [
+      { url: '/logo-original.png', sizes: '32x32', type: 'image/png' },
+      { url: '/logo-original.png', sizes: '96x96', type: 'image/png' },
+      { url: '/logo-original.png', sizes: '144x144', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/logo-original.png', sizes: '180x180', type: 'image/png' },
+    ],
   },
 }
 
@@ -136,13 +140,7 @@ export default function RootLayout({
             disableTransitionOnChange
           >
             <QueryProvider>
-              <NextSSRPlugin
-                /**
-                 * The `extractRouterConfig` will extract the route config from your
-                 * HTTP router to prevent additional lookups at runtime.
-                 */
-                routerConfig={extractRouterConfig(ourFileRouter)}
-              />
+
               <PostHogProvider>
                 <SplashWrapper>
                   {children}

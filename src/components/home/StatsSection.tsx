@@ -137,24 +137,14 @@ export function StatsSection({
           {stats.map((stat, index) => (
             <div key={stat.id} className="relative group transition-all duration-500 hover:scale-105">
               <div className="flex flex-col items-center text-center p-4 sm:p-6 rounded-2xl bg-white/[0.02] border border-white/5 backdrop-blur-sm group-hover:border-white/10 group-hover:bg-white/[0.04] transition-all">
-                <div className="mb-4">
-                  <AnimatedIcon 
-                    src={stat.icon} 
-                    size={48} 
-                    colors={stat.iconColor} 
-                    trigger="loop"
-                    delay={1000}
-                  />
-                </div>
                 <div 
                   className={cn(
-                    'stat-counter font-lexend font-bold text-[36px] sm:text-[40px] xl:text-[56px] leading-tight mb-2',
-                    stat.color
+                    'stat-counter font-lexend font-black text-[36px] sm:text-[40px] xl:text-[56px] leading-tight mb-2 bg-gradient-to-r from-white via-cyan-100 to-cyan-400 bg-clip-text text-transparent drop-shadow-[0_0_15px_rgba(34,211,238,0.3)]'
                   )}
                 >
                   0
                 </div>
-                <div className="font-lexend font-bold text-white/40 text-[10px] sm:text-[12px] uppercase tracking-widest">
+                <div className="font-lexend font-bold text-white text-[10px] sm:text-[12px] uppercase tracking-[0.2em]">
                   {stat.label}
                 </div>
               </div>

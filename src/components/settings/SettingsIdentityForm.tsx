@@ -30,20 +30,22 @@ export default function SettingsIdentityForm({ profile }: { profile: Profile }) 
   })
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [imgError, setImgError] = useState(false)
   const router = useRouter()
   const queryClient = useQueryClient()
 
   // Custom upload helper
   const { startUpload } = useUploadThing('avatarUploader', {
     onUploadBegin: () => setUploading(true),
-    onClientUploadComplete: (res) => {
+    onClientUploadComplete: (res: any) => {
       setUploading(false)
       if (res?.[0]) {
         setForm(prev => ({ ...prev, avatar_url: res[0].url }))
+        setImgError(false)
         toast.success('Avatar uploaded! Save changes to apply.')
       }
     },
-    onUploadError: (error) => {
+    onUploadError: (error: Error) => {
       setUploading(false)
       toast.error(`Upload failed: ${error.message}`)
     },
@@ -92,12 +94,13 @@ export default function SettingsIdentityForm({ profile }: { profile: Profile }) 
           <div className="relative shrink-0 group">
             <div className="relative w-28 h-28 md:w-34 md:h-34 rounded-full p-[2px] bg-gradient-to-tr from-brand-purple to-brand-cyan transition-all duration-500 group-hover:shadow-[0_0_20px_rgba(168,85,247,0.2)]">
               <div className="w-full h-full rounded-full overflow-hidden bg-[#121215] flex items-center justify-center relative shadow-inner">
-                {form.avatar_url ? (
+                {(form.avatar_url && !imgError) ? (
                   <Image 
                     src={form.avatar_url} 
                     alt={form.full_name}
                     fill
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                    onError={() => setImgError(true)}
                   />
                 ) : (
                   <div className="flex items-center justify-center w-full h-full bg-surface-darker text-white/20 font-bold text-2xl uppercase">

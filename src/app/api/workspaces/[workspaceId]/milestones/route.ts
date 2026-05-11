@@ -91,8 +91,8 @@ export async function POST(request: NextRequest, { params }: Params) {
       return Response.json({ error: 'Forbidden', message: 'Not a member' }, { status: 403 })
     }
 
-    if (!['owner', 'lead'].includes(membership.role ?? '')) {
-      return Response.json({ error: 'Forbidden', message: 'Only owner/lead can create milestones' }, { status: 403 })
+    if (!['owner', 'admin'].includes(membership.role ?? '')) {
+      return Response.json({ error: 'Forbidden', message: 'Only owner/admin can create milestones' }, { status: 403 })
     }
 
     let body

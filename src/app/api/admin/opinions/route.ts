@@ -144,16 +144,27 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Failed to delete opinion' }, { status: 500 })
     }
 
-    // Delete images from UploadThing
+    // Delete images from Cloudflare R2 / S3
     if (opinion.image_urls && Array.isArray(opinion.image_urls) && opinion.image_urls.length > 0) {
-      const fileKeys = opinion.image_urls.map((url: string) => url.split('/').pop()).filter(Boolean) as string[];
-      if (fileKeys.length > 0) {
-        import('@/lib/uploadthing-server').then(({ utapi }) => {
-          utapi.deleteFiles(fileKeys).catch(err => {
-            console.error('[admin/opinions DELETE] Failed to delete opinion images from UploadThing:', err);
+      import('@/utils/s3').then(({ s3, BUCKET_NAME }) => {
+        import('@aws-sdk/client-s3').then(({ DeleteObjectCommand }) => {
+          opinion.image_urls.forEach((imageUrl: string) => {
+            try {
+              const url = new URL(imageUrl)
+              const key = url.pathname.startsWith('/') ? url.pathname.substring(1) : url.pathname;
+              const command = new DeleteObjectCommand({
+                Bucket: BUCKET_NAME,
+                Key: key
+              });
+              s3.send(command).catch(err => {
+                console.error('[admin/opinions DELETE] Failed to delete image from R2:', err);
+              });
+            } catch(e) {
+              console.warn('Could not parse image URL for deletion', imageUrl);
+            }
           });
         });
-      }
+      });
     }
 
     return NextResponse.json({ success: true, opinion_id })

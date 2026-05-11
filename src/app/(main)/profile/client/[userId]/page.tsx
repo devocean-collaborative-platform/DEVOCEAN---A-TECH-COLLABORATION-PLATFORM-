@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import { getServerUserRole, getServerUserId } from "@/lib/auth-utils";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { ClientRealtimeStats } from "@/components/profile/ClientRealtimeStats";
+import ReviewsSection from "@/components/profile/ReviewsSection";
 // In a real application, fetch this data from Supabase using the userId
 // Example: const { data: profile } = await supabase.from('client_profiles').select('*').eq('user_id', params.userId).single();
 
@@ -210,11 +211,11 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   let reviewerUsers: any[] = [];
   
   if (uuidReviewers.length > 0) {
-    const { data: byUuid } = await adminClient.from('users').select('id, clerk_id, full_name, avatar_url, username').in('id', uuidReviewers);
+    const { data: byUuid } = await adminClient.from('users').select('id, clerk_id, full_name, avatar_url, username, primary_domain').in('id', uuidReviewers);
     if (byUuid) reviewerUsers = [...reviewerUsers, ...byUuid];
   }
   if (clerkReviewers.length > 0) {
-    const { data: byClerk } = await adminClient.from('users').select('id, clerk_id, full_name, avatar_url, username').in('clerk_id', clerkReviewers);
+    const { data: byClerk } = await adminClient.from('users').select('id, clerk_id, full_name, avatar_url, username, primary_domain').in('clerk_id', clerkReviewers);
     if (byClerk) reviewerUsers = [...reviewerUsers, ...byClerk];
   }
 
@@ -329,18 +330,21 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     const reviewer = r.reviewer as any;
     return {
       id: r.id,
-      author: reviewer?.full_name || reviewer?.username || 'Anonymous Developer',
-      avatar: reviewer?.avatar_url || null,
-      date: new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-      rating: r.overall_rating,
-      text: r.comment || "No comment provided.",
-      metrics: {
-        communication: r.communication,
-        reliability: r.reliability,
-        technical: r.technical_skill,
-        teamwork: r.teamwork,
-        transparency: r.transparency
-      }
+      overall_rating: r.overall_rating || 0,
+      comment: r.comment || "No comment provided.",
+      created_at: r.created_at,
+      reviewer_id: r.reviewer_id,
+      reviewer: {
+        id: reviewer?.id || r.reviewer_id,
+        full_name: reviewer?.full_name || reviewer?.username || 'Anonymous Developer',
+        avatar_url: reviewer?.avatar_url || null,
+        primary_domain: reviewer?.primary_domain || null
+      },
+      communication: r.communication || 0,
+      reliability: r.reliability || 0,
+      technical_skill: r.technical_skill || 0,
+      teamwork: r.teamwork || 0,
+      transparency: r.transparency || 0
     };
   });
 
@@ -510,9 +514,11 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
           initialActivePosts={activeHiringPosts}
           initialCompletedProjects={completedProjects}
           role={role || 'guest'}
+          fullName={profile.display_name}
         />
 
       </div>
+
     </div>
   );
 }

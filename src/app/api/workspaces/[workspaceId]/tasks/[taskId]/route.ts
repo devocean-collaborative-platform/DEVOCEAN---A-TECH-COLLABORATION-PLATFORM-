@@ -1,0 +1,122 @@
+import { auth } from '@clerk/nextjs/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
+import { NextResponse } from 'next/server'
+
+type Params = { params: Promise<{ workspaceId: string; taskId: string }> }
+
+export async function PATCH(request: Request, { params }: Params) {
+  try {
+    const { workspaceId, taskId } = await params
+
+    const { userId: clerkId } = await auth()
+    if (!clerkId) return unauthorizedResponse()
+
+    const supabaseUserId = await getSupabaseUserId(clerkId)
+    if (!supabaseUserId) return Response.json({ error: 'User not found' }, { status: 404 })
+
+    const supabase = await createClient()
+    const adminClient = await createAdminClient()
+
+    // Verify membership
+    const { data: member } = await supabase
+      .from('workspace_members')
+      .select('id')
+      .eq('workspace_id', workspaceId)
+      .eq('user_id', supabaseUserId)
+      .eq('status', 'active')
+      .maybeSingle()
+
+    if (!member) return Response.json({ error: 'Forbidden' }, { status: 403 })
+
+    const body = await request.json()
+    const {
+      title, description, status, priority,
+      assignee_ids, due_date, order_index, is_archived,
+    } = body
+
+    // Snapshot current task for activity log
+    const { data: current } = await (adminClient as any)
+      .from('workspace_tasks')
+      .select('status, title')
+      .eq('task_id', taskId)
+      .single()
+
+    // Build partial update object
+    const update: Record<string, any> = { updated_at: new Date().toISOString() }
+    if (title        !== undefined) update.title        = title
+    if (description  !== undefined) update.description  = description
+    if (priority     !== undefined) update.priority     = priority
+    if (assignee_ids !== undefined) update.assignee_ids = assignee_ids
+    if (due_date     !== undefined) update.due_date     = due_date
+    if (order_index  !== undefined) update.order_index  = order_index
+    if (is_archived  !== undefined) update.is_archived  = is_archived
+    if (status !== undefined) {
+      update.status       = status
+      update.completed_at = status === 'done' ? new Date().toISOString() : null
+    }
+
+    const { data: task, error } = await (adminClient as any)
+      .from('workspace_tasks')
+      .update(update)
+      .eq('task_id', taskId)
+      .select()
+      .single()
+
+    if (error) throw error
+
+    // Log status transitions
+    if (status && current && status !== current.status) {
+      void (adminClient as any).from('task_activity_log').insert({
+        task_id: taskId,
+        user_id: supabaseUserId,
+        action: 'moved',
+        from_status: current.status,
+        to_status: status,
+        details: { title: current.title },
+      })
+    }
+
+    return NextResponse.json(task)
+  } catch (error: any) {
+    console.error('[TASK_PATCH]', error)
+    return NextResponse.json({ error: error.message }, { status: 500 })
+  }
+}
+
+export async function DELETE(_request: Request, { params }: Params) {
+  try {
+    const { workspaceId, taskId } = await params
+
+    const { userId: clerkId } = await auth()
+    if (!clerkId) return unauthorizedResponse()
+
+    const supabaseUserId = await getSupabaseUserId(clerkId)
+    if (!supabaseUserId) return Response.json({ error: 'User not found' }, { status: 404 })
+
+    const supabase = await createClient()
+    const adminClient = await createAdminClient()
+
+    // Verify membership
+    const { data: member } = await supabase
+      .from('workspace_members')
+      .select('id, role')
+      .eq('workspace_id', workspaceId)
+      .eq('user_id', supabaseUserId)
+      .eq('status', 'active')
+      .maybeSingle()
+
+    if (!member) return Response.json({ error: 'Forbidden' }, { status: 403 })
+
+    const { error } = await (adminClient as any)
+      .from('workspace_tasks')
+      .delete()
+      .eq('task_id', taskId)
+
+    if (error) throw error
+    return new NextResponse(null, { status: 204 })
+  } catch (error: any) {
+    console.error('[TASK_DELETE]', error)
+    return NextResponse.json({ error: error.message }, { status: 500 })
+  }
+}

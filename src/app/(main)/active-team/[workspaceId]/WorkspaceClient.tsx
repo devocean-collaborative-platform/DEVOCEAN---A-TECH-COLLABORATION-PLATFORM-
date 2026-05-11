@@ -14,6 +14,8 @@ import { TeamChat } from '@/components/active-team/TeamChat'
 import { LegalDocumentsPanel } from '@/components/active-team/LegalDocumentsPanel'
 import { FilesPanel } from '@/components/active-team/FilesPanel'
 import { ProjectUpdatePanel } from '@/components/active-team/ProjectUpdatePanel'
+import { GitHubActivity } from '@/components/workspace/github/GitHubActivity'
+import { KanbanBoard } from '@/components/workspace/tasks/KanbanBoard'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { ShinyButton } from '@/components/ui/ShinyButton'
@@ -56,6 +58,7 @@ interface WorkspaceClientProps {
   initialEvents: MeetingEvent[]
   initialMilestones?: any[]
   unreadCount?: number
+  githubUnreadCount?: number
 }
 
 export function WorkspaceClient({
@@ -73,6 +76,7 @@ export function WorkspaceClient({
   initialEvents,
   initialMilestones = [],
   unreadCount = 0,
+  githubUnreadCount = 0,
 }: WorkspaceClientProps) {
   const [currentTab, setCurrentTab] = useState('chat')
   const [teamKey, setTeamKey] = useState<CryptoKey | null>(null)
@@ -395,6 +399,7 @@ export function WorkspaceClient({
         activeTab={currentTab}
         onTabChange={setCurrentTab}
         unreadCount={unreadCount}
+        githubUnreadCount={githubUnreadCount}
       >
         {isDecrypting && currentTab === 'chat' && (
           <div className="flex-1 flex items-center justify-center bg-[#000000]">
@@ -448,6 +453,22 @@ export function WorkspaceClient({
             messages={currentMessages}
             members={liveMembers}
           />
+        )}
+
+        {currentTab === 'github' && (
+          <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar">
+            <GitHubActivity workspaceId={workspace.id} />
+          </div>
+        )}
+
+        {currentTab === 'tasks' && (
+          <div className="flex-1 flex flex-col overflow-hidden">
+            <KanbanBoard
+              workspaceId={workspace.id}
+              currentUserId={currentUserId}
+              teamKey={teamKey}
+            />
+          </div>
         )}
 
         {currentTab === 'team' && (

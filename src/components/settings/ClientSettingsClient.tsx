@@ -39,6 +39,7 @@ export default function ClientSettingsClient({ initialProfile, initialSettings }
   const [activeSection, setActiveSection] = useState<SettingsSection>("identity");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [bioCharCount, setBioCharCount] = useState(initialProfile?.tagline?.length || 0);
+  const [imgError, setImgError] = useState(false);
 
   // Form State initialized from Server Data
   const [formData, setFormData] = useState({
@@ -183,8 +184,14 @@ export default function ClientSettingsClient({ initialProfile, initialSettings }
               <div className="flex flex-col md:flex-row gap-8 items-start">
                 <div className="flex flex-col items-center gap-4 group">
                   <div className="w-24 h-24 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center overflow-hidden relative shadow-2xl">
-                    {formData.avatar_url ? (
-                      <Image src={formData.avatar_url} alt="Avatar" fill className="object-cover" />
+                    {(formData.avatar_url && !imgError) ? (
+                      <Image 
+                        src={formData.avatar_url} 
+                        alt="Avatar" 
+                        fill 
+                        className="object-cover"
+                        onError={() => setImgError(true)}
+                      />
                     ) : (
                       <User className="w-10 h-10 text-white/20" />
                     )}
@@ -194,14 +201,17 @@ export default function ClientSettingsClient({ initialProfile, initialSettings }
                   </div>
                   <UploadButton
                     endpoint="avatarUploader"
-                    onClientUploadComplete={(res) => {
-                      if (res?.[0]) setFormData(p => ({ ...p, avatar_url: res[0].url }));
+                    onClientUploadComplete={(res: any) => {
+                      if (res?.[0]) {
+                        setFormData(p => ({ ...p, avatar_url: res[0].url }));
+                        setImgError(false);
+                      }
                     }}
                     appearance={{
                       button: "bg-white/5 hover:bg-white/10 text-white text-[10px] font-black uppercase tracking-widest px-4 py-2 rounded-lg border border-white/10 transition-all",
                       allowedContent: "hidden"
                     }}
-                    content={{ button: "Update" }}
+                    content={{ button: () => "Update" }}
                   />
                 </div>
 

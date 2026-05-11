@@ -122,12 +122,12 @@ function StatusDropdown({
         <button
           type="button"
           onClick={() => setIsOpen(!isOpen)}
-          className="inline-flex items-center gap-3 text-[10px] uppercase tracking-[0.2em] font-black px-4 py-2 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.08] transition-all shadow-[0_4px_20px_rgba(0,0,0,0.3)] group relative overflow-hidden"
+          className="inline-flex items-center gap-2.5 text-[9px] uppercase tracking-[0.2em] font-medium px-4 py-3 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.08] transition-all shadow-[0_4px_20px_rgba(0,0,0,0.3)] group relative overflow-hidden whitespace-nowrap"
         >
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.02] to-transparent -translate-x-full group-hover:animate-shimmer" />
-          <div className={cn("w-2 h-2 rounded-full relative z-10", config.dot)} />
+          <div className={cn("w-1.5 h-1.5 rounded-full relative z-10", config.dot)} />
           <span className="relative z-10" style={{ color: config.color }}>{config.label}</span>
-          <ChevronDown className={cn("w-3.5 h-3.5 text-white/40 transition-transform duration-500 relative z-10", isOpen && "rotate-180")} />
+          <ChevronDown className={cn("w-3 h-3 text-white/40 transition-transform duration-500 relative z-10", isOpen && "rotate-180")} />
         </button>
       )}
 
@@ -518,33 +518,31 @@ export default function ProfileHeader({
                 )}
               </div>
 
-              <div className="flex items-center text-gray-400 text-sm font-medium mb-6 bg-white/[0.02] rounded-2xl p-4 sm:bg-transparent sm:p-0">
-                <div className="flex flex-col items-center">
+              <div className="flex items-center justify-between w-full max-w-md mb-6 bg-white/[0.02] rounded-2xl p-4 sm:bg-transparent sm:p-0">
+                <div className="flex flex-col items-center flex-1">
                   <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
                     {followerCount}
                   </span>
-                  <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Followers</span>
+                  <span className="text-white/60 text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap mt-1">Followers</span>
                 </div>
-                <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
+                <div className="flex flex-col items-center flex-1 border-l border-white/10">
                   <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
                     {opinionCount}
                   </span>
-                  <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Opinions</span>
+                  <span className="text-white/60 text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap mt-1">Opinions</span>
                 </div>
-                <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
-                  <span className="text-foreground font-medium font-lexend text-base sm:text-lg block">{projectCount}</span>
-                  <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Projects</span>
+                <div className="flex flex-col items-center flex-1 border-l border-white/10">
+                  <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
+                    {projectCount}
+                  </span>
+                  <span className="text-white/60 text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap mt-1">Projects</span>
                 </div>
-                <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
-                  <span className="text-foreground font-medium font-lexend text-base sm:text-lg block">{activeWorkspaceCount}</span>
-                  <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Workspaces</span>
+                <div className="flex flex-col items-center flex-1 border-l border-white/10">
+                  <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
+                    {activeWorkspaceCount}
+                  </span>
+                  <span className="text-white/60 text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap mt-1">Workspaces</span>
                 </div>
-                {profile.github_verified && profile.github_contributions !== null && profile.github_contributions !== undefined && (
-                  <div className="text-center px-4 border-l border-[var(--card-border)] flex-1 sm:flex-none">
-                    <span className="text-foreground font-medium font-lexend text-base sm:text-lg block text-[#2ea44f]">{profile.github_contributions}</span>
-                    <span className="text-white text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap">Contribs</span>
-                  </div>
-                )}
               </div>
               
               {/* Social Links — GitHub | LeetCode | Portfolio | Share */}
@@ -699,7 +697,7 @@ export default function ProfileHeader({
                 </div>
 
                 {/* ── Follow Button Area ── */}
-                {!isOwner && profile.user_role !== 'client' && !isDevViewingClient && (
+                {!isOwner && (
                   <div className="flex items-center gap-2">
                     {isLoading ? (
                       <div className="h-10 w-[110px] rounded-xl bg-white/5 animate-pulse border border-white/5 shadow-[4px_4px_10px_rgba(0,0,0,0.5)]" />
@@ -848,12 +846,14 @@ export default function ProfileHeader({
                     <Link href="/settings" className="flex-1">
                       <button
                         type="button"
-                        className="w-full h-[52px] inline-flex items-center justify-center gap-3 text-[10px] uppercase tracking-[0.2em] font-black px-6 py-2 rounded-xl bg-white/[0.03] border border-white/10 hover:bg-white/[0.08] transition-all shadow-[0_4px_20px_rgba(0,0,0,0.3)] group relative overflow-hidden text-white"
+                        className="w-full h-[48px] inline-flex items-center justify-center gap-2.5 text-[9px] uppercase tracking-[0.2em] font-medium px-6 py-2 rounded-xl bg-slate-950 border-t border-white/10 hover:border-white/20 transition-all shadow-[0_8px_20px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.15)] group relative overflow-hidden text-white hover:scale-[1.02] active:scale-95 whitespace-nowrap"
                       >
-                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.02] to-transparent -translate-x-full group-hover:animate-shimmer" />
-                        <div className="w-2 h-2 rounded-full bg-brand-purple relative z-10 shadow-[0_0_10px_rgba(163,82,255,0.8)]" />
+                        <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.08] to-transparent -translate-x-full group-hover:animate-shimmer" />
+                        <div className="w-1.5 h-1.5 rounded-full bg-brand-purple relative z-10 shadow-[0_0_10px_rgba(163,82,255,0.8)]" />
                         <Settings2 className="w-3.5 h-3.5 text-white/50 group-hover:rotate-90 transition-transform duration-500 relative z-10" />
                         <span className="relative z-10">EDIT PROFILE</span>
+                        {/* 3D Depth Layer */}
+                        <div className="absolute inset-0 bg-gradient-to-b from-white/10 to-transparent pointer-events-none" />
                       </button>
                     </Link>
                     <div className="group/tip relative flex-1">
@@ -874,12 +874,16 @@ export default function ProfileHeader({
                           }
                         }}
                         trigger={
-                          <ShinyButton
-                            className="w-full h-[52px] flex items-center justify-center gap-3 text-[10px] uppercase tracking-[0.2em] font-black bg-white/[0.03] border-white/10 hover:bg-white/[0.08] text-white"
+                          <button
+                            type="button"
+                            className="w-full h-[48px] inline-flex items-center justify-center gap-3 text-[9px] uppercase tracking-[0.2em] font-medium px-6 py-2 rounded-xl bg-slate-950 border-t border-white/10 hover:border-white/20 transition-all shadow-[0_8px_20px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.15)] group relative overflow-hidden text-white hover:scale-[1.02] active:scale-95 whitespace-nowrap"
                           >
-                            <Activity className="w-3.5 h-3.5 text-white/50" />
-                            STATUS: {localStatus?.toUpperCase()}
-                          </ShinyButton>
+                            <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.08] to-transparent -translate-x-full group-hover:animate-shimmer" />
+                            <Activity className="w-3.5 h-3.5 text-white/50 relative z-10" />
+                            <span className="relative z-10">STATUS: {localStatus?.toUpperCase()}</span>
+                            {/* 3D Depth Layer */}
+                            <div className="absolute inset-0 bg-gradient-to-b from-white/10 to-transparent pointer-events-none" />
+                          </button>
                         }
                       />
                     </div>

@@ -83,6 +83,20 @@ export default async function WorkspacePage({ params }: PageProps) {
     .gt('created_at', (membership as any)?.last_read_at || (membership as any)?.joined_at || new Date(0).toISOString())
     .eq('is_deleted', false)
 
+  const { count: unreadPrsCount } = await supabase
+    .from('github_pull_requests')
+    .select('*', { count: 'exact', head: true })
+    .eq('workspace_id', workspaceId)
+    .gt('github_updated_at', (membership as any)?.last_read_at || (membership as any)?.joined_at || new Date(0).toISOString())
+
+  const { count: unreadCommitsCount } = await supabase
+    .from('github_commits')
+    .select('*', { count: 'exact', head: true })
+    .eq('workspace_id', workspaceId)
+    .gt('created_at', (membership as any)?.last_read_at || (membership as any)?.joined_at || new Date(0).toISOString())
+
+  const githubUnreadCount = (unreadPrsCount || 0) + (unreadCommitsCount || 0)
+
   // ── 4. Fetch all active members with user details ─────────────────────────
   const { data: membersRaw } = await supabase
     .from('workspace_members')
@@ -309,6 +323,7 @@ export default async function WorkspacePage({ params }: PageProps) {
       initialEvents={events}
       initialMilestones={milestones as any[]}
       unreadCount={unreadCount || 0}
+      githubUnreadCount={githubUnreadCount}
     />
   )
 }

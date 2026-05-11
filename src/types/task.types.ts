@@ -1,0 +1,50 @@
+import type { WorkspaceMember } from './workspace.types'
+
+export type TaskStatus = 'backlog' | 'todo' | 'in_progress' | 'done'
+export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
+
+export interface WorkspaceTask {
+  task_id: string
+  workspace_id: string
+  title: string
+  description?: string // Encrypted
+  status: TaskStatus
+  priority: TaskPriority
+  assignee_ids: string[]
+  due_date?: string
+  created_by: string
+  created_at: string
+  updated_at: string
+  completed_at?: string
+  order_index: number
+  is_archived: boolean
+  parent_task_id?: string
+  metadata: Record<string, any>
+  
+  // Decrypted fields (client-side only)
+  decryptedDescription?: string
+}
+
+export interface TaskComment {
+  comment_id: string
+  task_id: string
+  user_id: string
+  content: string // Encrypted
+  created_at: string
+  updated_at: string
+  is_deleted: boolean
+  
+  // Decrypted fields
+  decryptedContent?: string
+}
+
+export interface TaskActivity {
+  activity_id: string
+  task_id: string
+  user_id: string
+  action: 'created' | 'moved' | 'assigned' | 'commented' | 'completed'
+  from_status?: TaskStatus
+  to_status?: TaskStatus
+  timestamp: string
+  details: Record<string, any>
+}

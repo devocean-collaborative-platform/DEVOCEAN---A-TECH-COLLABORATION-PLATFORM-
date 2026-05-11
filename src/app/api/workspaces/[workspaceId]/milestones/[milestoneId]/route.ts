@@ -47,8 +47,8 @@ export async function PUT(request: NextRequest, { params }: Params) {
     const membership = await getActiveMembership(supabase, workspaceId, supabaseUserId)
     if (!membership) return Response.json({ error: 'Forbidden', message: 'Not a member' }, { status: 403 })
 
-    if (!['owner', 'lead'].includes(membership.role ?? '')) {
-      return Response.json({ error: 'Forbidden', message: 'Only owner/lead can update milestones' }, { status: 403 })
+    if (!['owner', 'admin'].includes(membership.role ?? '')) {
+      return Response.json({ error: 'Forbidden', message: 'Only owner/admin can update milestones' }, { status: 403 })
     }
 
     let body

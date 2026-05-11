@@ -160,8 +160,8 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
               className="space-y-8"
             >
               <div className="flex flex-col items-center gap-3 text-center">
-                <Logo size="lg" />
-                <p className="text-gray-400 text-sm font-mona">Choose how you&apos;ll participate in our ecosystem.</p>
+                <Logo size="md" />
+                <p className="text-gray-400 text-xs font-mona">Choose how you&apos;ll participate in our ecosystem.</p>
               </div>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -177,10 +177,10 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                       </svg>
                     </div>
                     <div>
-                      <h3 className="text-lg font-bold text-white mb-1">Developer</h3>
-                      <p className="text-gray-400 text-xs leading-relaxed">Build, contribute, and collaborate on world-class projects while building your reputation.</p>
+                      <h3 className="text-sm font-bold text-white mb-1">Developer</h3>
+                      <p className="text-gray-400 text-[11px] leading-relaxed">Build, contribute, and collaborate on world-class projects while building your reputation.</p>
                     </div>
-                    <div className="flex items-center text-blue-400 font-bold text-xs">
+                    <div className="flex items-center text-blue-400 font-bold text-[10px]">
                       Select Developer <svg className="w-3 h-3 ml-2 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M9 5l7 7-7 7" /></svg>
                     </div>
                   </div>
@@ -198,10 +198,10 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                       </svg>
                     </div>
                     <div>
-                      <h3 className="text-lg font-bold text-white mb-1">Client / Founder</h3>
-                      <p className="text-gray-400 text-xs leading-relaxed">Source top-tier engineering talent, manage teams, and ship your vision faster than ever.</p>
+                      <h3 className="text-sm font-bold text-white mb-1">Client / Founder</h3>
+                      <p className="text-gray-400 text-[11px] leading-relaxed">Source top-tier engineering talent, manage teams, and ship your vision faster than ever.</p>
                     </div>
-                    <div className="flex items-center text-purple-400 font-bold text-xs">
+                    <div className="flex items-center text-purple-400 font-bold text-[10px]">
                       Select Client <svg className="w-3 h-3 ml-2 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M9 5l7 7-7 7" /></svg>
                     </div>
                   </div>
@@ -218,8 +218,8 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
             >
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-xl font-bold text-white">Profile Details</h2>
-                  <p className="text-gray-400 text-xs mt-1">Setting up your {formData.user_role} identity.</p>
+                  <h2 className="text-base font-bold text-white">Profile Details</h2>
+                  <p className="text-gray-400 text-[10px] mt-1">Setting up your {formData.user_role} identity.</p>
                 </div>
                 <button 
                   type="button"
@@ -241,7 +241,7 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                     value={formData.full_name}
                     onChange={handleChange}
                     required
-                    className={`w-full bg-[#0A0A0A] border ${fieldErrors.full_name ? 'border-red-500/50' : 'border-white/5'} text-white rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 transition-all text-sm`}
+                    className={`w-full bg-[#0A0A0A] border ${fieldErrors.full_name ? 'border-red-500/50' : 'border-white/5'} text-white rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500/50 transition-all text-xs`}
                     placeholder="Your legal name"
                   />
                   {fieldErrors.full_name && <p className="text-[10px] text-red-500 font-medium">{fieldErrors.full_name[0]}</p>}
@@ -250,14 +250,14 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Username</label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 text-sm">@</span>
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 text-xs">@</span>
                     <input
                       type="text"
                       name="username"
                       value={formData.username}
                       onChange={handleChange}
                       required
-                      className={`w-full bg-[#0A0A0A] border ${fieldErrors.username ? 'border-red-500/50' : 'border-white/5'} text-white rounded-xl pl-8 pr-4 py-3 focus:outline-none focus:border-blue-500/50 transition-all text-sm`}
+                      className={`w-full bg-[#0A0A0A] border ${fieldErrors.username ? 'border-red-500/50' : 'border-white/5'} text-white rounded-xl pl-8 pr-4 py-2.5 focus:outline-none focus:border-blue-500/50 transition-all text-xs`}
                       placeholder="username"
                     />
                   </div>
@@ -274,7 +274,7 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                         value={formData.primary_domain}
                         onChange={(e) => setFormData((prev) => ({ ...prev, primary_domain: e.target.value, primary_profession: '' }))}
                         required
-                        className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 transition-all text-sm appearance-none"
+                        className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500/50 transition-all text-xs appearance-none"
                       >
                         <option value="">Select Domain</option>
                         {DOMAINS.map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
@@ -289,7 +289,7 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                         onChange={handleChange}
                         required
                         disabled={!formData.primary_domain}
-                        className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 transition-all text-sm appearance-none disabled:opacity-30"
+                        className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500/50 transition-all text-xs appearance-none disabled:opacity-30"
                       >
                         <option value="">Select Specialization</option>
                         {availableProfessions.map((p) => <option key={p} value={p}>{p}</option>)}
@@ -302,7 +302,7 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                         name="current_status"
                         value={formData.current_status}
                         onChange={handleChange}
-                        className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 transition-all text-sm appearance-none"
+                        className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500/50 transition-all text-xs appearance-none"
                       >
                         <option value="open">Open for New Work</option>
                         <option value="in_team">Active in a Team</option>
@@ -323,7 +323,7 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                         value={formData.company_name}
                         onChange={handleChange}
                         required
-                        className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 transition-all text-sm"
+                        className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500/50 transition-all text-xs"
                         placeholder="e.g. DEVOCEAN Labs"
                       />
                     </div>
@@ -336,7 +336,7 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                         value={formData.industry}
                         onChange={handleChange}
                         required
-                        className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 transition-all text-sm"
+                        className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500/50 transition-all text-xs"
                         placeholder="e.g. Fintech, AI, Web3"
                       />
                     </div>
@@ -349,7 +349,7 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                         value={formData.primary_profession}
                         onChange={handleChange}
                         required
-                        className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 transition-all text-sm"
+                        className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500/50 transition-all text-xs"
                         placeholder="e.g. Founder, Technical Recruiter"
                       />
                     </div>
@@ -365,7 +365,7 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                     value={formData.tagline}
                     onChange={handleChange}
                     maxLength={120}
-                    className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 transition-all text-sm"
+                    className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500/50 transition-all text-xs"
                     placeholder="Describe yourself in a few words..."
                   />
                   <div className="flex justify-end">
@@ -382,7 +382,7 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                     value={formData.discovered_via}
                     onChange={handleChange}
                     required
-                    className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500/50 transition-all text-sm appearance-none"
+                    className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500/50 transition-all text-xs appearance-none"
                   >
                     <option value="">Choose one...</option>
                     <option value="search">Google Search</option>
@@ -397,7 +397,7 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full h-14 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-bold text-base rounded-2xl shadow-[0_0_20px_rgba(79,70,229,0.2)] transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 flex items-center justify-center gap-3 group"
+                  className="w-full h-11 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-bold text-sm rounded-xl shadow-[0_0_20px_rgba(79,70,229,0.2)] transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 flex items-center justify-center gap-3 group"
                 >
                   {isSubmitting ? (
                     <>

@@ -45,10 +45,14 @@ async function SettingsDataWrapper() {
   // Flatten the users join for easier client-side consumption
   const flattenedProfile = profile ? {
     ...profile,
+    id: user.id,
+    clerk_id: user.clerk_id,
     full_name: (profile as any).users?.full_name || user.full_name,
     avatar_url: (profile as any).users?.avatar_url || user.avatar_url,
     about: (profile as any).users?.about || user.about
   } : {
+    id: user.id,
+    clerk_id: user.clerk_id,
     full_name: user.full_name,
     avatar_url: user.avatar_url,
     about: user.about

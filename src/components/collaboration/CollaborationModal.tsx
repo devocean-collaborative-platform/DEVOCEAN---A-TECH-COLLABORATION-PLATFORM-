@@ -255,7 +255,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                 isOnline={receiver.isOnline}
               />
               <div>
-                <h2 className="font-lexend font-bold text-base sm:text-lg text-white flex items-center gap-2">
+                <h2 className="font-lexend font-bold text-sm sm:text-base text-white flex items-center gap-2">
                   {receiver.full_name}
                   {receiver.primary_profession && (
                     <Badge variant="outline" className="font-jetbrains text-[10px] sm:text-xs opacity-80">
@@ -263,7 +263,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                     </Badge>
                   )}
                 </h2>
-                <p className="font-mona text-xs sm:text-sm text-white/50">
+                <p className="font-mona text-[10px] text-white/50">
                   New Collaboration Request
                 </p>
               </div>
@@ -299,7 +299,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                   <h3 className="font-lexend font-bold text-xl sm:text-2xl text-white mb-2">
                     Start Collaboration
                   </h3>
-                  <p className="font-mona text-xs sm:text-sm text-white/50">
+                  <p className="font-mona text-[10px] text-white/50">
                     Would you like to start a new project or add {receiver.full_name.split(' ')[0]} to an existing team?
                   </p>
                 </div>
@@ -320,8 +320,8 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                       <Plus className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div>
-                      <h4 className="font-lexend font-bold text-sm sm:text-base text-white">New Team Workspace</h4>
-                      <p className="font-mona text-xs text-white/40 mt-1 leading-relaxed">
+                      <h4 className="font-lexend font-bold text-xs sm:text-sm text-white">New Team Workspace</h4>
+                      <p className="font-mona text-[10px] text-white/40 mt-1 leading-relaxed">
                         Start a fresh collaboration from scratch.
                       </p>
                     </div>
@@ -350,8 +350,8 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                       <UsersIcon className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div>
-                      <h4 className="font-lexend font-bold text-sm sm:text-base text-white">Existing Team</h4>
-                      <p className="font-mona text-xs text-white/40 mt-1 leading-relaxed">
+                      <h4 className="font-lexend font-bold text-xs sm:text-sm text-white">Existing Team</h4>
+                      <p className="font-mona text-[10px] text-white/40 mt-1 leading-relaxed">
                         {existingWorkspaces.length > 0 
                           ? `Add to one of your ${existingWorkspaces.length} teams.`
                           : "You don't have authority in any active teams yet."}
@@ -376,7 +376,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                       className="max-w-md mx-auto mt-8 p-4 bg-white/[0.02] border border-white/[0.06] rounded-xl space-y-4"
                     >
                       <div className="space-y-1.5">
-                        <label className="text-[10px] sm:text-[11px] font-jetbrains text-[#7B2FFF] uppercase tracking-widest font-bold">Workspace Name / Brand</label>
+                        <label className="text-[9px] font-jetbrains text-[#7B2FFF] uppercase tracking-widest font-bold">Workspace Name / Brand</label>
                         <input
                           type="text"
                           value={workspaceName}
@@ -385,11 +385,11 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                             setProjectTitle(e.target.value) // Sync title for convenience
                           }}
                           placeholder="e.g. Project DEVOCEAN..."
-                          className="w-full bg-black/40 border border-[#7B2FFF]/30 rounded-lg px-4 py-3 text-white placeholder:text-white/20 focus:outline-none focus:border-[#7B2FFF] font-mona text-sm transition-all"
+                          className="w-full bg-black/40 border border-[#7B2FFF]/30 rounded-lg px-4 py-3 text-white placeholder:text-white/20 focus:outline-none focus:border-[#7B2FFF] font-mona text-xs transition-all"
                           autoFocus
                         />
                       </div>
-                      <p className="text-[11px] text-white/30 font-mona leading-relaxed">
+                      <p className="text-[10px] text-white/30 font-mona leading-relaxed">
                         Tip: Choose a name that represents the team or the project brand. You will be the sole owner of this space.
                       </p>
                     </motion.div>
@@ -404,7 +404,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                       className="max-w-md mx-auto mt-8 p-4 bg-white/[0.02] border border-white/[0.06] rounded-xl space-y-4"
                     >
                       <div className="space-y-2">
-                        <label className="text-xs font-jetbrains text-[#00D4FF] uppercase tracking-wider">Select Owned Workspace</label>
+                        <label className="text-[9px] font-jetbrains text-[#00D4FF] uppercase tracking-wider">Select Owned Workspace</label>
                         
                         <Select.Root 
                           value={workspaceId} 
@@ -420,7 +420,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                             }
                           }}
                         >
-                          <Select.Trigger className="w-full flex items-center justify-between bg-black/40 border border-[#00D4FF]/30 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-[#00D4FF] font-mona text-sm transition-all outline-none">
+                          <Select.Trigger className="w-full flex items-center justify-between bg-black/40 border border-[#00D4FF]/30 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-[#00D4FF] font-mona text-xs transition-all outline-none">
                             <Select.Value placeholder="Choose a team..." />
                             <Select.Icon>
                               <ChevronDown className="w-4 h-4 text-white/40" />
@@ -433,7 +433,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                                   <Select.Item 
                                     key={ws.id} 
                                     value={ws.id}
-                                    className="flex items-center gap-3 px-3 py-2 text-[14px] text-white/70 hover:text-white hover:bg-[#00D4FF]/10 rounded-md cursor-pointer outline-none transition-colors"
+                                    className="flex items-center gap-3 px-3 py-2 text-[12px] text-white/70 hover:text-white hover:bg-[#00D4FF]/10 rounded-md cursor-pointer outline-none transition-colors"
                                   >
                                     <Select.ItemText>{ws.name}</Select.ItemText>
                                     <Select.ItemIndicator>
@@ -446,7 +446,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                           </Select.Portal>
                         </Select.Root>
                       </div>
-                      <p className="text-[11px] text-white/30 font-mona leading-relaxed">
+                      <p className="text-[10px] text-white/30 font-mona leading-relaxed">
                         Only workspaces where you are the **Owner** or **Admin** are shown here. Members will be added to this existing space.
                       </p>
                     </motion.div>
@@ -459,21 +459,21 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
             {step === 2 && (
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
                 <div>
-                  <h3 className="font-lexend font-medium text-base sm:text-lg text-white">Project Details</h3>
-                  <p className="font-mona text-[11px] sm:text-xs text-[#A0A0A0]">Tell {receiver.full_name.split(' ')[0]} what you are building</p>
+                  <h3 className="font-lexend font-medium text-sm sm:text-base text-white">Project Details</h3>
+                  <p className="font-mona text-[10px] text-[#A0A0A0]">Tell {receiver.full_name.split(' ')[0]} what you are building</p>
                 </div>
 
                 {/* Hide title input for existing workspaces as it's predetermined */}
                 {workspaceOption === 'new' && (
                   <div className="space-y-1.5">
-                    <label className="text-[10px] sm:text-[11px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Project Title *</label>
+                    <label className="text-[9px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Project Title *</label>
                     <input
                       type="text"
                       value={projectTitle}
                       onChange={(e) => setProjectTitle(e.target.value)}
                       maxLength={100}
                       placeholder="e.g. Building the future of..."
-                      className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-3 text-white focus:border-[#7B2FFF] focus:outline-none font-mona"
+                      className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-2 text-white focus:border-[#7B2FFF] focus:outline-none font-mona text-xs"
                     />
                     {projectTitle.length >= 70 && (
                       <div className="text-right text-xs text-white/40">{projectTitle.length}/100</div>
@@ -482,19 +482,19 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                 )}
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] sm:text-[11px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Project Description *</label>
+                  <label className="text-[9px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Project Description *</label>
                   <textarea
                     value={projectDescription}
                     onChange={(e) => setProjectDescription(e.target.value)}
                     maxLength={500}
                     rows={4}
-                    className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-3 text-white focus:border-[#7B2FFF] focus:outline-none font-mona resize-none text-sm sm:text-base"
+                    className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-3 text-white focus:border-[#7B2FFF] focus:outline-none font-mona resize-none text-xs"
                   />
                   <div className="text-right text-[10px] sm:text-xs text-white/40">{projectDescription.length}/500</div>
                 </div>
 
                 <div className="space-y-2.5">
-                  <label className="text-[10px] sm:text-[11px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Project Purpose *</label>
+                  <label className="text-[9px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Project Purpose *</label>
                   <div className="grid grid-cols-2 gap-3">
                     {PROJECT_PURPOSES.map(purpose => {
                       const Icon = purpose.icon
@@ -530,53 +530,53 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
             {step === 3 && (
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
                 <div>
-                  <h3 className="font-lexend font-medium text-base sm:text-lg text-white">Role Details</h3>
+                  <h3 className="font-lexend font-medium text-sm sm:text-base text-white">Role Details</h3>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] sm:text-[11px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Your Name</label>
+                    <label className="text-[9px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Your Name</label>
                     <input
                       type="text"
                       disabled
                       value={userFullName || user?.fullName || ''}
-                      className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-2.5 text-white opacity-70 cursor-not-allowed font-mona text-sm"
+                      className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-2 text-white opacity-70 cursor-not-allowed font-mona text-xs"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] sm:text-[11px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Your Role *</label>
+                    <label className="text-[9px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Your Role *</label>
                     <input
                       type="text"
                       value={senderRole}
                       onChange={(e) => setSenderRole(e.target.value)}
                       placeholder="e.g. Full Stack Developer"
                       maxLength={100}
-                      className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-2.5 text-white focus:border-[#7B2FFF] focus:outline-none font-mona text-sm"
+                      className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-2 text-white focus:border-[#7B2FFF] focus:outline-none font-mona text-xs"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] sm:text-[11px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Role Needed from {receiver.full_name.split(' ')[0]} *</label>
+                  <label className="text-[9px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Role Needed from {receiver.full_name.split(' ')[0]} *</label>
                   <input
                     type="text"
                     value={receiverRole}
                     onChange={(e) => setReceiverRole(e.target.value)}
                     placeholder="e.g. UI/UX Designer"
                     maxLength={100}
-                    className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-2.5 text-white focus:border-[#7B2FFF] focus:outline-none font-mona text-sm"
+                    className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-2 text-white focus:border-[#7B2FFF] focus:outline-none font-mona text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] sm:text-[11px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Message *</label>
+                  <label className="text-[9px] font-jetbrains text-white/40 uppercase tracking-widest font-bold">Message *</label>
                   <textarea
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder={`Hi ${receiver.full_name.split(' ')[0]}, I came across your profile...`}
                     rows={4}
                     maxLength={500}
-                    className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-3 text-white focus:border-[#7B2FFF] focus:outline-none font-mona resize-none text-[13px] sm:text-sm"
+                    className="w-full bg-white/5 border border-white/[0.06] rounded-lg px-4 py-3 text-white focus:border-[#7B2FFF] focus:outline-none font-mona resize-none text-[12px]"
                   />
                   <div className="text-right text-[10px] sm:text-xs text-white/40">{message.length}/500</div>
                 </div>

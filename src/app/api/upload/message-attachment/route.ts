@@ -1,8 +1,10 @@
 import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
-import { UTApi } from 'uploadthing/server'
 import { type NextRequest, NextResponse } from 'next/server'
+import { s3, BUCKET_NAME, PUBLIC_URL } from '@/utils/s3'
+import { PutObjectCommand } from '@aws-sdk/client-s3'
+import { v4 as uuidv4 } from 'uuid'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Configuration & Constants
@@ -138,23 +140,23 @@ export async function POST(request: NextRequest) {
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // STEP 3: Upload to UploadThing
+    // STEP 3: Upload to Cloudflare R2 / S3
     // ═══════════════════════════════════════════════════════════════════════
 
-    const utapi = new UTApi()
-    
-    // uploadFiles handles File objects directly in v7
-    const response = await utapi.uploadFiles(file)
+    const buffer = Buffer.from(await file.arrayBuffer())
+    const fileExtension = file.name.split('.').pop()
+    const uniqueFilename = `attachments/${clerkId}/${uuidv4()}.${fileExtension}`
 
-    if (response.error) {
-      console.error('[upload/attachment] upload error:', response.error)
-      return NextResponse.json(
-        { error: 'Upload failed', message: response.error.message },
-        { status: 500 }
-      )
-    }
+    const command = new PutObjectCommand({
+      Bucket: BUCKET_NAME,
+      Key: uniqueFilename,
+      Body: buffer,
+      ContentType: file.type,
+    })
 
-    const cdnUrl = response.data.url
+    await s3.send(command)
+
+    const cdnUrl = `${PUBLIC_URL}/${uniqueFilename}`
 
     // ═══════════════════════════════════════════════════════════════════════
     // STEP 4: Return Attachment Metadata

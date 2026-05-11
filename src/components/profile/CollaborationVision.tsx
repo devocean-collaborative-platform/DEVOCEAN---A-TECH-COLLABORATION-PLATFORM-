@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import Image from 'next/image'
 import { motion, useMotionValue, useTransform, useSpring } from 'framer-motion'
-import { BarChart3, Users, Zap, TrendingUp, Target, Activity, Sparkles } from 'lucide-react'
+import { BarChart3, Users, Zap, TrendingUp, Target, Activity, Sparkles, Star } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 
 // Custom Tilt Component for 3D Effect
@@ -90,26 +90,20 @@ export default function CollaborationVision({
       ? Math.min(100, (reviews.reduce((acc, r) => acc + (r.rating || 5), 0) / reviews.length) * 20)
       : 85 // Default high baseline for new users
 
-    // Calculate Trust Score
-    let trustScore = 50 // Base trust for joining
-    if (isVerified) trustScore += 25
-    if (isGithubVerified) trustScore += 15
-    if (githubStars && githubStars > 10) trustScore += 10
-    trustScore += Math.min(25, reviews.length * 5) // Up to 25 points from peer reviews
-    trustScore = Math.min(100, trustScore)
-
-    // Calculate Overall Performance (weighted average)
+    const trustScore = 50 + (isVerified ? 25 : 0) + (isGithubVerified ? 15 : 0) + (githubStars && githubStars > 10 ? 10 : 0) + Math.min(25, reviews.length * 5)
+    
+    // Calculate Overall Performance
     const overallPerformance = Math.min(100, (collabVelocity + impactScore + networkGrowth + synergyRate + trustScore) / 5)
 
     return [
       { label: 'Overall', value: overallPerformance || 50, color: 'bg-indigo-400' },
       { label: 'Trust', value: trustScore || 50, color: 'bg-teal-400' },
+      { label: 'GitHub', value: Math.min(100, (githubStars || 0) * 2 + (githubContributions || 0) / 10), color: 'bg-slate-400' },
       { label: 'Velocity', value: collabVelocity || 20, color: 'bg-cyan-400' },
       { label: 'Impact', value: impactScore || 15, color: 'bg-purple-400' },
       { label: 'Presence', value: networkGrowth || 10, color: 'bg-emerald-400' },
-      { label: 'Synergy', value: synergyRate || 80, color: 'bg-blue-400' },
     ]
-  }, [projectCount, opinionCount, reviews, projects, activeWorkspacesCount, profileViews, searchAppearances, isVerified])
+  }, [projectCount, opinionCount, reviews, projects, activeWorkspacesCount, profileViews, searchAppearances, isVerified, githubStars, githubContributions, isGithubVerified])
 
   // AI Insight Generation (Client-side logic for demo, can be expanded)
   const aiInsight = useMemo(() => {
@@ -194,7 +188,7 @@ export default function CollaborationVision({
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4 border-t border-white/5 pt-6">
                     {[
                       { icon: Zap, label: 'Velocity', val: activeWorkspacesCount > 0 ? 'High' : 'Stable' },
-                      { icon: Users, label: 'Partners', val: reviews.length },
+                      { icon: Star, label: 'GH Stars', val: githubStars || 0 },
                       { icon: Target, label: 'Projects', val: projectCount },
                       { icon: TrendingUp, label: 'Impact', val: `${Math.floor(projects.reduce((acc, p) => acc + (p.like_count || 0), 0) / (projectCount || 1))} avg` },
                     ].map((item, i) => (

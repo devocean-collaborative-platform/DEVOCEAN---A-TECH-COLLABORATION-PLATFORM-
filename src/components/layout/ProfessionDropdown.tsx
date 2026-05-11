@@ -80,9 +80,10 @@ export function ProfessionDropdown({ isOpen, onMouseEnter, onMouseLeave }: Profe
           transition={{ duration: 0.15, ease: 'easeOut' }}
           onMouseEnter={onMouseEnter}
           onMouseLeave={onMouseLeave}
-          className="absolute top-full left-1/2 -translate-x-1/2 mt-6 w-[800px] bg-[rgba(10,10,10,0.97)] border border-[rgba(255,255,255,0.09)] rounded-[14px] backdrop-blur-[20px] shadow-2xl flex overflow-hidden z-50 text-white"
+          className="absolute top-full left-1/2 -translate-x-1/2 pt-6 w-[800px] z-50 text-white"
         >
-          {/* LEFT: Scrollable Domain List */}
+          <div className="bg-[rgba(10,10,10,0.97)] border border-[rgba(255,255,255,0.09)] rounded-[14px] backdrop-blur-[20px] shadow-2xl flex overflow-hidden">
+            {/* LEFT: Scrollable Domain List */}
           <div className="w-[300px] border-r border-[rgba(255,255,255,0.05)] bg-[#050505]/50 flex flex-col max-h-[500px]">
             <div className="p-4 border-b border-[rgba(255,255,255,0.05)]">
               <h3 className="font-lexend font-semibold text-sm text-white/80 tracking-wide uppercase">Domains</h3>
@@ -165,6 +166,7 @@ export function ProfessionDropdown({ isOpen, onMouseEnter, onMouseLeave }: Profe
               >
                 Explore {activeDomain.name} <span>→</span>
               </Link>
+            </div>
             </div>
           </div>
         </motion.div>

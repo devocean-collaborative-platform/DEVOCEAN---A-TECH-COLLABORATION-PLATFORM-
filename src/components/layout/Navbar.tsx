@@ -137,7 +137,8 @@ export function Navbar() {
           
           {/* LOGO */}
           <Link href="/" className="flex items-center gap-2 group relative z-50">
-             <Logo size="lg" />
+             <Logo size="sm" className="md:hidden" />
+             <Logo size="md" className="hidden md:flex" />
           </Link>
 
           {/* DESKTOP & TABLET 12" NAVBAR ITEMS */}

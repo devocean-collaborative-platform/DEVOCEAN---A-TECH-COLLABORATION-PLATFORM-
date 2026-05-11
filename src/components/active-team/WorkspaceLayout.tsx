@@ -9,7 +9,7 @@ import {
   UserMinus, Crown, MessageCircle, Settings, Archive,
   Save, FileText, ClipboardList, Search,
   PanelLeftClose, PanelLeftOpen, X, Video, ExternalLink, ArrowUpRight,
-  Target, Settings2, LogOut, AlertTriangle, ShieldAlert
+  Target, Settings2, LogOut, AlertTriangle, ShieldAlert, Github
 } from 'lucide-react'
 import { MilestonesModal } from '../workspace/MilestonesModal'
 import { WorkspaceSettingsModal } from '../workspace/WorkspaceSettingsModal'
@@ -40,6 +40,7 @@ interface WorkspaceLayoutProps {
   activeTab?: 'dashboard' | 'projects' | 'team' | 'chat' | 'files' | 'legal' | string
   onTabChange?: (tabId: string) => void
   unreadCount?: number
+  githubUnreadCount?: number
 }
 
 export function WorkspaceLayout({
@@ -54,7 +55,8 @@ export function WorkspaceLayout({
   children,
   activeTab = 'chat',
   onTabChange,
-  unreadCount = 0
+  unreadCount = 0,
+  githubUnreadCount = 0
 }: WorkspaceLayoutProps) {
   const router = useRouter()
   const isOwner = currentUserRole === 'owner'
@@ -460,6 +462,8 @@ export function WorkspaceLayout({
                       { id: 'files', iconSrc: 'https://cdn.lordicon.com/nocovwne.json', label: 'Team Files' },
                       { id: 'team', iconSrc: 'https://cdn.lordicon.com/bhfjfgqz.json', label: 'Team' },
                       { id: 'chat', iconSrc: 'https://cdn.lordicon.com/kthelypq.json', label: 'Encrypted Chat' },
+                      { id: 'github', icon: <Github className="w-[22px] h-[22px] text-[#4ade80]" />, label: 'GitHub Activity', labelColor: 'text-[#4ade80]' },
+                      { id: 'tasks', iconSrc: 'https://cdn.lordicon.com/aklfruoc.json', label: 'Task Board', labelColor: 'text-blue-400' },
                       { id: 'legal', iconSrc: 'https://cdn.lordicon.com/zpxybbhl.json', label: 'Resources & Legal' }
                     ].map(item => (
                       <button
@@ -476,11 +480,16 @@ export function WorkspaceLayout({
                             : 'text-white hover:bg-white/[0.02]'
                         }`}
                       >
-                        <AnimatedIcon src={item.iconSrc} size={22} colors={activeTab === item.id ? "primary:#ffffff,secondary:#00e5ff" : "primary:#a0a0a0,secondary:#a0a0a0"} />
-                        <span className="font-lexend text-[14px] flex-1 text-left">{item.label}</span>
+                        {item.icon ? item.icon : <AnimatedIcon src={item.iconSrc!} size={22} colors={activeTab === item.id ? "primary:#ffffff,secondary:#00e5ff" : "primary:#a0a0a0,secondary:#a0a0a0"} />}
+                        <span className={`font-lexend text-[14px] flex-1 text-left ${item.labelColor || ''}`}>{item.label}</span>
                         {item.id === 'chat' && unreadCount > 0 && (
                           <span className="h-4 px-1.5 min-w-[16px] rounded-full bg-brand-cyan text-black text-[9px] font-bold font-jetbrains flex items-center justify-center animate-pulse">
                             {unreadCount}
+                          </span>
+                        )}
+                        {item.id === 'github' && githubUnreadCount > 0 && (
+                          <span className="h-4 px-1.5 min-w-[16px] rounded-full bg-[#4ade80] text-black text-[9px] font-bold font-jetbrains flex items-center justify-center animate-pulse shadow-[0_0_10px_rgba(74,222,128,0.5)]">
+                            {githubUnreadCount}
                           </span>
                         )}
                         {(item as any).count !== undefined && (item as any).count > 0 && (

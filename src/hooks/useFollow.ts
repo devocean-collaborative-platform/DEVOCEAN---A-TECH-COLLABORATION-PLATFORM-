@@ -51,35 +51,37 @@ export function useFollow(targetUserId: string, currentUserId?: string, initialC
             )
           : createClient()
 
-        // Step 1: resolve target UUID → clerk_id + follower_count
+        // Step 1: resolve target info (follower_count & clerk_id)
+        // We try both UUID and clerk_id resolution.
         const { data: targetUser, error: targetError } = await (supabase as any)
           .from('users')
-          .select('clerk_id, follower_count')
-          .eq('id', targetUserId)
-          .single()
+          .select('id, clerk_id, follower_count')
+          .or(`id.eq.${targetUserId},clerk_id.eq.${targetUserId}`)
+          .maybeSingle()
 
-        if (targetError || !targetUser) {
-          console.error('[useFollow] target user not found:', targetError)
-          if (isMounted) setIsLoading(false)
-          return
+        if (targetUser) {
+          targetClerkIdRef.current = targetUser.clerk_id
+          setFollowerCount(targetUser.follower_count || 0)
+        } else {
+          console.warn('[useFollow] Could not resolve target user via client-side Supabase. This is expected if RLS is strict.', targetError)
         }
         
-        const tu = targetUser as any
         if (!isMounted) return
 
-        targetClerkIdRef.current = tu.clerk_id
-        setFollowerCount(tu.follower_count || 0)
-
-        // Step 2: check follow status
-        // We always try to check if the user is authenticated (Clerk handles this)
+        // Step 2: check follow status via API (MUCH more reliable as it uses adminClient)
         try {
-          const res = await fetch(`/api/users/${targetUserId}/follow`, { cache: 'no-store' })
+          const res = await fetch(`/api/users/${targetUserId}/follow`, { 
+            cache: 'no-store',
+            headers: { 'Pragma': 'no-cache' }
+          })
           if (res.ok) {
             const data = await res.json()
             if (isMounted) {
-              console.log(`[useFollow] Check follow status for ${targetUserId}: ${data.isFollowing ? 'FOLLOWING' : 'NOT FOLLOWING'}`)
-              setIsFollowing(data.isFollowing)
+              console.log(`[useFollow] Status check for ${targetUserId}: ${data.isFollowing ? 'FOLLOWING' : 'NOT FOLLOWING'}`)
+              setIsFollowing(!!data.isFollowing)
             }
+          } else {
+            console.warn('[useFollow] API status check failed with status:', res.status)
           }
         } catch (err) {
           console.error('[useFollow] follow check error:', err)

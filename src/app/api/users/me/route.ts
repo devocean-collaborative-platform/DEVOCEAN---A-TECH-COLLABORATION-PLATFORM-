@@ -127,6 +127,17 @@ export async function PATCH(request: Request) {
   // only used server-side and is never exposed to the browser.
   const supabase = await createAdminClient()
 
+  // If avatar_url is being updated, get the old one to delete it from storage
+  let oldAvatarUrl: string | null = null
+  if ('avatar_url' in updates) {
+    const { data: currentUser } = await supabase
+      .from('users')
+      .select('avatar_url')
+      .eq('clerk_id', userId)
+      .single()
+    oldAvatarUrl = currentUser?.avatar_url || null
+  }
+
   const { data, error } = await supabase
     .from('users')
     .update(updates)
@@ -148,6 +159,29 @@ export async function PATCH(request: Request) {
       details: error.details,
       code: error.code
     }, { status: 500 })
+  }
+
+  // If update was successful and we have an old avatar to delete
+  if (data && oldAvatarUrl && updates.avatar_url && oldAvatarUrl !== updates.avatar_url) {
+    // Only delete if it's our R2 storage (not a third party URL like Google avatar)
+    if (oldAvatarUrl.includes('r2.cloudflarestorage.com') || oldAvatarUrl.includes('.r2.dev')) {
+      try {
+        const url = new URL(oldAvatarUrl)
+        const key = url.pathname.startsWith('/') ? url.pathname.substring(1) : url.pathname
+        
+        const { getS3Client, BUCKET_NAME } = await import('@/utils/s3')
+        const { DeleteObjectCommand } = await import('@aws-sdk/client-s3')
+        
+        const s3 = getS3Client()
+        await s3.send(new DeleteObjectCommand({
+          Bucket: BUCKET_NAME,
+          Key: key
+        }))
+        console.log(`[Avatar Cleanup] Deleted old avatar: ${key}`)
+      } catch (err) {
+        console.error('[Avatar Cleanup] Failed to delete old avatar:', err)
+      }
+    }
   }
 
   return Response.json({ user: data }, { status: 200 })

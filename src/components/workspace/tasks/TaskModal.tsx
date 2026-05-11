@@ -1,0 +1,302 @@
+'use client'
+
+import React, { useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { 
+  X, 
+  Calendar, 
+  User, 
+  Flag, 
+  CheckSquare, 
+  Square,
+  MessageSquare,
+  Tag,
+  Clock,
+  Trash2,
+  Edit3,
+  Send,
+  ChevronDown
+} from 'lucide-react'
+import type { WorkspaceTask, TaskPriority, TaskStatus } from '@/types/task.types'
+import { useTeamStore } from '@/store/useTeamStore'
+
+interface TaskModalProps {
+  task: WorkspaceTask
+  workspaceId: string
+  currentUserId: string
+  onClose: () => void
+  onUpdate: (taskId: string, updates: Partial<WorkspaceTask>) => Promise<void>
+  onDelete: (taskId: string) => Promise<void>
+}
+
+const PRIORITY_OPTIONS: { value: TaskPriority; label: string; color: string }[] = [
+  { value: 'low', label: 'Low', color: 'text-emerald-400' },
+  { value: 'medium', label: 'Medium', color: 'text-blue-400' },
+  { value: 'high', label: 'High', color: 'text-orange-400' },
+  { value: 'urgent', label: 'Urgent', color: 'text-red-400' },
+]
+
+const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
+  { value: 'backlog', label: 'Backlog' },
+  { value: 'todo', label: 'To Do' },
+  { value: 'in_progress', label: 'In Progress' },
+  { value: 'done', label: 'Done' },
+]
+
+export const TaskModal: React.FC<TaskModalProps> = ({
+  task,
+  workspaceId,
+  currentUserId,
+  onClose,
+  onUpdate,
+  onDelete,
+}) => {
+  const members = useTeamStore(s => s.members[workspaceId] || [])
+  const [editingTitle, setEditingTitle] = useState(false)
+  const [titleInput, setTitleInput] = useState(task.title)
+  const [descInput, setDescInput] = useState(task.decryptedDescription || '')
+  const [editingDesc, setEditingDesc] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  const handleSaveTitle = async () => {
+    if (titleInput.trim() === task.title) { setEditingTitle(false); return }
+    setSaving(true)
+    await onUpdate(task.task_id, { title: titleInput.trim() })
+    setSaving(false)
+    setEditingTitle(false)
+  }
+
+  const handleSaveDesc = async () => {
+    setSaving(true)
+    await onUpdate(task.task_id, { description: descInput })
+    setSaving(false)
+    setEditingDesc(false)
+  }
+
+  const handleToggleAssignee = async (userId: string) => {
+    const current = task.assignee_ids || []
+    const updated = current.includes(userId)
+      ? current.filter(id => id !== userId)
+      : [...current, userId]
+    await onUpdate(task.task_id, { assignee_ids: updated })
+  }
+
+  const getPriorityBg = (p: TaskPriority) => {
+    switch (p) {
+      case 'urgent': return 'bg-red-500/20 text-red-400 border-red-500/30'
+      case 'high': return 'bg-orange-500/20 text-orange-400 border-orange-500/30'
+      case 'medium': return 'bg-blue-500/20 text-blue-400 border-blue-500/30'
+      default: return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+    }
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
+    >
+      {/* Backdrop */}
+      <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
+
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 20 }}
+        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+        className="relative w-full max-w-3xl max-h-[90vh] bg-[#080808] border border-white/[0.08] rounded-3xl shadow-[0_0_80px_rgba(0,0,0,0.8)] overflow-hidden flex flex-col"
+      >
+        {/* Shiny top border */}
+        <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-blue-500/40 to-transparent" />
+
+        {/* Header */}
+        <div className="flex items-start justify-between gap-4 p-6 border-b border-white/[0.05]">
+          <div className="flex-1 min-w-0">
+            {editingTitle ? (
+              <input
+                autoFocus
+                value={titleInput}
+                onChange={e => setTitleInput(e.target.value)}
+                onBlur={handleSaveTitle}
+                onKeyDown={e => e.key === 'Enter' && handleSaveTitle()}
+                className="w-full bg-white/[0.04] border border-white/[0.1] rounded-xl px-3 py-2 text-white font-lexend font-bold text-xl focus:outline-none focus:border-blue-500/50"
+              />
+            ) : (
+              <h2
+                onClick={() => setEditingTitle(true)}
+                className="text-xl font-lexend font-bold text-white cursor-text hover:text-blue-300 transition-colors flex items-center gap-2 group"
+              >
+                {task.title}
+                <Edit3 className="w-4 h-4 opacity-0 group-hover:opacity-40 transition-opacity shrink-0" />
+              </h2>
+            )}
+            <div className="flex items-center gap-3 mt-2 flex-wrap">
+              <span className={`px-2 py-0.5 rounded-full border text-[9px] font-jetbrains uppercase tracking-widest font-bold ${getPriorityBg(task.priority)}`}>
+                {task.priority}
+              </span>
+              <span className="text-[10px] font-mona text-white/30">
+                Created {new Date(task.created_at).toLocaleDateString()}
+              </span>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-xl bg-white/[0.03] border border-white/[0.06] text-white/40 hover:text-white hover:border-white/20 transition-all"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto custom-scrollbar">
+          <div className="flex flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x divide-white/[0.04]">
+            
+            {/* Left: Main Content */}
+            <div className="flex-1 p-6 space-y-6">
+              {/* Description */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest">Description</label>
+                  {!editingDesc && (
+                    <button onClick={() => setEditingDesc(true)} className="text-[10px] font-mona text-blue-400/60 hover:text-blue-400 transition-colors">
+                      Edit
+                    </button>
+                  )}
+                </div>
+                {editingDesc ? (
+                  <div className="space-y-2">
+                    <textarea
+                      autoFocus
+                      value={descInput}
+                      onChange={e => setDescInput(e.target.value)}
+                      rows={5}
+                      placeholder="Add a description... (supports markdown)"
+                      className="w-full bg-white/[0.03] border border-white/[0.08] rounded-xl p-3 text-sm font-mona text-white/80 placeholder-white/20 focus:outline-none focus:border-blue-500/40 resize-none"
+                    />
+                    <div className="flex gap-2">
+                      <button onClick={handleSaveDesc} disabled={saving} className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-lexend font-bold rounded-lg transition-colors disabled:opacity-50">
+                        {saving ? 'Saving…' : 'Save'}
+                      </button>
+                      <button onClick={() => setEditingDesc(false)} className="px-3 py-1.5 bg-white/[0.04] text-white/50 text-xs font-lexend rounded-lg hover:bg-white/[0.08] transition-colors">
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    onClick={() => setEditingDesc(true)}
+                    className="min-h-[80px] bg-white/[0.02] border border-white/[0.05] rounded-xl p-3 text-sm font-mona text-white/50 cursor-text hover:border-white/10 transition-colors"
+                  >
+                    {descInput || <span className="text-white/20 italic">Click to add a description…</span>}
+                  </div>
+                )}
+              </div>
+
+              {/* Subtasks placeholder */}
+              <div>
+                <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-3 block">
+                  Subtasks
+                </label>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-white/[0.02] group">
+                    <Square className="w-4 h-4 text-white/20 group-hover:text-white/40 cursor-pointer transition-colors" />
+                    <span className="text-sm font-mona text-white/30 italic">No subtasks yet…</span>
+                  </div>
+                </div>
+                <button className="mt-2 text-[11px] font-mona text-blue-400/60 hover:text-blue-400 transition-colors flex items-center gap-1.5">
+                  <span>+ Add subtask</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Right: Sidebar */}
+            <div className="lg:w-60 p-6 space-y-5 shrink-0">
+              
+              {/* Status */}
+              <div>
+                <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">Status</label>
+                <select
+                  value={task.status}
+                  onChange={(e) => onUpdate(task.task_id, { status: e.target.value as TaskStatus })}
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer"
+                >
+                  {STATUS_OPTIONS.map(s => (
+                    <option key={s.value} value={s.value}>{s.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Priority */}
+              <div>
+                <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">Priority</label>
+                <select
+                  value={task.priority}
+                  onChange={(e) => onUpdate(task.task_id, { priority: e.target.value as TaskPriority })}
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer"
+                >
+                  {PRIORITY_OPTIONS.map(p => (
+                    <option key={p.value} value={p.value}>{p.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Due Date */}
+              <div>
+                <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">Due Date</label>
+                <input
+                  type="date"
+                  value={task.due_date ? task.due_date.split('T')[0] : ''}
+                  onChange={(e) => onUpdate(task.task_id, { due_date: e.target.value ? new Date(e.target.value).toISOString() : undefined })}
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer"
+                />
+              </div>
+
+              {/* Assignees */}
+              <div>
+                <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">Assignees</label>
+                <div className="space-y-1.5 max-h-40 overflow-y-auto custom-scrollbar pr-1">
+                  {members.map((member) => {
+                    const isAssigned = task.assignee_ids.includes(member.user_id)
+                    return (
+                      <button
+                        key={member.user_id}
+                        onClick={() => handleToggleAssignee(member.user_id)}
+                        className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-all text-left ${
+                          isAssigned
+                            ? 'bg-blue-500/10 border border-blue-500/20 text-white'
+                            : 'bg-white/[0.02] border border-white/[0.05] text-white/40 hover:bg-white/[0.05]'
+                        }`}
+                      >
+                        <div className="w-6 h-6 rounded-full overflow-hidden shrink-0 bg-white/[0.05]">
+                          {member.user?.avatar_url
+                            ? <img src={member.user.avatar_url} alt="" className="w-full h-full object-cover" />
+                            : <div className="w-full h-full flex items-center justify-center text-[9px] text-white/30">{member.user?.full_name?.[0]}</div>
+                          }
+                        </div>
+                        <span className="text-[11px] font-mona truncate">{member.user?.full_name || 'Member'}</span>
+                        {isAssigned && <div className="w-1.5 h-1.5 rounded-full bg-blue-400 ml-auto shrink-0" />}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Danger Zone */}
+              <div className="pt-4 border-t border-white/[0.04]">
+                <button
+                  onClick={() => { onDelete(task.task_id); onClose() }}
+                  className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-red-500/5 border border-red-500/10 text-red-400/50 hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/20 transition-all text-xs font-mona"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete Task
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
+  )
+}

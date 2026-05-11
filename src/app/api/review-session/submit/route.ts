@@ -8,7 +8,7 @@ import { z } from 'zod'
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ReviewSubmitSchema = z.object({
-  session_record_id: z.string().uuid('Invalid session record ID'),
+  session_record_id: z.string().uuid('Invalid session record ID').optional().or(z.literal('')),
   review_text: z
     .string()
     .min(10, 'Review must be at least 10 characters')
@@ -69,20 +69,20 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     const supabaseUserId: string = userRow.id
 
-    // ── STEP 4: Verify the session record belongs to this user ─────────────
-    // NOTE: We deliberately do NOT check expires_at here.
-    // The check API handles session lifecycles. The submit API only needs
-    // to verify ownership to prevent cross-user tampering.
-    const { data: sessionRecord, error: sessionError } = await supabase
-      .from('user_review_sessions')
-      .select('id, user_id, review_submitted, popup_dismissed')
-      .eq('id', data.session_record_id)
-      .eq('user_id', supabaseUserId)
-      .maybeSingle()
-
-    if (sessionError) {
-      console.error('[review-session/submit] Session lookup error:', sessionError)
-      return NextResponse.json({ error: 'Internal server error during session lookup.' }, { status: 500 })
+    let sessionRecord = null
+    if (data.session_record_id && data.session_record_id.trim() !== '') {
+      const { data: record, error: sessionError } = await supabase
+        .from('user_review_sessions')
+        .select('id, user_id, review_submitted, popup_dismissed')
+        .eq('id', data.session_record_id)
+        .eq('user_id', supabaseUserId)
+        .maybeSingle()
+      
+      if (sessionError) {
+        console.error('[review-session/submit] Session lookup error:', sessionError)
+        return NextResponse.json({ error: 'Internal server error during session lookup.' }, { status: 500 })
+      }
+      sessionRecord = record
     }
 
     if (!sessionRecord) {

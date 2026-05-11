@@ -7,7 +7,11 @@ import type { WorkspaceHeaderProps } from './types'
 import { ActivityLogModal } from './ActivityLogModal'
 import { WorkspaceSettingsModal } from './WorkspaceSettingsModal'
 
-export function WorkspaceHeader({ workspace, members, myRole }: WorkspaceHeaderProps) {
+export function WorkspaceHeader({ 
+  workspace, 
+  members, 
+  myRole 
+}: WorkspaceHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -61,114 +65,88 @@ export function WorkspaceHeader({ workspace, members, myRole }: WorkspaceHeaderP
 
   return (
     <>
-      <div className="h-24 shrink-0 bg-[#1b1b20] border-b border-white/5 flex items-center justify-between px-4 sm:px-8 z-10 relative">
-
-        {/* Title & Info */}
-        <div className="flex flex-col gap-0.5 text-left items-start">
-          <h1 className="text-xl font-bold font-mona text-white">{workspace.name}</h1>
-          <div className="text-[13px] text-white/50 font-mona flex items-center gap-2 flex-wrap">
-            <span className="flex items-center gap-1">
-              Owner: <span className="text-white/80 font-semibold">{ownerName}</span>
-            </span>
-            <span className="w-1 h-1 rounded-full bg-white/10" />
-            <span className="flex items-center gap-1">
-              Role: <span className="text-white/80 font-semibold capitalize">{myRole}</span>
-            </span>
-          </div>
-        </div>
-
-        {/* Stats Bar */}
-        <div className="flex items-center gap-4">
-
-          {/* Status */}
-          <div className={cn('hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border bg-[#1b1b20] shadow-[inset_1px_1px_3px_rgba(0,0,0,0.4)]', statusColor)}>
-            <span className={cn('w-1.5 h-1.5 rounded-full', statusDot)} />
-            <span className="text-[11px] font-bold font-mona tracking-widest uppercase">
-              {workspace.workspace_status}
-            </span>
-          </div>
-
-          <div className="hidden sm:block h-8 w-px bg-white/10 mx-2" />
-
-          {/* Stats */}
-          <div className="hidden lg:flex items-center gap-6 text-[12px] font-bold font-mona text-white/50 uppercase tracking-widest">
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-white/30" />
-              <span>{weeks} Week{weeks !== 1 ? 's' : ''}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-white/30" />
-              <span>{workspace.message_count} Messages</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-white/30" />
-              <span>{members.length} Member{members.length !== 1 ? 's' : ''}</span>
+      <div className="h-24 shrink-0 bg-[#1b1b20] border-b border-white/5 flex flex-col justify-between px-4 sm:px-8 z-10 relative">
+        <div className="flex-1 flex items-center justify-between py-2">
+          {/* Title & Info */}
+          <div className="flex flex-col gap-0.5 text-left items-start">
+            <h1 className="text-xl font-bold font-mona text-white">{workspace.name}</h1>
+            <div className="text-[13px] text-white/50 font-mona flex items-center gap-2 flex-wrap">
+              <span className="flex items-center gap-1">
+                Owner: <span className="text-white/80 font-semibold">{ownerName}</span>
+              </span>
+              <span className="w-1 h-1 rounded-full bg-white/10" />
+              <span className="flex items-center gap-1">
+                Role: <span className="text-white/80 font-semibold capitalize">{myRole}</span>
+              </span>
             </div>
           </div>
 
-          <div className="hidden lg:block h-8 w-px bg-white/10 mx-2" />
+          {/* Action Bar */}
+          <div className="flex items-center gap-4">
+            {/* Status */}
+            <div className={cn('hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border bg-[#1b1b20] shadow-[inset_1px_1px_3px_rgba(0,0,0,0.4)]', statusColor)}>
+              <span className={cn('w-1.5 h-1.5 rounded-full', statusDot)} />
+              <span className="text-[11px] font-bold font-mona tracking-widest uppercase">
+                {workspace.workspace_status}
+              </span>
+            </div>
 
-          {/* Share Link icon */}
-          <button
-            onClick={() => {
-              const url = window.location.href;
-              navigator.clipboard.writeText(url);
-              alert('Workspace link copied to clipboard!');
-            }}
-            title="Share Workspace Link"
-            className="w-10 h-10 rounded-xl bg-[#1b1b20] border border-white/5 shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-white/50 hover:text-white transition-all duration-300"
-          >
-            <Share2 className="w-5 h-5" />
-          </button>
+            <div className="hidden sm:block h-8 w-px bg-white/10 mx-2" />
 
-          {/* Three-dot menu */}
-          <div className="relative" ref={menuRef}>
             <button
-              onClick={() => setMenuOpen((o) => !o)}
+              onClick={() => {
+                const url = window.location.href;
+                navigator.clipboard.writeText(url);
+                alert('Workspace link copied to clipboard!');
+              }}
+              title="Share Workspace Link"
               className="w-10 h-10 rounded-xl bg-[#1b1b20] border border-white/5 shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-white/50 hover:text-white transition-all duration-300"
-              title="More options"
             >
-              <MoreVertical className="w-5 h-5" />
+              <Share2 className="w-5 h-5" />
             </button>
 
-            {menuOpen && (
-              <div className="absolute right-0 top-12 z-50 w-52 bg-[#1b1b20] border border-white/10 rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
-                {/* Workspace Settings */}
-                <button
-                  onClick={() => { setMenuOpen(false); setSettingsOpen(true) }}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-[13px] font-mona text-white/70 hover:text-white hover:bg-white/5 transition-all text-left"
-                >
-                  <Settings2 className="w-4 h-4 text-white/40" />
-                  Workspace Settings
-                </button>
+            <div className="relative" ref={menuRef}>
+              <button
+                onClick={() => setMenuOpen((o) => !o)}
+                className="w-10 h-10 rounded-xl bg-[#1b1b20] border border-white/5 shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-white/50 hover:text-white transition-all duration-300"
+              >
+                <MoreVertical className="w-5 h-5" />
+              </button>
 
-                {/* Activity Log */}
-                <button
-                  onClick={() => { setMenuOpen(false); setLogOpen(true) }}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-[13px] font-mona text-white/70 hover:text-white hover:bg-white/5 transition-all text-left"
-                >
-                  <ScrollText className="w-4 h-4 text-white/40" />
-                  Activity Log
-                </button>
-
-                {/* Divider */}
-                <div className="h-px bg-white/5 mx-4" />
-
-                {/* Archive Team (owner only) */}
-                {isOwner && (
+              {menuOpen && (
+                <div className="absolute right-0 top-12 z-50 w-52 bg-[#1b1b20] border border-white/10 rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
                   <button
-                    onClick={handleArchive}
-                    className="w-full flex items-center gap-3 px-4 py-3 text-[13px] font-mona text-orange-400/80 hover:text-orange-400 hover:bg-orange-500/5 transition-all text-left"
+                    onClick={() => { setMenuOpen(false); setSettingsOpen(true) }}
+                    className="w-full flex items-center gap-3 px-4 py-3 text-[13px] font-mona text-white/70 hover:text-white hover:bg-white/5 transition-all text-left"
                   >
-                    <Archive className="w-4 h-4" />
-                    Archive Team
+                    <Settings2 className="w-4 h-4 text-white/40" />
+                    Workspace Settings
                   </button>
-                )}
-              </div>
-            )}
+                  <button
+                    onClick={() => { setMenuOpen(false); setLogOpen(true) }}
+                    className="w-full flex items-center gap-3 px-4 py-3 text-[13px] font-mona text-white/70 hover:text-white hover:bg-white/5 transition-all text-left"
+                  >
+                    <ScrollText className="w-4 h-4 text-white/40" />
+                    Activity Log
+                  </button>
+                  <div className="h-px bg-white/5 mx-4" />
+                  {isOwner && (
+                    <button
+                      onClick={handleArchive}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-[13px] font-mona text-orange-400/80 hover:text-orange-400 hover:bg-orange-500/5 transition-all text-left"
+                    >
+                      <Archive className="w-4 h-4" />
+                      Archive Team
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
-
         </div>
+
+        {/* Search Bar Placeholder or Space */}
+        <div className="flex-1 max-w-xl hidden md:block" />
       </div>
 
       {/* Modals */}

@@ -140,16 +140,25 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Failed to delete project' }, { status: 500 })
     }
 
-    // Delete image from UploadThing
+    // Delete image from Cloudflare R2 / S3
     if (project.image_url) {
-      const fileKey = project.image_url.split('/').pop();
-      if (fileKey) {
-        import('@/lib/uploadthing-server').then(({ utapi }) => {
-          utapi.deleteFiles(fileKey).catch(err => {
-            console.error('[admin/projects DELETE] Failed to delete image from UploadThing:', err);
-          });
+      import('@/utils/s3').then(({ s3, BUCKET_NAME }) => {
+        import('@aws-sdk/client-s3').then(({ DeleteObjectCommand }) => {
+          try {
+            const url = new URL(project.image_url)
+            const key = url.pathname.startsWith('/') ? url.pathname.substring(1) : url.pathname;
+            const command = new DeleteObjectCommand({
+              Bucket: BUCKET_NAME,
+              Key: key
+            });
+            s3.send(command).catch(err => {
+              console.error('[admin/projects DELETE] Failed to delete image from R2:', err);
+            });
+          } catch(e) {
+            console.warn('Could not parse image URL for deletion', project.image_url);
+          }
         });
-      }
+      });
     }
 
     return NextResponse.json({ success: true, project_id })

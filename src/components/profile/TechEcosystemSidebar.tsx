@@ -74,11 +74,11 @@ export default function TechEcosystemSidebar({ userId, techStack, skills, active
       const { data } = await supabase
         .from('workspace_members')
         .select(`
-          workspace:workspaces(id, name, tech_domain, workspace_status)
+          workspace:workspaces!inner(id, name, tech_domain, workspace_status)
         `)
         .eq('user_id', userId)
-        .eq('status', 'active')
-        .in('workspace.workspace_status' as any, ['active'])
+        .in('status', ['active', 'joined', 'accepted'])
+        .in('workspace.workspace_status', ['active', 'completed'])
 
       const workspaces = data?.map((m: any) => m.workspace).filter(Boolean) as Workspace[]
       if (workspaces) setActiveWorkspaces(workspaces)
