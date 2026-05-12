@@ -153,7 +153,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
     // Persist
     try {
-      await fetch(`/api/workspaces/${workspaceId}/tasks/${activeId}`, {
+      const res = await fetch(`/api/workspaces/${workspaceId}/tasks/${activeId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -162,8 +162,13 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           from_status: task.status,
         }),
       })
-    } catch (e) {
-      toast.error('Failed to save task position')
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.message || 'Server rejected the update')
+      }
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to save task position')
       fetchTasks() // rollback
     }
   }
@@ -173,13 +178,14 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   const handleUpdate = async (taskId: string, updates: Partial<WorkspaceTask>) => {
     updateTask(workspaceId, taskId, updates)
     try {
-      await fetch(`/api/workspaces/${workspaceId}/tasks/${taskId}`, {
+      const res = await fetch(`/api/workspaces/${workspaceId}/tasks/${taskId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updates),
       })
-    } catch (e) {
-      toast.error('Update failed')
+      if (!res.ok) throw new Error('Update failed on server')
+    } catch (e: any) {
+      toast.error(e.message || 'Update failed')
       fetchTasks()
     }
   }

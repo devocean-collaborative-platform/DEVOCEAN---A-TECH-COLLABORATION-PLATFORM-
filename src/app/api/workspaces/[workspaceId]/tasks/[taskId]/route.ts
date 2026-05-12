@@ -18,8 +18,8 @@ export async function PATCH(request: Request, { params }: Params) {
     const supabase = await createClient()
     const adminClient = await createAdminClient()
 
-    // Verify membership
-    const { data: member } = await supabase
+    // Verify membership using adminClient to bypass RLS on the membership table
+    const { data: member } = await adminClient
       .from('workspace_members')
       .select('id')
       .eq('workspace_id', workspaceId)
@@ -97,8 +97,8 @@ export async function DELETE(_request: Request, { params }: Params) {
     const supabase = await createClient()
     const adminClient = await createAdminClient()
 
-    // Verify membership
-    const { data: member } = await supabase
+    // Verify membership using adminClient
+    const { data: member } = await adminClient
       .from('workspace_members')
       .select('id, role')
       .eq('workspace_id', workspaceId)

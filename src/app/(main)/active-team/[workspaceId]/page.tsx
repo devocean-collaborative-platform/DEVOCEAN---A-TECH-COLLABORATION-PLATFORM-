@@ -297,8 +297,8 @@ export default async function WorkspacePage({ params }: PageProps) {
     .from('workspace_milestones')
     .select(`
       *,
-      created_by_user:users (id, full_name, avatar_url),
-      signed_off_by_user:users (id, full_name, avatar_url)
+      created_by_user:users!created_by (id, full_name, avatar_url),
+      signed_off_by_user:users!signed_off_by (id, full_name, avatar_url)
     `)
     .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: true })
