@@ -79,7 +79,10 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
         }),
       })
 
-      if (!res.ok) throw new Error(await res.text())
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({ message: 'Failed to create task' }))
+        throw new Error(errorData.message || errorData.error || 'Failed to create task')
+      }
       toast.success('Task created!')
       onCreated()
     } catch (err: any) {

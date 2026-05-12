@@ -142,11 +142,12 @@ export function WorkspaceLayout({
 
     const timer = setTimeout(async () => {
       try {
-        await fetch(`/api/workspaces/${workspace.id}/notes`, {
+        const res = await fetch(`/api/workspaces/${workspace.id}/notes`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ notes })
         })
+        if (!res.ok) throw new Error(`Server responded with ${res.status}`)
       } catch (err) {
         console.error('Failed to persist notes:', err)
       }
@@ -166,10 +167,16 @@ export function WorkspaceLayout({
             setNotes(dbNotes)
             localStorage.setItem(`DEVOCEAN-notes-${workspace.id}`, dbNotes)
           }
+        } else {
+          // If 401 or other error, fallback to local storage
+          const savedNotes = localStorage.getItem(`DEVOCEAN-notes-${workspace.id}`)
+          if (savedNotes) setNotes(savedNotes)
+          if (res.status === 401) {
+            console.warn('[fetchNotes] Unauthorized - using local fallback')
+          }
         }
       } catch (err) {
         console.error('Failed to fetch notes:', err)
-        // Fallback to localStorage
         const savedNotes = localStorage.getItem(`DEVOCEAN-notes-${workspace.id}`)
         if (savedNotes) setNotes(savedNotes)
       }
@@ -258,7 +265,10 @@ export function WorkspaceLayout({
 
 
       {/* ── WORKSPACE HEADER ── */}
-      <header className="fixed top-0 left-0 right-0 z-50 h-[52px] lg:h-[72px] shrink-0 border-b border-white/[0.04] bg-[#0A0A0A]/80 backdrop-blur-xl flex items-center justify-between px-3 lg:px-6">
+      <header 
+        suppressHydrationWarning
+        className="fixed top-0 left-0 right-0 z-50 h-[52px] lg:h-[72px] shrink-0 border-b border-white/[0.04] bg-[#0A0A0A]/80 backdrop-blur-xl flex items-center justify-between px-3 lg:px-6"
+      >
         <div className="flex items-center gap-3 lg:gap-6">
           <Link 
             href="/active-team"
@@ -272,6 +282,7 @@ export function WorkspaceLayout({
 
           {!isMobileOrTabletSmall && (
             <button
+              suppressHydrationWarning
               onClick={() => {
                 const newState = !isSidebarCollapsed
                 setIsSidebarCollapsed(newState)
@@ -287,7 +298,7 @@ export function WorkspaceLayout({
           <div className="hidden lg:block h-8 w-px bg-white/10 mx-2" />
 
           <div className="flex items-baseline gap-3 pr-2 lg:pr-4">
-            <h1 className="font-lexend font-bold text-[16px] lg:text-[18px] text-white tracking-tight truncate max-w-[150px] lg:max-w-[200px]">
+            <h1 suppressHydrationWarning className="font-lexend font-bold text-[16px] lg:text-[18px] text-white tracking-tight truncate max-w-[150px] lg:max-w-[200px]">
               {workspace.name}
             </h1>
           </div>
@@ -296,6 +307,7 @@ export function WorkspaceLayout({
           <div className="hidden xl:flex items-center relative group min-w-[320px]">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20 group-focus-within:text-brand-purple transition-colors" />
             <input 
+              suppressHydrationWarning
               type="text"
               placeholder="Search project resources..."
               className="w-full h-10 bg-white/[0.03] border border-white/[0.08] rounded-xl pl-11 pr-4 font-mona text-[13px] text-white focus:outline-none focus:border-brand-purple/40 focus:bg-white/[0.05] transition-all placeholder:text-white/10"
@@ -344,6 +356,7 @@ export function WorkspaceLayout({
         {/* Mobile Sidebar Toggle Button - Always visible on mobile */}
         {isMobileOrTabletSmall && (
           <button
+            suppressHydrationWarning
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
             style={{ 
               left: !isSidebarCollapsed ? (windowWidth < 768 ? 'calc(100vw - 24px)' : `${currentSidebarWidth - 24}px`) : '0',
@@ -379,7 +392,7 @@ export function WorkspaceLayout({
                 
                 {/* Header / Type */}
                 <div className="flex flex-col items-start gap-1">
-                  <h2 className="font-lexend font-bold text-[22px] text-white leading-tight tracking-tight whitespace-nowrap">
+                  <h2 className="font-lexend font-bold text-[18px] text-white leading-tight tracking-tight whitespace-nowrap">
                     {workspace.name}
                   </h2>
                   <Badge variant="outline" className="bg-[#7B2FFF]/10 border-[#7B2FFF]/30 text-[#7B2FFF] font-lexend text-[9px] px-2 py-0.5 rounded uppercase tracking-wider">
@@ -428,7 +441,7 @@ export function WorkspaceLayout({
                         <div className="w-10 h-10 rounded-xl bg-[#34A853]/15 flex items-center justify-center text-[#34A853] border border-[#34A853]/20 shadow-inner group-hover:scale-110 transition-transform">
                           <Video className="w-5 h-5" />
                         </div>
-                        <span className="font-lexend text-[13px] font-bold text-white/80 group-hover:text-white transition-colors tracking-tight">Meet Workspace</span>
+                        <span className="font-lexend text-[11px] font-bold text-white/80 group-hover:text-white transition-colors tracking-tight">Meet Workspace</span>
                       </div>
                       <ArrowUpRight className="w-4 h-4 text-white/20 group-hover:text-[#34A853] group-hover:translate-x-1 group-hover:-translate-y-1 transition-all relative z-10" />
                     </a>
@@ -446,7 +459,7 @@ export function WorkspaceLayout({
                         <div className="w-10 h-10 rounded-xl bg-[#2D8CFF]/15 flex items-center justify-center text-[#2D8CFF] border border-[#2D8CFF]/20 shadow-inner group-hover:scale-110 transition-transform">
                           <Video className="w-5 h-5" />
                         </div>
-                        <span className="font-lexend text-[13px] font-bold text-white/80 group-hover:text-white transition-colors tracking-tight">Zoom Meeting</span>
+                        <span className="font-lexend text-[11px] font-bold text-white/80 group-hover:text-white transition-colors tracking-tight">Zoom Meeting</span>
                       </div>
                       <ArrowUpRight className="w-4 h-4 text-white/20 group-hover:text-[#2D8CFF] group-hover:translate-x-1 group-hover:-translate-y-1 transition-all relative z-10" />
                     </a>
@@ -464,9 +477,11 @@ export function WorkspaceLayout({
                       { id: 'chat', iconSrc: 'https://cdn.lordicon.com/kthelypq.json', label: 'Encrypted Chat' },
                       { id: 'github', icon: <Github className="w-[22px] h-[22px] text-[#4ade80]" />, label: 'GitHub Activity', labelColor: 'text-[#4ade80]' },
                       { id: 'tasks', iconSrc: 'https://cdn.lordicon.com/aklfruoc.json', label: 'Task Board', labelColor: 'text-blue-400' },
+                      { id: 'milestones', iconSrc: 'https://cdn.lordicon.com/ofwpzftr.json', label: 'Milestones', labelColor: 'text-emerald-400' },
                       { id: 'legal', iconSrc: 'https://cdn.lordicon.com/zpxybbhl.json', label: 'Resources & Legal' }
                     ].map(item => (
                       <button
+                        suppressHydrationWarning
                         key={item.id}
                         onClick={() => {
                           onTabChange?.(item.id as any)
@@ -481,7 +496,7 @@ export function WorkspaceLayout({
                         }`}
                       >
                         {item.icon ? item.icon : <AnimatedIcon src={item.iconSrc!} size={22} colors={activeTab === item.id ? "primary:#ffffff,secondary:#00e5ff" : "primary:#a0a0a0,secondary:#a0a0a0"} />}
-                        <span className={`font-lexend text-[14px] flex-1 text-left ${item.labelColor || ''}`}>{item.label}</span>
+                        <span className={`font-lexend text-[12px] flex-1 text-left ${item.labelColor || ''}`}>{item.label}</span>
                         {item.id === 'chat' && unreadCount > 0 && (
                           <span className="h-4 px-1.5 min-w-[16px] rounded-full bg-brand-cyan text-black text-[9px] font-bold font-jetbrains flex items-center justify-center animate-pulse">
                             {unreadCount}
@@ -500,23 +515,6 @@ export function WorkspaceLayout({
                       </button>
                     ))}
 
-                    {/* Milestones Button */}
-                    <button
-                      onClick={() => setIsMilestonesOpen(true)}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.02] border border-white/5 hover:bg-white/[0.05] hover:border-white/10 transition-all duration-300 group mt-4"
-                    >
-                      <div className="w-6 h-6 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
-                        <AnimatedIcon src="https://cdn.lordicon.com/ofwpzftr.json" size={20} colors="primary:#34d399,secondary:#34d399" />
-                      </div>
-                      <span className="font-lexend text-[13px] font-semibold text-white/60 group-hover:text-white transition-colors flex-1 text-left">
-                        Milestones
-                      </span>
-                      {(milestones[workspace.id] || []).length > 0 && (
-                        <span className="h-4 px-1.5 min-w-[16px] rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[9px] font-bold font-jetbrains flex items-center justify-center">
-                          {(milestones[workspace.id] || []).length}
-                        </span>
-                      )}
-                    </button>
                   </nav>
                 </div>
 
@@ -608,6 +606,7 @@ export function WorkspaceLayout({
                 {(currentUserRole === 'owner' || currentUserRole === 'admin') && (
                   <div className="pt-4 border-t border-white/[0.04] mt-auto">
                     <button
+                      suppressHydrationWarning
                       onClick={() => setIsLeaveRequestsOpen(true)}
                       className="flex items-center gap-3 w-full px-4 py-3 rounded-xl bg-amber-500/5 border border-amber-500/10 hover:bg-amber-500/10 transition-all group relative"
                     >
@@ -633,6 +632,7 @@ export function WorkspaceLayout({
                 {currentUserRole !== 'owner' && (
                   <div className={`pt-4 ${!(currentUserRole === 'owner' || currentUserRole === 'admin') ? 'border-t border-white/[0.04]' : ''} mt-auto`}>
                     <button
+                      suppressHydrationWarning
                       onClick={() => setIsLeaveModalOpen(true)}
                       className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-brand-red/5 border border-brand-red/10 hover:bg-brand-red/10 transition-all font-mona text-[13px] font-bold text-brand-red/60 hover:text-brand-red group"
                     >

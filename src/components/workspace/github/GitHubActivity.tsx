@@ -207,16 +207,16 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
   return (
     <div className="flex-1 overflow-y-auto custom-scrollbar bg-[#050505]">
       {/* Header Context */}
-      <div className="sticky top-0 z-20 bg-[#050505]/90 backdrop-blur-2xl border-b border-white/[0.03] px-6 lg:px-10 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6 overflow-hidden">
+      <div className="sticky top-0 z-20 bg-[#050505]/90 backdrop-blur-2xl border-b border-white/[0.03] px-4 md:px-10 py-3 md:py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-hidden">
         {/* Shiny Header Background */}
         <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-blue-500/30 to-transparent" />
         
         <div>
-          <h1 className="font-lexend font-bold text-2xl text-white flex items-center gap-3 tracking-tight">
-            <div className="w-10 h-10 rounded-xl bg-white/[0.03] border border-white/[0.08] flex items-center justify-center shadow-inner">
-              <Github className="w-5 h-5 text-white/80" />
+          <h1 className="font-lexend font-bold text-lg md:text-2xl text-white flex items-center gap-2 tracking-tight">
+            <div className="w-8 h-8 rounded-lg bg-white/[0.03] border border-white/[0.08] flex items-center justify-center shadow-inner">
+              <Github className="w-4 h-4 text-white/80" />
             </div>
-            Repository Activity
+            Activity
           </h1>
           {currentRepo && (
             <div className="flex flex-wrap items-center gap-3 mt-3">
@@ -257,10 +257,10 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
         </div>
         <button 
           onClick={() => fetchData(selectedRepo || undefined)}
-          className="p-3 rounded-2xl bg-white/[0.03] border border-white/10 hover:bg-white/10 text-white/40 hover:text-white transition-all group flex items-center gap-2.5 self-start sm:self-auto shadow-xl hover:shadow-blue-500/5 hover:-translate-y-0.5 active:translate-y-0"
+          className="p-2 md:p-3 rounded-xl md:rounded-2xl bg-white/[0.03] border border-white/10 hover:bg-white/10 text-white/40 hover:text-white transition-all group flex items-center gap-2 self-start sm:self-auto shadow-xl"
         >
-          <RefreshCw className="w-4 h-4 group-active:rotate-180 transition-transform duration-700" />
-          <span className="text-xs font-bold font-lexend tracking-wide">Refresh Feed</span>
+          <RefreshCw className="w-3.5 h-3.5 group-active:rotate-180 transition-transform duration-700" />
+          <span className="text-[10px] md:text-xs font-bold font-lexend tracking-wide">Refresh Feed</span>
         </button>
       </div>
 
@@ -268,12 +268,12 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
         
         {/* Active Pull Requests Section */}
         <section className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
-          <div className="flex items-center gap-3 border-b border-white/[0.04] pb-4">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-              <GitPullRequest className="w-4 h-4 text-emerald-400" />
+          <div className="flex items-center gap-2 border-b border-white/[0.04] pb-3">
+            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+              <GitPullRequest className="w-3.5 h-3.5 text-emerald-400" />
             </div>
-            <h2 className="text-lg font-bold text-white font-lexend tracking-tight">Active Pull Requests</h2>
-            <span className="ml-auto text-xs font-mono text-white/30 bg-white/5 px-2 py-1 rounded-md">{prs.length} Open</span>
+            <h2 className="text-sm md:text-lg font-bold text-white font-lexend tracking-tight">Pull Requests</h2>
+            <span className="ml-auto text-[9px] font-mono text-white/30 bg-white/5 px-2 py-0.5 rounded-md">{prs.length} Open</span>
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -315,7 +315,7 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                         {pr.status}
                       </span>
                     </div>
-                    <h3 className="text-base font-bold text-white font-lexend truncate group-hover:text-emerald-400 transition-colors">
+                    <h3 className="text-sm font-bold text-white font-lexend truncate group-hover:text-emerald-400 transition-colors">
                       {pr.title}
                     </h3>
                     
@@ -339,12 +339,12 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
 
         {/* Recent Commits Section */}
         <section className="space-y-6 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-150 fill-mode-both">
-          <div className="flex items-center gap-3 border-b border-white/[0.04] pb-4">
-            <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
-              <GitCommit className="w-4 h-4 text-blue-400" />
+          <div className="flex items-center gap-2 border-b border-white/[0.04] pb-3">
+            <div className="w-7 h-7 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
+              <GitCommit className="w-3.5 h-3.5 text-blue-400" />
             </div>
-            <h2 className="text-lg font-bold text-white font-lexend tracking-tight">Recent Commits</h2>
-            <span className="ml-auto text-xs font-mono text-white/30 bg-white/5 px-2 py-1 rounded-md">{commits.length} tracked</span>
+            <h2 className="text-sm md:text-lg font-bold text-white font-lexend tracking-tight">Recent Commits</h2>
+            <span className="ml-auto text-[9px] font-mono text-white/30 bg-white/5 px-2 py-0.5 rounded-md">{commits.length} tracked</span>
           </div>
 
           <div className="bg-[#050505] border border-white/[0.03] rounded-[24px] overflow-hidden shadow-2xl relative group/commits">
@@ -377,7 +377,7 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                     <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 mb-1.5">
-                          <p className="text-[14px] font-bold text-white/90 font-lexend truncate group-hover:text-blue-400 transition-colors leading-tight tracking-tight">
+                          <p className="text-[13px] font-bold text-white/90 font-lexend truncate group-hover:text-blue-400 transition-colors leading-tight tracking-tight">
                             {commit.message}
                           </p>
                         </div>

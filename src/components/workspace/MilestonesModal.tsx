@@ -68,8 +68,8 @@ export function MilestonesModal({ isOpen, onClose, workspaceId, workspaceName, m
               .from('workspace_milestones')
               .select(`
                 *,
-                created_by_user:users!workspace_milestones_created_by_fkey (id, full_name, avatar_url),
-                signed_off_by_user:users!workspace_milestones_signed_off_by_fkey (id, full_name, avatar_url)
+                created_by_user:users (id, full_name, avatar_url),
+                signed_off_by_user:users (id, full_name, avatar_url)
               `)
               .eq('id', payload.new.id)
               .single()
@@ -79,8 +79,8 @@ export function MilestonesModal({ isOpen, onClose, workspaceId, workspaceName, m
               .from('workspace_milestones')
               .select(`
                 *,
-                created_by_user:users!workspace_milestones_created_by_fkey (id, full_name, avatar_url),
-                signed_off_by_user:users!workspace_milestones_signed_off_by_fkey (id, full_name, avatar_url)
+                created_by_user:users (id, full_name, avatar_url),
+                signed_off_by_user:users (id, full_name, avatar_url)
               `)
               .eq('id', payload.new.id)
               .single()

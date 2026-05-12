@@ -93,18 +93,19 @@ export default clerkMiddleware(async (auth, request) => {
     return redirectToSignIn({ returnBackUrl: request.url })
   }
 
-  // 3. Refresh Supabase session on every request (keeps server client in sync)
+  // 3. Refresh Supabase session (Optional, but let's keep it safe)
   try {
-    // Only attempt Supabase session update if environment variables are present
     if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       const { supabaseResponse } = await updateSession(request)
+      // Only return the supabase response if we aren't handling auth logic below
+      // Actually, for Clerk projects, we can just return next()
       return supabaseResponse
     }
   } catch (err) {
     console.error('[Middleware] Supabase session refresh failed:', err)
   }
 
-  return NextResponse.next({ request })
+  return NextResponse.next()
 })
 
 export const config = {

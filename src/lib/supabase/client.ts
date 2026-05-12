@@ -7,16 +7,15 @@ import type { Database } from '@/lib/supabase/types'
  * Creates a new instance per call — safe because createBrowserClient
  * returns a singleton internally when called with the same config.
  */
-let client: ReturnType<typeof createBrowserClient<Database>> | undefined;
+let supabase: ReturnType<typeof createBrowserClient<Database>> | undefined
 
 export function createClient() {
-  if (client) return client;
+  if (supabase) return supabase
 
-  client = createBrowserClient<Database>(
+  supabase = createBrowserClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   )
   
-  return client
+  return supabase
 }
-

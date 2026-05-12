@@ -12,11 +12,11 @@ const CreateMilestoneSchema = z.object({
 type Params = { params: Promise<{ workspaceId: string }> }
 
 async function getActiveMembership(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  adminClient: any,
   workspaceId: string,
   supabaseUserId: string
 ) {
-  const { data, error } = await supabase
+  const { data, error } = await adminClient
     .from('workspace_members')
     .select('id, role, status')
     .eq('workspace_id', workspaceId)
@@ -43,19 +43,20 @@ export async function GET(_request: NextRequest, { params }: Params) {
     const supabaseUserId = await getSupabaseUserId(clerkId)
     if (!supabaseUserId) return Response.json({ error: 'User not found' }, { status: 404 })
 
-    const supabase = await createClient()
-
-    const membership = await getActiveMembership(supabase, workspaceId, supabaseUserId)
+    const adminClient = await createAdminClient()
+    const membership = await getActiveMembership(adminClient, workspaceId, supabaseUserId)
     if (!membership) {
       return Response.json({ error: 'Forbidden', message: 'Not a member' }, { status: 403 })
     }
+
+    const supabase = await createClient()
 
     const { data: milestones, error } = await supabase
       .from('workspace_milestones')
       .select(`
         *,
-        created_by_user:users!workspace_milestones_created_by_fkey (id, full_name, avatar_url),
-        signed_off_by_user:users!workspace_milestones_signed_off_by_fkey (id, full_name, avatar_url)
+        created_by_user:users (id, full_name, avatar_url),
+        signed_off_by_user:users (id, full_name, avatar_url)
       `)
       .eq('workspace_id', workspaceId)
       .order('created_at', { ascending: true })
@@ -63,11 +64,14 @@ export async function GET(_request: NextRequest, { params }: Params) {
     if (error) throw error
 
     return Response.json({ milestones: milestones ?? [] }, { status: 200 })
-  } catch (err: any) {
-    console.error('[milestones] GET error:', err)
-    return Response.json({ error: 'Internal server error' }, { status: 500 })
+    } catch (err: any) {
+      console.error('[milestones] GET error:', err)
+      return Response.json({ 
+        error: 'Internal server error', 
+        message: err.message || 'Unknown error'
+      }, { status: 500 })
+    }
   }
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/workspaces/[workspaceId]/milestones
@@ -84,15 +88,14 @@ export async function POST(request: NextRequest, { params }: Params) {
     const supabaseUserId = await getSupabaseUserId(clerkId)
     if (!supabaseUserId) return Response.json({ error: 'User not found' }, { status: 404 })
 
-    const supabase = await createClient()
-
-    const membership = await getActiveMembership(supabase, workspaceId, supabaseUserId)
+    const adminClient = await createAdminClient()
+    const membership = await getActiveMembership(adminClient, workspaceId, supabaseUserId)
     if (!membership) {
       return Response.json({ error: 'Forbidden', message: 'Not a member' }, { status: 403 })
     }
 
-    if (!['owner', 'admin'].includes(membership.role ?? '')) {
-      return Response.json({ error: 'Forbidden', message: 'Only owner/admin can create milestones' }, { status: 403 })
+    if (!['owner', 'admin', 'lead'].includes(membership.role ?? '')) {
+      return Response.json({ error: 'Forbidden', message: 'Only owner/admin/lead can create milestones' }, { status: 403 })
     }
 
     let body
@@ -106,8 +109,6 @@ export async function POST(request: NextRequest, { params }: Params) {
     if (!parsed.success) {
       return Response.json({ error: 'Validation failed', issues: parsed.error.flatten() }, { status: 400 })
     }
-
-    const adminClient = await createAdminClient()
 
     const { data: milestone, error } = await adminClient
       .from('workspace_milestones')
@@ -136,6 +137,9 @@ export async function POST(request: NextRequest, { params }: Params) {
     return Response.json({ milestone }, { status: 201 })
   } catch (err: any) {
     console.error('[milestones] POST error:', err)
-    return Response.json({ error: 'Internal server error' }, { status: 500 })
+    return Response.json({ 
+      error: 'Internal server error', 
+      message: err.message || 'Unknown error'
+    }, { status: 500 })
   }
 }

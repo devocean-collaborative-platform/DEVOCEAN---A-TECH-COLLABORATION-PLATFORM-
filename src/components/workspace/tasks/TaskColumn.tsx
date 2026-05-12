@@ -71,7 +71,7 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
       <div className="flex items-center justify-between mb-4 px-1">
         <div className="flex items-center gap-2.5">
           <div className={`w-2 h-2 rounded-full ${column.dotColor} shadow-lg`} />
-          <span className={`font-lexend font-bold text-sm tracking-wide ${column.color}`}>
+          <span className={`font-lexend font-bold text-[12px] tracking-wide ${column.color}`}>
             {column.label}
           </span>
           <span className="font-jetbrains text-[10px] text-white/20 bg-white/[0.04] border border-white/[0.06] px-2 py-0.5 rounded-full">

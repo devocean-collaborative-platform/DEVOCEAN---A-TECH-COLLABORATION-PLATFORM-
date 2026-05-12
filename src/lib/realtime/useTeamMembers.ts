@@ -100,7 +100,7 @@ export function useTeamMembers({
           .from('workspace_members')
           .select(`
             *,
-            user:users!workspace_members_user_id_fkey (
+            user:users (
               id,
               full_name,
               avatar_url,

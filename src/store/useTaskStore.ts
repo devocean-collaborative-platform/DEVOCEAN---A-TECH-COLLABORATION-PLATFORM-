@@ -31,12 +31,16 @@ export const useTaskStore = create<TaskStore>((set) => ({
     })),
 
   addTask: (workspaceId, task) => 
-    set((state) => ({ 
-      tasks: { 
-        ...state.tasks, 
-        [workspaceId]: [task, ...(state.tasks[workspaceId] || [])] 
-      } 
-    })),
+    set((state) => {
+      const currentTasks = state.tasks[workspaceId] || []
+      if (currentTasks.find(t => t.task_id === task.task_id)) return state
+      return { 
+        tasks: { 
+          ...state.tasks, 
+          [workspaceId]: [task, ...currentTasks] 
+        } 
+      }
+    }),
 
   updateTask: (workspaceId, taskId, updates) => 
     set((state) => ({ 

@@ -54,11 +54,21 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     setLoading(true)
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}/tasks`)
-      if (!res.ok) throw new Error('Failed to fetch tasks')
+      if (!res.ok) {
+        if (res.status === 401) {
+          toast.error('Authentication required')
+        } else {
+          const errData = await res.json().catch(() => ({}))
+          toast.error(errData.message || 'Failed to fetch tasks')
+        }
+        setTasks(workspaceId, [])
+        return
+      }
       const data: WorkspaceTask[] = await res.json()
-      setTasks(workspaceId, data)
+      setTasks(workspaceId, data || [])
     } catch (e) {
       toast.error('Could not load tasks')
+      setTasks(workspaceId, [])
     } finally {
       setLoading(false)
     }
@@ -204,14 +214,14 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     <div className="flex flex-col h-full overflow-hidden">
 
       {/* Board Header */}
-      <div className="shrink-0 px-6 lg:px-10 py-5 border-b border-white/[0.04] flex items-center justify-between gap-4 bg-[#050505]/80 backdrop-blur-xl sticky top-0 z-10">
+      <div className="shrink-0 px-4 md:px-10 py-3 md:py-5 border-b border-white/[0.04] flex items-center justify-between gap-4 bg-[#050505]/80 backdrop-blur-xl sticky top-0 z-10">
         <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-blue-500/20 to-transparent" />
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-white/[0.03] border border-white/[0.07] flex items-center justify-center">
             <LayoutGrid className="w-4 h-4 text-white/60" />
           </div>
           <div>
-            <h2 className="font-lexend font-bold text-white text-lg tracking-tight">Task Board</h2>
+            <h2 className="font-lexend font-bold text-white text-base tracking-tight">Task Board</h2>
             <p className="text-[10px] font-jetbrains text-white/30 tracking-widest uppercase">
               {tasks.filter(t => !t.is_archived).length} active tasks
             </p>
@@ -226,7 +236,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           </button>
           <button
             onClick={() => setCreateStatus('todo')}
-            className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-lexend font-bold text-xs rounded-xl transition-all shadow-lg shadow-blue-600/20 hover:shadow-blue-500/30 hover:-translate-y-0.5 active:translate-y-0"
+            className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white font-lexend font-bold text-[11px] rounded-xl transition-all shadow-lg shadow-blue-600/20 hover:shadow-blue-500/30 hover:-translate-y-0.5 active:translate-y-0"
           >
             <Plus className="w-4 h-4" />
             New Task

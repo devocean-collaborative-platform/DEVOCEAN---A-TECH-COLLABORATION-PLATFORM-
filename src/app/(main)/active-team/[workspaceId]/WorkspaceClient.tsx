@@ -16,6 +16,7 @@ import { FilesPanel } from '@/components/active-team/FilesPanel'
 import { ProjectUpdatePanel } from '@/components/active-team/ProjectUpdatePanel'
 import { GitHubActivity } from '@/components/workspace/github/GitHubActivity'
 import { KanbanBoard } from '@/components/workspace/tasks/KanbanBoard'
+import { MilestonesTab } from '@/components/workspace/MilestonesTab'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { ShinyButton } from '@/components/ui/ShinyButton'
@@ -467,6 +468,16 @@ export function WorkspaceClient({
               workspaceId={workspace.id}
               currentUserId={currentUserId}
               teamKey={teamKey}
+            />
+          </div>
+        )}
+
+        {currentTab === 'milestones' && (
+          <div className="flex-1 flex flex-col overflow-hidden">
+            <MilestonesTab
+              workspaceId={workspace.id}
+              workspaceName={workspace.name}
+              myRole={currentUserRole || 'member'}
             />
           </div>
         )}

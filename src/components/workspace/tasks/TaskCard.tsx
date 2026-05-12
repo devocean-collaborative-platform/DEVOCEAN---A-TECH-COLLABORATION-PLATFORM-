@@ -58,7 +58,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, workspaceId, onClick }
         </div>
 
         {/* Title */}
-        <h3 className="text-sm font-lexend font-semibold text-white/90 leading-snug group-hover:text-white transition-colors">
+        <h3 className="text-[12px] font-lexend font-semibold text-white/90 leading-snug group-hover:text-white transition-colors">
           {task.title}
         </h3>
 

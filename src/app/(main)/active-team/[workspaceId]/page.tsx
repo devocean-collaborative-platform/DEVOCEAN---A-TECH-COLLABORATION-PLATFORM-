@@ -102,7 +102,7 @@ export default async function WorkspacePage({ params }: PageProps) {
     .from('workspace_members')
     .select(`
       *,
-      user:users!workspace_members_user_id_fkey (
+      user:users (
         id,
         full_name,
         avatar_url,
@@ -297,8 +297,8 @@ export default async function WorkspacePage({ params }: PageProps) {
     .from('workspace_milestones')
     .select(`
       *,
-      created_by_user:users!workspace_milestones_created_by_fkey (id, full_name, avatar_url),
-      signed_off_by_user:users!workspace_milestones_signed_off_by_fkey (id, full_name, avatar_url)
+      created_by_user:users (id, full_name, avatar_url),
+      signed_off_by_user:users (id, full_name, avatar_url)
     `)
     .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: true })
