@@ -1,146 +1,106 @@
 'use client'
 
-import React, { useState, useEffect, useCallback, useRef } from 'react'
-import Link from 'next/link'
+import React, { useState, useRef, useEffect } from 'react'
 import Image from 'next/image'
-import {
-  ArrowLeft,
-  Briefcase,
-  Lock,
-  UserPlus,
+import Link from 'next/link'
+import { useParams } from 'next/navigation'
+import { 
+  ArrowLeft, 
+  UserCircle, 
+  LogOut, 
+  Shield, 
   Settings2,
-  LogOut,
-  UserCircle,
-  GitBranch,
-  Rocket,
-  DollarSign,
-  Layers,
-  MessageSquare,
-  Link as LinkIcon,
-  BarChart3,
-  CalendarDays,
-  GitBranchPlus,
+  Users,
   Target,
+  Layers,
+  Zap,
+  Globe,
+  Briefcase,
+  UserPlus,
+  Lock,
+  ChevronRight,
+  User
 } from 'lucide-react'
-import type { WorkspaceSidebarProps } from './types'
-import { getAccentColor } from '@/lib/utils/domainHelpers'
 import { cn } from '@/lib/utils/cn'
-import { MilestonesModal } from './MilestonesModal'
-import LeaveRequestModal from '@/components/active-team/LeaveRequestModal'
+import type { Workspace } from '@/types'
+import { useTeamMembers } from '@/lib/realtime/useTeamMembers'
 import { useTeamStore } from '@/store/useTeamStore'
+import { useUserStore } from '@/store/useUserStore'
+import { WorkspaceSidebarProps } from './types'
+import { PROJECT_TYPE_ICONS, PROJECT_TYPE_LABELS } from '../../lib/workspace/constants'
+import LeaveRequestModal from '../active-team/LeaveRequestModal'
 
-const PROJECT_TYPE_LABELS: Record<string, string> = {
-  personal: 'Personal Project',
-  open_source: 'Open Source',
-  startup_equity: 'Startup / Equity',
-  freelance: 'Freelance',
-  hackathon: 'Hackathon',
-}
-
-const PROJECT_TYPE_ICONS: Record<string, React.ElementType> = {
-  personal: UserCircle,
-  open_source: GitBranch,
-  startup_equity: Rocket,
-  freelance: DollarSign,
-  hackathon: Layers,
-}
-
-// ── Helper: small white badge count ──────────────────────────────────────────
-function CountBadge({ count }: { count: number }) {
-  if (count <= 0) return null
-  return (
-    <span className="ml-auto text-[11px] font-bold font-mona text-white/60 bg-white/8 border border-white/10 px-2 py-0.5 rounded-full">
-      {count}
-    </span>
-  )
-}
-
-function GeneralItem({
-  icon: Icon,
-  label,
-  count,
-  color = 'text-white/60',
-  href,
-}: {
-  icon: React.ElementType
-  label: string
-  count: number
-  color?: string
-  href?: string
-}) {
-  const content = (
-    <>
-      <Icon className={cn('w-4 h-4 shrink-0', color)} />
-      <span className="text-[13px] font-semibold font-mona text-white flex-1 text-left">{label}</span>
-      <CountBadge count={count} />
-    </>
-  )
-
-  if (href) {
-    return (
-      <Link href={href} className="flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-white/[0.03] transition-colors group">
-        {content}
-      </Link>
-    )
+export const WorkspaceSidebar = ({ 
+  workspace, 
+  members: initialMembers, 
+  myRole: initialRole, 
+  myMembership: initialMembership 
+}: WorkspaceSidebarProps) => {
+  const params = useParams()
+  const workspaceId = params.workspaceId as string
+  useTeamMembers({ workspaceId })
+  const storeMembers = useTeamStore(state => state.members[workspaceId])
+  const members = (storeMembers || initialMembers).map(m => ({
+    ...m,
+    users: (m as any).users || (m as any).user
+  })) as any[]
+  
+  if (typeof window !== 'undefined') {
+    console.log('[WorkspaceSidebar] members calculation:', {
+      storeMembers,
+      initialMembers,
+      mappedMembers: members
+    });
   }
-
-  return (
-    <div className="flex items-center gap-3 py-2 px-3 rounded-lg hover:bg-white/[0.03] transition-colors group cursor-default">
-      {content}
-    </div>
-  )
-}
-
-export function WorkspaceSidebar({ workspace, members, myRole, myMembership, initialMilestones }: WorkspaceSidebarProps & { initialMilestones?: any[] }) {
-  const [width, setWidth] = useState(320)
+  const [width, setWidth] = useState(300)
   const [isResizing, setIsResizing] = useState(false)
-  const [isMilestonesOpen, setIsMilestonesOpen] = useState(false)
+  const sidebarRef = useRef<HTMLDivElement>(null)
+  
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
   const [pendingLeaveRequests, setPendingLeaveRequests] = useState<any[]>([])
-  const { milestones, setMilestones } = useTeamStore()
-  const sidebarRef = useRef<HTMLDivElement>(null)
+  
+  const profile = useUserStore(state => state.profile)
+  
+  const myMembership = members.find(m => m.users?.id === profile?.id) || initialMembership
+  const myRole = (myMembership?.role || initialRole || 'member').toLowerCase()
+
+  const owner = members.find(m => m.role?.toLowerCase() === 'owner')
+  const ownerName = owner?.users?.full_name || 'Project Owner'
+  const accent = (workspace as any).accent_color || '#10b981'
+
+  useEffect(() => {
+    fetchLeaveRequests()
+  }, [workspaceId])
 
   const fetchLeaveRequests = async () => {
-    if (myRole !== 'owner' && myRole !== 'admin') return
     try {
-      const res = await fetch(`/api/workspaces/${workspace.id}/leave-request`)
+      const res = await fetch(`/api/workspace/leave-request?workspaceId=${workspaceId}`)
       if (res.ok) {
         const data = await res.json()
         setPendingLeaveRequests(data.requests || [])
       }
     } catch (err) {
-      console.error('Failed to fetch leave requests', err)
+      console.error('Error fetching leave requests:', err)
     }
   }
 
-  const handleOpenLeaveModal = () => {
-    setIsLeaveModalOpen(true)
-    fetchLeaveRequests()
-  }
-
-  // Hydrate milestones
-  useEffect(() => {
-    if (initialMilestones) {
-      setMilestones(workspace.id, initialMilestones)
-    }
-  }, [workspace.id, initialMilestones, setMilestones])
-
-  const startResizing = useCallback((mouseDownEvent: React.MouseEvent) => {
+  const startResizing = (e: React.MouseEvent) => {
     setIsResizing(true)
-  }, [])
+    e.preventDefault()
+  }
 
-  const stopResizing = useCallback(() => {
+  const stopResizing = () => {
     setIsResizing(false)
-  }, [])
+  }
 
-  const resize = useCallback((mouseMoveEvent: MouseEvent) => {
-    if (isResizing && sidebarRef.current) {
-      const sidebarLeft = sidebarRef.current.getBoundingClientRect().left
-      const rawWidth = mouseMoveEvent.clientX - sidebarLeft
-      const clampedWidth = Math.min(Math.max(rawWidth, 260), 650)
-      setWidth(clampedWidth)
+  const resize = (e: MouseEvent) => {
+    if (isResizing) {
+      const newWidth = e.clientX
+      if (newWidth > 240 && newWidth < 480) {
+        setWidth(newWidth)
+      }
     }
-  }, [isResizing])
+  }
 
   useEffect(() => {
     window.addEventListener('mousemove', resize)
@@ -149,18 +109,13 @@ export function WorkspaceSidebar({ workspace, members, myRole, myMembership, ini
       window.removeEventListener('mousemove', resize)
       window.removeEventListener('mouseup', stopResizing)
     }
-  }, [resize, stopResizing])
+  }, [isResizing])
 
-  const accent = getAccentColor(workspace.tech_domain)
-  const TypeIcon = PROJECT_TYPE_ICONS[workspace.project_type] || Briefcase
+  const handleOpenLeaveModal = () => {
+    setIsLeaveModalOpen(true)
+  }
 
-  // Poll / event counts
-  const threadCount = workspace.thread_count ?? 0
-  const linkCount = workspace.link_count ?? 0
-  const pollCount = workspace.poll_count ?? 0
-  const eventCount = workspace.event_count ?? 0
-  const ownerMem = members.find(m => m.role === 'owner')
-  const ownerName = ownerMem?.users?.full_name || 'Unknown'
+  const TypeIcon = PROJECT_TYPE_ICONS[workspace.project_type] || Layers
 
   return (
     <div
@@ -209,18 +164,6 @@ export function WorkspaceSidebar({ workspace, members, myRole, myMembership, ini
               </div>
             </div>
 
-            <button
-              onClick={() => setIsMilestonesOpen(true)}
-              className="w-full flex items-center gap-3 py-2.5 px-3 rounded-xl bg-white/[0.02] border border-white/5 hover:bg-white/[0.05] hover:border-white/10 transition-all duration-300 group"
-            >
-              <div className="w-6 h-6 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Target className="w-3.5 h-3.5 text-emerald-400" />
-              </div>
-              <span className="text-[13px] font-semibold font-mona text-white/60 group-hover:text-white transition-colors">
-                Milestones
-              </span>
-              <CountBadge count={(milestones[workspace.id] || []).length} />
-            </button>
           </div>
         </section>
 
@@ -238,7 +181,7 @@ export function WorkspaceSidebar({ workspace, members, myRole, myMembership, ini
               </span>
               <span className="text-[13px] text-white font-mona flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-white/5 bg-[#1b1b20] shadow-[inset_1px_1px_3px_rgba(0,0,0,0.4)]">
                 <TypeIcon className="w-3.5 h-3.5 text-white/50" />
-                {PROJECT_TYPE_LABELS[workspace.project_type] || workspace.project_type}
+                {PROJECT_TYPE_LABELS[workspace.project_type as string] || workspace.project_type}
               </span>
             </div>
 
@@ -256,7 +199,7 @@ export function WorkspaceSidebar({ workspace, members, myRole, myMembership, ini
                     LOCKED
                   </div>
                 </div>
-                <p className="text-[13px] text-white/80 font-mona leading-relaxed relative z-10">
+                <p className="text-[13px] text-white/80 font-mona leading-relaxed relative z-10 text-left">
                   {workspace.compensation_terms}
                 </p>
               </div>
@@ -290,18 +233,18 @@ export function WorkspaceSidebar({ workspace, members, myRole, myMembership, ini
                   )}
                   {myMembership.payout_terms && (
                     <div className="flex flex-col gap-1 mt-2 pt-2 border-t border-[#F59E0B]/10">
-                      <span className="text-[11px] text-white/40 uppercase tracking-wider font-bold">Terms:</span>
-                      <p className="text-[13px] text-white/80 font-mona leading-relaxed">
+                      <span className="text-[11px] text-white/40 uppercase tracking-wider font-bold text-left">Terms:</span>
+                      <p className="text-[13px] text-white/80 font-mona leading-relaxed text-left">
                         {myMembership.payout_terms}
                       </p>
                     </div>
                   )}
                   <div className="mt-3 pt-3 border-t border-[#F59E0B]/20 text-[10px] text-[#F59E0B]/80 font-mona flex items-start gap-1.5">
                     <span className="text-lg leading-none -mt-0.5">"</span>
-                    <p>
+                    <div className="text-left">
                       Promised by <span className="font-bold text-[#F59E0B]">{ownerName}</span> for <span className="font-bold text-[#F59E0B]">{workspace.name}</span>. 
                       Please keep a screenshot of this promise.
-                    </p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -310,7 +253,7 @@ export function WorkspaceSidebar({ workspace, members, myRole, myMembership, ini
             {/* Description */}
             {workspace.description && (
               <div className="pt-2 border-t border-white/5">
-                <p className="text-[13px] text-white/50 font-mona leading-relaxed">
+                <p className="text-[13px] text-white/50 font-mona leading-relaxed text-left">
                   {workspace.description}
                 </p>
               </div>
@@ -319,57 +262,97 @@ export function WorkspaceSidebar({ workspace, members, myRole, myMembership, ini
         </section>
 
         {/* ── Members Panel ─────────────────────────────────────────────────── */}
-        <section>
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-[11px] font-bold font-mona text-white/30 uppercase tracking-[0.2em] text-left">
-              Members
-            </h3>
-            <span className="text-[11px] font-bold font-mona text-white/40 bg-white/5 px-2 py-0.5 rounded-full">
-              {members.length}
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {members.map((m) => {
-              const u = m.users
-              if (!u) return null
-
-              const isOwner = m.role === 'owner'
-              const dotColor = isOwner ? 'bg-emerald-400' : 'bg-white/20'
-
-              return (
-                <div key={m.id} className="flex items-center gap-3 group">
-                  <div className="avatar-glow w-10 h-10 shrink-0 shadow-md">
-                    <div className="w-full h-full rounded-full overflow-hidden relative">
-                      {u.avatar_url ? (
-                        <Image src={u.avatar_url} alt={u.full_name} fill className="object-cover" />
-                      ) : (
-                        <span className="text-xs font-bold text-white/60 font-mona flex items-center justify-center h-full">
-                          {u.full_name?.charAt(0) ?? '?'}
-                        </span>
-                      )}
-                      <div className={cn('absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#1b1b20] z-30', dotColor)} />
+        <section className="mb-8">
+          <div className="space-y-6">
+            {/* Workspace Owner Section */}
+            <div>
+              <h3 className="text-[10px] font-lexend font-bold text-[#555] uppercase tracking-widest mb-3 text-left pl-1">
+                Workspace Owner
+              </h3>
+              {members.find(m => m.role?.toLowerCase() === 'owner') ? (
+                (() => {
+                  const owner = members.find(m => m.role?.toLowerCase() === 'owner')!;
+                  const u = owner.users;
+                  if (!u) return (
+                    <div className="p-3 bg-white/[0.02] border border-dashed border-white/10 rounded-xl text-center">
+                      <p className="text-[11px] font-mona text-white/20">Owner data missing</p>
                     </div>
-                  </div>
-
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="text-[13px] font-bold text-white font-mona truncate group-hover:text-white/80 transition-colors">
-                        {u.full_name}
-                      </p>
-                      {isOwner && (
-                        <span className="text-[9px] font-black tracking-widest uppercase px-1.5 py-0.5 rounded bg-white/5 text-white/30">
-                          Owner
-                        </span>
-                      )}
+                  );
+                  return (
+                    <div className="flex items-center gap-3 p-3 bg-white/[0.03] border border-white/[0.06] rounded-xl group hover:bg-white/[0.05] transition-all">
+                      <div className="relative w-10 h-10 shrink-0">
+                        {u.avatar_url ? (
+                          <Image src={u.avatar_url} alt={u.full_name || '?'} fill className="object-cover rounded-full border border-white/10" />
+                        ) : (
+                          <div className="w-full h-full rounded-full bg-[#1b1b20] border border-white/10 flex items-center justify-center text-xs font-bold text-white/40">
+                            {u.full_name?.charAt(0) ?? '?'}
+                          </div>
+                        )}
+                        <div className="absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#1b1b20] bg-emerald-400" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[13px] font-lexend font-bold text-white truncate text-left">
+                          {u.full_name || 'Unknown User'}
+                        </p>
+                        <p className="text-[11px] font-mona text-white/40 truncate uppercase tracking-widest text-left">
+                          OWNER
+                        </p>
+                      </div>
                     </div>
-                    <p className="text-[11px] text-white/40 font-mona truncate">
-                      {isOwner ? 'Active' : 'Offline'}
-                    </p>
-                  </div>
+                  );
+                })()
+              ) : (
+                <div className="p-3 bg-white/[0.02] border border-dashed border-white/10 rounded-xl text-center">
+                  <p className="text-[11px] font-mona text-white/20">No owner identified</p>
                 </div>
-              )
-            })}
+              )}
+            </div>
+
+            {/* Active Team Section */}
+            <div>
+              <div className="flex items-center justify-between mb-3 pl-1">
+                <h3 className="text-[10px] font-lexend font-bold text-[#555] uppercase tracking-widest text-left">
+                  Active Team ({members.filter(m => m.role?.toLowerCase() !== 'owner').length})
+                </h3>
+              </div>
+
+              <div className="space-y-3">
+                {members.filter(m => m.role?.toLowerCase() !== 'owner').length > 0 ? (
+                  members.filter(m => m.role?.toLowerCase() !== 'owner').map((m) => {
+                    const u = m.users;
+                    if (!u) return null;
+
+                    return (
+                      <div key={m.id} className="flex items-center gap-3 group px-1">
+                        <div className="relative w-10 h-10 shrink-0">
+                          {u.avatar_url ? (
+                            <Image src={u.avatar_url} alt={u.full_name} fill className="object-cover rounded-full border border-white/5 group-hover:border-white/20 transition-all" />
+                          ) : (
+                            <div className="w-full h-full rounded-full bg-[#1b1b20] border border-white/5 flex items-center justify-center text-xs font-bold text-white/40">
+                              {u.full_name?.charAt(0) ?? '?'}
+                            </div>
+                          )}
+                          <div className="absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#1b1b20] bg-white/20" />
+                        </div>
+
+                        <div className="flex-1 min-w-0 text-left">
+                          <p className="text-[13px] font-lexend font-bold text-white/80 group-hover:text-white truncate transition-colors text-left">
+                            {u.full_name}
+                          </p>
+                          <p className="text-[11px] font-mona text-white/30 truncate text-left">
+                            {m.role?.toLowerCase() === 'admin' ? 'Admin' : 'Team Member'}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="px-1 text-left">
+                    <p className="text-[11px] font-mona text-white/20 italic">No other members yet</p>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Member Actions */}
@@ -395,14 +378,6 @@ export function WorkspaceSidebar({ workspace, members, myRole, myMembership, ini
         </button>
       </div>
 
-      <MilestonesModal 
-        isOpen={isMilestonesOpen}
-        onClose={() => setIsMilestonesOpen(false)}
-        workspaceId={workspace.id}
-        workspaceName={workspace.name}
-        myRole={myRole}
-      />
-
       <LeaveRequestModal
         isOpen={isLeaveModalOpen}
         onClose={() => setIsLeaveModalOpen(false)}
@@ -423,4 +398,3 @@ export function WorkspaceSidebar({ workspace, members, myRole, myMembership, ini
     </div>
   )
 }
-

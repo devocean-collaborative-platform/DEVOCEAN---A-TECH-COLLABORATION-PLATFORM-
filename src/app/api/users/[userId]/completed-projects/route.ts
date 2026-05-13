@@ -52,7 +52,7 @@ export async function GET(
       workspace_members (
         user_id,
         role,
-        user:users (
+        user:users!workspace_members_user_id_fkey (
           full_name,
           avatar_url
         )

@@ -11,7 +11,6 @@ import {
   PanelLeftClose, PanelLeftOpen, X, Video, ExternalLink, ArrowUpRight,
   Target, Settings2, LogOut, AlertTriangle, ShieldAlert, Github
 } from 'lucide-react'
-import { MilestonesModal } from '../workspace/MilestonesModal'
 import { WorkspaceSettingsModal } from '../workspace/WorkspaceSettingsModal'
 import { LeaveWorkspaceModal } from './LeaveWorkspaceModal'
 import { useTeamStore } from '@/store/useTeamStore'
@@ -69,12 +68,10 @@ export function WorkspaceLayout({
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [windowWidth, setWindowWidth] = useState(1280)
   const [isMounted, setIsMounted] = useState(false)
-  const [isMilestonesOpen, setIsMilestonesOpen] = useState(false)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
   const [isLeaveRequestsOpen, setIsLeaveRequestsOpen] = useState(false)
   const [pendingLeaveRequests, setPendingLeaveRequests] = useState<any[]>([])
-  const { milestones } = useTeamStore()
 
   // Load state from local storage
   useEffect(() => {
@@ -477,7 +474,6 @@ export function WorkspaceLayout({
                       { id: 'chat', iconSrc: 'https://cdn.lordicon.com/kthelypq.json', label: 'Encrypted Chat' },
                       { id: 'github', icon: <Github className="w-[22px] h-[22px] text-[#4ade80]" />, label: 'GitHub Activity', labelColor: 'text-[#4ade80]' },
                       { id: 'tasks', iconSrc: 'https://cdn.lordicon.com/aklfruoc.json', label: 'Task Board', labelColor: 'text-blue-400' },
-                      { id: 'milestones', iconSrc: 'https://cdn.lordicon.com/ofwpzftr.json', label: 'Milestones', labelColor: 'text-emerald-400' },
                       { id: 'legal', iconSrc: 'https://cdn.lordicon.com/zpxybbhl.json', label: 'Resources & Legal' }
                     ].map(item => (
                       <button
@@ -524,15 +520,17 @@ export function WorkspaceLayout({
                   {members.find(m => m.role === 'owner') && (
                     <div className="flex items-center gap-3 p-3 bg-white/[0.03] border border-white/[0.06] rounded-xl">
                       <Avatar
-                        src={members.find(m => m.role === 'owner')?.user.avatar_url}
-                        fallback={members.find(m => m.role === 'owner')?.user.full_name[0] || 'O'}
-                        className="w-8 h-8 border border-white/10"
+                        src={members.find(m => m.role.toLowerCase() === 'owner')?.user?.avatar_url}
+                        fallback={members.find(m => m.role.toLowerCase() === 'owner')?.user?.full_name?.[0] || 'O'}
+                        className="w-10 h-10 border border-white/10"
                       />
-                      <div className="min-w-0">
-                        <p className="font-lexend font-bold text-[13px] text-white truncate">
-                          {members.find(m => m.role === 'owner')?.user.full_name}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[13px] font-lexend font-bold text-white truncate">
+                          {members.find(m => m.role.toLowerCase() === 'owner')?.user?.full_name || 'Project Owner'}
                         </p>
-                        <p className="font-mona text-[10px] text-[#A0A0A0] uppercase tracking-widest">OWNER</p>
+                        <p className="text-[11px] font-mona text-white/40 truncate">
+                          {members.find(m => m.role.toLowerCase() === 'owner')?.project_role || 'Workspace Owner'}
+                        </p>
                       </div>
                     </div>
                   )}
@@ -540,9 +538,9 @@ export function WorkspaceLayout({
 
                 {/* Active Team */}
                 <div className="text-left">
-                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3 text-left pl-1">Active Team ({members.length})</h3>
+                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3 text-left pl-1">Active Team ({members.filter(m => m.role.toLowerCase() !== 'owner').length})</h3>
                   <div className="space-y-3">
-                    {members.map(member => (
+                    {members.filter(m => m.role.toLowerCase() !== 'owner').map(member => (
                       <div 
                         key={member.id} 
                         onClick={() => {
@@ -552,17 +550,17 @@ export function WorkspaceLayout({
                         className="group relative flex items-center gap-3 p-1 -mx-1 rounded-md hover:bg-white/[0.02] transition-colors cursor-pointer"
                       >
                         <Avatar
-                          src={member.user.avatar_url}
-                          fallback={member.user.full_name[0]}
+                          src={member.user?.avatar_url}
+                          fallback={member.user?.full_name?.[0] || '?'}
                           className="w-10 h-10 border border-white/10"
                         />
                         <div className="absolute bottom-1 right-1 w-3 h-3 bg-status-success rounded-full border-2 border-[#0D0D0D] z-10" />
-                        <div className="min-w-0 flex-1">
-                          <p className="font-lexend font-medium text-[14px] text-white truncate">
-                            {member.user.full_name}
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[13px] font-lexend font-bold text-white truncate">
+                            {member.user?.full_name || 'Member'}
                           </p>
-                          <p className="font-lexend text-[11px] text-[#A0A0A0] leading-tight capitalize">
-                            {member.project_role || (member.role === 'owner' ? 'Workspace Owner' : member.role === 'admin' ? 'Workspace Admin' : 'Team Member')}
+                          <p className="text-[11px] font-mona text-white/40 truncate">
+                            {member.project_role || (member.role === 'admin' ? 'Admin' : 'Member')}
                           </p>
                         </div>
                       </div>
@@ -741,14 +739,6 @@ export function WorkspaceLayout({
       </AnimatePresence>
 
       {/* ── MODALS ── */}
-      <MilestonesModal 
-        isOpen={isMilestonesOpen}
-        onClose={() => setIsMilestonesOpen(false)}
-        workspaceId={workspace.id}
-        workspaceName={workspace.name}
-        myRole={currentUserRole as any}
-      />
-
       <WorkspaceSettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}

@@ -298,7 +298,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
       created_by,
       members:workspace_members(
         user_id,
-        user:users(full_name, avatar_url)
+        user:users!workspace_members_user_id_fkey(full_name, avatar_url)
       )
     `)
     .or(`id.in.(${wsIdsFromMembership.length > 0 ? wsIdsFromMembership.join(',') : 'none'}),created_by.eq.${uuidForLookup}`)

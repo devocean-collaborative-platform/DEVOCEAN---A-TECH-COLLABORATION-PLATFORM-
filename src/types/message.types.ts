@@ -14,7 +14,7 @@ export interface Message {
   reply_to_id: string | null
   link_url: string | null
   link_type: 'github_pr' | 'github_repo' | 'figma' | 'zoom' | 'meet' | 'teams' | 'whereby' | 'loom' | 'vercel' | 'generic' | 'github' | 'jira' | 'docs' | 'other' | 'video_call' | 'file' | null
-  message_type?: 'text' | 'image' | 'file' | 'link' | 'poll' | 'event'
+  message_type?: 'text' | 'image' | 'file' | 'link' | 'poll' | 'event' | 'code_review'
   attachment_url?: string | null
   attachment_name?: string | null
   attachment_size?: number | null

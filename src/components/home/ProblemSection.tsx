@@ -72,7 +72,7 @@ export function ProblemSection() {
     {
       icon: <AnimatedIcon src="https://cdn.lordicon.com/khheayfj.json" size={28} colors="primary:#F59E0B,secondary:#F59E0B" />,
       title: "No private team space.",
-      desc: "Finding someone is only step one. Managing the actual project chat and milestones requires 5 different scattered tools."
+      desc: "Finding someone is only step one. Managing the actual project chat and deliverables requires 5 different scattered tools."
     },
     {
       icon: <AnimatedIcon src="https://cdn.lordicon.com/tdrtiskw.json" size={28} colors="primary:#EF4444,secondary:#EF4444" />,

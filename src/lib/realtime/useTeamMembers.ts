@@ -100,7 +100,7 @@ export function useTeamMembers({
           .from('workspace_members')
           .select(`
             *,
-            user:users (
+            user:users!workspace_members_user_id_fkey (
               id,
               full_name,
               avatar_url,
@@ -109,7 +109,7 @@ export function useTeamMembers({
             )
           `)
           .eq('workspace_id', workspaceId)
-          .eq('status', 'active')
+          .in('status', ['active', 'joined'])
 
         if (error) {
           console.error('[useTeamMembers] Failed to fetch initial members:', error.message)

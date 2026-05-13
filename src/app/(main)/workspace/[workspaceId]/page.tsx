@@ -42,25 +42,13 @@ export default async function WorkspacePage({ params }: { params: Promise<{ work
     .from('workspace_members')
     .select(`
       id, role, status,
-      users:user_id ( id, full_name, avatar_url, current_status, last_active_at )
+      users:users!workspace_members_user_id_fkey ( id, full_name, avatar_url, current_status, last_active_at )
     `)
     .eq('workspace_id', workspaceId)
-    .eq('status', 'active')
+    .in('status', ['active', 'joined'])
 
   const members = (membersObj as unknown as WorkspaceMemberInfo[]) || []
 
-  // Fetch Milestones
-  const { data: milestonesRaw, error: milestonesError } = await supabase
-    .from('workspace_milestones')
-    .select('*')
-    .eq('workspace_id', workspaceId)
-    .order('created_at', { ascending: true })
-
-  if (milestonesError) {
-    console.error('Error fetching milestones:', milestonesError)
-  }
-
-  const milestones = milestonesRaw ?? []
 
   return (
     <div className="flex h-[calc(100vh-64px)] overflow-hidden bg-[#060606]">
@@ -69,7 +57,6 @@ export default async function WorkspacePage({ params }: { params: Promise<{ work
         members={members} 
         myRole={membership.role ?? 'member'} 
         myMembership={membership as any}
-        initialMilestones={milestones}
       />
       
       <WorkspaceViewManager 

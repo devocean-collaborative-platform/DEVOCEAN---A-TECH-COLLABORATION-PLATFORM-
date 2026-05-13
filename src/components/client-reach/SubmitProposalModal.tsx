@@ -370,7 +370,7 @@ export default function SubmitProposalModal({
                           <textarea
                             value={budgetNotes}
                             onChange={(e) => setBudgetNotes(e.target.value)}
-                            placeholder="Any notes about the budget? (e.g. Hourly rate vs fixed, milestones)"
+                            placeholder="Any notes about the budget? (e.g. Hourly rate vs fixed, project phases)"
                             className="w-full bg-[#111] border border-white/10 rounded-xl p-3 pb-8 font-mona text-[14px] text-white placeholder-[#555] min-h-[80px] resize-y focus:outline-none focus:border-brand-cyan focus:ring-1 focus:ring-brand-cyan"
                             maxLength={300}
                           />

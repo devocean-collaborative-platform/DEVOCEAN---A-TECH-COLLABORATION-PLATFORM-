@@ -13,8 +13,7 @@ import type {
   PollResponse,
   MeetingEvent,
   EventResponse,
-  MemberWithUser,
-  Milestone
+  MemberWithUser
 } from '@/types';
 
 interface TeamState {
@@ -33,7 +32,6 @@ interface TeamState {
   pollResponses: Record<string, PollResponse[]>;
   events: Record<string, MeetingEvent[]>;
   eventResponses: Record<string, EventResponse[]>;
-  milestones: Record<string, Milestone[]>;
 
   setWorkspaces: (workspaces: Workspace[]) => void;
   addWorkspace: (workspace: Workspace) => void;
@@ -84,10 +82,6 @@ interface TeamState {
   setEventResponses: (eventId: string, responses: EventResponse[]) => void;
   updateEventResponse: (eventId: string, response: EventResponse) => void;
   
-  setMilestones: (workspaceId: string, milestones: Milestone[]) => void;
-  addMilestone: (workspaceId: string, milestone: Milestone) => void;
-  updateMilestone: (workspaceId: string, milestoneId: string, updates: Partial<Milestone>) => void;
-  removeMilestone: (workspaceId: string, milestoneId: string) => void;
 }
 
 export const useTeamStore = create<TeamState>((set, get) => ({
@@ -106,7 +100,6 @@ export const useTeamStore = create<TeamState>((set, get) => ({
   pollResponses: {},
   events: {},
   eventResponses: {},
-  milestones: {},
 
   setWorkspaces: (workspaces) => set({ workspaces }),
   addWorkspace: (workspace) => set((state) => ({ workspaces: [...state.workspaces, workspace] })),
@@ -280,26 +273,5 @@ export const useTeamStore = create<TeamState>((set, get) => ({
     const filtered = current.filter(r => r.user_id !== response.user_id);
     return { eventResponses: { ...state.eventResponses, [eventId]: [...filtered, response] } };
   }),
-
-  setMilestones: (workspaceId, milestones) => set((state) => ({
-    milestones: { ...state.milestones, [workspaceId]: milestones }
-  })),
-  addMilestone: (workspaceId, milestone) => set((state) => {
-    const current = state.milestones[workspaceId] || [];
-    if (current.some(m => m.id === milestone.id)) return state;
-    return { milestones: { ...state.milestones, [workspaceId]: [...current, milestone] } };
-  }),
-  updateMilestone: (workspaceId, milestoneId, updates) => set((state) => ({
-    milestones: {
-      ...state.milestones,
-      [workspaceId]: (state.milestones[workspaceId] || []).map(m => m.id === milestoneId ? { ...m, ...updates } : m)
-    }
-  })),
-  removeMilestone: (workspaceId, milestoneId) => set((state) => ({
-    milestones: {
-      ...state.milestones,
-      [workspaceId]: (state.milestones[workspaceId] || []).filter(m => m.id !== milestoneId)
-    }
-  })),
 }));
 

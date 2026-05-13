@@ -10,9 +10,11 @@ import {
   Paperclip, Smile, AtSign, Send, Lock,
   FileText, Download, Video, Play, X, MoreHorizontal, Settings, Archive, Trash, Edit2, MessageSquare, Share2, Plus,
   ExternalLink, Link2, Github, Film, Hash, Reply, Youtube, Search, Filter,
-  BarChart3, CalendarDays, ShieldAlert, Vote, Calendar, MoreVertical, Clock
+  BarChart3, CalendarDays, ShieldAlert, Vote, Calendar, MoreVertical, Clock, GitPullRequest
 } from 'lucide-react'
 import { ActivityLogModal } from '../workspace/ActivityLogModal'
+import { CodeReviewRequestCard } from '../workspace/CodeReviewRequestCard'
+import { CreateCodeReviewModal } from '../workspace/CreateCodeReviewModal'
 
 import { toast } from 'sonner'
 import { Avatar } from '@/components/ui/Avatar'
@@ -271,7 +273,8 @@ export function TeamChat({
   const [inputText, setInputText] = useState('')
   const [isSending, setIsSending] = useState(false)
   const [lightboxImg, setLightboxImg] = useState<string | null>(null)
-  const [activeInnerTab, setActiveInnerTab] = useState<'chat' | 'threads' | 'links' | 'polls' | 'events'>('chat')
+  const [activeInnerTab, setActiveInnerTab] = useState<'chat' | 'threads' | 'links' | 'polls' | 'events' | 'reviews'>('chat')
+  const [isCreateCodeReviewOpen, setIsCreateCodeReviewOpen] = useState(false)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [isNewThreadOpen, setIsNewThreadOpen] = useState(false)
@@ -354,6 +357,11 @@ export function TeamChat({
 
   const currentPolls = storePolls[workspaceId] ?? []
   const currentEvents = storeEvents[workspaceId] ?? []
+  const currentReviews = currentMessages.filter(msg => 
+    msg.message_type === 'code_review' || 
+    msg.decryptedContent?.includes('"type":"code_review_request"') ||
+    msg.content?.includes('"type":"code_review_request"')
+  )
 
   const pinnedThread = currentThreads.find(t => !t.is_resolved)
 
@@ -983,6 +991,13 @@ export function TeamChat({
                 <Share2 className="w-3.5 h-3.5 text-white/40" />
                 <span className="hidden sm:inline">Share</span>
               </button>
+              <button
+                className="h-7 px-2.5 flex items-center gap-1.5 text-[10px] md:text-[13px] font-mona border border-white/10 bg-white/3 text-white/70 hover:text-white hover:bg-white/5 rounded-lg transition-all active:scale-95"
+                onClick={() => setIsCreateCodeReviewOpen(true)}
+              >
+                <GitPullRequest className="w-3.5 h-3.5 text-[#22C55E]" />
+                <span className="hidden sm:inline">Review</span>
+              </button>
 
               {currentUserRole === 'owner' && (
                 <DropdownMenu.Root>
@@ -1033,7 +1048,8 @@ export function TeamChat({
               { id: 'threads', label: 'Threads', icon: Hash, count: currentThreads.length },
               { id: 'links', label: 'Links', icon: Link2, count: rawSharedLinks.length },
               { id: 'polls', label: 'Polls', icon: Vote, count: currentPolls.length },
-              { id: 'events', label: 'Events', icon: Calendar, count: currentEvents.length }
+              { id: 'events', label: 'Events', icon: Calendar, count: currentEvents.length },
+              { id: 'reviews', label: 'Reviews', icon: GitPullRequest, count: currentReviews.length }
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -1265,7 +1281,8 @@ export function TeamChat({
                                   <p className="font-mona text-[10px] md:text-[12px] lg:text-[13px] whitespace-pre-wrap leading-relaxed break-words overflow-hidden text-white/95">
                                     {msg.message_type === 'poll' ? 'Launched a team poll ↓' :
                                       msg.message_type === 'event' ? 'Scheduled a team event ↓' :
-                                        (msg.decryptedContent || msg.content)}
+                                        msg.message_type === 'code_review' ? 'Requested a code review ↓' :
+                                          (msg.decryptedContent || msg.content)}
                                   </p>
                                 </div>
 
@@ -1303,9 +1320,21 @@ export function TeamChat({
                                     </div>
                                   )
                                 })()}
+                                {(msg.message_type === 'code_review' || 
+                                  (msg.decryptedContent?.includes('"type":"code_review_request"') || 
+                                   msg.content?.includes('"type":"code_review_request"'))) && (
+                                  <div className="mt-3">
+                                    <CodeReviewRequestCard
+                                      message={msg}
+                                      currentUserId={currentUserId}
+                                      members={members}
+                                      workspaceId={workspace.id}
+                                    />
+                                  </div>
+                                )}
 
                                 {/* Rich Link Card */}
-                                {msg.link_type && msg.message_type !== 'poll' && msg.message_type !== 'event' && renderRichCard(msg)}
+                                {msg.link_type && msg.message_type !== 'poll' && msg.message_type !== 'event' && msg.message_type !== 'code_review' && renderRichCard(msg)}
 
                                 {/* Own message timestamp + edited tag */}
                                 {isOwn && editingMessageId !== msg.id && (
@@ -1797,6 +1826,46 @@ export function TeamChat({
             )}
           </div>
         )}
+ 
+        {/* ── REVIEWS TAB ── */}
+        {activeInnerTab === 'reviews' && (
+          <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h3 className="font-lexend font-bold text-[18px] md:text-[22px] text-white tracking-tight">Code Reviews</h3>
+                <p className="font-mona text-[11px] md:text-[13px] text-[#A0A0A0]">Track and manage team code reviews</p>
+              </div>
+              <button
+                onClick={() => setIsCreateCodeReviewOpen(true)}
+                className="flex items-center gap-2 h-9 px-4 bg-[#22C55E] hover:bg-[#1eb054] text-white font-lexend font-bold text-[13px] rounded-lg transition-all shadow-lg shadow-[#22C55E]/10"
+              >
+                <GitPullRequest className="w-4 h-4" /> Request Review
+              </button>
+            </div>
+ 
+            {currentReviews.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-4 text-[#22C55E]/50">
+                  <GitPullRequest className="w-7 h-7" />
+                </div>
+                <p className="font-lexend font-medium text-white/60 mb-1">No active reviews</p>
+                <p className="font-mona text-[13px] text-white/30">Submit a pull request or code snippet for the team to review.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {currentReviews.map(msg => (
+                  <CodeReviewRequestCard
+                    key={msg.id}
+                    message={msg}
+                    currentUserId={currentUserId}
+                    members={members}
+                    workspaceId={workspace.id}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ── Lightbox ── */}
@@ -2150,6 +2219,13 @@ export function TeamChat({
         workspaceId={workspaceId}
         teamKey={teamKey}
         currentUserId={currentUserId}
+      />
+      <CreateCodeReviewModal
+        isOpen={isCreateCodeReviewOpen}
+        onClose={() => setIsCreateCodeReviewOpen(false)}
+        workspaceId={workspaceId}
+        currentUserId={currentUserId}
+        members={members}
       />
       <ActivityLogModal
         isOpen={isActivityLogOpen}

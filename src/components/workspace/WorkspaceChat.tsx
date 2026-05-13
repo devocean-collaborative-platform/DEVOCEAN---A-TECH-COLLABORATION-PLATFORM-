@@ -12,6 +12,8 @@ import { PollMessage } from './PollMessage'
 import { EventMessage } from './EventMessage'
 import { CreatePollModal } from './CreatePollModal'
 import { CreateEventModal } from './CreateEventModal'
+import { CreateCodeReviewModal } from './CreateCodeReviewModal'
+import { CodeReviewRequestCard } from './CodeReviewRequestCard'
 import { formatChatHeader } from '@/lib/utils/formatDate'
 import { useTeamChat } from '@/lib/realtime/useTeamChat'
 import { sendMessageAction } from '@/app/actions/chat'
@@ -22,6 +24,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
   const [isMessagesLoading, setMessagesLoading] = useState(false)
   const [isPollModalOpen, setPollModalOpen] = useState(false)
   const [isEventModalOpen, setEventModalOpen] = useState(false)
+  const [isCodeReviewModalOpen, setCodeReviewModalOpen] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const [teamKey, setTeamKey] = useState<CryptoKey | null>(null)
 
@@ -180,6 +183,12 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
           >
             <CalendarPlus className="w-4 h-4" />
           </button>
+          <button 
+            onClick={() => setCodeReviewModalOpen(true)}
+            className="p-2 rounded-lg hover:bg-white/5 text-white/40 hover:text-white transition-colors"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>
+          </button>
         </div>
       </div>
 
@@ -243,7 +252,10 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                       ? "bg-[#625DF5] text-white rounded-tr-none hover:bg-[#625DF5]/90 shadow-[#625DF5]/10" 
                       : "bg-white/5 text-white/90 rounded-tl-none border border-white/5 hover:bg-white/[0.08] shadow-black/20"
                   )}>
-                    {msg.decryptedContent || msg.content}
+                    {msg.decryptedContent?.includes('"type":"code_review_request"') || msg.content?.includes('"type":"code_review_request"') 
+                      ? <CodeReviewRequestCard message={msg} currentUserId={currentUserId} members={members} workspaceId={workspace.id} />
+                      : (msg.decryptedContent || msg.content)
+                    }
                   </div>
                 </div>
               </div>
@@ -289,6 +301,13 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
         isOpen={isEventModalOpen}
         onClose={() => setEventModalOpen(false)}
         workspaceId={workspace.id}
+      />
+      <CreateCodeReviewModal
+        isOpen={isCodeReviewModalOpen}
+        onClose={() => setCodeReviewModalOpen(false)}
+        workspaceId={workspace.id}
+        currentUserId={currentUserId}
+        members={members}
       />
     </div>
   )

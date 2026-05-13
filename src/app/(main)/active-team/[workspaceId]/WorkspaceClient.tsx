@@ -16,7 +16,6 @@ import { FilesPanel } from '@/components/active-team/FilesPanel'
 import { ProjectUpdatePanel } from '@/components/active-team/ProjectUpdatePanel'
 import { GitHubActivity } from '@/components/workspace/github/GitHubActivity'
 import { KanbanBoard } from '@/components/workspace/tasks/KanbanBoard'
-import { MilestonesTab } from '@/components/workspace/MilestonesTab'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { ShinyButton } from '@/components/ui/ShinyButton'
@@ -57,7 +56,6 @@ interface WorkspaceClientProps {
   initialPollOptions: Record<string, PollOption[]>
   initialPollResponses: Record<string, PollResponse[]>
   initialEvents: MeetingEvent[]
-  initialMilestones?: any[]
   unreadCount?: number
   githubUnreadCount?: number
 }
@@ -75,7 +73,6 @@ export function WorkspaceClient({
   initialPollOptions,
   initialPollResponses,
   initialEvents,
-  initialMilestones = [],
   unreadCount = 0,
   githubUnreadCount = 0,
 }: WorkspaceClientProps) {
@@ -101,7 +98,6 @@ export function WorkspaceClient({
     setPollOptions,
     setPollResponses,
     setEvents,
-    setMilestones,
     messages: storeMessages,
   } = useTeamStore()
 
@@ -118,7 +114,6 @@ export function WorkspaceClient({
     setLegalDocs(workspaceId, legalDocuments)
     setPolls(workspaceId, initialPolls)
     setEvents(workspaceId, initialEvents)
-    setMilestones(workspaceId, initialMilestones)
 
     // Hydrate poll options and responses
     Object.entries(initialPollOptions).forEach(([pollId, options]) => {
@@ -151,7 +146,6 @@ export function WorkspaceClient({
     initialPollOptions,
     initialPollResponses,
     initialEvents,
-    initialMilestones,
     setActiveWorkspace,
     setMembers,
     setThreads,
@@ -472,15 +466,6 @@ export function WorkspaceClient({
           </div>
         )}
 
-        {currentTab === 'milestones' && (
-          <div className="flex-1 flex flex-col overflow-hidden">
-            <MilestonesTab
-              workspaceId={workspace.id}
-              workspaceName={workspace.name}
-              myRole={currentUserRole || 'member'}
-            />
-          </div>
-        )}
 
         {currentTab === 'team' && (
           <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar p-8">

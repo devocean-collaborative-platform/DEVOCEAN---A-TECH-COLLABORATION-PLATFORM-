@@ -266,7 +266,7 @@ export default function ClientHomeDashboard({ profile }: ClientHomeDashboardProp
                     <div className="absolute top-0 right-0 w-32 h-32 bg-brand-purple/20 blur-[60px] group-hover:bg-brand-purple/40 transition-colors" />
                     <Users className="w-8 h-8 text-brand-purple mb-6 group-hover:scale-110 transition-transform" />
                     <h3 className="text-xl font-black text-white uppercase mb-2">Manage Workspaces</h3>
-                    <p className="text-xs text-white/40 leading-relaxed max-w-[200px]">Coordinate with your active teams, track milestones, and manage deliverables.</p>
+                    <p className="text-xs text-white/40 leading-relaxed max-w-[200px]">Coordinate with your active teams, track progress, and manage deliverables.</p>
                     <div className="mt-8 flex items-center gap-2 text-[10px] font-black text-brand-purple uppercase tracking-widest">
                       Enter Dashboard <ArrowRight className="w-3 h-3" />
                     </div>

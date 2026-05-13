@@ -288,7 +288,7 @@ export default function ActiveTeamPage() {
           </div>
           <p className="font-mona text-[15px] text-muted-foreground max-w-xl">
             {isClient 
-              ? 'Your active collaboration hubs with technical partners. Manage discussions, milestones and team members.'
+              ? 'Your active collaboration hubs with technical partners. Manage discussions and team members.'
               : 'Your private collaboration workspaces — only you and your team can see these.'
             }
           </p>

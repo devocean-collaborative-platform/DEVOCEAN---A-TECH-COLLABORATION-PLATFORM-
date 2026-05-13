@@ -102,7 +102,7 @@ export default async function WorkspacePage({ params }: PageProps) {
     .from('workspace_members')
     .select(`
       *,
-      user:users (
+      user:users!workspace_members_user_id_fkey (
         id,
         full_name,
         avatar_url,
@@ -111,7 +111,7 @@ export default async function WorkspacePage({ params }: PageProps) {
       )
     `)
     .eq('workspace_id', workspaceId)
-    .eq('status', 'active')
+    .in('status', ['active', 'joined'])
     .order('joined_at', { ascending: true })
 
   // Normalise — Supabase returns `user` as object (single FK), not array
@@ -292,18 +292,6 @@ export default async function WorkspacePage({ params }: PageProps) {
     created_at: row.created_at || new Date().toISOString(),
   }))
 
-  // ── 10. Fetch Milestones ──────────────────────────────────────────────────
-  const { data: milestonesRaw } = await supabase
-    .from('workspace_milestones')
-    .select(`
-      *,
-      created_by_user:users!created_by (id, full_name, avatar_url),
-      signed_off_by_user:users!signed_off_by (id, full_name, avatar_url)
-    `)
-    .eq('workspace_id', workspaceId)
-    .order('created_at', { ascending: true })
-
-  const milestones = milestonesRaw ?? []
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -321,7 +309,6 @@ export default async function WorkspacePage({ params }: PageProps) {
       initialPollOptions={pollOptions}
       initialPollResponses={pollResponses}
       initialEvents={events}
-      initialMilestones={milestones as any[]}
       unreadCount={unreadCount || 0}
       githubUnreadCount={githubUnreadCount}
     />
