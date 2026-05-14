@@ -266,14 +266,17 @@ export async function POST(request: NextRequest, context: RouteContext) {
       terms_locked: boolean | null
     }
 
-    // Completed workspace — all legal docs are permanently locked
-    if (ws.legal_document_locked) {
+    // Only block if legal_document_locked is TRUE AND user is NOT an owner/admin.
+    // However, since we already restricted to owner/admin above, we only block
+    // if we want to prevent even the owner from uploading after completion.
+    // The user wants owners/admins to be able to upload for transparency.
+    if (ws.legal_document_locked && (ctx.memberRole !== 'owner' && ctx.memberRole !== 'admin')) {
       return Response.json(
         {
           error: 'Locked',
-          message: 'Legal documents are locked because the workspace has been completed. No further uploads are allowed.',
+          message: 'Legal documents are locked because the workspace has been completed.',
         },
-        { status: 423 }, // 423 Locked
+        { status: 423 },
       )
     }
 
@@ -288,7 +291,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
         document_type,
         description:   description ?? null,
         signed_by:     [],
-        is_final:      false,
+        is_final:      true, // Auto-lock for transparency as requested
+        finalized_at:  new Date().toISOString(),
       } as never)
       .select('id')
       .single()
