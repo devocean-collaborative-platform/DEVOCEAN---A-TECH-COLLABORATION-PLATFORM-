@@ -93,16 +93,20 @@ export default clerkMiddleware(async (auth, request) => {
     return redirectToSignIn({ returnBackUrl: request.url })
   }
 
-  // 3. Refresh Supabase session (Optional, but let's keep it safe)
-  try {
-    if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-      const { supabaseResponse } = await updateSession(request)
-      // Only return the supabase response if we aren't handling auth logic below
-      // Actually, for Clerk projects, we can just return next()
-      return supabaseResponse
+  // 3. Refresh Supabase session for PAGE routes only.
+  // IMPORTANT: Skip this for API routes — this app uses Clerk for auth, not Supabase Auth.
+  // Running updateSession on API routes causes the Supabase client to issue redirects
+  // when it finds no Supabase session cookie, hijacking authenticated API calls.
+  const isApiRoute = request.nextUrl.pathname.startsWith('/api/')
+  if (!isApiRoute) {
+    try {
+      if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+        const { supabaseResponse } = await updateSession(request)
+        return supabaseResponse
+      }
+    } catch (err) {
+      console.error('[Middleware] Supabase session refresh failed:', err)
     }
-  } catch (err) {
-    console.error('[Middleware] Supabase session refresh failed:', err)
   }
 
   return NextResponse.next()

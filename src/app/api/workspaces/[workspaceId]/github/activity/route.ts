@@ -151,6 +151,7 @@ export async function GET(
         .from('github_pull_requests')
         .select('*')
         .eq('workspace_id', workspaceId)
+        .eq('integration_id', integrationId)
         .order('github_updated_at', { ascending: false })
         .limit(20)
 
@@ -158,10 +159,11 @@ export async function GET(
         .from('github_commits')
         .select('*')
         .eq('workspace_id', workspaceId)
+        .eq('integration_id', integrationId)
         .order('created_at', { ascending: false })
         .limit(20)
 
-      return NextResponse.json({ pull_requests: prs ?? [], commits: commits ?? [], source: 'db' })
+      return NextResponse.json({ pull_requests: prs ?? [], commits: commits ?? [], source: 'db', repo_name: `${owner}/${repo}`, all_repos: allRepos })
     }
 
     // If GitHub API failed and no DB fallback, tell user why

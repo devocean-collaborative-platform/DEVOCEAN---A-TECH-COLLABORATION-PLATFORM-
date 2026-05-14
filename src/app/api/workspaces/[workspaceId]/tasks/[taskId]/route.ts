@@ -21,7 +21,7 @@ export async function PATCH(request: Request, { params }: Params) {
     // Verify membership using adminClient to bypass RLS on the membership table
     const { data: member } = await adminClient
       .from('workspace_members')
-      .select('id')
+      .select('id, role')
       .eq('workspace_id', workspaceId)
       .eq('user_id', supabaseUserId)
       .eq('status', 'active')
@@ -50,7 +50,13 @@ export async function PATCH(request: Request, { params }: Params) {
     if (assignee_ids !== undefined) update.assignee_ids = assignee_ids
     if (due_date     !== undefined) update.due_date     = due_date
     if (order_index  !== undefined) update.order_index  = order_index
-    if (is_archived  !== undefined) update.is_archived  = is_archived
+    if (is_archived !== undefined) {
+      const isAuthority = member.role === 'owner' || member.role === 'admin'
+      if (!isAuthority) {
+        return Response.json({ error: 'Forbidden', message: 'Only admins or owners can archive tasks' }, { status: 403 })
+      }
+      update.is_archived = is_archived
+    }
     if (status !== undefined) {
       update.status       = status
       update.completed_at = status === 'done' ? new Date().toISOString() : null
@@ -107,6 +113,20 @@ export async function DELETE(_request: Request, { params }: Params) {
       .maybeSingle()
 
     if (!member) return Response.json({ error: 'Forbidden' }, { status: 403 })
+
+    // Check task ownership/permission
+    const { data: taskToDelete } = await adminClient
+      .from('workspace_tasks')
+      .select('created_by')
+      .eq('task_id', taskId)
+      .maybeSingle()
+
+    if (!taskToDelete) return Response.json({ error: 'Task not found' }, { status: 404 })
+
+    const canDelete = member.role === 'owner' || member.role === 'admin' || taskToDelete.created_by === supabaseUserId
+    if (!canDelete) {
+      return Response.json({ error: 'Forbidden', message: 'You can only delete tasks you created' }, { status: 403 })
+    }
 
     const { error } = await (adminClient as any)
       .from('workspace_tasks')

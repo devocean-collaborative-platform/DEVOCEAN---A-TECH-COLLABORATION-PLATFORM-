@@ -1,5 +1,5 @@
 import { auth } from '@clerk/nextjs/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
 import type { NextRequest } from 'next/server'
 
@@ -79,20 +79,38 @@ export async function GET(request: NextRequest, { params }: Params) {
     const supabase = await createClient()
 
     // ── Verify active workspace membership ────────────────────────────────
-    const { data: membership, error: memberError } = await supabase
-      .from('workspace_members')
-      .select('id, role')
-      .eq('workspace_id', workspaceId)
-      .eq('user_id', supabaseUserId)
-      .eq('status', 'active')
+    const adminClient = await createAdminClient()
+    
+    // 1. GOD MODE: Check if the user is the explicit creator/owner in the workspaces table.
+    const { data: wsData } = await adminClient
+      .from('workspaces')
+      .select('created_by')
+      .eq('id', workspaceId)
       .maybeSingle()
 
-    if (memberError) {
-      console.error('[messages/[id]] membership error:', memberError)
-      return Response.json({ error: 'Failed to verify workspace membership' }, { status: 500 })
+    let isAuthorized = wsData?.created_by === supabaseUserId
+
+    // 2. Standard membership check if not the creator
+    if (!isAuthorized) {
+      const { data: membership, error: memberError } = await adminClient
+        .from('workspace_members')
+        .select('id, role')
+        .eq('workspace_id', workspaceId)
+        .eq('user_id', supabaseUserId)
+        .in('status', ['active', 'joined'])
+        .maybeSingle()
+
+      if (memberError) {
+        console.error('[messages/[id]] membership error:', memberError)
+        return Response.json({ error: 'Failed to verify workspace membership' }, { status: 500 })
+      }
+      
+      if (membership) {
+        isAuthorized = true
+      }
     }
 
-    if (!membership) {
+    if (!isAuthorized) {
       return Response.json(
         { error: 'Forbidden', message: 'You are not an active member of this workspace.' },
         { status: 403 }

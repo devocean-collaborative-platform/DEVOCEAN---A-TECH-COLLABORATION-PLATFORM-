@@ -430,29 +430,29 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
               className="fixed top-[5%] bottom-[5%] left-[5%] right-[5%] max-w-5xl mx-auto bg-[#0a0a0a] border border-white/10 rounded-2xl shadow-2xl z-[101] flex flex-col overflow-hidden"
             >
               {/* Modal Header */}
-              <div className="flex items-start justify-between p-6 border-b border-white/[0.06] bg-[#0d0d0d] relative shrink-0">
+              <div className="flex items-start justify-between p-4 md:p-6 border-b border-white/[0.06] bg-[#0d0d0d] relative shrink-0">
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-emerald-500 opacity-50" />
                 
                 <div className="flex-1 pr-8">
                   <div className="flex items-center gap-3 mb-3">
-                    <span className="px-2.5 py-1 rounded bg-white/5 border border-white/10 font-jetbrains text-[10px] text-white/50 tracking-widest uppercase">
+                    <span className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 font-jetbrains text-[8px] text-white/50 tracking-widest uppercase">
                       Commit
                     </span>
-                    <span className="font-mono text-xs text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
+                    <span className="font-mono text-[9px] text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20">
                       {selectedCommit.commit_sha.substring(0, 7)}
                     </span>
                     {commitDetail?.repo_name && (
-                      <span className="text-[11px] text-white/40 flex items-center gap-1 font-mona">
+                      <span className="text-[9px] text-white/40 flex items-center gap-1 font-mona">
                         in <span className="font-semibold text-white/60">{commitDetail.repo_name}</span>
                       </span>
                     )}
                   </div>
-                  <h2 className="text-xl md:text-2xl font-lexend font-bold text-white leading-tight">
+                  <h2 className="text-sm md:text-xl font-lexend font-bold text-white leading-tight">
                     {commitDetail?.message || selectedCommit.message}
                   </h2>
                   <div className="flex items-center gap-3 mt-4">
-                    <Avatar src={selectedCommit.author_avatar_url} fallback={selectedCommit.author.charAt(0)} className="w-6 h-6 border border-white/10" />
-                    <span className="text-sm font-mona text-white/60">
+                    <Avatar src={selectedCommit.author_avatar_url} fallback={selectedCommit.author.charAt(0)} className="w-5 h-5 border border-white/10" />
+                    <span className="text-[10px] md:text-sm font-mona text-white/60">
                       <strong className="text-white">@{selectedCommit.author_login || selectedCommit.author}</strong> committed {formatDistanceToNow(new Date(selectedCommit.created_at))} ago
                     </span>
                   </div>
@@ -494,13 +494,13 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                     
                     {/* Stats Overview */}
                     <div className="grid grid-cols-3 gap-2 sm:gap-4">
-                      <div className="relative group/stat bg-[#0d0d0d] border border-white/5 rounded-2xl p-3 sm:p-4 flex flex-col items-center justify-center text-center overflow-hidden">
+                      <div className="relative group/stat bg-[#0d0d0d] border border-white/5 rounded-2xl p-2 sm:p-4 flex flex-col items-center justify-center text-center overflow-hidden">
                         <div className="absolute inset-0 bg-gradient-to-b from-white/[0.02] to-transparent opacity-0 group-hover/stat:opacity-100 transition-opacity" />
                         <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-white/5 flex items-center justify-center mb-2">
                           <FileCode2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/50" />
                         </div>
-                        <p className="text-[8px] sm:text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-0.5">Changed</p>
-                        <p className="font-lexend font-bold text-sm sm:text-lg text-white whitespace-nowrap">{commitDetail.files.length} Files</p>
+                        <p className="text-[7px] sm:text-[9px] font-jetbrains text-white/30 uppercase tracking-widest mb-0.5">Changed</p>
+                        <p className="font-lexend font-bold text-[10px] sm:text-base text-white whitespace-nowrap">{commitDetail.files.length} Files</p>
                       </div>
                       
                       <div className="relative group/stat bg-[#0d0d0d] border border-emerald-500/10 rounded-2xl p-3 sm:p-4 flex flex-col items-center justify-center text-center overflow-hidden shadow-[0_0_20px_rgba(34,197,94,0.02)]">
@@ -508,8 +508,8 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                         <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center mb-2">
                           <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#22c55e]" />
                         </div>
-                        <p className="text-[8px] sm:text-[10px] font-jetbrains text-[#22c55e]/50 uppercase tracking-widest mb-0.5">Additions</p>
-                        <p className="font-lexend font-bold text-sm sm:text-lg text-[#22c55e] whitespace-nowrap">{commitDetail.stats.additions}</p>
+                        <p className="text-[7px] sm:text-[9px] font-jetbrains text-[#22c55e]/50 uppercase tracking-widest mb-0.5">Additions</p>
+                        <p className="font-lexend font-bold text-[10px] sm:text-base text-[#22c55e] whitespace-nowrap">{commitDetail.stats.additions}</p>
                       </div>
 
                       <div className="relative group/stat bg-[#0d0d0d] border border-red-500/10 rounded-2xl p-3 sm:p-4 flex flex-col items-center justify-center text-center overflow-hidden shadow-[0_0_20px_rgba(239,68,68,0.02)]">
@@ -517,20 +517,20 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                         <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-red-500/10 flex items-center justify-center mb-2">
                           <Minus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#ef4444]" />
                         </div>
-                        <p className="text-[8px] sm:text-[10px] font-jetbrains text-[#ef4444]/50 uppercase tracking-widest mb-0.5">Deletions</p>
-                        <p className="font-lexend font-bold text-sm sm:text-lg text-[#ef4444] whitespace-nowrap">{commitDetail.stats.deletions}</p>
+                        <p className="text-[7px] sm:text-[9px] font-jetbrains text-[#ef4444]/50 uppercase tracking-widest mb-0.5">Deletions</p>
+                        <p className="font-lexend font-bold text-[10px] sm:text-base text-[#ef4444] whitespace-nowrap">{commitDetail.stats.deletions}</p>
                       </div>
                     </div>
 
                     {/* Files Diff List */}
                     <div className="space-y-4">
-                      <h3 className="font-lexend font-bold text-lg text-white mb-4">File Changes</h3>
+                      <h3 className="font-lexend font-bold text-xs md:text-base text-white mb-2">File Changes</h3>
                       {commitDetail.files.map((file, idx) => (
                         <div key={idx} className="bg-[#0a0a0a] border border-white/[0.06] rounded-xl overflow-hidden">
                           <div className="flex items-center justify-between p-3 bg-[#0d0d0d] border-b border-white/[0.04]">
                             <div className="flex items-center gap-3 overflow-hidden pr-4">
-                              <FileCode2 className="w-4 h-4 text-white/40 shrink-0" />
-                              <span className="font-mono text-sm text-white/80 truncate" title={file.filename}>
+                              <FileCode2 className="w-3.5 h-3.5 text-white/40 shrink-0" />
+                              <span className="font-mono text-[10px] md:text-sm text-white/80 truncate" title={file.filename}>
                                 {file.filename}
                               </span>
                             </div>
@@ -540,8 +540,8 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                             </div>
                           </div>
                           {file.patch && (
-                            <div className="overflow-x-auto bg-[#050505] p-4 custom-scrollbar">
-                              <pre className="font-mono text-[11px] leading-relaxed w-max min-w-full">
+                            <div className="overflow-x-auto bg-[#050505] p-2 custom-scrollbar">
+                              <pre className="font-mono text-[8px] md:text-[10px] leading-relaxed w-max min-w-full">
                                 {file.patch.split('\n').map((line, i) => {
                                   let colorClass = "text-white/60"
                                   let bgClass = "bg-transparent"

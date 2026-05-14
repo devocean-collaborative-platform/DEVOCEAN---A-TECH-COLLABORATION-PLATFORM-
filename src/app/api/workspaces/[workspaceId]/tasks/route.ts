@@ -78,7 +78,7 @@ export async function POST(request: Request, { params }: Params) {
     if (!member) return Response.json({ error: 'Forbidden', message: 'Not a member' }, { status: 403 })
 
     const body = await request.json()
-    const { title, description, status, priority, assignee_ids, due_date } = body
+    const { title, description, status, priority, assignee_ids, due_date, parent_task_id } = body
 
     if (!title?.trim()) {
       return Response.json({ error: 'Bad Request', message: 'Title is required' }, { status: 400 })
@@ -116,6 +116,7 @@ export async function POST(request: Request, { params }: Params) {
         due_date: due_date || null,
         created_by: supabaseUserId,
         order_index: orderIndex,
+        parent_task_id: parent_task_id || null,
       })
       .select()
       .single()

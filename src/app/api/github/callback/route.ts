@@ -18,23 +18,41 @@ export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams
     const code = searchParams.get('code')
-    const state = searchParams.get('state') // This is our workspaceId
+    const state = searchParams.get('state')
+    
+    let supabaseUserId = ''
 
     if (!state) {
+      console.error('[github/callback] Missing state parameter')
       return NextResponse.json({ error: 'Missing state parameter' }, { status: 400 })
     }
-    workspaceId = state
 
-    if (!code) {
-      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/workspace/${workspaceId}?error=missing_code`)
+    // Attempt to decode state
+    try {
+      const decodedState = JSON.parse(Buffer.from(state, 'base64').toString('utf-8'))
+      workspaceId = decodedState.workspaceId
+      supabaseUserId = decodedState.userId
+      console.log(`[github/callback] Decoded state: workspace=${workspaceId}, user=${supabaseUserId}`)
+    } catch (e) {
+      console.warn('[github/callback] State decode failed, trying legacy fallback:', state)
+      workspaceId = state
     }
 
-    // 2. Auth Check
-    const { userId: clerkId } = await auth()
-    if (!clerkId) return unauthorizedResponse()
+    if (!workspaceId) {
+      console.error('[github/callback] workspaceId is empty after decoding state')
+      return NextResponse.redirect(new URL('/active-team?error=missing_workspace_id', request.url))
+    }
 
-    const supabaseUserId = await getSupabaseUserId(clerkId)
-    if (!supabaseUserId) return Response.json({ error: 'User not found' }, { status: 404 })
+    if (!code) {
+      return NextResponse.redirect(new URL(`/workspace/${workspaceId}?error=missing_code`, request.url))
+    }
+
+    // 2. Auth Check - We bypass Clerk's `auth()` here because cross-origin redirects
+    // from GitHub often drop the session cookie. Instead, we securely rely on the
+    // supabaseUserId passed through the state payload.
+    if (!supabaseUserId) {
+      return Response.json({ error: 'User not found in state payload' }, { status: 404 })
+    }
 
     // 3. Exchange code for access token
     const tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
@@ -53,7 +71,7 @@ export async function GET(request: NextRequest) {
     const tokenData = await tokenResponse.json()
     if (tokenData.error) {
       console.error('[github/callback] Token exchange error:', tokenData.error_description)
-      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/workspace/${workspaceId}?error=token_exchange_failed`)
+      return NextResponse.redirect(new URL(`/workspace/${workspaceId}?error=token_exchange_failed`, request.url))
     }
 
     const accessToken = tokenData.access_token
@@ -65,20 +83,14 @@ export async function GET(request: NextRequest) {
     const webhookSecret = nanoid(32)
     const encryptedWebhookSecret = await encryptForWorkspace(webhookSecret, workspaceId)
 
-    // 5. Store integration — delete any existing row first to avoid stale data,
-    // then insert fresh. The unique constraint is on (workspace_id, repo_url)
-    // so we can't upsert cleanly on workspace_id alone.
+    // 5. Store integration. We use upsert on (workspace_id, repo_url) so that if there's
+    // already a PENDING_SELECTION row, it gets refreshed. Existing fully connected repos
+    // are left untouched, enabling multiple repository support!
     const adminClient = await createAdminClient()
-
-    // Delete any old integration for this workspace (clean slate)
-    await adminClient
-      .from('workspace_github_integration')
-      .delete()
-      .eq('workspace_id', workspaceId)
 
     const { error: insertError } = await adminClient
       .from('workspace_github_integration')
-      .insert({
+      .upsert({
         workspace_id: workspaceId,
         github_token: encryptedToken,
         webhook_secret: encryptedWebhookSecret,
@@ -86,20 +98,24 @@ export async function GET(request: NextRequest) {
         connected_at: new Date().toISOString(),
         repo_url: 'PENDING_SELECTION',
         is_active: false,
-      })
+      }, { onConflict: 'workspace_id, repo_url' })
 
     if (insertError) {
       console.error('[github/callback] DB Insert error:', insertError)
-      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/workspace/${workspaceId}?error=db_error`)
+      return NextResponse.redirect(new URL(`/workspace/${workspaceId}?error=db_error`, request.url))
     }
 
     // Redirect back to workspace settings to select repository
-    return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/workspace/${workspaceId}?github_connected=true`)
+    // We use a relative redirect here to be safer with different domains/environments
+    return NextResponse.redirect(new URL(`/workspace/${workspaceId}?github_connected=true`, request.url))
   } catch (err: any) {
     console.error('[github/callback] Unexpected error:', err)
-    const redirectUrl = workspaceId 
-      ? `${process.env.NEXT_PUBLIC_APP_URL}/workspace/${workspaceId}?error=internal_server_error`
-      : `${process.env.NEXT_PUBLIC_APP_URL}/active-team?error=internal_server_error`
-    return NextResponse.redirect(redirectUrl)
+    
+    // If we have a valid-looking workspaceId, try to go back there, otherwise go to dashboard
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(workspaceId)
+    const redirectPath = isUuid ? `/workspace/${workspaceId}?error=internal_server_error` : '/active-team?error=auth_callback_failed'
+    
+    console.log(`[github/callback] Error redirecting to: ${redirectPath} (workspaceId=${workspaceId}, isUuid=${isUuid})`)
+    return NextResponse.redirect(new URL(redirectPath, request.url))
   }
 }

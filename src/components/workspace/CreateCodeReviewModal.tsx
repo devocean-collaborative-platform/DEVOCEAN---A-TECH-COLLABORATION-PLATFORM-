@@ -179,37 +179,37 @@ export function CreateCodeReviewModal({ isOpen, onClose, workspaceId, currentUse
               <span className="text-[8px] font-mono text-[#625DF5] font-bold">{selectedReviewers.length} SELECTED</span>
             </div>
             <div className="space-y-2 max-h-48 overflow-y-auto custom-scrollbar pr-2">
-              {members.filter(m => m?.users?.id && m.users.id !== currentUserId).map(member => (
+              {members.filter(m => m?.user?.id && m.user.id !== currentUserId).map(member => (
                 <div 
-                  key={member.users.id}
-                  onClick={() => toggleReviewer(member.users.id)}
+                  key={member.user.id}
+                  onClick={() => toggleReviewer(member.user.id)}
                   className={cn(
                     "group/rev flex items-center gap-3 p-3 rounded-2xl cursor-pointer transition-all border duration-300 hover:scale-[1.02]",
-                    selectedReviewers.includes(member.users.id)
+                    selectedReviewers.includes(member.user.id)
                       ? "bg-[#625DF5]/10 border-[#625DF5]/30 shadow-[0_0_20px_rgba(98,93,245,0.1)]"
                       : "bg-white/[0.02] border-white/5 hover:bg-white/[0.05] hover:border-white/10"
                   )}
                 >
                   <div className="w-9 h-9 rounded-xl bg-white/10 overflow-hidden flex-shrink-0 border border-white/10 shadow-lg group-hover/rev:rotate-3 transition-transform">
-                    {member.users.avatar_url ? (
-                      <img src={member.users.avatar_url} className="w-full h-full object-cover" alt="" />
+                    {member.user.avatar_url ? (
+                      <img src={member.user.avatar_url} className="w-full h-full object-cover" alt="" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-white/40">
-                        {member.users.full_name?.charAt(0) || '?'}
+                        {member.user.full_name?.charAt(0) || '?'}
                       </div>
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-[13px] font-lexend font-bold text-white/80 group-hover/rev:text-white transition-colors">{member.users.full_name}</div>
+                    <div className="text-[13px] font-lexend font-bold text-white/80 group-hover/rev:text-white transition-colors">{member.user.full_name}</div>
                     <div className="text-[8px] font-mona font-bold text-white/20 uppercase tracking-widest mt-0.5">MEMBER_ACTIVE</div>
                   </div>
                   <div className={cn(
                     "w-5 h-5 rounded-lg border-2 flex items-center justify-center transition-all",
-                    selectedReviewers.includes(member.users.id)
+                    selectedReviewers.includes(member.user.id)
                       ? "border-[#625DF5] bg-[#625DF5] shadow-[0_0_10px_rgba(98,93,245,0.5)]"
                       : "border-white/10 group-hover/rev:border-white/30"
                   )}>
-                    {selectedReviewers.includes(member.users.id) && (
+                    {selectedReviewers.includes(member.user.id) && (
                       <div className="w-2 h-2 bg-white rounded-sm rotate-45" />
                     )}
                   </div>

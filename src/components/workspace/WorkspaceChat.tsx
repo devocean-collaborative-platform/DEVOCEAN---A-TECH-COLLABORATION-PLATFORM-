@@ -160,7 +160,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
   return (
     <div className="flex flex-col h-full bg-[#0A0A0A] border-l border-white/5">
       {/* Chat Header */}
-      <div className="h-16 flex items-center justify-between px-6 border-b border-white/5 bg-white/[0.02]">
+      <div className="h-16 flex items-center justify-between px-4 sm:px-6 border-b border-white/5 bg-white/[0.02]">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center">
             <Lock className="w-4 h-4 text-white/40" />
@@ -193,7 +193,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
       </div>
 
       {/* Messages Feed */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
+      <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-4 sm:space-y-6">
         
         {!isMember && (
           <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3 text-sm text-red-400 flex items-center gap-2 mb-4">
@@ -222,7 +222,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                 msg.sender_id === currentUserId ? "flex-row-reverse" : "flex-row"
               )}>
                 <div className="flex-shrink-0 pt-1">
-                  <div className="w-9 h-9 rounded-xl bg-white/5 overflow-hidden ring-1 ring-white/10 group-hover:ring-white/20 transition-all">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/5 overflow-hidden ring-1 ring-white/10 group-hover:ring-white/20 transition-all">
                     {msg.sender?.avatar_url ? (
                       <img src={msg.sender.avatar_url} alt="" className="w-full h-full object-cover" />
                     ) : (
@@ -234,7 +234,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                 </div>
 
                 <div className={cn(
-                  "flex flex-col gap-1 max-w-[80%]",
+                  "flex flex-col gap-1 max-w-[85%] sm:max-w-[80%]",
                   msg.sender_id === currentUserId ? "items-end" : "items-start"
                 )}>
                   <div className="flex items-center gap-2 px-1">
@@ -247,7 +247,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                   </div>
 
                   <div className={cn(
-                    "px-4 py-2.5 rounded-2xl text-[13px] font-mona leading-relaxed transition-all shadow-lg",
+                    "px-4 py-2 sm:py-2.5 rounded-2xl text-[15px] font-open-sans leading-relaxed transition-all shadow-lg",
                     msg.sender_id === currentUserId 
                       ? "bg-[#625DF5] text-white rounded-tr-none hover:bg-[#625DF5]/90 shadow-[#625DF5]/10" 
                       : "bg-white/5 text-white/90 rounded-tl-none border border-white/5 hover:bg-white/[0.08] shadow-black/20"
@@ -266,7 +266,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
       </div>
 
       {/* Input Area */}
-      <div className="p-6 bg-white/[0.02] border-t border-white/5">
+      <div className="p-4 sm:p-6 bg-white/[0.02] border-t border-white/5">
         <form onSubmit={handleSend} className="relative group">
           <input
             type="text"

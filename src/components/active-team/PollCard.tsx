@@ -6,6 +6,7 @@ import { CheckCircle2, Users, Lock, BarChart3 } from 'lucide-react'
 import { toast } from 'sonner'
 import { PollOption, PollResponse } from '@/types/polls_events.types'
 import { decryptForWorkspace } from '@/lib/encryption'
+import { useTeamStore } from '@/store/useTeamStore'
 
 interface PollCardProps {
   id: string
@@ -50,6 +51,16 @@ export function PollCard({ id, question, options, responses, currentUserId, expi
     if (isVoting || isExpired) return
     setIsVoting(true)
 
+    // Optimistic Update
+    const optimisticResponse = {
+      id: `temp-${Date.now()}`,
+      poll_id: id,
+      option_id: optionId,
+      user_id: currentUserId,
+      created_at: new Date().toISOString()
+    }
+    useTeamStore.getState().addPollResponse(id, optimisticResponse)
+    
     try {
       const res = await fetch('/api/polls/vote', {
         method: 'POST',

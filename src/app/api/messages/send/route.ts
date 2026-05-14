@@ -155,23 +155,42 @@ export async function POST(request: NextRequest) {
     // Explicit check before INSERT so we return a clear 403 instead of
     // the cryptic Postgres RLS 42501 error.
     // ═══════════════════════════════════════════════════════════════════════
-    const { data: membership, error: memberError } = await adminClient
-      .from('workspace_members')
-      .select('id, role, status')
-      .eq('workspace_id', workspace_id)
-      .eq('user_id', currentUser.id)
-      .in('status', ['active', 'joined'])
+    
+    // 1. GOD MODE: Check if the user is the explicit creator/owner in the workspaces table.
+    const { data: wsData } = await adminClient
+      .from('workspaces')
+      .select('created_by')
+      .eq('id', workspace_id)
       .maybeSingle()
 
-    if (memberError) {
-      console.error('[messages/send] membership check error:', memberError)
-      return Response.json(
-        { error: 'Failed to verify workspace membership' },
-        { status: 500 },
-      )
+    let isAuthorized = wsData?.created_by === currentUser.id
+    let membershipRole = isAuthorized ? 'owner' : null
+
+    // 2. Standard membership check if not the creator
+    if (!isAuthorized) {
+      const { data: membership, error: memberError } = await adminClient
+        .from('workspace_members')
+        .select('id, role, status')
+        .eq('workspace_id', workspace_id)
+        .eq('user_id', currentUser.id)
+        .in('status', ['active', 'joined'])
+        .maybeSingle()
+
+      if (memberError) {
+        console.error('[messages/send] membership check error:', memberError)
+        return Response.json(
+          { error: 'Failed to verify workspace membership' },
+          { status: 500 },
+        )
+      }
+      
+      if (membership) {
+        isAuthorized = true
+        membershipRole = membership.role
+      }
     }
 
-    if (!membership) {
+    if (!isAuthorized) {
       return Response.json(
         {
           error: 'Forbidden',
@@ -295,6 +314,36 @@ export async function POST(request: NextRequest) {
     // ═══════════════════════════════════════════════════════════════════════
 
     if (link_url) {
+      let ogTitle = null
+      let ogImage = null
+      let ogDescription = result.data.description ?? null
+      
+      try {
+        const ogRes = await fetch(link_url, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; DEVOCEANBot/1.0)' },
+          signal: AbortSignal.timeout(2000)
+        })
+        
+        if (ogRes.ok) {
+          const html = await ogRes.text()
+          const getMetaTag = (property: string, metaName = 'property') => {
+            const regex = new RegExp(`<meta[^>]*${metaName}=["']${property}["'][^>]*content=["']([^"']+)["'][^>]*>`, 'i')
+            const match = html.match(regex)
+            if (match) return match[1]
+            const regexReverse = new RegExp(`<meta[^>]*content=["']([^"']+)["'][^>]*${metaName}=["']${property}["'][^>]*>`, 'i')
+            const matchReverse = html.match(regexReverse)
+            return matchReverse ? matchReverse[1] : null
+          }
+          ogTitle = getMetaTag('og:title') || html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || null
+          ogImage = getMetaTag('og:image') || null
+          if (!ogDescription) {
+            ogDescription = getMetaTag('og:description') || getMetaTag('description', 'name') || null
+          }
+        }
+      } catch (e) {
+        console.warn('[messages/send] Failed to fetch OG metadata for link:', e)
+      }
+
       const { error: linkError } = await adminClient
         .from('shared_links')
         .insert({
@@ -303,9 +352,9 @@ export async function POST(request: NextRequest) {
           message_id: messageId,
           url:        link_url,
           link_type:  resolvedLinkType ?? 'generic',
-          title:      null,
-          favicon_url: null,
-          description: result.data.description ?? null,
+          title:      ogTitle,
+          favicon_url: ogImage,
+          description: ogDescription,
         } as never)
 
       if (linkError) {

@@ -30,12 +30,14 @@ import type { WorkspaceTask, TaskStatus } from '@/types/task.types'
 interface KanbanBoardProps {
   workspaceId: string
   currentUserId: string
+  currentUserRole: 'owner' | 'admin' | 'member' | 'observer'
   teamKey: CryptoKey | null
 }
 
 export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   workspaceId,
   currentUserId,
+  currentUserRole,
   teamKey,
 }) => {
   const { tasks: allTasks, setTasks, updateTask, deleteTask } = useTaskStore()
@@ -65,6 +67,21 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
         return
       }
       const data: WorkspaceTask[] = await res.json()
+
+      // Decrypt descriptions for all tasks on initial load
+      if (teamKey) {
+        const { decryptMessage } = await import('@/lib/encryption/crypto')
+        for (const task of data) {
+          if (task.description) {
+            try {
+              task.decryptedDescription = await decryptMessage(task.description, teamKey) || undefined
+            } catch (err) {
+              console.error('[KanbanBoard] Failed to decrypt description for task:', task.task_id)
+            }
+          }
+        }
+      }
+
       setTasks(workspaceId, data || [])
     } catch (e) {
       toast.error('Could not load tasks')
@@ -93,7 +110,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   const getTasksByStatus = (status: TaskStatus) =>
     tasks
-      .filter(t => t.status === status && !t.is_archived)
+      .filter(t => t.status === status && !t.is_archived && !t.parent_task_id)
       .sort((a, b) => a.order_index - b.order_index)
 
   // ─── Drag Handlers ─────────────────────────────────────────────────────────
@@ -176,17 +193,49 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   // ─── Update & Delete ────────────────────────────────────────────────────────
 
   const handleUpdate = async (taskId: string, updates: Partial<WorkspaceTask>) => {
+    // Optimistic update
     updateTask(workspaceId, taskId, updates)
+    
     try {
       const res = await fetch(`/api/workspaces/${workspaceId}/tasks/${taskId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updates),
       })
-      if (!res.ok) throw new Error('Update failed on server')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData.message || 'Update failed on server')
+      }
+      
+      // If the modal is open for this task, we might want to refresh to get updated_at etc.
+      // But real-time hook usually handles this.
     } catch (e: any) {
       toast.error(e.message || 'Update failed')
-      fetchTasks()
+      fetchTasks() // rollback
+    }
+  }
+
+  const handleCreateSubtask = async (parentTaskId: string, title: string) => {
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/tasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          parent_task_id: parentTaskId,
+          status: 'todo',
+          priority: 'medium',
+        }),
+      })
+
+      if (!res.ok) throw new Error('Failed to create subtask')
+      
+      const newTask = await res.json()
+      // Add immediately so the UI updates instantly
+      useTaskStore.getState().addTask(workspaceId, newTask)
+      toast.success('Subtask added')
+    } catch (e: any) {
+      toast.error(e.message)
     }
   }
 
@@ -294,9 +343,12 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
             task={selectedTask}
             workspaceId={workspaceId}
             currentUserId={currentUserId}
+            currentUserRole={currentUserRole}
+            teamKey={teamKey}
             onClose={() => setSelectedTask(null)}
             onUpdate={handleUpdate}
             onDelete={handleDelete}
+            onCreateSubtask={(title) => handleCreateSubtask(selectedTask.task_id, title)}
           />
         )}
       </AnimatePresence>

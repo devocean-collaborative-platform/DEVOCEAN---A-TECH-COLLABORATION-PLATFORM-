@@ -300,21 +300,7 @@ export function WorkspaceLayout({
             </h1>
           </div>
 
-          {/* Global Header Search Bar */}
-          <div className="hidden xl:flex items-center relative group min-w-[320px]">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20 group-focus-within:text-brand-purple transition-colors" />
-            <input 
-              suppressHydrationWarning
-              type="text"
-              placeholder="Search project resources..."
-              className="w-full h-10 bg-white/[0.03] border border-white/[0.08] rounded-xl pl-11 pr-4 font-mona text-[13px] text-white focus:outline-none focus:border-brand-purple/40 focus:bg-white/[0.05] transition-all placeholder:text-white/10"
-              onKeyUp={(e) => {
-                if (e.key === 'Enter') {
-                  toast.info(`Searching for "${e.currentTarget.value}" in current view...`)
-                }
-              }}
-            />
-          </div>
+
         </div>
 
         {/* Right Actions */}

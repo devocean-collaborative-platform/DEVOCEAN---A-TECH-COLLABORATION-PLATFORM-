@@ -26,6 +26,21 @@ export function WorkspaceSettingsModal({
   const [githubRepoUrl, setGithubRepoUrl] = useState(workspace.github_repo_url ?? '')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [integrations, setIntegrations] = useState<{repo_url: string}[]>([])
+
+  // Fetch all connected integrations when modal opens
+  React.useEffect(() => {
+    if (isOpen) {
+      fetch(`/api/workspaces/${workspace.id}/github/activity`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.all_repos) {
+            setIntegrations(data.all_repos.map((url: string) => ({ repo_url: url })))
+          }
+        })
+        .catch(err => console.error('Failed to fetch integrations', err))
+    }
+  }, [isOpen, workspace.id])
 
   if (!isOpen) return null
 
@@ -42,7 +57,7 @@ export function WorkspaceSettingsModal({
         body: JSON.stringify({ 
           name: name.trim(), 
           description: description.trim(),
-          github_repo_url: githubRepoUrl.trim()
+          github_repo_url: githubRepoUrl.trim() // Keep for legacy fallback
         }),
       })
 
@@ -50,21 +65,20 @@ export function WorkspaceSettingsModal({
 
       // 2. Automatic GitHub Webhook Setup (if URL is provided)
       if (githubRepoUrl.trim()) {
-        try {
-          const githubRes = await fetch(`/api/workspaces/${workspace.id}/github/setup-repo`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ repoUrl: githubRepoUrl.trim() }),
-          })
-          
-          if (!githubRes.ok) {
-            const errData = await githubRes.json()
-            console.warn('GitHub Setup Warning:', errData.error)
-            // We don't alert here because the main settings might have saved successfully
-          }
-        } catch (err) {
-          console.error('GitHub Setup Network Error:', err)
+        const githubRes = await fetch(`/api/workspaces/${workspace.id}/github/setup-repo`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ repoUrl: githubRepoUrl.trim() }),
+        })
+        
+        if (!githubRes.ok) {
+          const errData = await githubRes.json()
+          throw new Error(errData.error || 'Failed to link GitHub repository')
         }
+
+        // Refresh the integrations list
+        setIntegrations(prev => [...prev, { repo_url: githubRepoUrl.trim() }])
+        setGithubRepoUrl('') // clear input after successful add
       }
 
       setSaved(true)
@@ -151,26 +165,54 @@ export function WorkspaceSettingsModal({
             />
           </div>
 
-          {/* GitHub Repo URL */}
+          {/* GitHub Repo List & Setup */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Github className="w-3.5 h-3.5 text-white/40" />
                 <label className="text-[11px] font-bold text-white/40 uppercase tracking-widest font-mona">
-                  GitHub Integration
+                  GitHub Integrations
                 </label>
               </div>
               {isAuthority && (
                 <button
                   type="button"
-                  onClick={() => window.location.href = `/api/workspaces/${workspace.id}/github/connect`}
+                  onClick={async () => {
+                    try {
+                      const res = await fetch(`/api/workspaces/${workspace.id}/github/auth-url`)
+                      const data = await res.json()
+                      if (!res.ok) {
+                        alert(data.error || 'Failed to start GitHub authorization.')
+                        return
+                      }
+                      // Navigate to GitHub OAuth — this is a clean external redirect, not an API call
+                      window.location.href = data.url
+                    } catch (err) {
+                      alert('Network error: could not start GitHub authorization.')
+                    }
+                  }}
                   className="text-[10px] font-bold font-mona text-white/40 hover:text-white px-2 py-1 rounded bg-white/5 border border-white/5 transition-all"
                 >
-                  {workspace.github_repo_url ? 'Reconnect' : 'Connect GitHub'}
+                  Authorize New Repo
                 </button>
               )}
             </div>
+
+            {/* Display list of connected repos */}
+            {integrations.length > 0 && (
+              <div className="space-y-2 mb-4">
+                {integrations.map((integration, idx) => (
+                  <div key={idx} className="flex items-center justify-between p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      <span className="text-[13px] font-mono text-white/80">{integration.repo_url.split('/').slice(-2).join('/')}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             
+            {/* Display new repo URL input if adding a new one */}
             <input
               type="url"
               value={githubRepoUrl}
@@ -180,10 +222,10 @@ export function WorkspaceSettingsModal({
                 'w-full bg-[#1b1b20] border border-white/5 rounded-xl px-4 py-3 text-[14px] font-mona text-white placeholder-white/20 shadow-[inset_2px_2px_5px_rgba(0,0,0,0.4)] focus:outline-none focus:border-white/20 transition-all',
                 !isAuthority && 'opacity-50 cursor-not-allowed'
               )}
-              placeholder="https://github.com/user/repo"
+              placeholder="Paste new repository URL to link..."
             />
             <p className="text-[10px] text-white/20 font-mona pl-1">
-              Link your repository to enable automated PR tracking, commit history, and real-time team notifications.
+              Click 'Authorize New Repo' first, then paste the URL here and click Save to link it.
             </p>
           </div>
 

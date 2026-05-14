@@ -54,7 +54,7 @@ async function getActiveMembership(
     .select('id, role, status')
     .eq('workspace_id', workspaceId)
     .eq('user_id', supabaseUserId)
-    .eq('status', 'active')
+    .in('status', ['active', 'joined'])
     .maybeSingle()
 
   if (error) {

@@ -335,7 +335,7 @@ export function TeamChat({
   // Calling it again here would create a duplicate channel with the same name,
   // causing both subscriptions to tear each other down in a loop.
   useThreadReplies({ threadId: selectedThreadId })
-  usePollsEvents({ workspaceId, teamKey: null })
+  usePollsEvents({ workspaceId, teamKey })
 
   // --- User Role is derived from props (currentUserRole) ---
 
@@ -801,6 +801,31 @@ export function TeamChat({
         description: desc || undefined
       })
 
+      // 5. Optimistic: immediately show the link card for the sender.
+      //    Other members see it via the real-time postgres_changes INSERT.
+      //    The realtime hook de-dupes by message ID so no double-entry occurs.
+      const realId = (response as any)?.id || (response as any)?.messageId || `temp-link-${Date.now()}`
+      useTeamStore.getState().appendMessage(workspaceId, {
+        id: realId,
+        workspace_id: workspaceId,
+        sender_id: currentUserId,
+        content: desc || `Shared a link: ${url}`,
+        decryptedContent: desc || `Shared a link: ${url}`,
+        is_encrypted: false,
+        link_url: url,
+        link_type: type as any,
+        message_type: 'link',
+        is_pinned: false,
+        is_deleted: false,
+        reply_to_id: null,
+        attachment_url: null,
+        attachment_name: null,
+        attachment_size: null,
+        attachment_mime_type: null,
+        created_at: new Date().toISOString(),
+        sender: { id: currentUserId, full_name: 'You', avatar_url: null },
+      } as any)
+
       setIsShareLinkOpen(false)
       setShareLinkUrl('')
       setShareLinkDescription('')
@@ -944,14 +969,24 @@ export function TeamChat({
       )
     }
 
+    const sharedLinkData = rawSharedLinks.find(sl => sl.url === linkUrl)
+    const displayTitle = sharedLinkData?.title || null
+
     // Default Fallback
     return (
       <a href={linkUrl} target="_blank" rel="noopener noreferrer"
-        className="mt-3 inline-flex items-center gap-3 bg-white/3 border border-white/8 hover:border-white/20 rounded-xl px-4 py-3 group transition-all"
+        className="mt-3 inline-flex items-center gap-3 bg-white/3 border border-white/8 hover:border-white/20 rounded-xl px-4 py-3 group transition-all max-w-[280px] md:max-w-[340px]"
       >
-        <LinkIcon type={linkType} url={linkUrl} />
-        <span className="font-mona text-[13px] text-white/60 group-hover:text-white truncate max-w-50">{linkUrl}</span>
-        <ExternalLink className="w-3.5 h-3.5 text-white/10 group-hover:text-white transition-colors" />
+        <div className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center shrink-0">
+          <LinkIcon type={linkType} url={linkUrl} />
+        </div>
+        <div className="flex flex-col min-w-0 flex-1">
+          <span className="font-lexend font-semibold text-[13px] text-white/90 group-hover:text-white truncate">
+            {displayTitle || getSafeHostname(linkUrl)}
+          </span>
+          <span className="font-mona text-[11px] text-white/40 truncate">{linkUrl}</span>
+        </div>
+        <ExternalLink className="w-3.5 h-3.5 text-white/10 group-hover:text-white transition-colors shrink-0" />
       </a>
     )
   }
@@ -1135,13 +1170,13 @@ export function TeamChat({
                           <div className="flex-1 h-px bg-white/6" />
                           <div className="shrink-0 flex items-center gap-2 bg-[#1A1A1A] border border-white/10 px-5 py-2 rounded-2xl shadow-xl">
                             <ShieldAlert className="w-3.5 h-3.5 text-brand-purple animate-pulse" />
-                            <span className="font-lexend text-[13px] text-white/90 leading-tight">
+                            <span className="font-sans text-[14px] md:text-[15px] text-white/90 leading-tight">
                               {msg.decryptedContent || msg.content}
                             </span>
                           </div>
                           <div className="flex-1 h-px bg-white/6" />
                         </div>
-                        <span className="font-mona text-[10px] text-white/20 uppercase tracking-widest">System Notification</span>
+                        <span className="font-sans text-[11px] text-white/20 uppercase tracking-widest">System Notification</span>
                       </div>
                     ) : (
                       <div className={`flex w-full group ${isOwn ? 'justify-end' : 'justify-start'}`}>
@@ -1254,13 +1289,13 @@ export function TeamChat({
 
                                 <div
                                   id={`msg-${msg.id}`}
-                                  className={`relative px-4 py-2 rounded-2xl w-fit max-w-full ${isOwn
+                                  className={`relative ${msg.message_type === 'image' ? 'p-[2px]' : 'px-4 py-2'} rounded-2xl w-fit max-w-full ${isOwn
                                     ? `bg-[#7B2FFF] bg-opacity-[0.18] ${msg.link_url ? 'border-transparent' : 'border border-[#7B2FFF]/30'} text-white rounded-br-sm`
                                     : `bg-[#1A1A1A] ${msg.link_url ? 'border-transparent' : 'border border-transparent'} text-[#C0C0C0] rounded-bl-sm`
                                     } ${msg.reply_to_id ? 'rounded-t-none' : ''}`}
                                 >
                                   {msg.message_type === 'image' && msg.attachment_url ? (
-                                    <div className="mb-2 w-full max-w-[240px] md:max-w-full lg:max-w-60 overflow-hidden rounded-lg cursor-pointer border border-white/10" onClick={() => setLightboxImg(msg.attachment_url!)}>
+                                    <div className="w-full max-w-[240px] md:max-w-full lg:max-w-60 overflow-hidden rounded-[14px] cursor-pointer border border-white/10" onClick={() => setLightboxImg(msg.attachment_url!)}>
                                       <img src={msg.attachment_url} alt={msg.attachment_name || 'Attached image'} className="w-full h-auto object-cover hover:scale-[1.02] transition-transform" />
                                     </div>
                                   ) : msg.message_type === 'file' && msg.attachment_url ? (
@@ -1278,7 +1313,7 @@ export function TeamChat({
                                     </a>
                                   ) : null}
 
-                                  <p className="font-mona text-[10px] md:text-[12px] lg:text-[13px] whitespace-pre-wrap leading-relaxed break-words overflow-hidden text-white/95">
+                                  <p className={`font-sans ${msg.message_type === 'image' ? 'text-[11px] text-white/40 px-2 pb-1 mt-1' : 'text-[13px] md:text-[15px] lg:text-[16px] text-white/95'} whitespace-pre-wrap leading-relaxed break-words overflow-hidden`}>
                                     {msg.message_type === 'poll' ? 'Launched a team poll ↓' :
                                       msg.message_type === 'event' ? 'Scheduled a team event ↓' :
                                         msg.message_type === 'code_review' ? 'Requested a code review ↓' :
@@ -1339,11 +1374,11 @@ export function TeamChat({
                                 {/* Own message timestamp + edited tag */}
                                 {isOwn && editingMessageId !== msg.id && (
                                   <div className="flex items-center gap-1.5 mt-1">
-                                    <span className="font-mona text-[10px] text-white/20">
+                                    <span className="font-sans text-[11px] text-white/20">
                                       {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                     </span>
                                     {msg.is_edited && (
-                                      <span className="font-mona text-[10px] italic text-[#7B2FFF]/60">(edited)</span>
+                                      <span className="font-sans text-[11px] italic text-[#7B2FFF]/60">(edited)</span>
                                     )}
                                   </div>
                                 )}
@@ -1515,20 +1550,20 @@ export function TeamChat({
                     onChange={handleFileUpload}
                     accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain,text/csv,application/zip,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/javascript,text/typescript,application/json,text/markdown"
                   />
-                  <textarea
-                    value={inputText}
-                    onChange={e => {
-                      setInputText(e.target.value);
-                      if (sendTypingIndicator) {
-                        const me = members?.find(m => m.user_id === currentUserId);
-                        sendTypingIndicator(me?.user?.full_name || 'Someone');
-                      }
-                    }}
-                    onKeyDown={handleKeyDown}
-                    placeholder="Type a message..."
-                    className="flex-1 bg-transparent border-none outline-none font-mona text-[12px] md:text-[14px] lg:text-[15px] resize-none max-h-50 min-h-[30px] lg:min-h-6 py-2 px-1 text-white/90 placeholder-white/40 custom-scrollbar mt-0.5"
-                    style={{ height: `${Math.min(Math.max(inputText.split('\n').length * 24, 24), 200)}px` }}
-                  />
+                    <textarea
+                      value={inputText}
+                      onChange={e => {
+                        setInputText(e.target.value);
+                        if (sendTypingIndicator) {
+                          const me = members?.find(m => m.user_id === currentUserId);
+                          sendTypingIndicator(me?.user?.full_name || 'Someone');
+                        }
+                      }}
+                      onKeyDown={handleKeyDown}
+                      placeholder="Type a message..."
+                      className="flex-1 bg-transparent border-none outline-none font-sans text-[14px] md:text-[16px] lg:text-[17px] resize-none max-h-50 min-h-[30px] lg:min-h-6 py-2 px-1 text-white/90 placeholder-white/40 custom-scrollbar mt-0.5"
+                      style={{ height: `${Math.min(Math.max(inputText.split('\n').length * 24, 24), 200)}px` }}
+                    />
 
                   {/* Emoji Popover */}
                   <Popover.Root>

@@ -461,6 +461,7 @@ export function WorkspaceClient({
             <KanbanBoard
               workspaceId={workspace.id}
               currentUserId={currentUserId}
+              currentUserRole={currentUserRole}
               teamKey={teamKey}
             />
           </div>

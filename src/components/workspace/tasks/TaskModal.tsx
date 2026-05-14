@@ -15,18 +15,23 @@ import {
   Trash2,
   Edit3,
   Send,
-  ChevronDown
+  ChevronDown,
+  Plus
 } from 'lucide-react'
 import type { WorkspaceTask, TaskPriority, TaskStatus } from '@/types/task.types'
 import { useTeamStore } from '@/store/useTeamStore'
+import { useTaskStore } from '@/store/useTaskStore'
 
 interface TaskModalProps {
   task: WorkspaceTask
   workspaceId: string
   currentUserId: string
+  currentUserRole: 'owner' | 'admin' | 'member' | 'observer'
+  teamKey: CryptoKey | null
   onClose: () => void
   onUpdate: (taskId: string, updates: Partial<WorkspaceTask>) => Promise<void>
   onDelete: (taskId: string) => Promise<void>
+  onCreateSubtask: (title: string) => Promise<void>
 }
 
 const PRIORITY_OPTIONS: { value: TaskPriority; label: string; color: string }[] = [
@@ -47,16 +52,33 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   task,
   workspaceId,
   currentUserId,
+  currentUserRole,
+  teamKey,
   onClose,
   onUpdate,
   onDelete,
+  onCreateSubtask,
 }) => {
+  const isAuthority = currentUserRole === 'owner' || currentUserRole === 'admin'
+  const isCreator = task.created_by === currentUserId
+  const canDelete = isAuthority || isCreator
   const members = useTeamStore(s => s.members[workspaceId] || [])
   const [editingTitle, setEditingTitle] = useState(false)
   const [titleInput, setTitleInput] = useState(task.title)
   const [descInput, setDescInput] = useState(task.decryptedDescription || '')
   const [editingDesc, setEditingDesc] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [newSubtask, setNewSubtask] = useState('')
+  const [isAddingSubtask, setIsAddingSubtask] = useState(false)
+
+  const tasks = useTaskStore(s => s.tasks[workspaceId] || [])
+  const subtasks = tasks.filter(t => t.parent_task_id === task.task_id)
+
+  // Sync state with props
+  React.useEffect(() => {
+    setTitleInput(task.title)
+    setDescInput(task.decryptedDescription || '')
+  }, [task.task_id, task.title, task.decryptedDescription])
 
   const handleSaveTitle = async () => {
     if (titleInput.trim() === task.title) { setEditingTitle(false); return }
@@ -68,9 +90,32 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   const handleSaveDesc = async () => {
     setSaving(true)
-    await onUpdate(task.task_id, { description: descInput })
-    setSaving(false)
-    setEditingDesc(false)
+    try {
+      let encrypted = descInput
+      if (descInput && teamKey) {
+        const { encryptForWorkspace } = await import('@/lib/encryption')
+        encrypted = await encryptForWorkspace(descInput, workspaceId)
+      }
+      await onUpdate(task.task_id, { 
+        description: encrypted,
+        decryptedDescription: descInput // Keep plaintext so UI doesn't lose it optimistically
+      })
+    } finally {
+      setSaving(false)
+      setEditingDesc(false)
+    }
+  }
+
+  const handleAddSubtask = async () => {
+    if (!newSubtask.trim()) return
+    setSaving(true)
+    try {
+      await onCreateSubtask(newSubtask.trim())
+      setNewSubtask('')
+      setIsAddingSubtask(false)
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleToggleAssignee = async (userId: string) => {
@@ -200,14 +245,65 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   Subtasks
                 </label>
                 <div className="space-y-2">
-                  <div className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-white/[0.02] group">
-                    <Square className="w-4 h-4 text-white/20 group-hover:text-white/40 cursor-pointer transition-colors" />
-                    <span className="text-sm font-mona text-white/30 italic">No subtasks yet…</span>
-                  </div>
+                  {subtasks.length > 0 ? (
+                    subtasks.map(st => (
+                      <div key={st.task_id} className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.05] group">
+                        <button
+                          onClick={() => onUpdate(st.task_id, { status: st.status === 'done' ? 'todo' : 'done' })}
+                          className="shrink-0 transition-colors"
+                        >
+                          {st.status === 'done' ? (
+                            <CheckSquare className="w-4 h-4 text-blue-400" />
+                          ) : (
+                            <Square className="w-4 h-4 text-white/20 group-hover:text-white/40" />
+                          )}
+                        </button>
+                        <span className={`text-sm font-mona truncate ${st.status === 'done' ? 'text-white/30 line-through' : 'text-white/70'}`}>
+                          {st.title}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-white/[0.02] group">
+                      <Square className="w-4 h-4 text-white/20" />
+                      <span className="text-sm font-mona text-white/30 italic">No subtasks yet…</span>
+                    </div>
+                  )}
+
+                  {isAddingSubtask ? (
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        autoFocus
+                        value={newSubtask}
+                        onChange={e => setNewSubtask(e.target.value)}
+                        onKeyDown={e => e.key === 'Enter' && handleAddSubtask()}
+                        placeholder="Subtask title..."
+                        className="flex-1 bg-white/[0.03] border border-white/[0.1] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500/50"
+                      />
+                      <button
+                        onClick={handleAddSubtask}
+                        disabled={saving || !newSubtask.trim()}
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold rounded-lg transition-colors disabled:opacity-50"
+                      >
+                        Add
+                      </button>
+                      <button
+                        onClick={() => { setIsAddingSubtask(false); setNewSubtask('') }}
+                        className="px-3 py-1.5 bg-white/[0.04] text-white/50 text-[10px] rounded-lg hover:bg-white/[0.08]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setIsAddingSubtask(true)}
+                      className="mt-2 text-[11px] font-mona text-blue-400/60 hover:text-blue-400 transition-colors flex items-center gap-1.5 group"
+                    >
+                      <Plus className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
+                      <span>Add subtask</span>
+                    </button>
+                  )}
                 </div>
-                <button className="mt-2 text-[11px] font-mona text-blue-400/60 hover:text-blue-400 transition-colors flex items-center gap-1.5">
-                  <span>+ Add subtask</span>
-                </button>
               </div>
             </div>
 
@@ -283,16 +379,32 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 </div>
               </div>
 
+              {/* Archiving (Admin/Owner Only) */}
+              {isAuthority && (
+                <div>
+                  <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">Management</label>
+                  <button
+                    onClick={() => { onUpdate(task.task_id, { is_archived: true }); onClose() }}
+                    className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] text-white/50 hover:text-white hover:bg-white/[0.06] transition-all text-xs font-mona"
+                  >
+                    <Clock className="w-3.5 h-3.5" />
+                    Archive Task
+                  </button>
+                </div>
+              )}
+
               {/* Danger Zone */}
-              <div className="pt-4 border-t border-white/[0.04]">
-                <button
-                  onClick={() => { onDelete(task.task_id); onClose() }}
-                  className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-red-500/5 border border-red-500/10 text-red-400/50 hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/20 transition-all text-xs font-mona"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Delete Task
-                </button>
-              </div>
+              {(isAuthority || isCreator) && (
+                <div className="pt-4 border-t border-white/[0.04]">
+                  <button
+                    onClick={() => { onDelete(task.task_id); onClose() }}
+                    className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-red-500/5 border border-red-500/10 text-red-400/50 hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/20 transition-all text-xs font-mona"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete Task
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

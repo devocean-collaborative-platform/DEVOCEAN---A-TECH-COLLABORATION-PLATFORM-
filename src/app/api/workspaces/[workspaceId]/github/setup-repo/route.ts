@@ -31,15 +31,55 @@ export async function POST(
     const supabaseUserId = await getSupabaseUserId(clerkId)
     const adminClient = await createAdminClient()
 
-    // 2. Verify integration exists
-    const { data: integration, error: intError } = await adminClient
+    // 2. Find a usable GitHub token for this workspace.
+    // Priority: PENDING_SELECTION (freshest OAuth) → any active integration (allows adding more repos)
+    let integration: any = null
+
+    // First try: find a pending connection (just came back from OAuth)
+    const { data: pendingIntegration } = await adminClient
       .from('workspace_github_integration')
       .select('*')
       .eq('workspace_id', workspaceId)
-      .single()
+      .eq('repo_url', 'PENDING_SELECTION')
+      .order('connected_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
 
-    if (intError || !integration) {
-      return Response.json({ error: 'GitHub is not connected. Please connect first.' }, { status: 404 })
+    if (pendingIntegration) {
+      integration = pendingIntegration
+    } else {
+      // Fallback: use any active integration for this workspace (adding a second repo)
+      const { data: activeIntegration } = await adminClient
+        .from('workspace_github_integration')
+        .select('*')
+        .eq('workspace_id', workspaceId)
+        .eq('is_active', true)
+        .order('connected_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+
+      if (activeIntegration) {
+        integration = activeIntegration
+      }
+    }
+
+    if (!integration) {
+      return Response.json(
+        { error: 'No GitHub authorization found for this workspace. Please click "Authorize New Repo" first to connect GitHub.' },
+        { status: 404 }
+      )
+    }
+
+    // Check if this exact repo is already linked
+    const { data: existingRepo } = await adminClient
+      .from('workspace_github_integration')
+      .select('integration_id')
+      .eq('workspace_id', workspaceId)
+      .eq('repo_url', repoUrl)
+      .maybeSingle()
+
+    if (existingRepo) {
+      return Response.json({ error: 'This repository is already linked to this workspace.' }, { status: 409 })
     }
 
     // 3. Extract Owner/Repo from URL
@@ -91,18 +131,42 @@ export async function POST(
       }
     }
 
-    // 6. Update integration status in DB
-    const { error: updateError } = await adminClient
-      .from('workspace_github_integration')
-      .update({
-        repo_url: repoUrl,
-        is_active: true,
-        github_repo_id: githubData.id?.toString() || null // Store the hook ID if we want to delete it later
-      })
-      .eq('integration_id', integration.integration_id)
+    // 6. Write integration to DB
+    // - If using a PENDING_SELECTION row: update it with the real repo URL
+    // - If reusing an existing active row to add more repos: insert a new row
+    if (integration.repo_url === 'PENDING_SELECTION') {
+      const { error: updateError } = await adminClient
+        .from('workspace_github_integration')
+        .update({
+          repo_url: repoUrl,
+          is_active: true,
+          github_repo_id: githubData.id?.toString() || null,
+        })
+        .eq('integration_id', integration.integration_id)
 
-    if (updateError) {
-      return Response.json({ error: 'Failed to update workspace record' }, { status: 500 })
+      if (updateError) {
+        console.error('[github/setup] DB update error:', updateError)
+        return Response.json({ error: 'Failed to update workspace record' }, { status: 500 })
+      }
+    } else {
+      // Reusing an existing token — insert a brand new row for this repo
+      const { error: insertError } = await adminClient
+        .from('workspace_github_integration')
+        .insert({
+          workspace_id: workspaceId,
+          github_token: integration.github_token, // reuse the encrypted token
+          webhook_secret: integration.webhook_secret,
+          connected_by: supabaseUserId,
+          connected_at: new Date().toISOString(),
+          repo_url: repoUrl,
+          is_active: true,
+          github_repo_id: githubData.id?.toString() || null,
+        })
+
+      if (insertError) {
+        console.error('[github/setup] DB insert error:', insertError)
+        return Response.json({ error: 'Failed to create workspace record' }, { status: 500 })
+      }
     }
 
     // 7. Update workspace record itself (for legacy compatibility)

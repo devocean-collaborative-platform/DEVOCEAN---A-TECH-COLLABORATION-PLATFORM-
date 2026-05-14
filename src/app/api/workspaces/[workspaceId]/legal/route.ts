@@ -32,9 +32,9 @@ async function resolveMemberContext(
   clerkId: string,
   workspaceId: string,
 ): Promise<MemberContext | null> {
-  const supabase = await createClient()
+  const adminClient = await createAdminClient()
 
-  const { data: currentUser, error: userError } = await supabase
+  const { data: currentUser, error: userError } = await adminClient
     .from('users')
     .select('id, full_name, avatar_url')
     .eq('clerk_id', clerkId)
@@ -42,12 +42,31 @@ async function resolveMemberContext(
 
   if (userError || !currentUser) return null
 
-  const { data: membership, error: memberError } = await supabase
+  // 1. GOD MODE: Check if the user is the explicit creator/owner in the workspaces table.
+  const { data: wsData } = await adminClient
+    .from('workspaces')
+    .select('created_by')
+    .eq('id', workspaceId)
+    .maybeSingle()
+
+  if (wsData?.created_by === currentUser.id) {
+    return {
+      currentUser: {
+        id:         currentUser.id,
+        full_name:  currentUser.full_name,
+        avatar_url: currentUser.avatar_url ?? null,
+      },
+      memberRole: 'owner',
+    }
+  }
+
+  // 2. Standard membership check
+  const { data: membership, error: memberError } = await adminClient
     .from('workspace_members')
     .select('role')
     .eq('workspace_id', workspaceId)
     .eq('user_id', currentUser.id)
-    .eq('status', 'active')
+    .in('status', ['active', 'joined'])
     .maybeSingle()
 
   if (memberError || !membership) return null
@@ -212,9 +231,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
       )
     }
 
-    if (ctx.memberRole !== 'owner') {
+    if (ctx.memberRole !== 'owner' && ctx.memberRole !== 'admin') {
       return Response.json(
-        { error: 'Forbidden', message: 'Only the workspace owner can upload legal documents.' },
+        { error: 'Forbidden', message: 'Only the workspace owner or admins can upload legal documents.' },
         { status: 403 },
       )
     }
@@ -420,9 +439,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       )
     }
 
-    if (ctx.memberRole !== 'owner') {
+    if (ctx.memberRole !== 'owner' && ctx.memberRole !== 'admin') {
       return Response.json(
-        { error: 'Forbidden', message: 'Only the workspace owner can mark documents as final.' },
+        { error: 'Forbidden', message: 'Only the workspace owner or admins can mark documents as final.' },
         { status: 403 },
       )
     }

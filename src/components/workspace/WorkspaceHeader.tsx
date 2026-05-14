@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react'
 import { Settings, Users, MessageSquare, Clock, MoreVertical, ScrollText, Archive, Settings2, Share2 } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
 import { cn } from '@/lib/utils/cn'
 import type { WorkspaceHeaderProps } from './types'
 import { ActivityLogModal } from './ActivityLogModal'
@@ -15,7 +16,15 @@ export function WorkspaceHeader({
   const [menuOpen, setMenuOpen] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const searchParams = useSearchParams()
   const menuRef = useRef<HTMLDivElement>(null)
+
+  // Auto-open settings if redirected back from GitHub
+  useEffect(() => {
+    if (searchParams.get('github_connected') === 'true') {
+      setSettingsOpen(true)
+    }
+  }, [searchParams])
 
   // Close menu when clicking outside
   useEffect(() => {
