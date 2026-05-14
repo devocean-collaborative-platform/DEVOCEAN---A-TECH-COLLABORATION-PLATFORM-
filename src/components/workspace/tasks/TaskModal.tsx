@@ -314,10 +314,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <div>
                 <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">Status</label>
                 <select
-                  disabled={!isAuthority}
                   value={task.status}
                   onChange={(e) => onUpdate(task.task_id, { status: e.target.value as TaskStatus })}
-                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer"
                 >
                   {STATUS_OPTIONS.map(s => (
                     <option key={s.value} value={s.value}>{s.label}</option>
@@ -344,11 +343,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <div>
                 <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">Due Date</label>
                 <input
-                  disabled={!isAuthority}
                   type="date"
                   value={task.due_date ? task.due_date.split('T')[0] : ''}
                   onChange={(e) => onUpdate(task.task_id, { due_date: e.target.value ? new Date(e.target.value).toISOString() : undefined })}
-                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer"
                 />
               </div>
 

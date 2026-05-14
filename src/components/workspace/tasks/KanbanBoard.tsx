@@ -118,9 +118,17 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   // ─── Drag Handlers ─────────────────────────────────────────────────────────
 
   const onDragStart = ({ active }: DragStartEvent) => {
-    if (!isAuthority) return // Members cannot drag
     const task = tasks.find(t => t.task_id === active.id)
-    if (task) setActiveTask(task)
+    if (!task) return
+
+    const isAssigned = task.assignee_ids?.includes(currentUserId)
+    const isCreator = task.creator_id === currentUserId
+    
+    if (!isAuthority && !isAssigned && !isCreator) {
+      return // Members cannot drag tasks they aren't involved in
+    }
+
+    setActiveTask(task)
   }
 
   const onDragOver = ({ active, over }: DragOverEvent) => {

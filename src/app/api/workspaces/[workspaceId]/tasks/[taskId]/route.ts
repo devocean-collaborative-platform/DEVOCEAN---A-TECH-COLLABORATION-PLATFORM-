@@ -41,11 +41,12 @@ export async function PATCH(request: Request, { params }: Params) {
     // 1. Strict Member Restrictions
     if (!isAuthority) {
       // Check if trying to update restricted fields
-      const restrictedFields = [title, description, status, priority, assignee_ids, due_date, order_index, is_archived]
+      // Members can only update metadata (subtasks), status, and due_date
+      const restrictedFields = [title, description, priority, assignee_ids, is_archived]
       if (restrictedFields.some(f => f !== undefined)) {
         return Response.json({ 
           error: 'Forbidden', 
-          message: 'Members can only update subtasks. Status, Priority, Assignees, and Dates are restricted to Admins.' 
+          message: 'Members can only update status, deadlines, and subtasks. Title, Priority, and Assignees are restricted to Admins.' 
         }, { status: 403 })
       }
     }

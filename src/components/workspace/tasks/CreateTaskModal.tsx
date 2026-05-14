@@ -161,9 +161,9 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
             />
           </div>
 
-          {/* Priority + Status + Due Date (Admin Only) */}
-          {isAuthority && (
-            <div className="grid grid-cols-3 gap-3">
+          {/* Priority (Admin Only) + Status + Due Date */}
+          <div className="grid grid-cols-3 gap-3">
+            {isAuthority ? (
               <div>
                 <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block flex items-center gap-1">
                   <Flag className="w-3 h-3" /> Priority
@@ -178,35 +178,44 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                   ))}
                 </select>
               </div>
-
-              <div>
-                <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">
-                  Column
-                </label>
-                <select
-                  value={status}
-                  onChange={e => setStatus(e.target.value as TaskStatus)}
-                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2.5 text-white/70 text-xs font-mona focus:outline-none focus:border-blue-500/40 cursor-pointer"
-                >
-                  {Object.entries(STATUS_LABELS).map(([v, l]) => (
-                    <option key={v} value={v}>{l}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
+            ) : (
+              <div className="opacity-40">
                 <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block flex items-center gap-1">
-                  <Calendar className="w-3 h-3" /> Due
+                  <Flag className="w-3 h-3" /> Priority
                 </label>
-                <input
-                  type="date"
-                  value={dueDate}
-                  onChange={e => setDueDate(e.target.value)}
-                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2.5 text-white/70 text-xs font-mona focus:outline-none focus:border-blue-500/40 cursor-pointer"
-                />
+                <div className="w-full bg-white/[0.02] border border-white/[0.06] rounded-xl px-3 py-2.5 text-white/40 text-xs font-mona">
+                  Medium
+                </div>
               </div>
+            )}
+
+            <div>
+              <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">
+                Column
+              </label>
+              <select
+                value={status}
+                onChange={e => setStatus(e.target.value as TaskStatus)}
+                className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2.5 text-white/70 text-xs font-mona focus:outline-none focus:border-blue-500/40 cursor-pointer"
+              >
+                {Object.entries(STATUS_LABELS).map(([v, l]) => (
+                  <option key={v} value={v}>{l}</option>
+                ))}
+              </select>
             </div>
-          )}
+
+            <div>
+              <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block flex items-center gap-1">
+                <Calendar className="w-3 h-3" /> Due
+              </label>
+              <input
+                type="date"
+                value={dueDate}
+                onChange={e => setDueDate(e.target.value)}
+                className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2.5 text-white/70 text-xs font-mona focus:outline-none focus:border-blue-500/40 cursor-pointer"
+              />
+            </div>
+          </div>
 
           {/* Assignees (Admin Only) */}
           {isAuthority && members.length > 0 && (
