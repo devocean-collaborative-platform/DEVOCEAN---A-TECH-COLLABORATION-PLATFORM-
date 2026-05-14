@@ -11,6 +11,7 @@ import type { TaskPriority, TaskStatus } from '@/types/task.types'
 interface CreateTaskModalProps {
   workspaceId: string
   currentUserId: string
+  currentUserRole: 'owner' | 'admin' | 'member' | 'observer'
   initialStatus: TaskStatus
   teamKey: CryptoKey | null
   onClose: () => void
@@ -34,11 +35,13 @@ const PRIORITY_OPTIONS: { value: TaskPriority; label: string; color: string }[] 
 export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
   workspaceId,
   currentUserId,
+  currentUserRole,
   initialStatus,
   teamKey,
   onClose,
   onCreated,
 }) => {
+  const isAuthority = currentUserRole === 'owner' || currentUserRole === 'admin'
   const members = useTeamStore(s => s.members[workspaceId] || [])
 
   const [title, setTitle] = useState('')
@@ -46,7 +49,9 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
   const [priority, setPriority] = useState<TaskPriority>('medium')
   const [status, setStatus] = useState<TaskStatus>(initialStatus)
   const [dueDate, setDueDate] = useState('')
-  const [assigneeIds, setAssigneeIds] = useState<string[]>([])
+  const [assigneeIds, setAssigneeIds] = useState<string[]>(
+    currentUserRole === 'member' ? [currentUserId] : []
+  )
   const [submitting, setSubmitting] = useState(false)
 
   const toggleAssignee = (userId: string) => {
@@ -156,53 +161,55 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
             />
           </div>
 
-          {/* Priority + Status + Due Date */}
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block flex items-center gap-1">
-                <Flag className="w-3 h-3" /> Priority
-              </label>
-              <select
-                value={priority}
-                onChange={e => setPriority(e.target.value as TaskPriority)}
-                className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2.5 text-white/70 text-xs font-mona focus:outline-none focus:border-blue-500/40 cursor-pointer"
-              >
-                {PRIORITY_OPTIONS.map(p => (
-                  <option key={p.value} value={p.value}>{p.label}</option>
-                ))}
-              </select>
-            </div>
+          {/* Priority + Status + Due Date (Admin Only) */}
+          {isAuthority && (
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block flex items-center gap-1">
+                  <Flag className="w-3 h-3" /> Priority
+                </label>
+                <select
+                  value={priority}
+                  onChange={e => setPriority(e.target.value as TaskPriority)}
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2.5 text-white/70 text-xs font-mona focus:outline-none focus:border-blue-500/40 cursor-pointer"
+                >
+                  {PRIORITY_OPTIONS.map(p => (
+                    <option key={p.value} value={p.value}>{p.label}</option>
+                  ))}
+                </select>
+              </div>
 
-            <div>
-              <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">
-                Column
-              </label>
-              <select
-                value={status}
-                onChange={e => setStatus(e.target.value as TaskStatus)}
-                className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2.5 text-white/70 text-xs font-mona focus:outline-none focus:border-blue-500/40 cursor-pointer"
-              >
-                {Object.entries(STATUS_LABELS).map(([v, l]) => (
-                  <option key={v} value={v}>{l}</option>
-                ))}
-              </select>
-            </div>
+              <div>
+                <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">
+                  Column
+                </label>
+                <select
+                  value={status}
+                  onChange={e => setStatus(e.target.value as TaskStatus)}
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2.5 text-white/70 text-xs font-mona focus:outline-none focus:border-blue-500/40 cursor-pointer"
+                >
+                  {Object.entries(STATUS_LABELS).map(([v, l]) => (
+                    <option key={v} value={v}>{l}</option>
+                  ))}
+                </select>
+              </div>
 
-            <div>
-              <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block flex items-center gap-1">
-                <Calendar className="w-3 h-3" /> Due
-              </label>
-              <input
-                type="date"
-                value={dueDate}
-                onChange={e => setDueDate(e.target.value)}
-                className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2.5 text-white/70 text-xs font-mona focus:outline-none focus:border-blue-500/40 cursor-pointer"
-              />
+              <div>
+                <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block flex items-center gap-1">
+                  <Calendar className="w-3 h-3" /> Due
+                </label>
+                <input
+                  type="date"
+                  value={dueDate}
+                  onChange={e => setDueDate(e.target.value)}
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2.5 text-white/70 text-xs font-mona focus:outline-none focus:border-blue-500/40 cursor-pointer"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* Assignees */}
-          {members.length > 0 && (
+          {/* Assignees (Admin Only) */}
+          {isAuthority && members.length > 0 && (
             <div>
               <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 flex items-center gap-1.5">
                 <Users className="w-3 h-3" /> Assign To

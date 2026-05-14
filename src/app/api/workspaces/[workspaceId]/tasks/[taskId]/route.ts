@@ -33,7 +33,22 @@ export async function PATCH(request: Request, { params }: Params) {
     const {
       title, description, status, priority,
       assignee_ids, due_date, order_index, is_archived,
+      metadata,
     } = body
+
+    const isAuthority = member.role === 'owner' || member.role === 'admin'
+
+    // 1. Strict Member Restrictions
+    if (!isAuthority) {
+      // Check if trying to update restricted fields
+      const restrictedFields = [title, description, status, priority, assignee_ids, due_date, order_index, is_archived]
+      if (restrictedFields.some(f => f !== undefined)) {
+        return Response.json({ 
+          error: 'Forbidden', 
+          message: 'Members can only update subtasks. Status, Priority, Assignees, and Dates are restricted to Admins.' 
+        }, { status: 403 })
+      }
+    }
 
     // Snapshot current task for activity log
     const { data: current } = await (adminClient as any)
@@ -49,12 +64,9 @@ export async function PATCH(request: Request, { params }: Params) {
     if (priority     !== undefined) update.priority     = priority
     if (assignee_ids !== undefined) update.assignee_ids = assignee_ids
     if (due_date     !== undefined) update.due_date     = due_date
+    if (metadata     !== undefined) update.metadata     = metadata
     if (order_index  !== undefined) update.order_index  = order_index
     if (is_archived !== undefined) {
-      const isAuthority = member.role === 'owner' || member.role === 'admin'
-      if (!isAuthority) {
-        return Response.json({ error: 'Forbidden', message: 'Only admins or owners can archive tasks' }, { status: 403 })
-      }
       update.is_archived = is_archived
     }
     if (status !== undefined) {

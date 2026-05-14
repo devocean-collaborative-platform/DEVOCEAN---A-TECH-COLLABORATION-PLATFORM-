@@ -113,9 +113,12 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
       .filter(t => t.status === status && !t.is_archived && !t.parent_task_id)
       .sort((a, b) => a.order_index - b.order_index)
 
+  const isAuthority = currentUserRole === 'owner' || currentUserRole === 'admin'
+
   // ─── Drag Handlers ─────────────────────────────────────────────────────────
 
   const onDragStart = ({ active }: DragStartEvent) => {
+    if (!isAuthority) return // Members cannot drag
     const task = tasks.find(t => t.task_id === active.id)
     if (task) setActiveTask(task)
   }
@@ -359,6 +362,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           <CreateTaskModal
             workspaceId={workspaceId}
             currentUserId={currentUserId}
+            currentUserRole={currentUserRole}
             initialStatus={createStatus}
             teamKey={teamKey}
             onClose={() => setCreateStatus(null)}

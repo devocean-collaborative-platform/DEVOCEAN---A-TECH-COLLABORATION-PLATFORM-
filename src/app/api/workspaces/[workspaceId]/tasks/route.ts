@@ -104,6 +104,11 @@ export async function POST(request: Request, { params }: Params) {
     const orderIndex = (lastTask?.order_index ?? -1) + 1
 
     // 3. Insert task
+    let finalAssigneeIds = assignee_ids || []
+    if (member.role === 'member') {
+      finalAssigneeIds = [supabaseUserId] // Forced self-assignment
+    }
+
     const { data: task, error: insertError } = await adminClient
       .from('workspace_tasks')
       .insert({
@@ -112,7 +117,7 @@ export async function POST(request: Request, { params }: Params) {
         description: description || null,
         status: status || 'todo',
         priority: priority || 'medium',
-        assignee_ids: assignee_ids || [],
+        assignee_ids: finalAssigneeIds,
         due_date: due_date || null,
         created_by: supabaseUserId,
         order_index: orderIndex,

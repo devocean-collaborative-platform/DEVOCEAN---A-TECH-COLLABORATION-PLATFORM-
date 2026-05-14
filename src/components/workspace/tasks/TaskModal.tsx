@@ -159,7 +159,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         {/* Header */}
         <div className="flex items-start justify-between gap-4 p-6 border-b border-white/[0.05]">
           <div className="flex-1 min-w-0">
-            {editingTitle ? (
+            {editingTitle && isAuthority ? (
               <input
                 autoFocus
                 value={titleInput}
@@ -170,11 +170,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               />
             ) : (
               <h2
-                onClick={() => setEditingTitle(true)}
-                className="text-xl font-lexend font-bold text-white cursor-text hover:text-blue-300 transition-colors flex items-center gap-2 group"
+                onClick={() => isAuthority && setEditingTitle(true)}
+                className={`text-xl font-lexend font-bold text-white transition-colors flex items-center gap-2 group ${isAuthority ? 'cursor-text hover:text-blue-300' : 'cursor-default'}`}
               >
                 {task.title}
-                <Edit3 className="w-4 h-4 opacity-0 group-hover:opacity-40 transition-opacity shrink-0" />
+                {isAuthority && <Edit3 className="w-4 h-4 opacity-0 group-hover:opacity-40 transition-opacity shrink-0" />}
               </h2>
             )}
             <div className="flex items-center gap-3 mt-2 flex-wrap">
@@ -204,7 +204,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest">Description</label>
-                  {!editingDesc && (
+                  {!editingDesc && isAuthority && (
                     <button onClick={() => setEditingDesc(true)} className="text-[10px] font-mona text-blue-400/60 hover:text-blue-400 transition-colors">
                       Edit
                     </button>
@@ -231,10 +231,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   </div>
                 ) : (
                   <div
-                    onClick={() => setEditingDesc(true)}
-                    className="min-h-[80px] bg-white/[0.02] border border-white/[0.05] rounded-xl p-3 text-sm font-mona text-white/50 cursor-text hover:border-white/10 transition-colors"
+                    onClick={() => isAuthority && setEditingDesc(true)}
+                    className={`min-h-[80px] bg-white/[0.02] border border-white/[0.05] rounded-xl p-3 text-sm font-mona text-white/50 transition-colors ${isAuthority ? 'cursor-text hover:border-white/10' : 'cursor-default'}`}
                   >
-                    {descInput || <span className="text-white/20 italic">Click to add a description…</span>}
+                    {descInput || <span className="text-white/20 italic">No description provided.</span>}
                   </div>
                 )}
               </div>
@@ -314,9 +314,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <div>
                 <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">Status</label>
                 <select
+                  disabled={!isAuthority}
                   value={task.status}
                   onChange={(e) => onUpdate(task.task_id, { status: e.target.value as TaskStatus })}
-                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer"
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {STATUS_OPTIONS.map(s => (
                     <option key={s.value} value={s.value}>{s.label}</option>
@@ -328,9 +329,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <div>
                 <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">Priority</label>
                 <select
+                  disabled={!isAuthority}
                   value={task.priority}
                   onChange={(e) => onUpdate(task.task_id, { priority: e.target.value as TaskPriority })}
-                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer"
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {PRIORITY_OPTIONS.map(p => (
                     <option key={p.value} value={p.value}>{p.label}</option>
@@ -342,10 +344,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <div>
                 <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">Due Date</label>
                 <input
+                  disabled={!isAuthority}
                   type="date"
                   value={task.due_date ? task.due_date.split('T')[0] : ''}
                   onChange={(e) => onUpdate(task.task_id, { due_date: e.target.value ? new Date(e.target.value).toISOString() : undefined })}
-                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer"
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 />
               </div>
 
@@ -358,8 +361,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     return (
                       <button
                         key={member.user_id}
+                        disabled={!isAuthority}
                         onClick={() => handleToggleAssignee(member.user_id)}
-                        className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-all text-left ${
+                        className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl transition-all text-left disabled:cursor-not-allowed ${
                           isAssigned
                             ? 'bg-blue-500/10 border border-blue-500/20 text-white'
                             : 'bg-white/[0.02] border border-white/[0.05] text-white/40 hover:bg-white/[0.05]'
