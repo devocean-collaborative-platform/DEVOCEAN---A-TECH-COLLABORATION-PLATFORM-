@@ -122,7 +122,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     if (!task) return
 
     const isAssigned = task.assignee_ids?.includes(currentUserId)
-    const isCreator = task.creator_id === currentUserId
+    const isCreator = task.created_by === currentUserId
     
     if (!isAuthority && !isAssigned && !isCreator) {
       return // Members cannot drag tasks they aren't involved in
