@@ -58,11 +58,14 @@ interface ProfileHeaderProps {
     banner_url: string | null
     user_role?: 'developer' | 'client' | 'admin'
     follower_count?: number
+    email?: string | null
+    show_email_publicly?: boolean
   }
   isOwner: boolean
   currentUserId: string | undefined
   currentUserRole?: 'developer' | 'client' | 'admin'
   activeWorkspaceCount: number
+  totalWorkspaceCount?: number
   projectCount: number
   opinionCount: number
 }
@@ -187,6 +190,7 @@ export default function ProfileHeader({
   currentUserId, 
   currentUserRole,
   activeWorkspaceCount: initialWsCount, 
+  totalWorkspaceCount: initialTotalWsCount = 0,
   projectCount: initialProjCount, 
   opinionCount: initialOpCount 
 }: ProfileHeaderProps) {
@@ -204,6 +208,7 @@ export default function ProfileHeader({
   
   // Real-time states
   const [activeWorkspaceCount, setActiveWorkspaceCount] = useState(initialWsCount)
+  const [totalWorkspaceCount, setTotalWorkspaceCount] = useState(initialTotalWsCount)
   const [projectCount, setProjectCount] = useState(initialProjCount)
   const [opinionCount, setOpinionCount] = useState(initialOpCount)
   const [overallRating, setOverallRating] = useState(profile.overall_rating || 0)
@@ -218,12 +223,13 @@ export default function ProfileHeader({
   // Sync with props if they change (e.g. on navigation)
   useEffect(() => {
     setActiveWorkspaceCount(initialWsCount)
+    setTotalWorkspaceCount(initialTotalWsCount)
     setProjectCount(initialProjCount)
     setOpinionCount(initialOpCount)
     setOverallRating(profile.overall_rating || 0)
     setReviewCount(profile.review_count || 0)
     setLocalStatus(profile.current_status)
-  }, [initialWsCount, initialProjCount, initialOpCount, profile.overall_rating, profile.review_count, profile.current_status])
+  }, [initialWsCount, initialTotalWsCount, initialProjCount, initialOpCount, profile.overall_rating, profile.review_count, profile.current_status])
 
   useEffect(() => {
     setMounted(true)
@@ -405,12 +411,12 @@ export default function ProfileHeader({
     <div className="rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] transform-gpu relative z-30">
       <div className="w-full h-[200px] sm:h-[280px] md:h-[350px] lg:h-[400px] relative bg-[#0a0a0a] overflow-hidden border-b border-white/5 rounded-t-2xl group/banner">
         <Image 
-          src={profile.banner_url || "/default-banner.png"} 
+          src="/banner_collaboration.png" 
           alt="DEVOCEAN Collaboration Banner" 
           fill 
-          className="object-cover opacity-60 sm:opacity-90 transition-all duration-700 group-hover/banner:scale-105 group-hover/banner:opacity-100" 
+          className="object-cover opacity-90 transition-all duration-700 group-hover/banner:scale-105 group-hover/banner:opacity-100" 
           priority
-          unoptimized={profile.banner_url ? profile.banner_url.startsWith('http') : false}
+          unoptimized={true}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#060606] via-transparent to-transparent opacity-100"></div>
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_120%,rgba(0,229,255,0.1),transparent_70%)]"></div>
@@ -488,6 +494,21 @@ export default function ProfileHeader({
                 </p>
               )}
 
+              {/* Email Visibility */}
+              <div className="mt-3 flex items-center justify-center sm:justify-start gap-2">
+                {(profile.show_email_publicly || isOwner) && profile.email ? (
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/5 shadow-inner group/email transition-all hover:bg-white/[0.06]">
+                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.6)]" />
+                    <span className="text-[11px] sm:text-[13px] font-medium text-gray-300 truncate max-w-[200px]">
+                      {profile.email}
+                    </span>
+                    {isOwner && !profile.show_email_publicly && (
+                      <span className="text-[9px] font-black text-red-400/60 uppercase tracking-tighter ml-1 border border-red-500/20 px-1.5 rounded bg-red-500/5">Private to you</span>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+
 
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-4 mt-2">
                 {isOwner ? (
@@ -539,7 +560,7 @@ export default function ProfileHeader({
                 </div>
                 <div className="flex flex-col items-center flex-1 border-l border-white/10">
                   <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
-                    {activeWorkspaceCount}
+                    {totalWorkspaceCount}
                   </span>
                   <span className="text-white/60 text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap mt-1">Workspaces</span>
                 </div>
@@ -771,11 +792,14 @@ export default function ProfileHeader({
           <div className="w-full md:w-auto pt-3 sm:pt-4 flex flex-col gap-4 justify-start min-w-[300px] relative z-40">
             {/* Overall Rating Premium Badge */}
             <div className="flex flex-col items-end w-full mb-2">
-               <div className="flex items-center gap-4 bg-white/[0.03] border border-white/10 p-2 px-5 rounded-2xl group/rating transition-all hover:bg-white/[0.05] min-h-[64px]">
+               <div className={cn(
+                 "flex items-center gap-4 bg-white/[0.03] border border-white/10 rounded-2xl group/rating transition-all hover:bg-white/[0.05]",
+                 reviewCount === 0 ? "p-1.5 px-4 min-h-[48px]" : "p-2 px-5 min-h-[64px]"
+               )}>
                  {reviewCount === 0 ? (
-                    <div className="flex flex-col items-end justify-center py-1">
-                      <span className="text-[13px] font-lexend font-bold text-white/60 tracking-tight">No reviews yet by users</span>
-                      <span className="text-[9px] font-lexend font-black text-white/20 uppercase tracking-[0.2em] mt-1">First evaluation pending</span>
+                    <div className="flex flex-col items-end justify-center py-0.5">
+                      <span className="text-[11px] font-lexend font-bold text-white/60 tracking-tight">No reviews yet by users</span>
+                      <span className="text-[8px] font-lexend font-black text-white/20 uppercase tracking-[0.2em] mt-0.5">First evaluation pending</span>
                     </div>
                  ) : (
                     <div className="flex flex-col items-end">
@@ -802,8 +826,11 @@ export default function ProfileHeader({
                       </span>
                     </div>
                  )}
-                 <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-brand-purple to-brand-cyan flex items-center justify-center shadow-[0_0_20px_rgba(163,82,255,0.3)] group-hover/rating:scale-105 transition-transform shrink-0">
-                    <Zap className={cn("w-6 h-6 text-white transition-all", profile.review_count === 0 ? "fill-white/5 opacity-40" : "fill-white/20")} />
+                 <div className={cn(
+                   "relative group-hover/rating:scale-105 transition-transform shrink-0 ml-2",
+                   reviewCount === 0 ? "w-10 h-10" : "w-14 h-14"
+                 )}>
+                    <Image src="/logo-original.png" alt="DevOcean" fill className="object-contain drop-shadow-[0_0_15px_rgba(0,229,255,0.3)]" />
                  </div>
                </div>
             </div>

@@ -7,7 +7,7 @@ import { getDomainBySlug } from '@/constants/domains'
 import { cn } from '@/lib/utils/cn'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 import { useSearch } from '@/hooks/useSearch'
-import { Loader2, Search, X } from 'lucide-react'
+import { Loader2, Search, X, ArrowUpRight } from 'lucide-react'
 
 export interface UserSnippet {
   id: string
@@ -39,7 +39,7 @@ export default function PeoplePanel({ users, domainSlug, className }: PeoplePane
     users: searchResults, 
     isLoading, 
     isEmpty 
-  } = useSearch({ type: 'users', limit: 15 })
+  } = useSearch({ type: 'users', limit: 15, domain: domainSlug })
 
   React.useEffect(() => {
     setQuery(searchQuery)
@@ -48,58 +48,58 @@ export default function PeoplePanel({ users, domainSlug, className }: PeoplePane
   const displayUsers = isEmpty ? users : searchResults as any[]
 
   return (
-    <div className={cn("w-full h-full lg:w-80 shrink-0", className)}>
-      <div className="lg:sticky lg:top-40 w-full bg-transparent lg:bg-[#1b1b20]/50 backdrop-blur-md rounded-2xl border-none lg:border lg:border-white/5 lg:p-5 p-0 transition-all duration-300">
-        <div className="flex items-center justify-between mb-6 group/title">
+    <div className={cn("w-full h-full lg:w-96 shrink-0", className)}>
+      <div className="lg:sticky lg:top-40 w-full bg-transparent lg:bg-[#1b1b20]/40 backdrop-blur-md rounded-[24px] border-none lg:border lg:border-white/5 lg:p-6 p-0 transition-all duration-300">
+        <div className="flex items-center justify-between mb-8 group/title px-2">
           {!isSearchOpen ? (
             <>
-              <h3 className="text-[12px] font-black text-white/40 uppercase tracking-[0.2em]">
+              <h3 className="text-[14px] font-black text-white/50 uppercase tracking-[0.25em]">
                 Top Minds
               </h3>
               <button 
                 onClick={() => setIsSearchOpen(true)}
-                className="p-1.5 rounded-lg bg-white/5 border border-white/5 text-white/40 hover:text-white hover:border-white/10 transition-all"
+                className="p-2 rounded-xl bg-white/5 border border-white/5 text-white/40 hover:text-white hover:border-white/10 transition-all shadow-lg"
               >
-                <Search className="w-3.5 h-3.5" />
+                <Search className="w-4 h-4" />
               </button>
             </>
           ) : (
-            <div className="flex items-center gap-2 w-full bg-[#0a0a0c] border border-white/10 rounded-xl px-3 py-1.5 animate-in fade-in slide-in-from-right-2 duration-300">
-              <Search className="w-3.5 h-3.5 text-gray-500 shrink-0" />
+            <div className="flex items-center gap-3 w-full bg-[#0a0a0c] border border-white/10 rounded-2xl px-4 py-2.5 animate-in fade-in slide-in-from-right-2 duration-300">
+              <Search className="w-4 h-4 text-gray-500 shrink-0" />
               <input 
                 autoFocus
                 type="text"
                 placeholder="Search name or role..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="flex-1 bg-transparent border-none text-[12px] text-white focus:outline-none placeholder:text-gray-600 outline-none ring-0 w-full font-medium"
+                className="flex-1 bg-transparent border-none text-[14px] text-white focus:outline-none placeholder:text-gray-600 outline-none ring-0 w-full font-medium"
               />
               <button onClick={() => { setIsSearchOpen(false); setSearchQuery(''); }}>
-                <X className="w-3.5 h-3.5 text-gray-500 hover:text-white transition-colors" />
+                <X className="w-4 h-4 text-gray-500 hover:text-white transition-colors" />
               </button>
             </div>
           )}
         </div>
 
         {isLoading && (
-          <div className="flex justify-center py-4">
-            <Loader2 className="w-5 h-5 text-[#00E5FF] animate-spin" />
+          <div className="flex justify-center py-6">
+            <Loader2 className="w-6 h-6 text-[#00E5FF] animate-spin" />
           </div>
         )}
 
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           {displayUsers.slice(0, 15).map((user) => {
             const userDomain = getDomainBySlug(user.primary_domain || '')
             const userAccent = userDomain?.accentColor || accentColor
-            const isPro = user.subscription_tier === 'pro' || user.is_verified
+            const rating = user.overall_rating || 0
 
             return (
               <div 
                 key={user.id} 
-                className="group flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5 hover:border-white/10 hover:bg-white/[0.07] transition-all"
+                className="group flex items-center justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-[#00E5FF]/20 hover:bg-white/[0.07] transition-all duration-300 hover:shadow-[0_8px_30px_rgb(0,0,0,0.4)]"
               >
-                <div className="flex items-center gap-3 overflow-hidden">
-                  <div className="relative w-10 h-10 rounded-full shrink-0">
+                <div className="flex items-center gap-4 overflow-hidden">
+                  <div className="relative w-12 h-12 rounded-full shrink-0">
                     <div 
                       className="w-full h-full rounded-full p-[2px] shadow-[inset_0_0_10px_rgba(0,0,0,0.8)]"
                       style={{ background: `linear-gradient(135deg, ${userAccent}, transparent)` }}
@@ -108,7 +108,7 @@ export default function PeoplePanel({ users, domainSlug, className }: PeoplePane
                           {user.avatar_url ? (
                           <Image src={user.avatar_url} alt={user.full_name || 'User'} fill className="object-cover" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-white/5 text-xs text-white/70 font-bold">
+                          <div className="w-full h-full flex items-center justify-center bg-white/5 text-sm text-white/70 font-bold">
                             {(user.full_name || 'U').charAt(0)}
                           </div>
                         )}
@@ -117,38 +117,44 @@ export default function PeoplePanel({ users, domainSlug, className }: PeoplePane
                     {/* Availability Dot */}
                     <div 
                       className={cn(
-                        "absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[#111] z-10",
+                        "absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full border-2 border-[#111] z-10",
                         user.is_active ? "bg-green-500" : "bg-gray-500"
                       )}
                     />
                   </div>
 
                   <div className="flex flex-col overflow-hidden w-full">
-                    <span className="flex items-center flex-wrap gap-1.5 text-sm font-medium text-white group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-white group-hover:to-white/70 transition-colors">
-                      <span className="truncate max-w-[120px]">{user.full_name || 'Developer'}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[14px] font-bold text-white group-hover:text-[#00E5FF] transition-colors truncate max-w-[140px]">
+                        {user.full_name || 'Developer'}
+                      </span>
                       <VerifiedBadge 
                         tier={user.subscription_tier} 
                         isAdmin={user.is_admin} 
                         isVerified={user.is_verified}
                         size="sm" 
                       />
-                      {userDomain?.name && (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-white/[0.05] text-[#00E5FF] border border-[#00E5FF]/20 font-bold uppercase tracking-wider">
-                          {userDomain.name}
-                        </span>
-                      )}
-                    </span>
-                    <span className="text-[11px] text-gray-400 truncate w-full mt-0.5 opacity-60">
-                      {user.tagline || 'Developer'}
-                    </span>
+                    </div>
+                    
+                    <div className="flex items-center gap-2 mt-0.5">
+                       <span className="text-[10px] text-gray-400 font-medium truncate opacity-60">
+                         {user.tagline || 'Technical Mind'}
+                       </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 mt-1.5">
+                       <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/5 border border-white/5" style={{ color: userAccent }}>
+                         {user.primary_domain || 'Developer'}
+                       </span>
+                    </div>
                   </div>
                 </div>
 
                 <Link href={`/profile/${user.id}`} className="shrink-0 ml-2">
                   <button 
-                    className="h-8 px-3 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-[11px] font-bold text-white/70 hover:text-white transition-colors"
+                    className="w-10 h-10 rounded-xl bg-white/5 border border-white/5 hover:bg-[#00E5FF] hover:text-[#0a0a0c] hover:border-transparent flex items-center justify-center transition-all duration-300"
                   >
-                    Profile
+                    <ArrowUpRight className="w-4 h-4" />
                   </button>
                 </Link>
               </div>

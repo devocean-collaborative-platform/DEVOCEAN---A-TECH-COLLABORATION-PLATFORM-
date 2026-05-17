@@ -238,85 +238,8 @@ export function ClientRealtimeStats({
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8 mt-6 md:mt-8">
-        {/* ═══ SECTION 5: COMPLETED PROJECTS ═══ */}
-        <div className="w-full group/projects">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-lexend font-bold text-[20px] text-white flex items-center gap-2">
-              Completed Projects
-              <span className="w-8 h-[2px] bg-gradient-to-r from-brand-purple to-transparent rounded-full ml-1" />
-            </h2>
-          </div>
-          
-          <div className="relative rounded-2xl overflow-hidden p-[1.5px] transition-all duration-500 hover:shadow-[0_0_40px_rgba(163,82,255,0.2)]">
-            {/* Dynamic Border Glow - Intense & Animated */}
-            <div className="absolute inset-0 bg-[conic-gradient(from_0deg,transparent,rgba(163,82,255,0.8),transparent,rgba(0,243,255,0.8),transparent)] animate-[spin_4s_linear_infinite] opacity-30 group-hover/projects:opacity-100 transition-opacity duration-700" />
-            <div className="absolute inset-0 bg-gradient-to-br from-brand-purple/40 via-transparent to-brand-cyan/40 group-hover/projects:animate-pulse" />
-            
-            <div className="relative bg-[#080808] rounded-[15px] p-4 md:p-6 space-y-3 border border-white/5">
-              {completedProjects.length > 0 ? (
-                completedProjects.map((proj: any) => (
-                  <div key={proj.id} className="group/item rounded-xl p-4 bg-white/5 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all hover:bg-white/[0.08] hover:border-white/10 shadow-sm">
-                    <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-full bg-brand-purple/10 border border-brand-purple/20 overflow-hidden flex-shrink-0">
-                        {proj.developer_avatar ? (
-                          <img src={proj.developer_avatar} alt={proj.developer_name} className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-brand-purple text-xs font-bold">
-                            {proj.developer_name.charAt(0)}
-                          </div>
-                        )}
-                      </div>
-                      <div>
-                        <h4 className="font-lexend font-bold text-[14px] text-white group-hover/item:text-brand-cyan transition-colors">{proj.title}</h4>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="font-mona text-[12px] text-[#A0A0A0]">with {proj.developer_name}</span>
-                          <span className="w-1 h-1 rounded-full bg-[#333]" />
-                          <span className="font-mona text-[12px] text-[#555] flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5" /> {proj.completed_at}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex flex-col items-end gap-2">
-                      <div className="flex gap-0.5 items-center">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <Star 
-                            key={star} 
-                            className={`w-3.5 h-3.5 ${star <= proj.rating ? 'text-brand-amber fill-brand-amber' : 'text-white/10'}`} 
-                          />
-                        ))}
-                      </div>
-                      {proj.team && proj.team.length > 1 && (
-                        <div className="flex -space-x-2">
-                          {proj.team.slice(0, 3).map((m: any, i: number) => (
-                            <div key={i} className="w-5 h-5 rounded-full border border-black bg-surface-dark overflow-hidden" title={m.name}>
-                              {m.avatar ? <img src={m.avatar} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center bg-brand-cyan/20 text-[8px] text-brand-cyan font-bold">{m.name?.charAt(0)}</div>}
-                            </div>
-                          ))}
-                          {proj.team.length > 3 && (
-                            <div className="w-5 h-5 rounded-full border border-black bg-[#222] flex items-center justify-center text-[7px] font-bold text-[#A0A0A0]">
-                              +{proj.team.length - 3}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="rounded-xl p-10 bg-white/[0.02] border border-dashed border-white/10 flex flex-col items-center justify-center text-center">
-                  <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-4">
-                    <Briefcase className="w-6 h-6 text-[#444]" />
-                  </div>
-                  <p className="font-mona text-sm text-[#555555]">No completed projects yet.</p>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* ═══ SECTION 6: CLIENT REVIEWS (Next to Projects) ═══ */}
+      <div className="mt-6 md:mt-8">
+        {/* ═══ SECTION 6: CLIENT REVIEWS ═══ */}
         <div className="w-full">
           <ReviewsSection 
             reviews={reviews}
@@ -327,10 +250,9 @@ export function ClientRealtimeStats({
               full_name: fullName
             }}
             currentUserId={userId}
-            isCompact={true}
+            isCompact={false}
           />
         </div>
-
       </div>
     </>
   )

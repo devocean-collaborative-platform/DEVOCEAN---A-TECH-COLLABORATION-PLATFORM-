@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { auth } from '@clerk/nextjs/server'
+import { checkAccountStatus } from '@/lib/auth'
 
 export async function GET(
   req: Request,
@@ -91,6 +92,10 @@ export async function POST(
     if (!clerkId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+
+    // Enforce account security verification for ban/suspension
+    const accountStatusResponse = await checkAccountStatus(clerkId)
+    if (accountStatusResponse) return accountStatusResponse
 
     const { data: me } = await supabase
       .from('users')

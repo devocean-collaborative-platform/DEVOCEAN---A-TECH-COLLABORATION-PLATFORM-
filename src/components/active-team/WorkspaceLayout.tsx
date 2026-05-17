@@ -322,14 +322,13 @@ export function WorkspaceLayout({
             Notes
           </ShinyButton>
 
-          <ShinyButton 
-            variant="ghost" 
-            className="h-8 px-3 text-[12px] border border-white/10 text-white/70 hover:text-white transition-all active:scale-95"
+          <button 
+            className="w-10 h-8 flex items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/70 hover:text-white hover:bg-white/10 transition-all active:scale-95"
             onClick={() => setIsSettingsOpen(true)}
+            title="Workspace Settings"
           >
-            <Settings2 className="w-3.5 h-3.5 mr-1.5" />
-            Settings
-          </ShinyButton>
+            <Settings2 className="w-4 h-4" />
+          </button>
         </div>
       </header>
 
@@ -621,7 +620,7 @@ export function WorkspaceLayout({
                       className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-brand-red/5 border border-brand-red/10 hover:bg-brand-red/10 transition-all font-mona text-[13px] font-bold text-brand-red/60 hover:text-brand-red group"
                     >
                       <LogOut className="w-4 h-4 group-hover:rotate-12 transition-transform" />
-                      Leave Team
+                      {currentUserRole === 'admin' ? "Leave Admin Role" : "Leave Team"}
                     </button>
                   </div>
                 )}

@@ -26,29 +26,57 @@ export function useThreadReplies({ threadId }: UseThreadRepliesOptions) {
     // 1. Initial Fetch
     const fetchHistory = async () => {
       try {
-        const { data, error } = await supabase
+        const { data, error, count } = await supabase
           .from('thread_replies')
-          .select('*, sender:sender_id(id, full_name, avatar_url)')
+          .select('*, sender:sender_id(id, full_name, avatar_url)', { count: 'exact' })
           .eq('thread_id', threadId)
           .order('created_at', { ascending: false })
-          .limit(60)
+          .limit(100)
 
         if (error) throw error
+
+        // 1.1 Sync the actual count to the thread in the store for accuracy
+        if (typeof count === 'number') {
+          const activeWorkspaceId = useTeamStore.getState().activeWorkspaceId
+          if (activeWorkspaceId) {
+            useTeamStore.getState().updateThread(activeWorkspaceId, threadId, { reply_count: count })
+          }
+        }
         
         // Reverse to get chronological order (ASC)
-        const replies: ThreadReply[] = ((data as any) || []).reverse().map((row: any) => ({
-          id: row.id,
-          thread_id: row.thread_id,
-          sender_id: row.sender_id,
-          content: row.content,
-          is_deleted: row.is_deleted ?? false,
-          created_at: row.created_at ?? new Date().toISOString(),
-          sender: row.sender ? {
-            id: row.sender.id,
-            full_name: row.sender.full_name,
-            avatar_url: row.sender.avatar_url
-          } : { id: row.sender_id, full_name: 'Unknown', avatar_url: null }
-        }))
+        const replies: ThreadReply[] = ((data as any) || []).reverse().map((row: any) => {
+          let rawSender = row.sender
+          if (Array.isArray(rawSender)) rawSender = rawSender[0]
+
+          // Try to resolve from store if join failed
+          if (!rawSender) {
+            const state = useTeamStore.getState()
+            const workspaceId = state.activeWorkspaceId
+            const members = workspaceId ? state.members[workspaceId] : []
+            const memberMatch = members?.find(m => m.user_id === row.sender_id)
+            if (memberMatch) {
+              rawSender = {
+                id: memberMatch.user_id,
+                full_name: memberMatch.user?.full_name,
+                avatar_url: memberMatch.user?.avatar_url
+              }
+            }
+          }
+
+          return {
+            id: row.id,
+            thread_id: row.thread_id,
+            sender_id: row.sender_id,
+            content: row.content,
+            is_deleted: row.is_deleted ?? false,
+            created_at: row.created_at ?? new Date().toISOString(),
+            sender: rawSender || { 
+              id: row.sender_id, 
+              full_name: 'Unknown Developer', 
+              avatar_url: null 
+            }
+          }
+        })
 
         useTeamStore.getState().setThreadReplies(threadId, replies)
       } catch (err) {
@@ -58,14 +86,16 @@ export function useThreadReplies({ threadId }: UseThreadRepliesOptions) {
 
     void fetchHistory()
 
-    // 2. Realtime Subscription
+    // 2. Realtime Subscriptions
     if (channelRef.current) {
       void supabase.removeChannel(channelRef.current)
       channelRef.current = null
     }
 
+    // 2.1 Thread Replies & Count Sync
     const channel = supabase
       .channel(channelName)
+      // Listen for new replies
       .on<ReplyRow>(
         'postgres_changes',
         {
@@ -76,15 +106,31 @@ export function useThreadReplies({ threadId }: UseThreadRepliesOptions) {
         },
         async (payload) => {
           const row = payload.new
-          // We need sender info too. In a real-world scenario, we'd fetch it or 
-          // it would be included in the broadcast. For now, we'll fetch sender
-          // if it's missing in the store.
           
-          const { data: sender } = await supabase
-            .from('users')
-            .select('id, full_name, avatar_url')
-            .eq('id', row.sender_id)
-            .single()
+          // Hardened Sender Resolution: Always try to get profile if not in store
+          const state = useTeamStore.getState()
+          const workspaceId = state.activeWorkspaceId
+          const members = workspaceId ? state.members[workspaceId] : []
+          const memberMatch = members?.find(m => m.user_id === row.sender_id)
+
+          let senderInfo = memberMatch ? {
+            id: memberMatch.user_id,
+            full_name: memberMatch.user?.full_name,
+            avatar_url: memberMatch.user?.avatar_url
+          } : null
+
+          // Explicit fetch fallback to eliminate "Unknown"
+          if (!senderInfo) {
+            const { data: userData } = await supabase
+              .from('users')
+              .select('id, full_name, avatar_url')
+              .eq('id', row.sender_id)
+              .maybeSingle()
+            
+            if (userData) {
+              senderInfo = userData as any
+            }
+          }
 
           const reply: ThreadReply = {
             id: row.id,
@@ -93,13 +139,13 @@ export function useThreadReplies({ threadId }: UseThreadRepliesOptions) {
             content: row.content,
             is_deleted: row.is_deleted ?? false,
             created_at: row.created_at ?? new Date().toISOString(),
-            // @ts-ignore - store expects joined sender info usually
-            sender: sender || { id: row.sender_id, full_name: 'Unknown', avatar_url: null }
+            sender: senderInfo || { id: row.sender_id, full_name: 'Unknown Developer', avatar_url: null }
           }
 
           useTeamStore.getState().addThreadReply(threadId, reply)
         }
       )
+      // Listen for deleted replies
       .on<ReplyRow>(
         'postgres_changes',
         {
@@ -114,11 +160,29 @@ export function useThreadReplies({ threadId }: UseThreadRepliesOptions) {
           }
         }
       )
+      // 2.2 Server-side Count Sync: Listen for thread metadata changes (like reply_count)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'discussion_threads',
+          filter: `id=eq.${threadId}`,
+        },
+        (payload) => {
+          const updatedThread = payload.new as any
+          if (typeof updatedThread.reply_count === 'number') {
+            const state = useTeamStore.getState()
+            if (state.activeWorkspaceId) {
+              state.updateThread(state.activeWorkspaceId, threadId, { 
+                reply_count: updatedThread.reply_count 
+              })
+            }
+          }
+        }
+      )
       .subscribe((status) => {
         setIsConnected(status === 'SUBSCRIBED')
-        if (status === 'CHANNEL_ERROR') {
-          console.error(`[useThreadReplies] Channel error for thread ${threadId}`)
-        }
       })
 
     channelRef.current = channel

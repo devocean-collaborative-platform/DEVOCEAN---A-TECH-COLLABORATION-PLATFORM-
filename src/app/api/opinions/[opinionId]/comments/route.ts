@@ -157,7 +157,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ opinion
        }
     }
 
-    // ── Comment Count handled by DB trigger trg_opinion_comment_count ───────────
+    // ── Update denormalized comment_count on opinions table (Force sync for accuracy) ──
+    const { count: actualCommentCount } = await supabase
+      .from('opinion_comments')
+      .select('*', { count: 'exact', head: true })
+      .eq('opinion_id', opinionId)
+      
+    await supabase
+      .from('opinions')
+      .update({ comment_count: actualCommentCount || 0 })
+      .eq('id', opinionId)
 
     const user = Array.isArray(comment.user) ? comment.user[0] : comment.user
     return NextResponse.json({ ...comment, user, user_liked: false })

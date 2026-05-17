@@ -30,6 +30,7 @@ export interface UserSearchResult {
   is_verified: boolean
   is_active: boolean
   collab_count: number
+  overall_rating: number
 }
 
 export interface ProjectSearchResult {
@@ -104,6 +105,10 @@ interface UseSearchOptions {
    * Maximum number of results to fetch. Defaults to 10.
    */
   limit?: number
+  /**
+   * Optional tech_domain filter.
+   */
+  domain?: string
 }
 
 // ─── Return Type ──────────────────────────────────────────────────────────────
@@ -142,6 +147,7 @@ export function useSearch({
   minLength = MIN_LENGTH_DEFAULT,
   debounceMs = DEBOUNCE_DEFAULT,
   limit = LIMIT_DEFAULT,
+  domain,
 }: UseSearchOptions = {}): UseSearchReturn {
   const [query, setQuery] = useState<string>('')
   const [results, setResults] = useState<SearchResult[]>([])
@@ -175,6 +181,7 @@ export function useSearch({
         type,
         limit: String(limit),
       })
+      if (domain) params.append('domain', domain)
 
       const response = await fetch(`/api/search?${params.toString()}`, {
         method: 'GET',

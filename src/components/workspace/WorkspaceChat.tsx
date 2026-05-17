@@ -253,10 +253,22 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                       : "bg-white/5 text-white/90 rounded-tl-none border border-white/5 hover:bg-white/[0.08] shadow-black/20"
                   )}>
                     {msg.decryptedContent?.includes('"type":"code_review_request"') || msg.content?.includes('"type":"code_review_request"') 
-                      ? <CodeReviewRequestCard message={msg} currentUserId={currentUserId} members={members} workspaceId={workspace.id} />
+                      ? 'Requested a code review ↓'
                       : (msg.decryptedContent || msg.content)
                     }
                   </div>
+
+                  {/* Render the actual Code Review Card cleanly outside the standard bubble boundary */}
+                  {(msg.decryptedContent?.includes('"type":"code_review_request"') || msg.content?.includes('"type":"code_review_request"')) && (
+                    <div className="mt-2 w-full">
+                      <CodeReviewRequestCard 
+                        message={msg} 
+                        currentUserId={currentUserId} 
+                        members={members} 
+                        workspaceId={workspace.id} 
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             ))}

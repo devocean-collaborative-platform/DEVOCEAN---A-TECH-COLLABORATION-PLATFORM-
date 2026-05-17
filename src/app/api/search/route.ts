@@ -203,7 +203,7 @@ export async function GET(request: NextRequest) {
               id, full_name, username, avatar_url, primary_domain, tagline, 
               is_verified, is_suspended, is_banned, is_active, collab_count, 
               subscription_tier, overall_rating, search_appearances, 
-              github_verified, github_stars, user_role,
+              github_verified, github_stars, user_role, is_profile_public,
               client_profiles(profile_visibility)
             `)
             .in('id', userIds.slice(0, limit))
@@ -218,6 +218,9 @@ export async function GET(request: NextRequest) {
           const filtered = (data ?? []).filter((u: any) => {
             // Owners can always see themselves
             if (currentInternalId && u.id === currentInternalId) return true
+            
+            // Check if profile is public
+            if (u.is_profile_public === false) return false
             
             // If it's a client, check visibility
             if (u.user_role === 'client') {

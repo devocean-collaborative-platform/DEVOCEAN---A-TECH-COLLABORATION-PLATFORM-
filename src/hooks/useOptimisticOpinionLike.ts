@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import { toast } from 'sonner'
 import { useUser } from '@clerk/nextjs'
 
@@ -26,6 +26,14 @@ export function useOptimisticOpinionLike({
   const [isLiked, setIsLiked] = useState<boolean>(initialIsLiked)
   const [likeCount, setLikeCount] = useState<number>(initialLikeCount)
   const [isPending, setIsPending] = useState<boolean>(false)
+
+  // Sync state with props for realtime updates
+  useEffect(() => {
+    if (!isPending) {
+      setIsLiked(initialIsLiked)
+      setLikeCount(initialLikeCount)
+    }
+  }, [initialIsLiked, initialLikeCount, isPending])
 
   const toggleLike = useCallback(async (): Promise<void> => {
     if (!isSignedIn) {

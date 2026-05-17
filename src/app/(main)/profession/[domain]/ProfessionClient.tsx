@@ -349,33 +349,43 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
         </div>
       </div>
 
-      {/* Mobile/Tablet Tabs (< lg) */}
-      <div className="lg:hidden flex items-center justify-center gap-2 border-b border-white/10 px-4 md:px-12 pt-4">
+      {/* Centered Modern Toggle (Always Visible) */}
+      <div className="flex items-center justify-center mt-12 px-4">
+        <div className="flex items-center gap-8 md:gap-12 relative">
           <button
-             onClick={() => setActiveTab('projects')}
-             className={`flex-1 pb-3 text-[13px] sm:text-[14px] font-bold uppercase tracking-wider transition-colors border-b-2 ${
-                activeTab === 'projects' ? 'text-white border-[#00E5FF]' : 'text-gray-500 border-transparent hover:text-gray-300'
-             }`}
+            onClick={() => setActiveTab('projects')}
+            className={cn(
+              "relative pb-2 text-[12px] font-lexend font-normal uppercase tracking-[0.2em] transition-all duration-300",
+              activeTab === 'projects' ? "text-white" : "text-gray-500 hover:text-gray-300"
+            )}
           >
-             Projects
+            Projects
+            {activeTab === 'projects' && (
+              <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#00E5FF] shadow-[0_0_8px_#00E5FF] animate-in fade-in slide-in-from-left-2" />
+            )}
           </button>
           <button
-             onClick={() => setActiveTab('professionals')}
-             className={`flex-1 pb-3 text-[13px] sm:text-[14px] font-bold uppercase tracking-wider transition-colors border-b-2 ${
-                activeTab === 'professionals' ? 'text-white border-[#8B5CF6]' : 'text-gray-500 border-transparent hover:text-gray-300'
-             }`}
+            onClick={() => setActiveTab('professionals')}
+            className={cn(
+              "relative pb-2 text-[12px] font-lexend font-normal uppercase tracking-[0.2em] transition-all duration-300",
+              activeTab === 'professionals' ? "text-white" : "text-gray-500 hover:text-gray-300"
+            )}
           >
-             Professionals
+            Professionals
+            {activeTab === 'professionals' && (
+              <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#8B5CF6] shadow-[0_0_8px_#8B5CF6] animate-in fade-in slide-in-from-right-2" />
+            )}
           </button>
+        </div>
       </div>
 
       {/* Main Content Split Layout (Grid + People Panel) */}
-      <div className="container mx-auto max-w-[1400px] px-4 md:px-12 py-8 flex flex-col lg:flex-row gap-8 lg:gap-12">
+      <div className="container mx-auto max-w-[1400px] px-4 md:px-12 py-10 min-h-[600px]">
         
-        {/* Left/Main Content: Project Grid */}
+        {/* Tab 1: Project Grid */}
         <div className={cn(
-           "w-full lg:w-[65%] xl:w-[70%]",
-           activeTab === 'projects' ? 'block' : 'hidden lg:block'
+           "w-full transition-all duration-500",
+           activeTab === 'projects' ? 'opacity-100 translate-y-0' : 'hidden opacity-0 translate-y-4'
         )}>
           {displayProjects.length === 0 ? (
             <div className="py-20 flex flex-col items-center justify-center text-center border border-white/5 rounded-2xl bg-[#0a0a0c]">
@@ -386,26 +396,31 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
               <p className="text-gray-400 max-w-md">Try adjusting your filters or search terms.</p>
             </div>
           ) : (
-            <div className="flex flex-wrap gap-4 md:gap-6 justify-start">
+            <div className="flex flex-wrap justify-start gap-5 md:gap-8">
               {displayProjects.map((project) => (
-                <div key={project.id} className="w-full max-w-[340px] lg:max-w-[480px] shrink-0 flex">
-                  <ProjectCard 
-                    project={project} 
-                    currentUserId={currentUserId}
-                    className="w-full lg:[&>div:first-child]:!h-[220px]"
-                  />
-                </div>
+                <ProjectCard 
+                  key={project.id}
+                  project={project} 
+                  currentUserId={currentUserId}
+                  compact={true}
+                />
               ))}
             </div>
           )}
         </div>
 
-        {/* Right Content: People Panel */}
+        {/* Tab 2: Professionals View */}
         <div className={cn(
-           "w-full lg:w-[35%] xl:w-[30%]",
-           activeTab === 'professionals' ? 'block' : 'hidden lg:block'
+           "w-full transition-all duration-500",
+           activeTab === 'professionals' ? 'opacity-100 translate-y-0' : 'hidden opacity-0 translate-y-4'
         )}>
-           <PeoplePanel users={activeContributors} domainSlug={domain.id} />
+           <div className="max-w-5xl mx-auto">
+              <PeoplePanel 
+                users={activeContributors} 
+                domainSlug={domain.id} 
+                className="lg:w-full"
+              />
+           </div>
         </div>
       </div>
 

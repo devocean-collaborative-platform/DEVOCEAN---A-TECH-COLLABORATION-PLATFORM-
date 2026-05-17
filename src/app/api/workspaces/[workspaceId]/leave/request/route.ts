@@ -95,7 +95,9 @@ export async function POST(request: NextRequest, { params }: Params) {
           user_id: auth.user_id,
           sender_id: supabaseUserId, // [STABILITY] Explicit sender ID
           type: 'team_leave_request', // Specific type for leave requests
-          message: `${sender?.full_name || 'A member'} has requested to leave "${workspace.name}".`,
+          message: m.role === 'admin'
+            ? `${sender?.full_name} from ${workspace.name} want to leave the admin role`
+            : `${sender?.full_name || 'A member'} has requested to leave "${workspace.name}".`,
           reference_id: workspaceId,
           reference_type: 'workspace',
           action_data: {

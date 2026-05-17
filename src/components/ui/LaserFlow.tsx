@@ -1,8 +1,8 @@
-'use client'
+'use client';
 
-import React, { useEffect, useRef } from 'react'
-import * as THREE from 'three'
-import './LaserFlow.css'
+import { useEffect, useRef } from 'react';
+import * as THREE from 'three';
+import './LaserFlow.css';
 
 const VERT = `
 precision highp float;
@@ -10,14 +10,12 @@ attribute vec3 position;
 void main(){
   gl_Position = vec4(position, 1.0);
 }
-`
+`;
 
 const FRAG = `
 #ifdef GL_ES
-#extension GL_OES_standard_derivatives : enable
-#endif
 precision highp float;
-precision mediump int;
+#endif
 
 uniform float iTime;
 uniform vec3 iResolution;
@@ -134,7 +132,7 @@ uniform float uFade;
     float vWisps(vec2 uv,float topF){
     float y=uv.y,yf=(y+uFlowTime*uWSpeed)/W_CELL;
     float dRaw=clamp(uWispDensity,0.0,2.0),d=dRaw<=0.0?1.0:dRaw;
-    float lanesF=floor(float(W_LANES)*min(d,1.0)+0.5); // WebGL1-safe
+    float lanesF=floor(10.0*min(d,1.0)+0.5); 
     int lanes=int(max(1.0,lanesF));
     float sp=min(d,1.0),ep=max(d-1.0,0.0);
     float fm=flareY(max(y,0.0)),rm=clamp(1.0-(y/max(W_CURVE_RANGE,EPS)),0.0,1.0),cm=fm*rm;
@@ -142,7 +140,7 @@ uniform float uFade;
     float sPix=clamp(y/R_V,0.0,1.0),bGain=pow(1.0-sPix,W_BOTTOM_EXP),sum=0.0;
     for(int s=0;s<2;++s){
         float sgn=s==0?-1.0:1.0;
-        for(int i=0;i<W_LANES;++i){
+        for(int i=0;i<10;++i){
             if(i>=lanes) break;
             float off=W_BASE_X+float(i)*W_LAYER_GAP,xc=sgn*(off*xS);
             float dx=abs(uv.x-xc),lat=1.0-smoothstep(W_HALF,W_HALF+W_AA,dx),amp=exp(-off*W_SIDE_DECAY);
@@ -165,14 +163,14 @@ void mainImage(out vec4 fc,in vec2 frag){
     float a=0.0,b=0.0;
     float basePhase=1.5*PI+uDecay*.5; float tauMin=basePhase-uDecay; float tauMax=basePhase;
     float cx=clamp(uvc.x/(R_H*uHLenFactor),-1.0,1.0),tH=clamp(TWO_PI-acos(cx),tauMin,tauMax);
-    for(int k=-TAP_RADIUS;k<=TAP_RADIUS;++k){
+    for(int k=-6;k<=6;++k){
         float tu=tH+float(k)*DT_LOCAL,wt=tauWf(tu,tauMin,tauMax); if(wt<=0.0) continue;
         float spd=max(abs(sin(tu)),0.02),u=clamp((basePhase-tu)/max(uDecay,EPS),0.0,1.0),env=pow(1.0-abs(u*2.0-1.0),0.8);
         vec2 p=vec2((R_H*uHLenFactor)*cos(tu),0.0);
         a+=wt*bs(uvc,p,env*spd);
     }
     float yPix=uvc.y,cy=clamp(-yPix/(R_V*uVLenFactor),-1.0,1.0),tV=clamp(TWO_PI-acos(cy),tauMin,tauMax);
-    for(int k=-TAP_RADIUS;k<=TAP_RADIUS;++k){
+    for(int k=-6;k<=6;++k){
         float tu=tV+float(k)*DT_LOCAL,wt=tauWf(tu,tauMin,tauMax); if(wt<=0.0) continue;
         float yb=(-R_V)*cos(tu),s=clamp(yb/R_V,0.0,1.0),spd=max(abs(sin(tu)),0.02);
         float env=pow(1.0-s,0.6)*spd;
@@ -203,22 +201,15 @@ void mainImage(out vec4 fc,in vec2 frag){
     float n=fbm2(fuv+vec2(fbm2(fuv+vec2(7.3,2.1)),fbm2(fuv+vec2(-3.7,5.9)))*0.6);
     n=pow(clamp(n,0.0,1.0),FOG_CONTRAST);
     float pixW = 1.0 / max(iResolution.y, 1.0);
-#ifdef GL_OES_standard_derivatives
-    float wL = max(fwidth(L), pixW);
-#else
-    float wL = pixW;
-#endif
-    float m0=pow(smoothstep(FOG_BEAM_MIN - wL, FOG_BEAM_MAX + wL, L),FOG_MASK_GAMMA);
+    float m0=pow(smoothstep(FOG_BEAM_MIN - pixW, FOG_BEAM_MAX + pixW, L),FOG_MASK_GAMMA);
     float bm=1.0-pow(1.0-m0,FOG_EXPAND_SHAPE); bm=mix(bm*m0,bm,FOG_EDGE_MIX);
     float yP=1.0-smoothstep(HFOG_Y_RADIUS,HFOG_Y_RADIUS+HFOG_Y_SOFT,abs(yPix));
     float nxF=abs((frag.x-C.x)*invW),hE=1.0-smoothstep(HFOG_EDGE_START,HFOG_EDGE_END,nxF); hE=pow(clamp(hE,0.0,1.0),HFOG_EDGE_GAMMA);
     float hW=mix(1.0,hE,clamp(yP,0.0,1.0));
     float bBias=mix(1.0,1.0-sPix,FOG_BOTTOM_BIAS);
-    float browserFogIntensity = uFogIntensity;
-    browserFogIntensity *= 1.8;
+    float browserFogIntensity = uFogIntensity * 1.8;
     float radialFade = 1.0 - smoothstep(0.0, 0.7, length(uvc) / 120.0);
-    float safariFog = n * browserFogIntensity * bBias * bm * hW * radialFade;
-    fog = safariFog;
+    fog = n * browserFogIntensity * bBias * bm * hW * radialFade;
 #endif
     float LF=L+fog;
     float dith=(h21(frag)-0.5)*(DITHER_STRENGTH/255.0);
@@ -238,9 +229,9 @@ void main(){
   mainImage(fc, gl_FragCoord.xy);
   gl_FragColor = fc;
 }
-`
+`;
 
-interface LaserFlowProps {
+export interface LaserFlowProps {
   className?: string;
   style?: React.CSSProperties;
   wispDensity?: number;
@@ -261,10 +252,9 @@ interface LaserFlowProps {
   falloffStart?: number;
   fogFallSpeed?: number;
   color?: string;
-  fadeDuration?: number;
 }
 
-export const LaserFlow: React.FC<LaserFlowProps> = ({
+export const LaserFlow = ({
   className,
   style,
   wispDensity = 1,
@@ -285,7 +275,7 @@ export const LaserFlow: React.FC<LaserFlowProps> = ({
   falloffStart = 1.2,
   fogFallSpeed = 0.6,
   color = '#FF79C6'
-}) => {
+}: LaserFlowProps) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const uniformsRef = useRef<any>(null);
@@ -325,7 +315,6 @@ export const LaserFlow: React.FC<LaserFlowProps> = ({
       premultipliedAlpha: false,
       preserveDrawingBuffer: false,
       failIfMajorPerformanceCaveat: false,
-      logarithmicDepthBuffer: false
     });
     rendererRef.current = renderer;
 
@@ -333,7 +322,6 @@ export const LaserFlow: React.FC<LaserFlowProps> = ({
     currentDprRef.current = baseDprRef.current;
 
     renderer.setPixelRatio(currentDprRef.current);
-    renderer.shadowMap.enabled = false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setClearColor(0x000000, 1);
     const canvas = renderer.domElement;
@@ -388,8 +376,7 @@ export const LaserFlow: React.FC<LaserFlowProps> = ({
     mesh.frustumCulled = false;
     scene.add(mesh);
 
-    const timer = new THREE.Timer();
-    timer.connect(document);
+    const clock = new THREE.Clock();
     let prevTime = 0;
     let fade = hasFadedRef.current ? 1 : 0;
 
@@ -404,9 +391,7 @@ export const LaserFlow: React.FC<LaserFlowProps> = ({
       const last = lastSizeRef.current;
       const sizeChanged = Math.abs(w - last.width) > 0.5 || Math.abs(h - last.height) > 0.5;
       const dprChanged = Math.abs(pr - last.dpr) > 0.01;
-      if (!sizeChanged && !dprChanged) {
-        return;
-      }
+      if (!sizeChanged && !dprChanged) return;
 
       lastSizeRef.current = { width: w, height: h, dpr: pr };
       renderer.setPixelRatio(pr);
@@ -453,9 +438,9 @@ export const LaserFlow: React.FC<LaserFlowProps> = ({
     };
     const onMove = (ev: PointerEvent) => updateMouse(ev.clientX, ev.clientY);
     const onLeave = () => mouseTarget.set(0, 0);
-    canvas.addEventListener('pointermove', onMove as any, { passive: true });
-    canvas.addEventListener('pointerdown', onMove as any, { passive: true });
-    canvas.addEventListener('pointerenter', onMove as any, { passive: true });
+    canvas.addEventListener('pointermove', onMove, { passive: true });
+    canvas.addEventListener('pointerdown', onMove, { passive: true });
+    canvas.addEventListener('pointerenter', onMove, { passive: true });
     canvas.addEventListener('pointerleave', onLeave, { passive: true });
 
     const onCtxLost = (e: Event) => {
@@ -471,11 +456,11 @@ export const LaserFlow: React.FC<LaserFlowProps> = ({
 
     let raf = 0;
 
-    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+    const clampVal = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
     const dprFloor = 0.6;
     const lowerThresh = 50;
     const upperThresh = 58;
-    let lastDprChangeRef = 0;
+    let lastDprChange = 0;
     const dprChangeCooldown = 2000;
 
     const adjustDprIfNeeded = (now: number) => {
@@ -493,14 +478,14 @@ export const LaserFlow: React.FC<LaserFlowProps> = ({
       const base = baseDprRef.current;
 
       if (avgFps < lowerThresh) {
-        next = clamp(currentDprRef.current * 0.85, dprFloor, base);
+        next = clampVal(currentDprRef.current * 0.85, dprFloor, base);
       } else if (avgFps > upperThresh && currentDprRef.current < base) {
-        next = clamp(currentDprRef.current * 1.1, dprFloor, base);
+        next = clampVal(currentDprRef.current * 1.1, dprFloor, base);
       }
 
-      if (Math.abs(next - currentDprRef.current) > 0.01 && now - lastDprChangeRef > dprChangeCooldown) {
+      if (Math.abs(next - currentDprRef.current) > 0.01 && now - lastDprChange > dprChangeCooldown) {
         currentDprRef.current = next;
-        lastDprChangeRef = now;
+        lastDprChange = now;
         setSizeNow();
       }
 
@@ -508,12 +493,11 @@ export const LaserFlow: React.FC<LaserFlowProps> = ({
       lastFpsCheckRef.current = now;
     };
 
-    const animate = (timestamp: number) => {
+    const animate = () => {
       raf = requestAnimationFrame(animate);
       if (pausedRef.current || !inViewRef.current) return;
 
-      timer.update(timestamp);
-      const t = timer.getElapsed();
+      const t = clock.getElapsedTime();
       const dt = Math.max(0, t - prevTime);
       prevTime = t;
 
@@ -545,27 +529,25 @@ export const LaserFlow: React.FC<LaserFlowProps> = ({
       adjustDprIfNeeded(performance.now());
     };
 
-    animate(performance.now());
+    animate();
 
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();
       document.removeEventListener('visibilitychange', onVis);
-      canvas.removeEventListener('pointermove', onMove as any);
-      canvas.removeEventListener('pointerdown', onMove as any);
-      canvas.removeEventListener('pointerenter', onMove as any);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerdown', onMove);
+      canvas.removeEventListener('pointerenter', onMove);
       canvas.removeEventListener('pointerleave', onLeave);
       canvas.removeEventListener('webglcontextlost', onCtxLost as any);
       canvas.removeEventListener('webglcontextrestored', onCtxRestored);
       geometry.dispose();
       material.dispose();
       renderer.dispose();
-      renderer.forceContextLoss();
       if (mount.contains(canvas)) mount.removeChild(canvas);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dpr]);
+  }, [dpr, mouseSmoothTime]);
 
   useEffect(() => {
     const uniforms = uniformsRef.current;
@@ -612,4 +594,3 @@ export const LaserFlow: React.FC<LaserFlowProps> = ({
 };
 
 export default LaserFlow;
-

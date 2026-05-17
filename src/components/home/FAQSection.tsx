@@ -3,8 +3,7 @@
 import React from 'react'
 import { motion } from 'framer-motion'
 import * as Accordion from '@radix-ui/react-accordion'
-import { Plus } from 'lucide-react'
-import { cn } from '@/lib/utils/cn'
+import { ChevronDown, Hash } from 'lucide-react'
 
 const FAQS = [
   {
@@ -13,88 +12,87 @@ const FAQS = [
   },
   {
     q: "Is it free to start?",
-    a: "Yes, entirely free. The free tier gives you a professional profile, the ability to browse all domains, upload 3 portfolio projects, and create 1 active team workspace. You only need PRO if you want unlimited access."
+    a: "Yes, entirely free. The free tier gives you a professional profile, the ability to browse all domains, upload 3 portfolio projects, and join unlimited teams. You only need PRO for advanced workspace ownership and high-volume requests."
   },
   {
-    q: "How is this different from LinkedIn/GitHub?",
-    a: "LinkedIn is for corporate networking and resumes. GitHub is for code hosting. DEVOCEAN is explicitly for team formation and real-time collaboration. We filter by exact tech stacks and provide end-to-end encrypted workspaces so you can actually build."
-  },
-  {
-    q: "How does a collaboration request work?",
-    a: "When you find a developer whose stack matches your needs, you send them a request containing your project brief, compensation/equity model, and timeline. If they accept, an encrypted workspace is instantly provisioned."
-  },
-  {
-    q: "Can I be in multiple teams at once?",
-    a: "Yes! PRO users can be in unlimited workspaces simultaneously, allowing you to parallelize your side projects with different teams."
+    q: "How is this different from LinkedIn or GitHub?",
+    a: "LinkedIn is for resumes. GitHub is for code. DEVOCEAN is for team formation. We bridge the gap by allowing you to find builders based on specific project needs and spinning up encrypted environments to work together immediately."
   },
   {
     q: "How secure is the team chat?",
-    a: "Every workspace chat uses AES-256-GCM encryption. The keys are managed exclusively on the client side, meaning we (DEVOCEAN) literally cannot read your messages or your codebase IP even if we tried."
+    a: "Every workspace chat uses AES-256-GCM encryption. The keys are managed exclusively on the client side, meaning DEVOCEAN cannot read your private messages or IP code even if we wanted to."
   },
   {
-    q: "What happens when I upload a project?",
-    a: "Your project gets added to your portfolio and the public discovery feed. Other users can view your tech stack integration, see screenshots, and use it to determine if you are the right fit for their team."
+    q: "Can I parallelize multiple projects?",
+    a: "Absolutely. PRO users can own and manage multiple workspaces simultaneously, while free users can join as many teams as they can handle."
   },
   {
-    q: "Can I send a request to myself?",
-    a: "Nice try, but no. The platform prevents self-requests and spam to ensure that every collaboration is genuine."
-  },
-  {
-    q: "What is the ₹199/month plan?",
-    a: "It's an early-adopter deal. You pay just ₹199 per month and get unlimited access to all current and future PRO features."
-  },
-  {
-    q: "How do reviews work?",
-    a: "After a workspace is marked as 'completed', team members can review each other. These verified reviews appear on your profile, proving to future collaborators that you actually ship code and don't ghost."
+    q: "What is the ₹199/month deal?",
+    a: "It is our founder-tier pricing. By joining now, you lock in this low rate for all future enterprise features, including advanced project tracking and AI-powered team matching."
   }
 ]
 
 export function FAQSection() {
   return (
-    <section className="w-full bg-[#000000] py-24 px-6 relative z-10 overflow-hidden">
-      {/* Structural Background Glow */}
-      <div className="absolute top-1/2 left-[-10%] w-[500px] h-[500px] bg-brand-cyan/5 blur-[120px] rounded-full pointer-events-none opacity-40" />
+    <section className="w-full bg-black py-20 sm:py-32 px-6 relative overflow-hidden">
+      {/* Oblique Gradient */}
+      <div className="absolute inset-0 bg-gradient-to-tr from-green-500/10 via-black to-pink-500/10 pointer-events-none" />
 
-      <div className="max-w-4xl mx-auto flex flex-col items-center">
+      <div className="max-w-7xl mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-[1fr_1.5fr] gap-10 lg:gap-24 items-start">
         
-        <div className="text-center mb-16">
+        {/* Left Column: Titles */}
+        <div className="flex flex-col items-center text-center lg:items-start lg:text-left lg:sticky lg:top-24 mb-10 lg:mb-0">
           <motion.div 
-            initial={{ opacity: 0, scale: 0.9 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            className="inline-block px-4 py-1.5 rounded-full bg-brand-cyan/10 border border-brand-cyan/20 text-brand-cyan text-[11px] font-bold tracking-[0.2em] uppercase mb-6"
+            initial={{ opacity: 0, y: 10 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 text-blue-400 text-[10px] font-lexend font-medium mb-4 sm:mb-6 mt-4 lg:mt-0"
           >
-            Support
+            <Hash className="w-3 h-3" />
+            Frequently asked questions
           </motion.div>
-          <h2 className="font-lexend font-normal text-[30px] sm:text-[36px] md:text-[42px] text-white leading-tight mx-auto mb-6">
-            Common <span className="text-brand-cyan">questions</span>.
-          </h2>
-          <p className="text-white/40 font-lexend text-[14px] sm:text-[15px] max-w-2xl mx-auto px-4">
-            Everything you need to know about the platform, security, and building your team.
-          </p>
+          
+          <motion.h2 
+            initial={{ opacity: 0, y: 10 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.1 }}
+            className="font-lexend font-bold text-[28px] sm:text-[36px] md:text-[52px] leading-[1.1] mb-6 bg-gradient-to-b from-white to-blue-400 bg-clip-text text-transparent"
+          >
+            Frequently asked questions
+          </motion.h2>
+          
+          <motion.p 
+            initial={{ opacity: 0, y: 10 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.2 }}
+            className="text-zinc-400 font-lexend text-sm max-w-sm leading-relaxed"
+          >
+            Choose a plan that fits your business needs and budget. No hidden fees, no surprises—just straightforward pricing for powerful collaboration management.
+          </motion.p>
         </div>
 
-        <div className="w-full px-2 sm:px-0">
+        {/* Right Column: Accordions */}
+        <div className="w-full">
           <Accordion.Root type="single" collapsible className="w-full space-y-4" defaultValue="item-0">
             {FAQS.map((faq, index) => (
               <Accordion.Item 
                 key={index} 
                 value={`item-${index}`}
-                className="group relative overflow-hidden rounded-2xl bg-white/[0.02] border border-white/5 data-[state=open]:border-brand-cyan/20 data-[state=open]:bg-white/[0.04] transition-all duration-500"
+                className="group relative overflow-hidden rounded-2xl bg-white/[0.02] border border-white/5 data-[state=open]:bg-white/[0.04] transition-all duration-300"
               >
                 <Accordion.Header className="flex">
-                  <Accordion.Trigger className="flex flex-1 items-center justify-between p-5 sm:p-6 text-[15px] sm:text-[16px] font-lexend font-normal text-white transition-all outline-none">
-                    <span className="text-left group-data-[state=open]:text-brand-cyan transition-colors pr-4">{faq.q}</span>
-                    <div className="w-7 h-7 rounded-full border border-white/10 flex items-center justify-center shrink-0 group-data-[state=open]:rotate-45 group-data-[state=open]:border-brand-cyan group-data-[state=open]:bg-brand-cyan/10 transition-all duration-500">
-                      <Plus className="w-3.5 h-3.5 text-white/50 group-data-[state=open]:text-brand-cyan" />
+                  <Accordion.Trigger className="flex flex-1 items-center justify-between p-6 font-lexend text-sm text-white transition-all outline-none text-left">
+                    <span className="font-medium pr-8 leading-snug">{faq.q}</span>
+                    <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center shrink-0 group-data-[state=open]:rotate-180 transition-all duration-500 shadow-lg shadow-blue-500/20">
+                      <ChevronDown className="w-4 h-4 text-white" />
                     </div>
                   </Accordion.Trigger>
                 </Accordion.Header>
 
-                <Accordion.Content className="overflow-hidden text-white/40 text-[14px] font-lexend leading-relaxed data-[state=closed]:animate-slideUp data-[state=open]:animate-slideDown transition-all duration-300">
-                  <div className="px-6 pb-6 pr-12">{faq.a}</div>
-                  
-                  {/* Subtle Inner Glow for Open State */}
-                  <div className="absolute inset-0 bg-brand-cyan/5 opacity-0 group-data-[state=open]:opacity-100 transition-opacity pointer-events-none" />
+                <Accordion.Content className="overflow-hidden text-zinc-400 font-lexend text-sm leading-relaxed data-[state=closed]:animate-slideUp data-[state=open]:animate-slideDown">
+                  <div className="px-6 pb-6 pr-16">{faq.a}</div>
                 </Accordion.Content>
               </Accordion.Item>
             ))}

@@ -38,9 +38,10 @@ export interface ProjectCardProps {
   currentUserId?: string
   isLiked?: boolean
   className?: string
+  compact?: boolean
 }
 
-export default function ProjectCard({ project, currentUserId, isLiked = false, className }: ProjectCardProps) {
+export default function ProjectCard({ project, currentUserId, isLiked = false, className, compact = false }: ProjectCardProps) {
   const domain = getDomainBySlug(project.tech_domain)
   const creator = project.creator || (project as any).users
   const creatorDomain = getDomainBySlug(creator?.primary_domain || 'general')
@@ -111,46 +112,53 @@ export default function ProjectCard({ project, currentUserId, isLiked = false, c
 
   return (
     <>
-    <div className={cn("group flex flex-col bg-[#1b1b20] border border-white/5 rounded-2xl shadow-[8px_8px_16px_rgba(0,0,0,0.5),-8px_-8px_16px_rgba(255,255,255,0.02)] overflow-hidden hover:scale-[1.01] transition-all duration-300", className)}>
+    <div className={cn(
+      "group flex flex-col bg-[#1b1b20] border border-white/5 rounded-2xl shadow-[4px_4px_12px_rgba(0,0,0,0.4)] overflow-hidden transition-all duration-300", 
+      "w-[360px] min-w-[360px] max-w-[360px]",
+      className
+    )}>
       
-      {/* Container: Image (Reverted to Flush) */}
-      <div className="relative w-full h-[150px] md:h-[220px] bg-[#151518] overflow-hidden shrink-0">
+      {/* Container: Image (Substantially Taller for Visibility) */}
+      <div className={cn(
+        "relative w-full bg-[#0a0a0c] overflow-hidden shrink-0 border-b border-white/5",
+        compact ? "h-[190px] md:h-[260px]" : "h-[210px] md:h-[290px]"
+      )}>
         <Image
           src={project.image_url || '/placeholder-project.jpg'}
           alt={project.title}
           fill
-          className="object-cover transition-transform duration-700 group-hover:scale-[1.02]"
+          className="object-cover object-top transition-transform duration-700 group-hover:scale-105"
         />
         {/* Optional subtle gradient to prevent bright image from washing out bounds */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60" />
         
         {/* Three-dot Options Menu for Owner */}
         {isOwner && (
-          <div className="absolute top-3 right-3 z-10" ref={menuRef}>
+          <div className="absolute top-2 right-2 z-10" ref={menuRef}>
             <button
               onClick={(e) => { e.preventDefault(); setShowMenu(!showMenu); }}
-              className="w-8 h-8 rounded-full bg-black/50 backdrop-blur-sm border border-white/10 flex items-center justify-center text-white/70 hover:text-white hover:bg-black/70 transition-all"
+              className="w-7 h-7 rounded-full bg-black/50 backdrop-blur-sm border border-white/10 flex items-center justify-center text-white/70 hover:text-white hover:bg-black/70 transition-all"
             >
-              <MoreVertical className="w-4 h-4" />
+              <MoreVertical className="w-3.5 h-3.5" />
             </button>
             
             {showMenu && (
-              <div className="absolute right-0 mt-2 w-48 shiny-3d-card !p-0 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 border-white/20">
+              <div className="absolute right-0 mt-1 w-44 shiny-3d-card !p-0 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-1 border-white/20">
                 <button
                   onClick={() => { setShowMenu(false); setShowEditModal(true); }}
-                  className="w-full px-4 py-3 text-left flex items-center gap-3 text-[13px] text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
+                  className="w-full px-3 py-2 text-left flex items-center gap-2 text-[12px] text-gray-300 hover:text-white hover:bg-white/5 transition-colors"
                 >
-                  <Edit className="w-4 h-4 text-[#00E5FF]" />
-                  Edit Project
+                  <Edit className="w-3.5 h-3.5 text-[#00E5FF]" />
+                  Edit
                 </button>
                 <div className="h-[1px] bg-white/5 w-full" />
                 <button
                   onClick={handleDelete}
                   disabled={isDeleting}
-                  className="w-full px-4 py-3 text-left flex items-center gap-3 text-[13px] text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors disabled:opacity-50"
+                  className="w-full px-3 py-2 text-left flex items-center gap-2 text-[12px] text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors disabled:opacity-50"
                 >
-                  <Trash2 className="w-4 h-4" />
-                  {isDeleting ? 'Deleting...' : 'Delete Project'}
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {isDeleting ? '...' : 'Delete'}
                 </button>
               </div>
             )}
@@ -159,62 +167,89 @@ export default function ProjectCard({ project, currentUserId, isLiked = false, c
       </div>
 
       {/* Container: Content */}
-      <div className="p-6 flex-1 flex flex-col gap-4">
+      <div className={cn(
+        "flex-1 flex flex-col gap-4",
+        compact ? "p-5" : "p-8"
+      )}>
         
         {/* Title & Desc */}
         <div>
-          <h3 className="font-lexend font-bold text-[15px] md:text-[20px] text-white tracking-wide mb-1 md:mb-2 line-clamp-1 transition-colors">
+          <h3 className={cn(
+            "font-lexend font-bold text-white tracking-wide mb-1.5 line-clamp-1 transition-colors",
+            compact ? "text-[15px] md:text-[17px]" : "text-[18px] md:text-[22px]"
+          )}>
             {project.title}
           </h3>
-          <p className="text-[12px] md:text-[14px] text-gray-400 line-clamp-2 leading-relaxed font-light">
+          <p className={cn(
+            "text-gray-400 line-clamp-2 leading-relaxed font-light",
+            compact ? "text-[11px] md:text-[12px]" : "text-[13px] md:text-[15px]"
+          )}>
             {project.description}
           </p>
         </div>
 
         {/* Tech Stack Pills */}
-        <div className="flex flex-wrap gap-1.5 md:gap-2 mt-1">
+        <div className="flex flex-wrap gap-1 md:gap-1.5">
           {techStack.map((tech, i) => (
             <span key={tech} className={cn(
-              "px-2 md:px-3 py-1 md:py-1.5 text-[10px] md:text-[11px] font-bold tracking-widest uppercase bg-[#1b1b20] border border-[#00E5FF]/20 rounded-lg md:rounded-xl text-[#00E5FF] shadow-[inset_2px_2px_4px_rgba(0,0,0,0.4)]",
-              i >= 3 ? "hidden md:inline-flex" : "inline-flex"
+              "px-1.5 md:px-2 py-0.5 md:py-1 font-bold tracking-widest uppercase bg-[#1b1b20] border border-[#00E5FF]/20 rounded-md md:rounded-lg text-[#00E5FF] shadow-[inset_1px_1px_2px_rgba(0,0,0,0.4)]",
+              compact ? "text-[8px] md:text-[9px]" : "text-[10px] md:text-[11px]",
+              i >= 3 && !compact ? "hidden md:inline-flex" : "inline-flex"
             )}>
               {tech}
             </span>
           ))}
           {overflowTech > 0 && techStack.length > 4 && (
-            <span className="hidden md:inline-flex px-2 md:px-3 py-1 md:py-1.5 text-[10px] md:text-[11px] font-bold tracking-widest uppercase bg-[#1b1b20] border border-[#00E5FF]/20 rounded-lg md:rounded-xl text-[#00E5FF] shadow-[inset_2px_2px_4px_rgba(0,0,0,0.4)]">
+            <span className={cn(
+              "px-1.5 md:px-2 py-0.5 md:py-1 font-bold tracking-widest uppercase bg-[#1b1b20] border border-[#00E5FF]/20 rounded-md md:rounded-lg text-[#00E5FF] shadow-[inset_1px_1px_2px_rgba(0,0,0,0.4)]",
+              compact ? "text-[8px] md:text-[9px]" : "text-[10px] md:text-[11px]"
+            )}>
               +{overflowTech}
             </span>
           )}
         </div>
 
         {/* Action Buttons Row */}
-        <div className="flex flex-col gap-2 md:gap-3 mt-3 md:mt-4">
-          <div className="grid grid-cols-3 gap-2 md:gap-3">
+        <div className={cn(
+          "flex flex-col gap-1.5 mt-2",
+          compact ? "gap-1.5" : "gap-3"
+        )}>
+          <div className="grid grid-cols-3 gap-1.5 md:gap-2">
             <Link href={`/projects/${project.id}`}>
-              <button className="w-full h-[36px] md:h-[44px] flex items-center justify-center text-[11px] md:text-[13px] font-bold tracking-wider text-white bg-[#1b1b20] border border-white/5 rounded-xl md:rounded-2xl shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] hover:scale-[1.02] transition-all relative overflow-hidden group/btn px-1">
-                <span className="truncate relative z-10 w-full">View Detail</span>
+              <button className={cn(
+                "w-full flex items-center justify-center font-bold tracking-wider text-white bg-[#1b1b20] border border-white/5 rounded-lg md:rounded-xl shadow-[2px_2px_4px_rgba(0,0,0,0.5)] hover:bg-white/5 transition-all relative overflow-hidden group/btn px-1",
+                compact ? "h-[28px] md:h-[32px] text-[9px] md:text-[10px]" : "h-[36px] md:h-[44px] text-[11px] md:text-[13px]"
+              )}>
+                <span className="truncate relative z-10 w-full">Details</span>
               </button>
             </Link>
             
             <a href={normalizeUrl(project.live_url)} target="_blank" rel="noopener noreferrer" className={`w-full ${!project.live_url ? 'pointer-events-none opacity-50' : ''}`}>
-              <button className="w-full h-[36px] md:h-[44px] flex items-center justify-center text-[11px] md:text-[13px] font-bold tracking-wider text-[#00E5FF] bg-[#1b1b20] border border-white/10 rounded-xl md:rounded-2xl shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] hover:border-[#00E5FF]/30 hover:scale-[1.02] transition-all relative overflow-hidden group/btn px-1">
-                <span className="truncate relative z-10 w-full">Live View</span>
+              <button className={cn(
+                "w-full flex items-center justify-center font-bold tracking-wider text-[#00E5FF] bg-[#1b1b20] border border-white/10 rounded-lg md:rounded-xl shadow-[2px_2px_4px_rgba(0,0,0,0.5)] hover:border-[#00E5FF]/30 transition-all relative overflow-hidden group/btn px-1",
+                compact ? "h-[28px] md:h-[32px] text-[9px] md:text-[10px]" : "h-[36px] md:h-[44px] text-[11px] md:text-[13px]"
+              )}>
+                <span className="truncate relative z-10 w-full">Live</span>
               </button>
             </a>
 
             <a href={normalizeUrl(project.github_url)} target="_blank" rel="noopener noreferrer" className={`w-full ${!project.github_url ? 'pointer-events-none opacity-50' : ''}`}>
-              <button className="w-full h-[36px] md:h-[44px] flex items-center justify-center text-[11px] md:text-[13px] font-bold tracking-wider text-white bg-[#1b1b20] border border-white/10 rounded-xl md:rounded-2xl shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] hover:scale-[1.02] transition-all relative overflow-hidden group/btn px-1">
-                <Github className="w-3 h-3 md:w-4 md:h-4 mr-1 shrink-0 relative z-10" />
-                <span className="truncate relative z-10 hidden sm:inline-flex">GitHub</span>
-                <span className="truncate relative z-10 sm:hidden">Code</span>
+              <button className={cn(
+                "w-full flex items-center justify-center font-bold tracking-wider text-white bg-[#1b1b20] border border-white/10 rounded-lg md:rounded-xl shadow-[2px_2px_4px_rgba(0,0,0,0.5)] transition-all relative overflow-hidden group/btn px-1",
+                compact ? "h-[28px] md:h-[32px] text-[9px] md:text-[10px]" : "h-[36px] md:h-[44px] text-[11px] md:text-[13px]"
+              )}>
+                <Github className={cn("shrink-0 relative z-10 mr-1", compact ? "w-2.5 h-2.5" : "w-3 h-3 md:w-4 md:h-4")} />
+                <span className="truncate relative z-10">GitHub</span>
               </button>
             </a>
           </div>
           
           <Link href={`/profile/${creator?.id || '#'}`} className="w-full">
-            <button className="w-full h-[40px] flex items-center justify-center text-[12px] md:text-[13px] font-bold tracking-wider text-[#0a0a0c] bg-[#00E5FF] shadow-[0_0_15px_rgba(0,229,255,0.3)] rounded-xl transition-all hover:bg-white">
-              See Profile to collaborate
+            <button className={cn(
+              "w-full flex items-center justify-center font-bold tracking-wider text-[#0a0a0c] bg-[#00E5FF] shadow-[0_0_10px_rgba(0,229,255,0.2)] rounded-lg transition-all hover:bg-white",
+              compact ? "h-[30px] text-[10px]" : "h-[40px] text-[12px] md:text-[13px]"
+            )}>
+              Collaborate
             </button>
           </Link>
         </div>

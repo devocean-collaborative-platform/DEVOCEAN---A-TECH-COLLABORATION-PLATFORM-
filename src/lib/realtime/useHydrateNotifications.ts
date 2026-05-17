@@ -37,7 +37,6 @@ function mapNotificationRow(n: any) {
     message: n.message,
     reference_id: n.reference_id,
     reference_type: n.reference_type,
-    action_data: n.action_data,
     sender: {
       id:     n.sender?.id     || n.sender_id || actionData.sender_id || actionData.requester_id || '',
       name:   n.sender?.full_name || actionData.sender_name   || actionData.receiver_name || 'System',
@@ -60,6 +59,9 @@ function mapNotificationRow(n: any) {
     comment_id:      actionData.comment_id,
     handled:         n.handled,
     status:          n.status,
+    // Pass the full action_data so type-specific renderers (e.g. new_follower) can access
+    // follower_name, follower_avatar, follower_uuid etc. directly
+    action_data:     actionData,
   }
 }
 

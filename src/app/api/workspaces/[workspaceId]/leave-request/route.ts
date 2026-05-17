@@ -110,7 +110,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       .select('id, role, status')
       .eq('workspace_id', workspaceId)
       .eq('user_id', supabaseUserId)
-      .eq('status', 'active')
+      .in('status', ['active', 'joined'])
       .maybeSingle()
 
     if (memberError || !membership) {
@@ -264,7 +264,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
       .select('role')
       .eq('workspace_id', workspaceId)
       .eq('user_id', supabaseUserId)
-      .eq('status', 'active')
+      .in('status', ['active', 'joined'])
       .maybeSingle()
 
     if (!myMembership || !ELEVATED_ROLES.includes(myMembership.role as typeof ELEVATED_ROLES[number])) {
@@ -373,7 +373,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       .select('role')
       .eq('workspace_id', workspaceId)
       .eq('user_id', supabaseUserId)
-      .eq('status', 'active')
+      .in('status', ['active', 'joined'])
       .maybeSingle()
 
     if (!myMembership) {

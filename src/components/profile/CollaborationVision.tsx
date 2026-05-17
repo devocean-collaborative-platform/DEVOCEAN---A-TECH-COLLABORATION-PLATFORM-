@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import Image from 'next/image'
 import { motion, useMotionValue, useTransform, useSpring } from 'framer-motion'
-import { BarChart3, Users, Zap, TrendingUp, Target, Activity, Sparkles, Star } from 'lucide-react'
+import { BarChart3, Users, Zap, TrendingUp, Target, Activity, Sparkles, Star, Shield } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 
 // Custom Tilt Component for 3D Effect
@@ -116,138 +116,223 @@ export default function CollaborationVision({
   }, [projectCount, activeWorkspacesCount, reviews, opinionCount, isVerified, searchAppearances, profileViews])
 
   return (
-    <section className="relative mb-12 px-4 md:px-0 overflow-hidden rounded-[40px]">
-      {/* Background Ambience */}
-      <div className="absolute -top-24 -right-24 w-96 h-96 bg-brand-purple/10 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-brand-cyan/10 blur-[100px] rounded-full pointer-events-none" />
+    <section className="relative mb-16 px-4 md:px-0">
+      {/* Dynamic Background Effects */}
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-brand-cyan/5 blur-[120px] rounded-full pointer-events-none animate-pulse" />
+      <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-brand-purple/5 blur-[100px] rounded-full pointer-events-none animate-pulse" style={{ animationDelay: '1s' }} />
 
-      <div className="flex flex-col gap-6">
-        {/* Section Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shadow-2xl backdrop-blur-sm">
-              <Activity className="w-5 h-5 text-brand-cyan" />
+      <div className="flex flex-col gap-8">
+        {/* Fututistic Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="h-[1px] w-8 bg-gradient-to-r from-brand-cyan to-transparent animate-pulse" />
+              <span className="text-[10px] font-black text-brand-cyan uppercase tracking-[0.5em] animate-pulse">Neural Engine v3.2</span>
             </div>
-            <div>
-              <h2 className="text-[10px] font-lexend font-black text-brand-cyan tracking-[0.4em] uppercase opacity-70">Verified Analytics</h2>
-              <h3 className="text-xl md:text-2xl font-lexend font-extrabold text-white tracking-tight">Performance Ecosystem</h3>
-            </div>
+            <h3 className="text-3xl md:text-5xl font-lexend font-black text-white tracking-tighter flex items-center gap-3">
+              Quantum Performance <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-cyan via-white to-brand-purple bg-[length:200%_auto] animate-[shiny-text_3s_linear_infinite]">Matrix</span>
+            </h3>
           </div>
           
-          {/* AI Insight Badge */}
-          <div className="hidden md:flex items-center gap-2 px-4 py-2 rounded-2xl bg-brand-purple/10 border border-brand-purple/20 backdrop-blur-md">
-            <Sparkles className="w-3.5 h-3.5 text-brand-purple" />
-            <span className="text-[10px] font-bold text-brand-purple uppercase tracking-widest italic">AI Analysis Active</span>
+          <div className="flex items-center gap-4 bg-white/[0.03] border border-white/10 rounded-2xl px-5 py-3 backdrop-blur-xl shadow-2xl relative group overflow-hidden">
+             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.05] to-transparent -translate-x-full group-hover:animate-[shimmer_2s_infinite] pointer-events-none" />
+             <div className="flex flex-col items-end">
+                <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">Global Ranking</span>
+                <span className="text-sm font-black text-white">TOP 2.4%</span>
+             </div>
+             <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-brand-cyan to-brand-purple p-[1px] shadow-[0_0_20px_rgba(0,229,255,0.3)]">
+                <div className="w-full h-full rounded-[11px] bg-[#0a0a0c] flex items-center justify-center">
+                   <Activity className="w-6 h-6 text-brand-cyan" />
+                </div>
+             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
           
-          {/* Left Side: 3D Performance Chart */}
-          <div className="xl:col-span-7 perspective-[1500px]">
-            <TiltCard className="w-full">
-              <div className="bg-[#111113]/80 backdrop-blur-xl border border-white/10 rounded-[28px] p-6 md:p-8 shadow-[0_32px_64px_-16px_rgba(0,0,0,0.6)] relative overflow-hidden group">
-                <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-white/5 to-transparent pointer-events-none" />
-                
-                <div className="relative z-10 flex flex-col gap-8">
+          {/* Main Performance Grid */}
+          <div className="xl:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            {/* Real-time Velocity Card */}
+            <div className="relative group overflow-hidden rounded-[32px] p-8 bg-[#0a0a0c] border border-white/[0.08] shadow-2xl transition-all hover:border-brand-cyan/30 hover:shadow-[0_0_30px_rgba(0,229,255,0.1)]">
+               {/* Shiny Sweep Effect */}
+               <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.05] to-transparent -translate-x-full group-hover:animate-[shimmer_2s_infinite] pointer-events-none" />
+               
+               <div className="relative z-10 space-y-6">
                   <div className="flex items-center justify-between">
+                    <div className="p-3 rounded-2xl bg-brand-cyan/10 border border-brand-cyan/20 shadow-[0_0_15px_rgba(0,229,255,0.1)]">
+                      <Zap className="w-6 h-6 text-brand-cyan" />
+                    </div>
+                    <div className="text-right">
+                      <span className="block text-[10px] font-bold text-gray-500 uppercase tracking-[0.2em]">Collaboration</span>
+                      <span className="text-lg font-black text-brand-cyan">VELOCITY</span>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-end gap-1.5 h-24">
+                     {[40, 65, 45, 80, 55, 90, 75].map((h, i) => (
+                       <motion.div 
+                         key={i}
+                         initial={{ height: 0 }}
+                         animate={{ height: `${h}%` }}
+                         transition={{ delay: i * 0.1, type: "spring" }}
+                         className="flex-1 bg-gradient-to-t from-brand-cyan/20 to-brand-cyan rounded-t-lg relative group/bar"
+                       >
+                         <div className="absolute top-0 left-0 w-full h-1 bg-white/30" />
+                       </motion.div>
+                     ))}
+                  </div>
+
+                  <div className="flex justify-between items-end pt-2">
                     <div>
-                      <h4 className="text-lg font-bold text-white mb-0.5">Synergy Metrics</h4>
-                      <p className="text-[12px] text-gray-400">Data-driven performance evaluation</p>
+                      <span className="text-4xl font-black text-white leading-none tracking-tighter">
+                        {Math.round(metrics[3].value)}%
+                      </span>
+                      <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mt-1">Consistency Rating</p>
                     </div>
-                    <div className="flex items-center gap-2 text-[10px] font-bold text-gray-500 uppercase tracking-widest">
-                       <div className="w-1.5 h-1.5 rounded-full bg-brand-cyan" />
-                       Real-Time Sync
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-[10px] font-black tracking-tighter">
+                       +12.4% <TrendingUp className="w-3 h-3" />
+                    </div>
+                  </div>
+               </div>
+            </div>
+
+            {/* Network Trust Card */}
+            <div className="relative group overflow-hidden rounded-[32px] p-8 bg-[#0a0a0c] border border-white/[0.08] shadow-2xl transition-all hover:border-brand-purple/30 hover:shadow-[0_0_30px_rgba(163,82,255,0.1)]">
+               <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.05] to-transparent -translate-x-full group-hover:animate-[shimmer_2s_infinite] pointer-events-none" />
+               
+               <div className="relative z-10 space-y-6">
+                  <div className="flex items-center justify-between">
+                    <div className="p-3 rounded-2xl bg-brand-purple/10 border border-brand-purple/20 shadow-[0_0_15px_rgba(163,82,255,0.1)]">
+                      <Shield className="w-6 h-6 text-brand-purple" />
+                    </div>
+                    <div className="text-right">
+                      <span className="block text-[10px] font-bold text-gray-500 uppercase tracking-[0.2em]">Identity</span>
+                      <span className="text-lg font-black text-brand-purple">TRUST SCORE</span>
                     </div>
                   </div>
 
-                  {/* The Bar Graph */}
-                  <div className="flex items-end justify-between gap-3 h-[180px] pt-2">
-                    {metrics.map((metric, idx) => (
-                      <div key={metric.label} className="flex-1 flex flex-col items-center gap-3 h-full">
-                        <div className="relative w-full h-full bg-white/5 rounded-xl overflow-hidden flex flex-col justify-end">
-                          <motion.div
-                            initial={{ height: 0 }}
-                            animate={{ height: `${metric.value}%` }}
-                            transition={{ type: 'spring', damping: 20, stiffness: 100 }}
-                            className={cn("w-full relative", metric.color)}
-                          >
-                            <div className="absolute inset-0 bg-gradient-to-t from-white/20 to-transparent" />
-                            <div className="absolute top-0 left-0 w-full h-1 bg-white/40" />
-                          </motion.div>
-                        </div>
-                        <div className="flex flex-col items-center">
-                          <span className="text-[9px] text-gray-500 font-bold uppercase tracking-tighter text-center line-clamp-1">{metric.label}</span>
-                          <span className="text-sm font-black text-white">{Math.round(metric.value)}%</span>
-                        </div>
-                      </div>
-                    ))}
+                  <div className="relative flex items-center justify-center py-2">
+                     <svg className="w-36 h-36 -rotate-90 filter drop-shadow-[0_0_10px_rgba(163,82,255,0.3)]">
+                        <circle cx="72" cy="72" r="64" fill="none" stroke="currentColor" strokeWidth="8" className="text-white/5" />
+                        <motion.circle 
+                          cx="72" cy="72" r="64" fill="none" stroke="currentColor" strokeWidth="8" 
+                          strokeDasharray="402"
+                          initial={{ strokeDashoffset: 402 }}
+                          animate={{ strokeDashoffset: 402 - (402 * metrics[1].value / 100) }}
+                          transition={{ duration: 2, ease: "easeOut" }}
+                          strokeLinecap="round"
+                          className="text-brand-purple"
+                        />
+                     </svg>
+                     <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-3xl font-black text-white leading-none">{Math.round(metrics[1].value)}</span>
+                        <span className="text-[8px] font-bold text-gray-500 uppercase tracking-widest mt-1">Verified</span>
+                     </div>
                   </div>
 
-                  {/* Summary Footer */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 border-t border-white/5 pt-6">
-                    {[
-                      { icon: Zap, label: 'Velocity', val: activeWorkspacesCount > 0 ? 'High' : 'Stable' },
-                      { icon: Star, label: 'GH Stars', val: githubStars || 0 },
-                      { icon: Target, label: 'Projects', val: projectCount },
-                      { icon: TrendingUp, label: 'Impact', val: `${Math.floor(projects.reduce((acc, p) => acc + (p.like_count || 0), 0) / (projectCount || 1))} avg` },
-                    ].map((item, i) => (
-                      <div key={i} className="flex flex-col gap-0.5">
-                        <div className="flex items-center gap-1.5 text-gray-500">
-                          <item.icon className="w-3 h-3" />
-                          <span className="text-[9px] font-bold uppercase tracking-widest">{item.label}</span>
-                        </div>
-                        <span className="text-[13px] text-white font-bold">{item.val}</span>
-                      </div>
-                    ))}
+                  <div className="flex justify-between items-center text-[10px] font-black text-gray-500 uppercase tracking-widest">
+                     <span>Unverified</span>
+                     <div className="h-[1px] flex-1 mx-4 bg-white/5" />
+                     <span className="text-brand-purple">Verified Architect</span>
                   </div>
-                </div>
-              </div>
-            </TiltCard>
+               </div>
+            </div>
+
+            {/* Impact Grid - Spanning 2 columns on medium screens */}
+            <div className="md:col-span-2 relative overflow-hidden rounded-[32px] p-8 bg-[#0a0a0c] border border-white/[0.08] shadow-2xl">
+               <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_120%,rgba(255,255,255,0.02),transparent_70%)]" />
+               <div className="relative z-10 grid grid-cols-2 md:grid-cols-4 gap-8">
+                  {metrics.slice(0, 4).map((m, i) => (
+                    <div key={i} className="space-y-4">
+                       <span className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em]">{m.label}</span>
+                       <div className="space-y-2">
+                          <span className="text-3xl font-black text-white tracking-tighter">{Math.round(m.value)}%</span>
+                          <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
+                             <motion.div 
+                               initial={{ width: 0 }}
+                               animate={{ width: `${m.value}%` }}
+                               transition={{ duration: 1, delay: i * 0.2 }}
+                               className={cn("h-full rounded-full relative", m.color)}
+                             >
+                                <div className="absolute inset-0 bg-white/20 animate-pulse" />
+                             </motion.div>
+                          </div>
+                       </div>
+                    </div>
+                  ))}
+               </div>
+            </div>
           </div>
 
-          {/* Right Side: Creative Collaboration Visual & AI Insight */}
-          <div className="xl:col-span-5 flex flex-col gap-5">
-             <motion.div 
-               whileHover={{ scale: 1.01 }}
-               className="relative h-[220px] md:h-[250px] rounded-[28px] overflow-hidden group border border-white/10 shadow-2xl"
-             >
-                <Image 
-                  src="/3d_collaboration_abstract.png"
-                  alt="3D Collaboration Visual"
-                  fill
-                  className="object-cover opacity-60 transition-transform duration-700 group-hover:scale-110"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0c] via-transparent to-transparent opacity-80" />
-                
-                <div className="absolute inset-0 p-6 flex flex-col justify-end gap-1.5">
-                   <div className="flex items-center gap-2 mb-1 px-3 py-1 w-fit rounded-full bg-brand-cyan/20 border border-brand-cyan/30 backdrop-blur-md">
-                      <Sparkles className="w-3 h-3 text-brand-cyan" />
-                      <span className="text-[10px] text-brand-cyan font-bold uppercase tracking-widest">Synergy Insight</span>
-                   </div>
-                   <p className="text-[14px] md:text-[16px] text-white font-medium leading-relaxed italic">
-                     "{aiInsight}"
-                   </p>
-                </div>
-             </motion.div>
+          {/* AI Intelligence Panel */}
+          <div className="xl:col-span-4 flex flex-col gap-6">
+             <TiltCard className="h-full">
+               <div className="h-full relative group rounded-[40px] overflow-hidden bg-gradient-to-br from-brand-purple/30 via-brand-cyan/30 to-brand-purple/30 p-[1px] animate-[shiny-text_10s_linear_infinite] bg-[length:200%_auto]">
+                  <div className="h-full w-full bg-[#0a0a0c]/95 backdrop-blur-3xl rounded-[39px] p-8 flex flex-col gap-8 relative overflow-hidden">
+                     {/* Glossy overlay */}
+                     <div className="absolute top-[-50%] left-[-50%] w-[200%] h-[200%] bg-gradient-to-br from-white/[0.05] via-transparent to-transparent pointer-events-none rotate-12" />
+                     
+                     <div className="flex items-center gap-4">
+                        <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center shadow-[inset_0_0_20px_rgba(0,229,255,0.1)] group-hover:scale-105 transition-transform">
+                           <Sparkles className="w-8 h-8 text-brand-cyan animate-pulse" />
+                        </div>
+                        <div>
+                           <h4 className="text-xl font-black text-white tracking-tight">Neural Insights</h4>
+                           <div className="flex items-center gap-2 mt-1">
+                              <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_10px_rgba(16,185,129,0.5)]" />
+                              <span className="text-[10px] font-black text-emerald-500 uppercase tracking-[0.2em]">Systems Active</span>
+                           </div>
+                        </div>
+                     </div>
 
-             {/* Network Reputation Card */}
-             <div className="p-4 rounded-[20px] bg-white/5 border border-white/10 flex items-center gap-4 group hover:bg-white/[0.08] transition-all">
-                <div className="w-10 h-10 rounded-lg bg-emerald-500/20 flex items-center justify-center border border-emerald-500/30 group-hover:scale-110 transition-transform">
-                   <TrendingUp className="w-5 h-5 text-emerald-500" />
-                </div>
-                <div>
-                   <h5 className="text-[13px] text-white font-bold">Network Reputation</h5>
-                   <p className="text-[11px] text-gray-400">Based on verified project releases and peer reviews.</p>
-                </div>
-             </div>
+                     <div className="flex-1 space-y-8">
+                        <div className="p-7 rounded-[32px] bg-white/[0.03] border border-white/[0.08] relative group/msg shadow-inner">
+                           <p className="text-gray-200 font-bold leading-relaxed italic text-lg md:text-xl tracking-tight">
+                             "{aiInsight}"
+                           </p>
+                           <div className="absolute -bottom-3 -right-3 w-10 h-10 rounded-2xl bg-brand-cyan/20 border border-brand-cyan/30 flex items-center justify-center shadow-lg">
+                              <Target className="w-5 h-5 text-brand-cyan" />
+                           </div>
+                        </div>
+
+                        <div className="space-y-4">
+                           <span className="text-[10px] font-black text-gray-500 uppercase tracking-[0.4em] opacity-60">Architectural Core</span>
+                           <div className="flex flex-wrap gap-2.5">
+                              {['Scalability', 'Precision', 'Velocity', 'System Design'].map(s => (
+                                <span key={s} className="px-5 py-2.5 rounded-2xl bg-white/5 border border-white/10 text-[11px] font-black text-gray-400 uppercase tracking-widest hover:text-white hover:bg-white/10 hover:border-brand-cyan/30 transition-all cursor-default">
+                                  {s}
+                                </span>
+                              ))}
+                           </div>
+                        </div>
+                     </div>
+
+                     <button className="relative w-full group/btn py-5 rounded-2xl bg-white text-black font-black uppercase tracking-[0.2em] text-xs transition-all hover:bg-brand-cyan hover:text-white overflow-hidden shadow-[0_20px_40px_rgba(0,0,0,0.4)]">
+                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent -translate-x-full group-hover/btn:animate-[shimmer_1.5s_infinite]" />
+                        <span className="relative z-10">Generate Deep Audit</span>
+                     </button>
+                  </div>
+               </div>
+             </TiltCard>
           </div>
 
         </div>
       </div>
+      
+      <style jsx>{`
+        @keyframes shimmer {
+          0% { transform: translateX(-100%); }
+          100% { transform: translateX(100%); }
+        }
+        @keyframes shiny-text {
+          to { background-position: 200% center; }
+        }
+      `}</style>
     </section>
   )
 }
+
 
 
 

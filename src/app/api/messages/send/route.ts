@@ -1,6 +1,6 @@
 import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
-import { unauthorizedResponse } from '@/lib/auth'
+import { unauthorizedResponse, checkAccountStatus } from '@/lib/auth'
 import { checkRateLimit, messageRatelimit } from '@/lib/rate-limit'
 import { SendMessageSchema } from '@/lib/validations/message.schema'
 import type { NextRequest } from 'next/server'
@@ -21,15 +21,16 @@ import type { NextRequest } from 'next/server'
 //
 // Guard sequence:
 //   1. Clerk auth                      → 401
-//   2. Zod SendMessageSchema validate  → 400
-//   3. Per-workspace rate limit        → 429 (messageRatelimit)
-//   4. Resolve Supabase UUID           → 404
-//   5. Verify active membership        → 403
-//   6. Validate reply_to_id (optional) → 400
-//   7. INSERT message                  → 500
-//   8. INSERT shared_links (if link)   → non-fatal warn
-//   9. INSERT mention notifications    → non-fatal warn (per mention)
-//  10. Return 200 { message_id, created_at }
+//   2. Account status check            → 403 (suspended/banned check)
+//   3. Zod SendMessageSchema validate  → 400
+//   4. Per-workspace rate limit        → 429 (messageRatelimit)
+//   5. Resolve Supabase UUID           → 404
+//   6. Verify active membership        → 403
+//   7. Validate reply_to_id (optional) → 400
+//   8. INSERT message                  → 500
+//   9. INSERT shared_links (if link)   → non-fatal warn
+//  10. INSERT mention notifications    → non-fatal warn (per mention)
+//  11. Return 200 { message_id, created_at }
 //
 // All writes that need to bypass RLS (notifications) use adminClient.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -91,6 +92,10 @@ export async function POST(request: NextRequest) {
 
     const { userId: clerkId } = await auth()
     if (!clerkId) return unauthorizedResponse()
+
+    // Enforce account security verification for ban/suspension
+    const accountStatusResponse = await checkAccountStatus(clerkId)
+    if (accountStatusResponse) return accountStatusResponse
 
     let body: unknown
     try {

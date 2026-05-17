@@ -43,6 +43,10 @@ export const UpdateUserSchema = z
 
     // Avatar
     avatar_url: z.string().url().max(500).optional().nullable(),
+
+    // Privacy Controls
+    is_profile_public:   z.boolean().optional(),
+    show_email_publicly: z.boolean().optional(),
   })
   .strict()                   // reject unknown / non-whitelisted keys
   .refine(

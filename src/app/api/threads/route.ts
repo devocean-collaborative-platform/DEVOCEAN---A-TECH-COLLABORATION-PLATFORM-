@@ -1,12 +1,16 @@
 import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
-import { unauthorizedResponse, getSupabaseUserId } from '@/lib/auth'
+import { unauthorizedResponse, getSupabaseUserId, checkAccountStatus } from '@/lib/auth'
 import type { NextRequest } from 'next/server'
 
 export async function POST(request: NextRequest) {
   try {
     const { userId: clerkId } = await auth()
     if (!clerkId) return unauthorizedResponse()
+
+    // Enforce account security verification for ban/suspension
+    const accountStatusResponse = await checkAccountStatus(clerkId)
+    if (accountStatusResponse) return accountStatusResponse
 
     const { workspace_id, title, body } = await request.json()
 

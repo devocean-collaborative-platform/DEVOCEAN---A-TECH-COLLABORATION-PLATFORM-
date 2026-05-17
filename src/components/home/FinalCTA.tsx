@@ -1,78 +1,94 @@
+'use client'
+
 import React from 'react'
 import Link from 'next/link'
-import { ShinyButton } from '@/components/ui/ShinyButton'
-import { AnimatedIcon } from '@/components/ui/AnimatedIcon'
+import { motion } from 'framer-motion'
+import { Lock, FileText, AppWindow } from 'lucide-react'
 
 export function FinalCTA() {
   return (
-    <section className="w-full relative py-48 px-6 overflow-hidden bg-[#000000] flex flex-col items-center">
-      
-      {/* Explosive Background Glows */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1000px] h-[600px] bg-brand-purple/20 blur-[160px] rounded-full opacity-60 animate-pulse" />
-        <div className="absolute bottom-[-10%] left-[10%] w-[600px] h-[600px] bg-brand-cyan/20 blur-[140px] rounded-full opacity-40 mix-blend-screen" />
-      </div>
-
-      <div className="max-w-4xl mx-auto z-10 text-center flex flex-col items-center relative">
-        
-        {/* Particle Accent */}
-        <div className="absolute -top-20 left-1/2 -translate-x-1/2 flex items-center justify-center gap-1">
-          {[...Array(3)].map((_, i) => (
-            <div key={i} className="w-1.5 h-1.5 rounded-full bg-brand-cyan animate-bounce" style={{ animationDelay: `${i * 0.2}s` }} />
-          ))}
-        </div>
-
-        <h2 className="font-lexend font-bold text-[56px] md:text-[84px] text-white leading-[1] tracking-tighter mb-10">
-          Your <span className="bg-gradient-to-r from-white via-white to-brand-purple bg-clip-text text-transparent">Next Vision</span> Starts Now.
-        </h2>
-
-        <p className="font-lexend text-[18px] md:text-[22px] text-white/50 leading-relaxed max-w-2xl mx-auto mb-16">
-          Join the network that actually ships. Find your co-builder, spin up an encrypted workspace, and build the future today.
-        </p>
-
-        <div className="flex flex-col sm:flex-row items-center gap-6 mb-24 w-full justify-center">
-          <Link href="/settings" className="w-full sm:w-auto">
-            <ShinyButton variant="primary" size="xl" className="w-full sm:w-auto justify-center min-w-[320px] h-16 rounded-full text-lg shadow-[0_0_50px_rgba(123,47,255,0.4)]">
+    <section className="w-full relative py-32 px-6 overflow-hidden bg-[#050505] flex flex-col items-center">
+      <div className="max-w-5xl mx-auto z-20 text-center flex flex-col items-center relative">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          whileInView={{ opacity: 1, scale: 1 }}
+          viewport={{ once: true }}
+          className="flex gap-1.5 mb-10"
+        >
+          {/* Top three dots */}
+          <div className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+          <div className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+          <div className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+        </motion.div>
+ 
+        <motion.h2
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ delay: 0.1 }}
+          className="font-lexend font-bold text-[32px] sm:text-[40px] md:text-[64px] lg:text-[72px] text-white leading-[1.1] tracking-tight mb-6"
+        >
+          Your Next <span className="bg-gradient-to-r from-[#9F55FF] to-[#6366f1] bg-clip-text text-transparent">Vision</span> <br />
+          Starts Now.
+        </motion.h2>
+ 
+        <motion.p
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true }}
+          transition={{ delay: 0.2 }}
+          className="font-lexend font-normal text-xs sm:text-sm md:text-base text-zinc-400 max-w-2xl sm:mx-auto mb-12 leading-relaxed text-center"
+        >
+          Join the network that actually ships. Find your co-builder, spin <br className="hidden md:block" /> 
+          up an encrypted workspace, and build the future today.
+        </motion.p>
+ 
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ delay: 0.3 }}
+          className="flex flex-col sm:flex-row items-center gap-4 w-full justify-center"
+        >
+          <Link href="/sign-up" className="w-full sm:w-auto">
+            <button className="w-full sm:w-auto h-14 px-10 rounded-full bg-gradient-to-b from-[#8B5CF6] to-[#6D28D9] text-white font-lexend font-bold text-sm flex items-center justify-center gap-2 hover:brightness-110 transition-all active:scale-[0.98] shadow-[0_4px_0_rgb(88,28,135),0_15px_20px_rgba(0,0,0,0.4)] border-t border-white/20 relative overflow-hidden group">
+              <div className="absolute inset-0 bg-gradient-to-t from-transparent to-white/10 pointer-events-none" />
               Create Your Free Profile &rarr;
-            </ShinyButton>
+            </button>
           </Link>
           <Link href="/profession" className="w-full sm:w-auto">
-            <button className="h-16 px-10 rounded-full font-lexend text-lg font-bold text-white/80 hover:text-white border border-white/10 hover:border-white/20 transition-all hover:bg-white/5">
+            <button className="w-full sm:w-auto h-14 px-10 rounded-full bg-gradient-to-b from-white to-zinc-300 text-black font-lexend font-bold text-sm flex items-center justify-center gap-2 hover:brightness-110 transition-all active:scale-[0.98] shadow-[0_4px_0_rgb(161,161,170),0_15px_20px_rgba(0,0,0,0.4)] border-t border-white/50">
               Browse 27 Domains
             </button>
           </Link>
-        </div>
+        </motion.div>
 
-        {/* Feature Grid Trust Strip */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 w-full py-12 border-t border-white/5">
-          <div className="flex flex-col items-center gap-2">
-            <div className="w-12 h-12 flex items-center justify-center mb-2">
-              <AnimatedIcon src="https://cdn.lordicon.com/khheayfj.json" size={40} colors="primary:#00e5ff,secondary:#00e5ff" trigger="loop" delay={1500} />
-            </div>
-            <span className="font-lexend text-[12px] font-bold text-white/30 uppercase tracking-widest">AES-256 Crypto</span>
+        {/* Features Strip */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true }}
+          transition={{ delay: 0.5 }}
+          className="mt-20 pt-10 border-t border-white/5 w-full grid grid-cols-2 md:grid-cols-4 gap-12 max-w-4xl"
+        >
+          <div className="flex flex-col items-center text-center gap-4">
+            <Lock className="w-6 h-6 text-cyan-400" />
+            <div className="text-zinc-500 font-lexend font-bold text-[10px] uppercase tracking-[0.2em]">AES-256 Crypto</div>
           </div>
-          <div className="flex flex-col items-center gap-2">
-            <div className="w-12 h-12 flex items-center justify-center mb-2">
-              <AnimatedIcon src="https://cdn.lordicon.com/wzwygmng.json" size={40} colors="primary:#8B5CF6,secondary:#8B5CF6" trigger="loop" delay={2000} />
-            </div>
-            <span className="font-lexend text-[12px] font-bold text-white/30 uppercase tracking-widest">Real-Time Sync</span>
+          <div className="flex flex-col items-center text-center gap-4">
+            <FileText className="w-6 h-6 text-purple-400" />
+            <div className="text-zinc-500 font-lexend font-bold text-[10px] uppercase tracking-[0.2em]">Real-Time Sync</div>
           </div>
-          <div className="flex flex-col items-center gap-2">
-            <div className="w-12 h-12 flex items-center justify-center mb-2">
-              <AnimatedIcon src="https://cdn.lordicon.com/ofwpzftr.json" size={40} colors="primary:#00e5ff,secondary:#00e5ff" trigger="loop" delay={2500} />
-            </div>
-            <span className="font-lexend text-[12px] font-bold text-white/30 uppercase tracking-widest">Free to Start</span>
+          <div className="flex flex-col items-center text-center gap-4">
+            <AppWindow className="w-6 h-6 text-cyan-400" />
+            <div className="text-zinc-500 font-lexend font-bold text-[10px] uppercase tracking-[0.2em]">Free To Start</div>
           </div>
-          <div className="flex flex-col items-center gap-2">
-            <div className="w-12 h-12 flex items-center justify-center mb-2">
-               <span className="font-lexend font-black text-brand-purple text-3xl">27</span>
-            </div>
-            <span className="font-lexend text-[12px] font-bold text-white/30 uppercase tracking-widest">Tech Domains</span>
+          <div className="flex flex-col items-center text-center gap-4">
+            <span className="text-[28px] font-lexend font-black text-[#9F55FF] leading-none">27</span>
+            <div className="text-zinc-500 font-lexend font-bold text-[10px] uppercase tracking-[0.2em]">Tech Domains</div>
           </div>
-        </div>
-
+        </motion.div>
       </div>
     </section>
   )
 }
-

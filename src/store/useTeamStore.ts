@@ -208,17 +208,24 @@ export const useTeamStore = create<TeamState>((set, get) => ({
   setThreadReplies: (threadId, replies) => set((state) => ({
     threadReplies: { ...state.threadReplies, [threadId]: replies }
   })),
+
   addThreadReply: (threadId, reply) => set((state) => {
-    const current = state.threadReplies[threadId] || [];
-    if (current.some(r => r.id === reply.id)) return state;
-    return { threadReplies: { ...state.threadReplies, [threadId]: [...current, reply] } };
+    const currentReplies = state.threadReplies[threadId] || [];
+    if (currentReplies.some(r => r.id === reply.id)) return state;
+
+    return { 
+      threadReplies: { ...state.threadReplies, [threadId]: [...currentReplies, reply] }
+    };
   }),
-  deleteThreadReply: (threadId, replyId) => set((state) => ({
-    threadReplies: {
-      ...state.threadReplies,
-      [threadId]: (state.threadReplies[threadId] || []).filter(r => r.id !== replyId)
-    }
-  })),
+
+  deleteThreadReply: (threadId, replyId) => set((state) => {
+    const currentReplies = state.threadReplies[threadId] || [];
+    if (!currentReplies.some(r => r.id === replyId)) return state;
+
+    return { 
+      threadReplies: { ...state.threadReplies, [threadId]: currentReplies.filter(r => r.id !== replyId) }
+    };
+  }),
 
   setSharedLinks: (workspaceId, links) => set((state) => ({
     sharedLinks: { ...state.sharedLinks, [workspaceId]: links }

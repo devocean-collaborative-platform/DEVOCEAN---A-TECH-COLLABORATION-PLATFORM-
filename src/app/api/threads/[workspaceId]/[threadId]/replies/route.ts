@@ -1,6 +1,6 @@
 import { auth } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
-import { unauthorizedResponse } from '@/lib/auth'
+import { unauthorizedResponse, checkAccountStatus } from '@/lib/auth'
 import type { NextRequest } from 'next/server'
 
 export async function POST(
@@ -11,6 +11,10 @@ export async function POST(
     const { workspaceId, threadId } = await params
     const { userId: clerkId } = await auth()
     if (!clerkId) return unauthorizedResponse()
+
+    // Enforce account security verification for ban/suspension
+    const accountStatusResponse = await checkAccountStatus(clerkId)
+    if (accountStatusResponse) return accountStatusResponse
 
     const body = await request.json()
     const { content } = body
@@ -61,8 +65,7 @@ export async function POST(
       return Response.json({ error: replyError.message }, { status: 500 })
     }
 
-    // 4. Increment reply_count on thread (Triggers might handle this, but explicit update is safer if not sure)
-    await adminClient.rpc('increment_thread_reply_count' as any, { t_id: threadId })
+    // 4. Note: Reply count is automatically handled by the 'trg_thread_reply_count' trigger in the database.
 
     return Response.json(newReply, { status: 201 })
   } catch (err) {

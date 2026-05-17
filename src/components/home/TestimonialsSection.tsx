@@ -2,63 +2,66 @@ import React from 'react'
 import { createAdminClient } from '@/lib/supabase/server'
 import { TestimonialsList, PublicReview } from './TestimonialsList'
 import { ReviewTrigger } from './ReviewTrigger'
-import { Star, Lock, UserPlus } from 'lucide-react'
+import { Star, Lock, UserPlus, Sparkles } from 'lucide-react'
+import { motion } from 'framer-motion'
 import { auth } from '@clerk/nextjs/server'
 import { getServerUserRole } from '@/lib/auth-utils'
 import Link from 'next/link'
-
-// ... (PlatformReviewStats interface remains the same)
 
 export async function TestimonialsSection() {
   const { userId } = await auth()
   const supabase = await createAdminClient()
   const userRole = await getServerUserRole()
 
-  // ── AUTH CHECK ─────────────────────────────────────────────────────────────
+  // ── AUTH CHECK (Light Themed Locked State) ──────────────────────────────────
   if (!userId) {
     return (
-      <section className="relative w-full bg-[#0A0A0A] pt-12 pb-16 px-[24px] sm:px-[32px] overflow-hidden border-t border-white/5">
+      <section className="relative w-full bg-[#050505] py-12 px-6 overflow-hidden">
         <div className="max-w-4xl mx-auto flex flex-col items-center relative z-10">
-          <div className="w-full flex flex-col items-center justify-center py-16 text-center bg-[#111111] border border-[#7B2FFF]/20 rounded-[32px] shadow-[0_0_50px_rgba(123,47,255,0.1)] relative overflow-hidden group">
-            {/* Background elements */}
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#7B2FFF]/50 to-transparent" />
+          <div className="w-full flex flex-col items-center justify-center py-20 text-center bg-[#13131A] border border-white/10 rounded-[48px] shadow-xl shadow-black/50 relative overflow-hidden group">
             
-            <div className="w-16 h-16 bg-[#7B2FFF]/20 border border-[#7B2FFF]/30 rounded-full flex items-center justify-center mb-6 relative z-10 shadow-[0_0_20px_rgba(123,47,255,0.3)]">
-              <Lock className="w-7 h-7 text-[#7B2FFF]" />
+            <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-transparent via-blue-500/20 to-transparent" />
+            
+            <div className="w-20 h-20 bg-blue-500/10 border border-blue-500/20 rounded-3xl flex items-center justify-center mb-8 relative z-10">
+              <Lock className="w-8 h-8 text-blue-500" />
+              <div className="absolute -top-2 -right-2 w-6 h-6 bg-[#13131A] border border-white/10 rounded-full flex items-center justify-center shadow-sm">
+                <Sparkles className="w-3 h-3 text-blue-400" />
+              </div>
             </div>
 
-            <h2 className="text-white font-lexend font-bold text-[24px] sm:text-[30px] mb-3 tracking-tight leading-tight relative z-10 uppercase">
-              REVIEWS ARE <span className="text-[#7B2FFF]">LOCKED</span>
+            <h2 className="text-white font-lexend font-black text-[28px] md:text-[40px] mb-4 tracking-tight leading-tight relative z-10">
+              Verified <span className="text-blue-500">Reviews</span> Locked.
             </h2>
             
-            <p className="text-gray-400 font-mona text-[14px] sm:text-[16px] mb-8 max-w-md leading-relaxed relative z-10 px-4">
-              Please <span className="text-white font-bold underline decoration-[#7B2FFF]/50">login or register</span> to view what our community is saying about Nebula.
+            <p className="text-zinc-400 font-fredoka text-lg mb-10 max-w-md leading-relaxed relative z-10 px-6">
+              Join the network of professional builders to read verified testimonials and see who's shipping real results.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-4 relative z-10">
+            <div className="flex flex-col sm:flex-row gap-4 relative z-10 w-full max-w-sm px-6">
               <Link 
                 href="/sign-in"
-                className="px-6 py-3 rounded-xl bg-[#7B2FFF] text-white font-lexend font-bold text-[14px] hover:bg-[#6A25E0] transition-all"
+                className="flex-1 px-8 py-4 rounded-2xl bg-blue-600 text-white font-lexend font-bold text-center hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20 active:scale-95"
               >
-                Login to Unlock
+                Log In
               </Link>
               <Link 
                 href="/sign-up"
-                className="px-6 py-3 rounded-xl bg-white/5 border border-white/10 text-white font-lexend font-bold text-[14px] hover:bg-white/10 transition-all"
+                className="flex-1 px-8 py-4 rounded-2xl bg-white/5 border border-white/10 text-white font-lexend font-bold text-center hover:border-white/20 transition-all active:scale-95"
               >
-                Register Now
+                Join Now
               </Link>
             </div>
+            
+            {/* Subtle mesh background for the card */}
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_-20%,rgba(37,99,235,0.05),transparent)] pointer-events-none" />
           </div>
         </div>
       </section>
     )
   }
 
-  // Use resolved role, default to 'client' only if not found
   const role = userRole || 'client'
 
-  // ── FETCH REVIEWS BY ROLE ──────────────────────────────────────────────────
   const reviewsRes = await supabase
     .from('public_platform_reviews' as any)
     .select('*')
@@ -76,50 +79,48 @@ export async function TestimonialsSection() {
   const avgRatingDisplay = averageRating.toFixed(1)
 
   const sectionHeading = role === 'developer' ? (
-    <>WHAT OUR <span className="text-blue-500 bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent text-[0.9em]">DEVELOPERS</span> SAY ABOUT DEVOCEAN</>
+    <>Builder <span className="text-blue-500">Testimonials</span>.</>
   ) : (
-    <>WHAT OUR <span className="text-blue-500 bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent text-[0.9em]">CLIENTS</span> SAY ABOUT DEVOCEAN</>
+    <>Partner <span className="text-blue-500">Feedback</span>.</>
   )
 
   return (
-    <section className="relative w-full bg-[#FFFFFF] pt-6 pb-8 px-6 overflow-hidden border-t border-slate-100">
-      {/* White Smoky Background Elements */}
-      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-slate-50/80 blur-[150px] rounded-full opacity-50" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[60%] bg-slate-100/60 blur-[150px] rounded-full opacity-40" />
-        <div className="absolute top-[30%] left-[20%] w-[40%] h-[40%] bg-white blur-[120px] rounded-full opacity-60" />
-        <div className="absolute inset-0 opacity-[0.05] mix-blend-multiply bg-[url('https://grainy-gradients.vercel.app/noise.svg')]" />
-      </div>
-
-      <div className="max-w-[1440px] mx-auto relative z-10 flex flex-col items-center">
-        {/* Header */}
-        <div className="text-center mb-6 max-w-4xl">
-           <h2 className="text-2xl md:text-4xl font-lexend font-black tracking-tighter mb-4 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-500 bg-clip-text text-transparent uppercase leading-tight">
+    <section className="relative w-full bg-[#050505] py-16 px-6 overflow-hidden">
+      <div className="max-w-7xl mx-auto relative z-10 flex flex-col items-center">
+        
+        <div className="text-center flex flex-col items-center mb-16 w-full max-w-4xl">
+           <div 
+             className="inline-block px-4 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-500 text-[10px] sm:text-[11px] font-bold tracking-[0.2em] uppercase mb-6"
+           >
+             Community Voice
+           </div>
+           <h2 className="text-[28px] sm:text-[36px] md:text-[56px] font-lexend font-black tracking-tight mb-6 text-white leading-tight">
              {sectionHeading}
            </h2>
-           <div className="w-24 h-1.5 bg-gradient-to-r from-purple-500 via-slate-200 to-blue-500 mx-auto rounded-full shadow-[0_0_15px_rgba(168,85,247,0.2)]" />
            
-           {/* Rating Badge */}
-           <div className="mt-8 inline-flex items-center gap-3 px-5 py-2 rounded-full bg-white/50 backdrop-blur-md border border-slate-200 shadow-sm">
-             <div className="flex gap-0.5">
+           <div className="inline-flex items-center gap-2 sm:gap-4 px-4 sm:px-6 py-2 rounded-full bg-white/5 border border-white/10 shadow-sm overflow-hidden whitespace-nowrap">
+             <div className="flex gap-0.5 sm:gap-1">
                {[1,2,3,4,5].map((s) => (
-                 <Star key={s} className={`w-3.5 h-3.5 ${s <= Math.round(averageRating) ? 'fill-yellow-500 text-yellow-500' : 'text-slate-200'}`} />
+                 <Star key={s} className={`w-2.5 h-2.5 sm:w-4 sm:h-4 ${s <= Math.round(averageRating) ? 'fill-yellow-400 text-yellow-400' : 'text-white/10'}`} />
                ))}
              </div>
-             <span className="text-xs font-black text-slate-900">{avgRatingDisplay} / 5.0</span>
-             <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest border-l border-slate-200 pl-3">{reviews.length} Verified Reviews</span>
+             <span className="text-[10px] sm:text-sm font-lexend font-black text-white">{avgRatingDisplay} / 5.0</span>
+             <span className="h-2 sm:h-4 w-px bg-white/10" />
+             <span className="text-[7px] sm:text-[10px] text-zinc-400 font-bold uppercase tracking-widest">{reviews.length} Verified Reviews</span>
            </div>
         </div>
 
-        {/* The Marquee List */}
         <div className="w-full">
            <TestimonialsList reviews={reviews} />
         </div>
 
-        {/* Manual Review Trigger */}
-        <ReviewTrigger role={role} />
+        <div className="mt-20">
+          <ReviewTrigger role={role} />
+        </div>
       </div>
+      
+      {/* Decorative background mesh */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-[radial-gradient(circle_at_50%_50%,rgba(37,99,235,0.02),transparent)] pointer-events-none" />
     </section>
   )
 }
-

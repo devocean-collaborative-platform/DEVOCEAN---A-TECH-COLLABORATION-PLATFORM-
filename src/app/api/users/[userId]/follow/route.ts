@@ -1,6 +1,7 @@
 import { auth } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
+import { checkAccountStatus } from '@/lib/auth'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST   /api/users/[userId]/follow   → Follow a developer
@@ -101,6 +102,10 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    // Enforce account security verification for ban/suspension
+    const accountStatusResponse = await checkAccountStatus(callerClerkId)
+    if (accountStatusResponse) return accountStatusResponse
+
     const { userId: targetSupabaseId } = await params
     if (!targetSupabaseId) {
       return NextResponse.json({ error: 'Target user ID required' }, { status: 400 })
@@ -186,24 +191,24 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
 
     // 7. Insert notification
+    console.log(`[DEVOCEAN] 🔔 Creating new_follower notification for ${target.id} from ${caller.id}`);
     const { error: notifError } = await supabase
       .from('notifications' as any)
       .insert({
         user_id: target.id,
-        sender_id: caller.id, // Explicitly add sender_id just in case
+        sender_id: caller.id,
         type: 'new_follower',
         reference_type: 'users',
-        reference_id: callerClerkId,
+        reference_id: caller.id, // Fixed: Changed from callerClerkId to caller.id because reference_id requires a UUID
         message: `${caller.full_name ?? 'Someone'} started following you`,
         action_data: {
-          // Follower-specific keys (for the new_follower notification renderer)
           follower_clerk_id: callerClerkId,
           follower_uuid: caller.id,
+          follower_id: callerClerkId,
           follower_name: caller.full_name,
           follower_avatar: caller.avatar_url,
           follower_domain: caller.primary_domain,
           follower_username: caller.username,
-          // Generic sender aliases (for mapNotificationRow in useHydrateNotifications)
           sender_id: caller.id,
           sender_name: caller.full_name,
           sender_avatar: caller.avatar_url,
@@ -213,8 +218,9 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       })
 
     if (notifError) {
-      console.error('[follow/POST] Notification insert failed:', notifError)
-      // We still return 201 because the follow succeeded, but we log the exact error
+      console.error('[follow/POST] ❌ Notification insert failed:', notifError)
+    } else {
+      console.log('[follow/POST] ✅ Notification inserted successfully');
     }
 
     return NextResponse.json({ message: 'Followed successfully' }, { status: 201 })
@@ -232,6 +238,10 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     if (!callerClerkId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+
+    // Enforce account security verification for ban/suspension
+    const accountStatusResponse = await checkAccountStatus(callerClerkId)
+    if (accountStatusResponse) return accountStatusResponse
 
     const { userId: targetSupabaseId } = await params
     if (!targetSupabaseId) {

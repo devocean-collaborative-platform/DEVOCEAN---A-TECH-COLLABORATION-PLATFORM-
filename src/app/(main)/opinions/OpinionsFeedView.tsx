@@ -289,6 +289,7 @@ export default function OpinionsFeedView() {
         <AnimatePresence>
           {isSidebarOpen && (
             <motion.aside
+              data-lenis-prevent
               initial={{ x: -400 }}
               animate={{ x: 0 }}
               exit={{ x: -400 }}
@@ -301,7 +302,10 @@ export default function OpinionsFeedView() {
         </AnimatePresence>
 
         {/* ── Fixed Sidebar (Desktop only - 1536px+) ── */}
-        <aside className="hidden 2xl:flex flex-col w-[350px] shrink-0 sticky top-[72px] h-[calc(100vh-72px)] overflow-y-auto scroll-hide pb-8 pt-4">
+        <aside 
+          data-lenis-prevent
+          className="hidden 2xl:flex flex-col w-[350px] shrink-0 sticky top-[72px] h-[calc(100vh-72px)] overflow-y-auto scroll-hide pb-8 pt-4"
+        >
           {renderSidebarContent()}
         </aside>
 

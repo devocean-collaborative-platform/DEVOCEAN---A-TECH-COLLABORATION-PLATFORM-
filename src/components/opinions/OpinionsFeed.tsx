@@ -121,7 +121,7 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
                 ...page,
                 items: page.items.map((item: any) => 
                   item.id === payload.new.id 
-                    ? { ...item, comment_count: payload.new.comment_count } 
+                    ? { ...item, comment_count: payload.new.comment_count, like_count: payload.new.like_count } 
                     : item
                 )
               }))

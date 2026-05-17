@@ -32,7 +32,7 @@ export function LeaveWorkspaceModal({
     
     setIsLoading(true)
     try {
-      const res = await fetch(`/api/workspaces/${workspaceId}/leave/request`, {
+      const res = await fetch(`/api/workspaces/${workspaceId}/leave-request`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message })
@@ -62,10 +62,12 @@ export function LeaveWorkspaceModal({
                 <LogOut className="w-6 h-6 text-brand-red" />
               </div>
               <div>
-                <Dialog.Title className="text-xl font-bold text-white">Leave Team</Dialog.Title>
+                <Dialog.Title className="text-xl font-bold text-white">
+                  {currentUserRole === 'admin' ? "Leave Admin Role" : "Leave Team"}
+                </Dialog.Title>
                 <Dialog.Description className="text-sm text-white/40 mt-1">
                   {currentUserRole === 'admin' 
-                    ? "As an Admin, your leave request requires approval from the Workspace Owner."
+                    ? "Step down from your administrative position. The workspace owner will be notified to reassign your role."
                     : "Your leave request will be sent to the workspace authorities for approval."}
                 </Dialog.Description>
               </div>
@@ -107,7 +109,7 @@ export function LeaveWorkspaceModal({
                 {isLoading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  'Send Request'
+                  currentUserRole === 'admin' ? 'Leave Admin Role' : 'Send Request'
                 )}
               </ShinyButton>
             </div>

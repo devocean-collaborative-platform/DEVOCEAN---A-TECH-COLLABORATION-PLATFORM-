@@ -43,7 +43,16 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ comme
 
     if (deleteError) throw deleteError
 
-    // ── Comment Count handled by DB trigger trg_opinion_comment_count ───────────
+    // ── Update denormalized comment_count on opinions table (Force sync for accuracy) ──
+    const { count: actualCommentCount } = await supabase
+      .from('opinion_comments')
+      .select('*', { count: 'exact', head: true })
+      .eq('opinion_id', comment.opinion_id)
+      
+    await supabase
+      .from('opinions')
+      .update({ comment_count: actualCommentCount || 0 })
+      .eq('id', comment.opinion_id)
 
     return NextResponse.json({ success: true, message: 'Comment deleted successfully' })
   } catch (error: any) {

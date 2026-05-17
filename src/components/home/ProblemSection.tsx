@@ -1,151 +1,109 @@
 'use client'
 
-import React, { useRef } from 'react'
-import { gsap } from 'gsap'
-import { useGSAP } from '@gsap/react'
-import { ScrollTrigger } from 'gsap/dist/ScrollTrigger'
+import React from 'react'
 import { motion } from 'framer-motion'
-import { ShinyCard } from '@/components/ui/ShinyCard'
-import { AnimatedIcon } from '@/components/ui/AnimatedIcon'
+import Image from 'next/image'
 
-gsap.registerPlugin(ScrollTrigger)
+const problems = [
+  {
+    title: "Finding Trusted Talent",
+    description: "Developers and clients often struggle to identify reliable collaborators because resumes and brief conversations do not accurately reflect real skills, experience, or professionalism.",
+    image: "/images/problems/finding_talent.png",
+    color: "from-blue-500/20 to-cyan-500/20"
+  },
+  {
+    title: "Fragmented Communication",
+    description: "Teams depend on multiple disconnected tools for messaging, meetings, file sharing, and updates, which leads to confusion and loss of important information.",
+    image: "/images/problems/fragmented_comm.png",
+    color: "from-purple-500/20 to-blue-500/20"
+  },
+  {
+    title: "Difficult Client Hiring",
+    description: "Non-technical clients frequently find it challenging to evaluate developer proposals and choose the most suitable candidate for their project.",
+    image: "/images/problems/client_hiring.png",
+    color: "from-blue-600/20 to-indigo-600/20"
+  },
+  {
+    title: "Unstructured Team Building",
+    description: "Creating and managing teams across different cities and countries is difficult without defined roles, accountability, and a secure collaboration environment.",
+    image: "/images/problems/team_building.png",
+    color: "from-cyan-500/20 to-blue-400/20"
+  },
+  {
+    title: "Weak Project Management",
+    description: "Teams need a better way to assign tasks, monitor progress, manage priorities, and meet deadlines within a structured workflow.",
+    image: "/images/problems/project_mgmt.png",
+    color: "from-indigo-500/20 to-purple-500/20"
+  },
+  {
+    title: "Lost Ideas and Suggestions",
+    description: "Innovative ideas and improvement suggestions are often buried in chats and rarely transformed into actionable tasks.",
+    image: "/images/problems/lost_ideas.png",
+    color: "from-blue-400/20 to-cyan-400/20"
+  }
+]
 
 export function ProblemSection() {
-  const sectionRef = useRef<HTMLElement>(null)
-
-  useGSAP(() => {
-    // Heading entrance
-    gsap.fromTo('.problem-heading',
-      { x: -60, opacity: 0 },
-      {
-        x: 0,
-        opacity: 1,
-        duration: 1,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: 'top 75%',
-          once: true
-        }
-      }
-    )
-
-    // Stagger cards
-    gsap.fromTo('.problem-card',
-      { y: 40, opacity: 0 },
-      {
-        y: 0,
-        opacity: 1,
-        stagger: 0.1,
-        duration: 0.8,
-        ease: 'power2.out',
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: 'top 60%',
-          once: true
-        }
-      }
-    )
-  }, { scope: sectionRef })
-
-  const problems = [
-    {
-      icon: <AnimatedIcon src="https://cdn.lordicon.com/fqrjldna.json" size={28} colors="primary:#00e5ff,secondary:#00e5ff" />,
-      title: "LinkedIn shows resumes, not real work.",
-      desc: "It's impossible to tell how good an engineer or designer actually is just by scrolling their corporate timeline."
-    },
-    {
-      icon: <AnimatedIcon src="https://cdn.lordicon.com/zpxybbhl.json" size={28} colors="primary:#8B5CF6,secondary:#8B5CF6" />,
-      title: "GitHub is a maze, not a portfolio.",
-      desc: "Great code gets buried. Finding collaborators for a specific tech stack requires endlessly crawling repositories."
-    },
-    {
-      icon: <AnimatedIcon src="https://cdn.lordicon.com/hpivxauj.json" size={28} colors="primary:#3B82F6,secondary:#3B82F6" />,
-      title: "Discord servers are too noisy.",
-      desc: "LFG (Looking For Group) channels are flooded with spam. Quality tech professionals are drowned out."
-    },
-    {
-      icon: <AnimatedIcon src="https://cdn.lordicon.com/msoeawqm.json" size={28} colors="primary:#10B981,secondary:#10B981" />,
-      title: "No tech stack filtering exists.",
-      desc: "Finding exactly a 'React Native frontend engineer who knows tRPC' is practically impossible on traditional platforms."
-    },
-    {
-      icon: <AnimatedIcon src="https://cdn.lordicon.com/khheayfj.json" size={28} colors="primary:#F59E0B,secondary:#F59E0B" />,
-      title: "No private team space.",
-      desc: "Finding someone is only step one. Managing the actual project chat and deliverables requires 5 different scattered tools."
-    },
-    {
-      icon: <AnimatedIcon src="https://cdn.lordicon.com/tdrtiskw.json" size={28} colors="primary:#EF4444,secondary:#EF4444" />,
-      title: "Solo building is slow and lonely.",
-      desc: "Projects die in local development. Brilliant backends lack frontends. Beautiful designs lack implementations."
-    }
-  ]
-
   return (
-    <section ref={sectionRef} className="w-full bg-[#000000] py-32 px-8 relative z-10 overflow-hidden">
-      {/* Structural Background Glow */}
-      <div className="absolute top-0 right-[-10%] w-[500px] h-[500px] bg-brand-cyan/5 blur-[120px] rounded-full pointer-events-none" />
+    <section className="w-full bg-[#050505] py-32 relative overflow-hidden">
+      {/* Light Blue Accent Glows */}
+      <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
+        <div className="absolute top-1/4 -left-1/4 w-[600px] h-[600px] bg-blue-900/10 blur-[120px] rounded-full" />
+        <div className="absolute bottom-1/4 -right-1/4 w-[600px] h-[600px] bg-blue-800/10 blur-[120px] rounded-full" />
+      </div>
 
-      <div className="max-w-7xl mx-auto">
-        
-        <div className="problem-heading text-center mb-16 md:mb-24">
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.9 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            className="inline-block px-4 py-1.5 rounded-full bg-brand-purple/10 border border-brand-purple/20 text-brand-purple text-[11px] font-bold tracking-[0.2em] uppercase mb-6"
+      <div className="max-w-7xl mx-auto px-8 relative z-10">
+        <div className="flex flex-col items-center text-center mb-20">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 font-bold text-xs uppercase tracking-widest mb-6 font-lexend"
           >
-            The Marketplace Problem
+            <span className="w-2 h-2 rounded-full bg-blue-500" />
+            The Problem
           </motion.div>
-          <h2 className="font-lexend font-bold text-[32px] md:text-[42px] xl:text-[56px] text-white leading-tight max-w-3xl mx-auto">
-            Great ideas are worthless without the <span className="text-brand-cyan">right team</span>.
-          </h2>
+          <motion.h2
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.1 }}
+            className="text-[24px] sm:text-[32px] md:text-[48px] font-lexend font-black text-white leading-[1.1] tracking-tight mb-6"
+          >
+            Finding the right team is <br />
+            <span className="bg-clip-text text-transparent bg-gradient-to-r from-zinc-500 via-zinc-200 to-zinc-500">broken and disconnected.</span>
+          </motion.h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 md:gap-8">
-
-          {problems.map((prob, i) => (
-            <div key={i} className="problem-card group relative p-10 flex flex-col gap-6 bg-[#030303] rounded-[24px] border border-white/5 transition-all duration-500 overflow-hidden shadow-2xl">
-              {/* Modern 3D "Lit" Border Effect */}
-              <div className="absolute inset-0 border-t border-r border-white/10 rounded-[24px] pointer-events-none" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {problems.map((problem, i) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: i * 0.1 }}
+              className="group relative bg-gradient-to-br from-white/10 via-white/5 to-black/40 backdrop-blur-[40px] rounded-xl p-8 overflow-hidden flex flex-col shadow-[inset_0_1px_2px_rgba(255,255,255,0.5),inset_0_-1px_4px_rgba(0,0,0,0.5),0_20px_40px_rgba(0,0,0,0.8)] transition-all duration-500 border border-white/10 border-t-white/30 border-l-white/20"
+            >
+              {/* 3D Shiny Glare */}
+              <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-white/10 to-transparent pointer-events-none" />
               
-              {/* Corner Glow Overlay (Huly Style) */}
-              <div className="absolute -top-24 -right-24 w-64 h-64 bg-brand-cyan/20 blur-[80px] rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
-              
-              {/* Dot Grid Pattern Overlay */}
-              <div 
-                className="absolute inset-0 opacity-[0.03] group-hover:opacity-[0.07] transition-opacity duration-700 pointer-events-none"
-                style={{ 
-                  backgroundImage: `radial-gradient(circle, white 1px, transparent 1px)`,
-                  backgroundSize: '24px 24px'
-                }}
-              />
-
-              {/* Card Numbering */}
-              <div className="absolute top-6 right-8 font-lexend font-bold text-sm text-white/5 group-hover:text-white/20 transition-colors z-10">
-                {String(i + 1).padStart(2, '0')}
-              </div>
-
-              <div className="relative z-10 w-16 h-16 rounded-2xl bg-gradient-to-br from-white/5 to-transparent border border-white/10 flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:bg-white/10 transition-all duration-500">
-                {prob.icon}
-              </div>
-              
-              <div className="relative z-10">
-                <h3 className="font-lexend font-bold text-[20px] text-white mb-3 group-hover:text-brand-cyan transition-colors">
-                  {prob.title}
+              <div className="relative z-10 flex-1">
+                <Image src="/image_copy_27.png" alt="Card Avatar" width={48} height={48} className="rounded-full object-cover mb-6 shadow-lg" />
+                <h3 className="text-xl font-lexend font-bold text-white mb-3 group-hover:text-blue-400 transition-colors">
+                  {problem.title}
                 </h3>
-                <p className="font-lexend text-[15px] text-white/50 leading-relaxed group-hover:text-white/70 transition-colors">
-                  {prob.desc}
+                <p className="text-[13px] font-fredoka text-zinc-400 leading-relaxed">
+                  {problem.description}
                 </p>
               </div>
 
-              {/* Subtle Linear Accent at Bottom */}
-              <div className="absolute bottom-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-brand-cyan/30 to-transparent scale-x-0 group-hover:scale-x-100 transition-transform duration-1000 origin-center" />
-            </div>
+              {/* Decorative Glow */}
+              <div className={`absolute inset-0 bg-gradient-to-br ${problem.color} opacity-0 group-hover:opacity-10 transition-opacity duration-500`} />
+            </motion.div>
           ))}
         </div>
-
       </div>
     </section>
   )
 }
-

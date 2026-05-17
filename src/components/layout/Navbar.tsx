@@ -127,24 +127,28 @@ export function Navbar() {
       <header
         suppressHydrationWarning
         className={cn(
-          'fixed top-0 left-0 right-0 z-50 transition-all duration-300 border-b',
+          'fixed top-0 left-0 right-0 z-50 transition-all duration-500 border-b',
           isScrolled 
-            ? 'bg-[#0A0A0A]/80 backdrop-blur-md h-[52px] md:h-[60px] border-white/5' 
-            : 'bg-transparent h-[60px] md:h-[72px] border-transparent'
+            ? 'bg-black/40 backdrop-blur-xl h-[60px] md:h-[72px] border-white/10 shadow-lg' 
+            : 'bg-black/20 backdrop-blur-md h-[64px] md:h-[80px] border-white/5'
         )}
       >
-        <div className="max-w-[1600px] mx-auto h-full px-8 md:px-20 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto h-full px-2 sm:px-4 flex items-center">
           
-          {/* LOGO */}
-          <Link href="/" className="flex items-center gap-2 group relative z-50">
-             <Logo size="sm" className="md:hidden" />
-             <Logo size="md" className="hidden md:flex" />
-          </Link>
+          {/* LEFT SIDE: LOGO */}
+          <div className="flex-1 flex justify-start">
+            <Link href="/" className="flex items-center gap-2 group relative z-50 -translate-x-2 sm:-translate-x-3 lg:-translate-x-8 xl:-translate-x-12">
+               <Logo size="md" />
+            </Link>
+          </div>
 
-          {/* DESKTOP & TABLET 12" NAVBAR ITEMS */}
-          <div className="hidden lg:flex flex-1 justify-center px-2">
+          {/* CENTER: NAV ITEMS */}
+          <div className={cn(
+            "hidden lg:flex flex-none justify-center px-4 transition-all duration-300",
+            isSearchFocused ? "opacity-0 scale-95 pointer-events-none w-0 overflow-hidden px-0" : "opacity-100 scale-100"
+          )}>
             <motion.nav 
-              className="flex items-center gap-1 xl:gap-2"
+              className="flex items-center gap-2 xl:gap-3"
             >
             {navigation.map((item) => {
               const isActive = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href))
@@ -164,8 +168,8 @@ export function Navbar() {
                   <Link 
                     href={item.href}
                     className={cn(
-                      'relative font-lexend font-medium text-[13px] xl:text-[14px] transition-all py-1.5 px-3.5 rounded-full flex items-center gap-2 z-10 whitespace-nowrap group',
-                      isActive ? 'text-white' : 'text-white/50 hover:text-white'
+                      'relative font-lexend font-bold text-[13px] xl:text-[14px] transition-all py-2 px-3 rounded-full flex items-center gap-2 z-10 whitespace-nowrap group overflow-hidden',
+                      isActive ? 'text-white' : 'text-zinc-400 group-hover:text-white'
                     )}
                   >
                     {item.name}
@@ -174,9 +178,25 @@ export function Navbar() {
                     {isActive && (
                       <motion.div
                         layoutId="nav-active"
-                        className="absolute inset-0 bg-white/10 backdrop-blur-md rounded-full -z-10 shadow-[0_0_15px_rgba(255,255,255,0.1)] border border-white/10"
+                        className={cn(
+                          "absolute inset-0 rounded-full -z-10",
+                          "bg-cyan-500/10 border border-cyan-500/30 shadow-[0_0_15px_rgba(34,211,238,0.15)] overflow-hidden"
+                        )}
                         transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
-                      />
+                      >
+                        {/* Aqua Shiny Highlight Effect */}
+                        <motion.div 
+                          className="absolute inset-0 bg-gradient-to-r from-transparent via-cyan-300/30 to-transparent -skew-x-12"
+                          initial={{ x: '-100%' }}
+                          animate={{ x: '200%' }}
+                          transition={{ 
+                            duration: 2.5, 
+                            repeat: Infinity, 
+                            repeatDelay: 0.5,
+                            ease: "easeInOut" 
+                          }}
+                        />
+                      </motion.div>
                     )}
                     
                     <motion.div
@@ -199,7 +219,7 @@ export function Navbar() {
         </div>
 
           {/* RIGHT SIDE ACTIONS */}
-          <div className="flex items-center gap-3.5 sm:gap-6 md:gap-8">
+          <div className="flex-1 flex items-center justify-end gap-4 sm:gap-6 lg:translate-x-4 xl:translate-x-6">
             
             {/* Search - Desktop vs Tablet/Mobile */}
             {/* Desktop Search */}
@@ -213,22 +233,22 @@ export function Navbar() {
                 e.stopPropagation();
                 setIsSearchExpanded(true);
               }}
-              className="xl:hidden p-2 text-white/60 hover:text-white transition-colors relative z-[60]"
+              className="xl:hidden p-2 transition-colors relative z-[60] text-zinc-400 hover:text-white"
               aria-label="Toggle Search"
             >
-              <Search className="w-5 h-5 text-white/60 hover:text-white transition-colors" />
+              <Search className="w-5 h-5" />
             </button>
 
             {/* Notification Bell */}
-            {isSignedIn && (
+            {(isHydrated && isSignedIn) && (
               <NotificationBell notifications={notifications} />
             )}
 
             {/* Feedback & Report Issue (Desktop only) */}
-            {(!isAdmin && isSignedIn) && (
+            {(isHydrated && !isAdmin && isSignedIn) && (
               <button 
                 onClick={() => setIsFeedbackModalOpen(true)}
-                className="hidden xl:flex p-2 text-white/60 hover:text-white transition-all"
+                className="hidden xl:flex p-2 text-zinc-400 hover:text-white transition-all"
                 title="Feedback & Report Issue"
               >
                 <Flag className="w-5 h-5" />
@@ -236,43 +256,48 @@ export function Navbar() {
             )}
 
             {/* Admin (Desktop/Tablet 12" only) */}
-            {isAdmin && (
+            {(isHydrated && isAdmin) && (
               <Link
                 href="/admin"
-                className="hidden lg:flex items-center justify-center p-2 rounded-xl bg-brand-cyan/5 border border-brand-cyan/20 text-brand-cyan hover:bg-brand-cyan/10 transition-all"
+                className="hidden lg:flex items-center justify-center p-2 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 hover:bg-blue-500/20 transition-all"
               >
                 <ShieldAlert className="w-5 h-5" />
               </Link>
             )}
 
             {/* Settings (Desktop only) */}
-            {isSignedIn && (
+            {(isHydrated && isSignedIn) && (
               <Link 
                 href="/settings"
-                className="hidden xl:flex p-2 text-white/60 hover:text-white transition-all"
+                className="hidden xl:flex p-2 text-zinc-400 hover:text-white transition-all"
               >
                 <Settings className="w-5 h-5" />
               </Link>
             )}
 
             {/* User Button (Avatar) - Desktop only (>= 1280px) */}
-            <div className="hidden xl:flex items-center gap-2">
-              {isSignedIn ? (
-                <div className="w-8 h-8 relative rounded-full ring-1 ring-white/10 p-0.5">
+            <div className="hidden xl:flex items-center gap-4">
+              {!isHydrated ? (
+                <div className="w-[88px] h-8 bg-zinc-800/20 animate-pulse rounded-[6px]" />
+              ) : isSignedIn ? (
+                <div className="w-9 h-9 relative rounded-full">
                   <UserButton />
                 </div>
               ) : (
-                <Link href="/sign-up">
-                  <button className="px-5 py-2 text-[13px] font-bold font-orbitron text-white bg-cyan-600 rounded-full shadow-lg shadow-cyan-900/20 hover:bg-cyan-500 transition-all">
-                    Join DEVOCEAN
+                <Link href="/sign-in" className="ml-4">
+                  <button className="relative px-3 py-1.5 text-[11px] font-bold font-lexend text-white rounded-[6px] overflow-hidden flex items-center gap-2 transition-all duration-200 active:translate-y-[1px] group whitespace-nowrap bg-gradient-to-b from-[#2563eb] to-[#1e40af] shadow-[0_4px_12px_rgba(37,99,235,0.4),0_1px_0_rgba(255,255,255,0.1)_inset,0_-1px_0_rgba(0,0,0,0.3)_inset] border border-blue-400/20 hover:shadow-[0_6px_16px_rgba(37,99,235,0.6),0_1px_0_rgba(255,255,255,0.2)_inset] hover:from-[#3b82f6] hover:to-[#2563eb]">
+                    {/* top sheen */}
+                    <span className="absolute inset-x-0 top-0 h-[40%] bg-gradient-to-b from-white/10 to-transparent rounded-t-[6px] pointer-events-none" />
+                    <LogIn className="w-3 h-3 opacity-90 relative z-10" />
+                    <span className="relative z-10">Log In</span>
                   </button>
                 </Link>
-              ) /* END isSignedIn */}
+              )}
             </div>
 
             {/* Hamburger Button - Below 1280px */}
             <button 
-              className="xl:hidden p-2 text-white z-50 ml-1"
+              className="xl:hidden p-2 text-zinc-400 hover:text-white z-50 ml-1"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             >
               {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -296,7 +321,7 @@ export function Navbar() {
               initial={{ y: -100, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: -100, opacity: 0 }}
-              className="fixed top-0 left-0 right-0 bg-[#0A0A0A] border-b border-white/10 z-[110] px-4 py-2 flex items-center min-h-[52px]"
+              className="fixed top-0 left-0 right-0 bg-[#0B0B10] border-b border-white/10 z-[110] px-4 py-2 flex items-center min-h-[52px]"
             >
               <div className="flex-1 relative">
                 <SearchBar 
@@ -306,7 +331,7 @@ export function Navbar() {
               </div>
               <button 
                 onClick={() => setIsSearchExpanded(false)}
-                className="p-2 text-white/40 hover:text-white shrink-0"
+                className="p-2 text-zinc-400 hover:text-white shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -331,19 +356,19 @@ export function Navbar() {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed top-0 right-0 h-full w-screen md:w-[320px] bg-[#0A0A0A]/98 backdrop-blur-2xl z-[100] flex flex-col border-l border-white/10 shadow-2xl"
+              className="fixed top-0 right-0 h-full w-screen md:w-[320px] bg-[#0B0B10] z-[100] flex flex-col border-l border-white/10 shadow-2xl"
             >
               <button 
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="absolute top-4 right-4 p-1.5 rounded-full bg-white/5 text-white/40 hover:text-white transition-all"
+                className="absolute top-4 right-4 p-1.5 rounded-full bg-white/10 text-zinc-400 hover:text-white transition-all"
               >
                 <X className="w-5 h-5" />
               </button>
               {/* TOP SECTION: User Profile Strip (Signed In) OR Login Card (Signed Out) */}
               {isSignedIn ? (
-                <div className="pt-12 pb-5 px-5 border-b border-white/5 flex items-center gap-3 bg-white/[0.02]">
+                <div className="pt-12 pb-5 px-5 border-b border-white/10 flex items-center gap-3 bg-[#13131A]">
                   <div className="relative shrink-0">
-                    <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-white/10 flex items-center justify-center bg-white/5">
+                    <div className="w-12 h-12 rounded-full overflow-hidden flex items-center justify-center bg-[#13131A]">
                       <UserButton 
                         appearance={{
                           elements: {
@@ -360,26 +385,26 @@ export function Navbar() {
                       {user?.fullName || 'DEVOCEAN User'}
                     </span>
                     {activeDomain ? (
-                      <span className="font-mono text-[11px] text-brand-cyan font-semibold truncate leading-tight mt-0.5">
+                      <span className="font-mono text-[11px] text-blue-600 font-semibold truncate leading-tight mt-0.5">
                         {activeDomain.name}
                       </span>
                     ) : (
-                      <span className="font-mona text-[10px] text-white/30 uppercase tracking-widest mt-0.5">
+                      <span className="font-mona text-[10px] text-zinc-400 uppercase tracking-widest mt-0.5">
                         No domain set
                       </span>
                     )}
                   </div>
                 </div>
               ) : (
-                <div className="pt-12 pb-6 px-6 border-b border-white/5">
+                <div className="pt-12 pb-6 px-6 border-b border-white/10">
                   <SignInButton mode="modal">
-                    <button className="w-full flex items-center gap-4 p-4 rounded-2xl bg-brand-purple/10 border border-brand-purple/20 group active:scale-[0.98] transition-all">
-                      <div className="w-12 h-12 rounded-xl bg-brand-purple/20 flex items-center justify-center group-hover:bg-brand-purple/30 transition-colors">
-                        <UserIcon className="w-6 h-6 text-brand-purple" />
+                    <button className="w-full flex items-center gap-4 p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 group active:scale-[0.98] transition-all">
+                      <div className="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center group-hover:bg-blue-500/30 transition-colors">
+                        <UserIcon className="w-6 h-6 text-blue-400" />
                       </div>
                       <div className="flex flex-col text-left">
                         <span className="font-lexend font-bold text-[16px] text-white">Sign In</span>
-                        <span className="text-[10px] text-[#A0A0A0] uppercase tracking-[0.2em] font-mona font-bold">Access DEVOCEAN</span>
+                        <span className="text-[10px] text-zinc-400 uppercase tracking-[0.2em] font-mona font-bold">Access DEVOCEAN</span>
                       </div>
                     </button>
                   </SignInButton>

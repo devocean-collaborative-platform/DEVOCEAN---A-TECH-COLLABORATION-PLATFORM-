@@ -74,7 +74,7 @@ export async function GET(
     const githubToken = process.env.GITHUB_TOKEN
     const headers: HeadersInit = {
       Accept: 'application/vnd.github.v3+json',
-      'User-Agent': 'NEBULA-Platform',
+      'User-Agent': 'DEVOCEAN-Platform',
       ...(githubToken ? { Authorization: `token ${githubToken}` } : {}),
     }
 

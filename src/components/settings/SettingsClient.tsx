@@ -32,7 +32,6 @@ const NAV_ITEMS = [
   { id: 'saved',       label: 'Saved Profiles',        iconSrc: 'https://cdn.lordicon.com/zpxybbhl.json' },
   { id: 'notifications', label: 'Notifications',       iconSrc: 'https://cdn.lordicon.com/lupuorrc.json' },
   { id: 'privacy',     label: 'Privacy',               iconSrc: 'https://cdn.lordicon.com/khheayfj.json' },
-  { id: 'appearance',  label: 'Appearance',            iconSrc: 'https://cdn.lordicon.com/wzwygmng.json' },
   { id: 'billing',     label: 'Billing & Plan',        iconSrc: 'https://cdn.lordicon.com/ofwpzftr.json' },
   { id: 'security',    label: 'Account Security',      iconSrc: 'https://cdn.lordicon.com/wzwygmng.json' },
   { id: 'help',        label: 'Help & Support',        iconSrc: 'https://cdn.lordicon.com/osuxyevn.json' },
@@ -50,11 +49,17 @@ interface SettingsClientProps {
 }
 
 export default function SettingsClient({
-  profile, techStack, skills, education, certificates, experience, openSource, subscription
+  profile: initialProfile, techStack, skills, education, certificates, experience, openSource, subscription
 }: SettingsClientProps) {
   const [activeSection, setActiveSection] = useState('identity')
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
+  const [localProfile, setLocalProfile] = useState(initialProfile)
+
+  // Sync local profile if prop changes (e.g. on router.refresh())
+  useEffect(() => {
+    setLocalProfile(initialProfile)
+  }, [initialProfile])
 
   useEffect(() => {
     const handleResize = () => {
@@ -80,51 +85,65 @@ export default function SettingsClient({
     }
   }
 
+  const handleProfileUpdate = (updates: any) => {
+    setLocalProfile((prev: any) => ({ ...prev, ...updates }))
+  }
+
   const renderSection = () => {
     switch (activeSection) {
       case 'identity':
         return (
           <div className="space-y-8 pb-20">
-            <SettingsIdentityForm profile={profile} />
-            <SettingsAboutForm profile={profile} />
+            <SettingsIdentityForm profile={localProfile} />
+            <SettingsAboutForm profile={localProfile} />
           </div>
         )
       case 'role':
         return (
           <div className="space-y-8">
-            <SettingsTechForm techStack={techStack} skills={skills} userId={profile.id} />
-            <SettingsExperienceForm experience={experience} userId={profile.id} />
-            <SettingsQualificationsForm education={education} certificates={certificates} userId={profile.id} />
+            <SettingsTechForm techStack={techStack} skills={skills} userId={localProfile.id} />
+            <SettingsExperienceForm experience={experience} userId={localProfile.id} />
+            <SettingsQualificationsForm education={education} certificates={certificates} userId={localProfile.id} />
           </div>
         )
       case 'opensource':
         return (
           <SettingsOpenSourceForm 
             contributions={openSource} 
-            userId={profile.id}
-            github_username={profile.github_username}
-            github_stars={profile.github_stars}
-            github_contributions={profile.github_contributions}
-            github_verified={profile.github_verified}
+            userId={localProfile.id}
+            github_username={localProfile.github_username}
+            github_stars={localProfile.github_stars}
+            github_contributions={localProfile.github_contributions}
+            github_verified={localProfile.github_verified}
           />
         )
       case 'links':
-        return <SettingsSocialForm profile={profile} />
+        return <SettingsSocialForm profile={localProfile} />
       case 'following':
-        return <SettingsFollowing clerkId={profile.clerk_id} supabaseId={profile.id} />
+        return <SettingsFollowing clerkId={localProfile.clerk_id} supabaseId={localProfile.id} />
       case 'saved':
-        return <SettingsSavedProfiles userId={profile.id} />
+        return <SettingsSavedProfiles userId={localProfile.id} />
 
       case 'notifications':
-        return <SettingsNotifications userId={profile.id} initialSettings={profile} />
+        return (
+          <SettingsNotifications 
+            userId={localProfile.id} 
+            initialSettings={localProfile} 
+            onUpdate={handleProfileUpdate}
+          />
+        )
       case 'privacy':
-        return <SettingsPrivacy userId={profile.id} initialSettings={profile} />
-      case 'appearance':
-        return <SettingsAppearanceForm />
+        return (
+          <SettingsPrivacy 
+            userId={localProfile.id} 
+            initialSettings={localProfile} 
+            onUpdate={handleProfileUpdate}
+          />
+        )
       case 'billing':
         return <SettingsBilling subscription={subscription} />
       case 'security':
-        return <SettingsSecurity userId={profile.id} initialSettings={profile} />
+        return <SettingsSecurity userId={localProfile.id} initialSettings={localProfile} />
       case 'help':
         return <SettingsHelp />
       default:

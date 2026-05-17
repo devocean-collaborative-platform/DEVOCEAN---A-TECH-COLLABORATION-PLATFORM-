@@ -24,7 +24,6 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   return data
 }
 
-
 /**
  * Returns the current user or redirects to /sign-in.
  * Use in protected Server Components and Server Actions.
@@ -55,12 +54,12 @@ export async function getSupabaseUserId(clerkId: string): Promise<string | null>
     .select('id')
     .eq('clerk_id', clerkId)
     .single()
-  
+
   if (error) {
     console.error(`[auth/getSupabaseUserId] Failed to resolve ID for Clerk user ${clerkId}:`, error.message)
     return null
   }
-  
+
   return data?.id ?? null
 }
 
@@ -75,23 +74,104 @@ export function unauthorizedResponse() {
 }
 
 /**
- * Checks if the user has completed onboarding.
- * Returns a 403 response if onboarding is not done.
+ * Checks if a user account is banned or suspended.
+ * Returns a 403 response if so, null if the account is in good standing.
+ *
+ * Use this for routes that do NOT require onboarding (e.g. messages/send,
+ * workspace actions) but still must block banned/suspended users.
  */
-export async function checkOnboarding(clerkId: string) {
+export async function checkAccountStatus(clerkId: string): Promise<Response | null> {
   const supabase = await createAdminClient()
   const { data, error } = await supabase
     .from('users')
-    .select('onboarding_done')
+    .select('is_banned, is_suspended')
     .eq('clerk_id', clerkId)
     .single()
 
-  if (error || !data || !data.onboarding_done) {
+  if (error || !data) {
+    // Fail-safe: if we can't resolve the user, deny the action
+    return Response.json(
+      { error: 'Account not found', message: 'Your account could not be verified.' },
+      { status: 403 }
+    )
+  }
+
+  if (data.is_banned) {
+    return Response.json(
+      {
+        error: 'Account banned',
+        message: 'Your account has been permanently banned from this platform. Contact support if you believe this is a mistake.',
+      },
+      { status: 403 }
+    )
+  }
+
+  if (data.is_suspended) {
+    return Response.json(
+      {
+        error: 'Account suspended',
+        message: 'Your account is currently suspended. Contact support for assistance.',
+      },
+      { status: 403 }
+    )
+  }
+
+  return null
+}
+
+/**
+ * Checks onboarding completion AND ban/suspended status in a single DB call.
+ * Returns a 403 response if any check fails, null if all clear.
+ *
+ * This is the standard gate for ALL social write-path routes:
+ * opinions, projects, likes, comments, follows, saves, etc.
+ *
+ * Check order (ban takes priority over onboarding):
+ *   1. is_banned      → 403 "Account banned"
+ *   2. is_suspended   → 403 "Account suspended"
+ *   3. onboarding_done → 403 "Profile completion required"
+ */
+export async function checkOnboarding(clerkId: string): Promise<Response | null> {
+  const supabase = await createAdminClient()
+  const { data, error } = await supabase
+    .from('users')
+    .select('onboarding_done, is_banned, is_suspended')
+    .eq('clerk_id', clerkId)
+    .single()
+
+  if (error || !data) {
+    return Response.json(
+      { error: 'Account not found', message: 'Your account could not be verified.' },
+      { status: 403 }
+    )
+  }
+
+  if (data.is_banned) {
+    return Response.json(
+      {
+        error: 'Account banned',
+        message: 'Your account has been permanently banned from this platform. Contact support if you believe this is a mistake.',
+      },
+      { status: 403 }
+    )
+  }
+
+  if (data.is_suspended) {
+    return Response.json(
+      {
+        error: 'Account suspended',
+        message: 'Your account is currently suspended. Contact support for assistance.',
+      },
+      { status: 403 }
+    )
+  }
+
+  if (!data.onboarding_done) {
     return Response.json(
       { error: 'GO TO PROFILE AND FILL INFO FIRST', message: 'Profile completion required.' },
       { status: 403 }
     )
   }
+
   return null
 }
-

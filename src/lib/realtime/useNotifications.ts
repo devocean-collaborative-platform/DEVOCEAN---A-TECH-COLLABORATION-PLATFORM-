@@ -58,6 +58,10 @@ interface NotificationActionData {
   sender_domain?: string
   project_title?: string
   project_purpose?: string
+  follower_name?: string
+  follower_uuid?: string
+  follower_id?: string
+
   receiver_role?: string
   opinion_title?: string
   comment_body?: string
@@ -138,6 +142,7 @@ function toNotification(row: NotificationRow): any {
     comment_id: a.comment_id,
     handled: (row as any).handled,
     status: (row as any).status,
+    action_data: a,
   }
 }
 
@@ -279,17 +284,20 @@ export function useNotifications({
           })
           break
 
-        case 'new_follower':
-          toast.success(`👤 ${a.sender_name || 'Someone'} started following you!`, {
+        case 'new_follower': {
+          const followerName = a.follower_name || a.sender_name || 'Someone'
+          const followerUuid = a.follower_uuid || a.follower_id || a.sender_id
+          toast.success(`👤 ${followerName} started following you!`, {
             duration: 6000,
-            action: a.sender_id
+            action: followerUuid
               ? {
                 label: 'View Profile',
-                onClick: () => router.push(`/profile/${a.sender_id}`),
+                onClick: () => router.push(`/profile/${followerUuid}`),
               }
               : undefined,
           })
           break
+        }
 
         default:
           toast(message, {

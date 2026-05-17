@@ -379,6 +379,44 @@ export function useTeamChat({
           }
         )
 
+        // ── 5c. Discussion Threads update ──────────────────────────────────────────
+        .on<Database['public']['Tables']['discussion_threads']['Row']>(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'discussion_threads',
+            filter: `workspace_id=eq.${workspaceId}`,
+          },
+          (payload: any) => {
+            const t = payload.new
+            useTeamStore.getState().updateThread(workspaceId, t.id, {
+              title: t.title,
+              is_resolved: t.is_resolved,
+              reply_count: t.reply_count,
+              resolved_at: t.resolved_at
+            })
+          }
+        )
+
+        // ── 5d. New Discussion Thread ──────────────────────────────────────────────
+        .on<Database['public']['Tables']['discussion_threads']['Row']>(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'discussion_threads',
+            filter: `workspace_id=eq.${workspaceId}`,
+          },
+          (payload: any) => {
+            const t = payload.new
+            const threads = useTeamStore.getState().threads[workspaceId] || []
+            if (!threads.find(existing => existing.id === t.id)) {
+               useTeamStore.getState().setThreads(workspaceId, [t as any, ...threads])
+            }
+          }
+        )
+
         // ── 6. Typing broadcast ─────────────────────────────────────────────────
         .on<TypingPayload>('broadcast', { event: 'typing' }, (payload: any) => {
           if (!payload.payload || payload.payload.user_id === currentUserId) return

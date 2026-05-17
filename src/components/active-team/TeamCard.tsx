@@ -681,12 +681,12 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                 <div className="flex gap-4">
                   <div className="w-12 h-12 bg-brand-red/10 rounded-2xl flex items-center justify-center shrink-0"><LogOut className="w-6 h-6 text-brand-red" /></div>
                   <div>
-                    <Dialog.Title className="text-xl font-bold text-white">Leave Team</Dialog.Title>
+                    <Dialog.Title className="text-xl font-bold text-white">{isAdmin ? 'Leave Admin Role' : 'Leave Team'}</Dialog.Title>
                     <Dialog.Description className="sr-only">Provide a reason to leave the team.</Dialog.Description>
                   </div>
                 </div>
                 <textarea autoFocus value={modalInput} onChange={e => setModalInput(e.target.value)} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-red h-32 resize-none text-[14px]" placeholder="Reason..." />
-                <div className="grid grid-cols-2 gap-3 pt-2"><button onClick={() => setActiveModal(null)} className="h-11 rounded-xl bg-white/5 text-white/70 hover:bg-white/10 transition-colors">Cancel</button><ShinyButton variant="danger" onClick={handleLeaveRequest} disabled={isLoading || modalInput.trim().length < 10} className="h-11">Send Request</ShinyButton></div>
+                <div className="grid grid-cols-2 gap-3 pt-2"><button onClick={() => setActiveModal(null)} className="h-11 rounded-xl bg-white/5 text-white/70 hover:bg-white/10 transition-colors">Cancel</button><ShinyButton variant="danger" onClick={handleLeaveRequest} disabled={isLoading || modalInput.trim().length < 10} className="h-11">{isAdmin ? 'Leave Admin Role' : 'Send Request'}</ShinyButton></div>
               </div>
             )}
             {activeModal === 'reject' && (

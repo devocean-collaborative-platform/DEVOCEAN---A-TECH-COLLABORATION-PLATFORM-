@@ -156,7 +156,7 @@ export default async function FilteredProposalsPage({ params, searchParams }: Pr
   });
 
   return (
-    <div className="min-h-screen bg-[#050505] text-white pt-24 pb-20 px-4 md:px-8">
+    <div className="min-h-screen bg-[rgb(10,12,18)] text-white pt-24 pb-20 px-4 md:px-8">
       <div className="max-w-[1600px] mx-auto">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">

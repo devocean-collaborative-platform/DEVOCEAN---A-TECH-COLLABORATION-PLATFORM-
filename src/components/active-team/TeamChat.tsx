@@ -105,6 +105,252 @@ if (typeof window !== 'undefined') {
   window.addEventListener('online', flushOfflineQueue)
 }
 
+const EMOJI_CATEGORIES = [
+  { id: 'all', name: 'All' },
+  { id: 'smileys', name: 'Smileys' },
+  { id: 'gestures', name: 'Gestures' },
+  { id: 'tech', name: 'Tech' },
+  { id: 'symbols', name: 'Symbols' }
+]
+
+const EMOJIS_DATA = [
+  // Smileys & Emotion
+  { char: '😀', category: 'smileys', name: 'grinning smile happy laugh joy' },
+  { char: '😃', category: 'smileys', name: 'smile happy laugh joy' },
+  { char: '😄', category: 'smileys', name: 'smile happy laugh joy' },
+  { char: '😁', category: 'smileys', name: 'grin happy laugh joy' },
+  { char: '😆', category: 'smileys', name: 'laugh happy joy' },
+  { char: '😅', category: 'smileys', name: 'sweat smile happy' },
+  { char: '😂', category: 'smileys', name: 'joy tears laugh lol cry' },
+  { char: '🤣', category: 'smileys', name: 'rofl lol laugh' },
+  { char: '😊', category: 'smileys', name: 'blush smile happy' },
+  { char: '😇', category: 'smileys', name: 'angel innocent halo' },
+  { char: '🙂', category: 'smileys', name: 'slight smile' },
+  { char: '🙃', category: 'smileys', name: 'upside down' },
+  { char: '😉', category: 'smileys', name: 'wink' },
+  { char: '😌', category: 'smileys', name: 'relieved calm' },
+  { char: '😍', category: 'smileys', name: 'heart eyes love admire' },
+  { char: '🥰', category: 'smileys', name: 'hearts love warm' },
+  { char: '😘', category: 'smileys', name: 'kiss blow' },
+  { char: '😗', category: 'smileys', name: 'kiss' },
+  { char: '😙', category: 'smileys', name: 'kiss' },
+  { char: '😚', category: 'smileys', name: 'kiss closed eyes' },
+  { char: '😋', category: 'smileys', name: 'yum delicious food' },
+  { char: '😛', category: 'smileys', name: 'tongue' },
+  { char: '😝', category: 'smileys', name: 'tongue squint' },
+  { char: '😜', category: 'smileys', name: 'tongue wink crazy' },
+  { char: '🤪', category: 'smileys', name: 'crazy goofy zany' },
+  { char: '🤨', category: 'smileys', name: 'raised eyebrow skeptical' },
+  { char: '🧐', category: 'smileys', name: 'monocle smart investigate' },
+  { char: '🤓', category: 'smileys', name: 'nerd geek smart' },
+  { char: '😎', category: 'smileys', name: 'cool sunglasses' },
+  { char: '🤩', category: 'smileys', name: 'star struck amazed' },
+  { char: '🥳', category: 'smileys', name: 'party celebrate' },
+  { char: '😏', category: 'smileys', name: 'smirk' },
+  { char: '😒', category: 'smileys', name: 'unamused unhappy' },
+  { char: '😞', category: 'smileys', name: 'disappointed sad' },
+  { char: '😔', category: 'smileys', name: 'pensive sad thoughtful' },
+  { char: '😟', category: 'smileys', name: 'worried concern' },
+  { char: '😕', category: 'smileys', name: 'confused puzzle' },
+  { char: '🙁', category: 'smileys', name: 'slight frown' },
+  { char: '☹️', category: 'smileys', name: 'frown sad' },
+  { char: '😣', category: 'smileys', name: 'persevere struggle' },
+  { char: '😖', category: 'smileys', name: 'confounded' },
+  { char: '😫', category: 'smileys', name: 'tired weary' },
+  { char: '😩', category: 'smileys', name: 'weary tired' },
+  { char: '🥺', category: 'smileys', name: 'pleading beg cute eyes' },
+  { char: '😢', category: 'smileys', name: 'cry sad tear' },
+  { char: '😭', category: 'smileys', name: 'sob cry sad tears heavy' },
+  { char: '😤', category: 'smileys', name: 'triumph angry steam' },
+  { char: '😠', category: 'smileys', name: 'angry mad' },
+  { char: '😡', category: 'smileys', name: 'rage angry mad red' },
+  { char: '🤬', category: 'smileys', name: 'cursing swearing angry' },
+  { char: '🤯', category: 'smileys', name: 'mind blown explode shock' },
+  { char: '😳', category: 'smileys', name: 'flushed embarrassed shock' },
+  { char: '🥵', category: 'smileys', name: 'hot red sweat' },
+  { char: '🥶', category: 'smileys', name: 'cold blue freeze' },
+  { char: '😱', category: 'smileys', name: 'scream fear shock gasp' },
+  { char: '😨', category: 'smileys', name: 'fear scared' },
+  { char: '😰', category: 'smileys', name: 'anxious sweat blue' },
+  { char: '😥', category: 'smileys', name: 'sad relieved tear' },
+  { char: '😓', category: 'smileys', name: 'sweat worry stress' },
+  { char: '🤗', category: 'smileys', name: 'hugs warm' },
+  { char: '🤔', category: 'smileys', name: 'think wonder analyze' },
+  { char: '🤭', category: 'smileys', name: 'hand over mouth giggle' },
+  { char: '🤫', category: 'smileys', name: 'shh quiet silence' },
+  { char: '🤥', category: 'smileys', name: 'liar lie nose' },
+  { char: '😶', category: 'smileys', name: 'no mouth silent' },
+  { char: '😐', category: 'smileys', name: 'neutral blank face' },
+  { char: '😑', category: 'smileys', name: 'expressionless blank' },
+  { char: '😬', category: 'smileys', name: 'grimace awkward' },
+  { char: 'roll eyes meh', category: 'smileys', name: 'roll eyes meh' },
+  { char: '🙄', category: 'smileys', name: 'roll eyes meh' },
+  { char: '😯', category: 'smileys', name: 'hushed surprise' },
+  { char: '😦', category: 'smileys', name: 'frowning open mouth' },
+  { char: '😧', category: 'smileys', name: 'anguished' },
+  { char: '😮', category: 'smileys', name: 'gasp open mouth' },
+  { char: '😲', category: 'smileys', name: 'astonished amaze' },
+  { char: '🥱', category: 'smileys', name: 'yawn tired' },
+  { char: '😴', category: 'smileys', name: 'sleep tired zzz' },
+  { char: '🤤', category: 'smileys', name: 'drool delicious' },
+  { char: '😪', category: 'smileys', name: 'sleepy tear' },
+  { char: '😵', category: 'smileys', name: 'dizzy dead' },
+  { char: '🤐', category: 'smileys', name: 'zipper mouth secret silent' },
+  { char: '🥴', category: 'smileys', name: 'woozy drunk' },
+  { char: '🤢', category: 'smileys', name: 'nausea sick green' },
+  { char: '🤮', category: 'smileys', name: 'puke vomit sick' },
+  { char: '🤧', category: 'smileys', name: 'sneeze sick' },
+  { char: '😷', category: 'smileys', name: 'mask sick hospital' },
+  { char: '🤒', category: 'smileys', name: 'thermometer sick fever' },
+  { char: '🤕', category: 'smileys', name: 'bandage hurt head' },
+  { char: '🤑', category: 'smileys', name: 'money rich green' },
+  { char: '🤠', category: 'smileys', name: 'cowboy hat' },
+  { char: '😈', category: 'smileys', name: 'devil horn purple happy' },
+  { char: '👿', category: 'smileys', name: 'devil horn purple angry' },
+  { char: '👹', category: 'smileys', name: 'ogre monster red' },
+  { char: '👺', category: 'smileys', name: 'goblin red nose' },
+  { char: '🤡', category: 'smileys', name: 'clown party' },
+  { char: '💩', category: 'smileys', name: 'poop turd smile' },
+  { char: '👻', category: 'smileys', name: 'ghost spooky' },
+  { char: '💀', category: 'smileys', name: 'skull dead bones' },
+  { char: '☠️', category: 'smileys', name: 'danger poison skull' },
+  { char: '👽', category: 'smileys', name: 'alien space ufo' },
+  { char: '👾', category: 'smileys', name: 'space invader retro game' },
+  { char: '🤖', category: 'smileys', name: 'robot tech code AI' },
+  { char: '🎃', category: 'smileys', name: 'halloween pumpkin' },
+  { char: '😺', category: 'smileys', name: 'cat smile' },
+  { char: '😸', category: 'smileys', name: 'cat grin' },
+  { char: '😹', category: 'smileys', name: 'cat joy lol' },
+  { char: '😻', category: 'smileys', name: 'cat love' },
+  { char: '😼', category: 'smileys', name: 'cat smirk' },
+  { char: '😽', category: 'smileys', name: 'cat kiss' },
+  { char: '🙀', category: 'smileys', name: 'cat scream' },
+  { char: '😿', category: 'smileys', name: 'cat cry' },
+  { char: '😾', category: 'smileys', name: 'cat pout angry' },
+
+  // Gestures & People
+  { char: '👋', category: 'gestures', name: 'wave hello hi goodbye' },
+  { char: '🤚', category: 'gestures', name: 'raised back hand' },
+  { char: '🖐️', category: 'gestures', name: 'hand fingers spread' },
+  { char: '✋', category: 'gestures', name: 'stop hand high five' },
+  { char: '🖖', category: 'gestures', name: 'vulcan spock live long' },
+  { char: '👌', category: 'gestures', name: 'ok perfect fine good' },
+  { char: '🤌', category: 'gestures', name: 'italian hand chef request' },
+  { char: '🤏', category: 'gestures', name: 'pinch small little' },
+  { char: '✌️', category: 'gestures', name: 'victory peace two' },
+  { char: '🤞', category: 'gestures', name: 'fingers crossed luck' },
+  { char: '🤟', category: 'gestures', name: 'love you hand gesture' },
+  { char: '🤘', category: 'gestures', name: 'rock on metal heavy' },
+  { char: '🤙', category: 'gestures', name: 'call me phone' },
+  { char: '👈', category: 'gestures', name: 'point left' },
+  { char: '👉', category: 'gestures', name: 'point right' },
+  { char: '👆', category: 'gestures', name: 'point up' },
+  { char: '🖕', category: 'gestures', name: 'middle finger rude' },
+  { char: '👇', category: 'gestures', name: 'point down' },
+  { char: '☝️', category: 'gestures', name: 'point up index' },
+  { char: '👍', category: 'gestures', name: 'thumbs up like approve agree yes ok' },
+  { char: '👎', category: 'gestures', name: 'thumbs down dislike disapprove no' },
+  { char: '✊', category: 'gestures', name: 'fist power raise' },
+  { char: '👊', category: 'gestures', name: 'fist bump punch hit' },
+  { char: '🤛', category: 'gestures', name: 'fist left' },
+  { char: '🤜', category: 'gestures', name: 'fist right' },
+  { char: '👏', category: 'gestures', name: 'clap applaud praise' },
+  { char: '🙌', category: 'gestures', name: 'hooray celebrate hands' },
+  { char: '👐', category: 'gestures', name: 'open hands' },
+  { char: '🤲', category: 'gestures', name: 'palms together prayer' },
+  { char: '🤝', category: 'gestures', name: 'handshake deal agree partner' },
+  { char: '🙏', category: 'gestures', name: 'pray please thank you respect' },
+  { char: '✍️', category: 'gestures', name: 'write pen sign documentation' },
+  { char: '💅', category: 'gestures', name: 'nails polish manicure sassy' },
+  { char: '🤳', category: 'gestures', name: 'selfie camera photo' },
+  { char: '💪', category: 'gestures', name: 'muscle strong power gym work' },
+  { char: '🦾', category: 'gestures', name: 'bionic arm robot tech' },
+  { char: '🧠', category: 'gestures', name: 'brain smart intellectual think' },
+  { char: '🧡', category: 'gestures', name: 'heart orange' },
+  { char: '❤️', category: 'gestures', name: 'heart red love' },
+  { char: '🔥', category: 'gestures', name: 'fire hot lit awesome peak' },
+
+  // Tech & Work
+  { char: '💻', category: 'tech', name: 'laptop computer dev code programming' },
+  { char: '🖥️', category: 'tech', name: 'desktop screen monitor tech workspace' },
+  { char: '🖨️', category: 'tech', name: 'printer office paper' },
+  { char: '⌨️', category: 'tech', name: 'keyboard typing write' },
+  { char: '🖱️', category: 'tech', name: 'mouse click navigate' },
+  { char: '🖲️', category: 'tech', name: 'trackball mouse' },
+  { char: '💾', category: 'tech', name: 'floppy save disk retro' },
+  { char: '💿', category: 'tech', name: 'cd disc dvd' },
+  { char: '📀', category: 'tech', name: 'dvd gold disc' },
+  { char: '💡', category: 'tech', name: 'lightbulb idea bright smart solution' },
+  { char: '🚀', category: 'tech', name: 'rocket launch fast boost deploy' },
+  { char: '⚙️', category: 'tech', name: 'gear settings engine workspace configuration' },
+  { char: '🔨', category: 'tech', name: 'hammer build construct fix dev' },
+  { char: '🛠️', category: 'tech', name: 'tools hammer wrench repair dev' },
+  { char: '🔧', category: 'tech', name: 'wrench repair fix construct' },
+  { char: '🧱', category: 'tech', name: 'brick wall construct solid' },
+  { char: '⛓️', category: 'tech', name: 'chains link connection secure' },
+  { char: '🧲', category: 'tech', name: 'magnet attract pull force' },
+  { char: '🔌', category: 'tech', name: 'plug electric power connect' },
+  { char: '🔋', category: 'tech', name: 'battery power energy full charges' },
+  { char: '⚡', category: 'tech', name: 'lightning bolt electricity fast spark' },
+  { char: '📝', category: 'tech', name: 'memo notepad write text notes' },
+  { char: '📅', category: 'tech', name: 'calendar date schedule event' },
+  { char: '📊', category: 'tech', name: 'chart analytics graph growth data' },
+  { char: '📈', category: 'tech', name: 'chart up growth trend success' },
+  { char: '📉', category: 'tech', name: 'chart down loss trend' },
+  { char: '📋', category: 'tech', name: 'clipboard task checklist list' },
+  { char: '📁', category: 'tech', name: 'folder file document archive' },
+  { char: '📂', category: 'tech', name: 'folder open file archive' },
+  { char: '🔒', category: 'tech', name: 'lock secure safe key encrypt e2ee' },
+  { char: '🔓', category: 'tech', name: 'unlock open access secure decryption' },
+  { char: '🔑', category: 'tech', name: 'key access password decrypt' },
+  { char: '🛡️', category: 'tech', name: 'shield security protect safe admin owner' },
+  { char: '🔔', category: 'tech', name: 'bell notification alert sound' },
+  { char: '📢', category: 'tech', name: 'megaphone broadcast announce' },
+  { char: '🔍', category: 'tech', name: 'search find magnifying glass' },
+  { char: '🔎', category: 'tech', name: 'search find look' },
+  { char: '🎨', category: 'tech', name: 'art paint palette design ui custom' },
+  { char: '🎯', category: 'tech', name: 'bullseye target goal focus hit' },
+
+  // Symbols & Indicators
+  { char: '⭐', category: 'symbols', name: 'star gold rate favorite review' },
+  { char: '✨', category: 'symbols', name: 'sparkles shine glow clean premium magic' },
+  { char: '🎉', category: 'symbols', name: 'tada celebration party congrats' },
+  { char: '✅', category: 'symbols', name: 'checkmark green correct done completed success check' },
+  { char: '❌', category: 'symbols', name: 'cross red wrong incorrect close delete fail' },
+  { char: '💯', category: 'symbols', name: '100 perfect absolute best' },
+  { char: '⚠️', category: 'symbols', name: 'warning hazard alert caution danger' },
+  { char: '🚫', category: 'symbols', name: 'prohibited no stop forbidden' },
+  { char: '🏁', category: 'symbols', name: 'checkered flag finish start race' },
+  { char: '🚩', category: 'symbols', name: 'triangular flag milestone' },
+  { char: '🎈', category: 'symbols', name: 'balloon celebrate party' },
+  { char: '🔮', category: 'symbols', name: 'crystal ball magic future' },
+  { char: '🧿', category: 'symbols', name: 'nazar amulet evil eye' },
+  { char: '💔', category: 'symbols', name: 'broken heart sad' },
+  { char: '💘', category: 'symbols', name: 'heart arrow love' },
+  { char: '💖', category: 'symbols', name: 'sparkle heart love' },
+  { char: '💗', category: 'symbols', name: 'growing heart love' },
+  { char: '💓', category: 'symbols', name: 'beating heart love' },
+  { char: '💞', category: 'symbols', name: 'revolving hearts love' },
+  { char: '➡️', category: 'symbols', name: 'arrow right' },
+  { char: '⬅️', category: 'symbols', name: 'arrow left' },
+  { char: '⬆️', category: 'symbols', name: 'arrow up' },
+  { char: '⬇️', category: 'symbols', name: 'arrow down' },
+  { char: '↗️', category: 'symbols', name: 'arrow up right' },
+  { char: '↘️', category: 'symbols', name: 'arrow down right' },
+  { char: '🔄', category: 'symbols', name: 'arrows reload sync' },
+  { char: '🔁', category: 'symbols', name: 'arrows repeat loop' },
+  { char: '➕', category: 'symbols', name: 'plus add math' },
+  { char: '➖', category: 'symbols', name: 'minus subtract math' },
+  { char: '✖️', category: 'symbols', name: 'multiply math' },
+  { char: '➗', category: 'symbols', name: 'divide math' },
+  { char: '❓', category: 'symbols', name: 'question mark help query' },
+  { char: '❗', category: 'symbols', name: 'exclamation alert mark' },
+  { char: '⭕', category: 'symbols', name: 'circle red' },
+  { char: '🔴', category: 'symbols', name: 'red circle' },
+  { char: '🟢', category: 'symbols', name: 'green circle' },
+  { char: '🔵', category: 'symbols', name: 'blue circle' }
+]
+
 // ─── API helper (hardened) ───────────────────────────────────────────────────
 // ✅ AbortSignal timeout   → 10 s hard cap; prevents hanging requests
 // ✅ Exponential backoff   → 3 retries (400 ms / 800 ms / 1 600 ms)
@@ -290,6 +536,9 @@ export function TeamChat({
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isUploading, setIsUploading] = useState(false)
+  const [emojiSearch, setEmojiSearch] = useState('')
+  const [activeEmojiTab, setActiveEmojiTab] = useState<string>('all')
+  const chatInputRef = useRef<HTMLTextAreaElement>(null)
 
   // --- Threads & Links State ---
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null)
@@ -312,6 +561,13 @@ export function TeamChat({
     const cached = keyCache.getKey(workspaceId)
     if (cached) setTeamKey(cached)
   }, [workspaceId])
+
+  const filteredEmojis = EMOJIS_DATA.filter(emoji => {
+    const matchesSearch = emojiSearch ? emoji.name.toLowerCase().includes(emojiSearch.toLowerCase()) : true
+    const matchesCategory = activeEmojiTab === 'all' ? true : emoji.category === activeEmojiTab
+    return matchesSearch && matchesCategory
+  })
+
   const {
     messages: storeMessages,
     deleteMessage: deleteFromStore,
@@ -640,6 +896,13 @@ export function TeamChat({
     }
   }
 
+  const handleAtClick = () => {
+    setInputText(prev => prev + '@')
+    setTimeout(() => {
+      chatInputRef.current?.focus()
+    }, 0)
+  }
+
   // ── Create Thread ─────────────────────────────────────────────────────────
 
   const handleCreateThread = async () => {
@@ -745,12 +1008,6 @@ export function TeamChat({
 
       const newReply = await response.json()
       useTeamStore.getState().addThreadReply(selectedThreadId, newReply)
-
-      // Update thread reply count locally
-      const updatedThreads = currentThreads.map(t =>
-        t.id === selectedThreadId ? { ...t, reply_count: (t.reply_count || 0) + 1 } : t
-      )
-      useTeamStore.getState().setThreads(workspaceId, updatedThreads)
 
       toast.success('Reply sent')
     } catch (err: any) {
@@ -870,21 +1127,21 @@ export function TeamChat({
       }
 
       return (
-        <div className="mt-3 bg-[#2D8CFF]/10 border border-[#2D8CFF]/20 rounded-xl md:rounded-2xl p-3 md:p-5 group hover:bg-[#2D8CFF]/15 transition-all w-[260px] md:w-[320px] max-w-full">
-          <div className="flex items-center gap-3 md:gap-4 mb-3 md:mb-4">
-            <div className="w-11 h-11 rounded-xl bg-[#2D8CFF] flex items-center justify-center shadow-lg shadow-[#2D8CFF]/20 group-hover:scale-110 transition-transform">
-              <Video className="w-5 h-5 text-white" />
+        <div className="mt-2.5 bg-white/3 border border-white/5 rounded-lg p-2.5 md:p-3 group hover:bg-white/5 transition-all w-[220px] md:w-[260px] max-w-full">
+          <div className="flex items-center gap-2.5 mb-2.5">
+            <div className="w-9 h-9 rounded-lg bg-[#2D8CFF]/20 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+              <Video className="w-4 h-4 text-[#2D8CFF]" />
             </div>
             <div className="min-w-0">
-              <h4 className="font-lexend font-bold text-[16px] text-white tracking-tight">{labels[linkType] ?? 'Video Call'}</h4>
-              <p className="font-mona text-[12px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
+              <h4 className="font-lexend font-bold text-[14px] text-white tracking-tight">{labels[linkType] ?? 'Video Call'}</h4>
+              <p className="font-mona text-[11px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
             </div>
           </div>
           <a
             href={linkUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 w-full py-2.5 bg-[#2D8CFF] hover:bg-[#2D8CFF]/90 text-white rounded-xl font-lexend font-bold text-[13px] transition-all"
+            className="flex items-center justify-center gap-2 w-full py-2 bg-[#2D8CFF] hover:bg-[#2D8CFF]/90 text-white rounded-lg font-lexend font-bold text-[12px] transition-all"
           >
             Join Now ↗
           </a>
@@ -896,23 +1153,23 @@ export function TeamChat({
     if (['github_pr', 'github_repo', 'github'].includes(linkType)) {
       const isPR = linkType === 'github_pr'
       return (
-        <div className="mt-3 bg-white/3 border border-white/8 rounded-xl md:rounded-2xl p-3 md:p-5 group hover:bg-white/5 transition-all w-[260px] md:w-[320px] max-w-full">
-          <div className="flex items-center gap-3 md:gap-4 mb-3 md:mb-4">
-            <div className="w-11 h-11 rounded-xl bg-white text-black flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-              <Github className="w-5 h-5" />
+        <div className="mt-2.5 bg-white/3 border border-white/5 rounded-lg p-2.5 md:p-3 group hover:bg-white/5 transition-all w-[220px] md:w-[260px] max-w-full">
+          <div className="flex items-center gap-2.5 mb-2.5">
+            <div className="w-9 h-9 rounded-lg bg-white/10 text-white flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+              <Github className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <h4 className="font-lexend font-bold text-[16px] text-white tracking-tight">
+              <h4 className="font-lexend font-bold text-[14px] text-white tracking-tight">
                 {isPR ? 'Pull Request' : 'GitHub Resource'}
               </h4>
-              <p className="font-mona text-[12px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
+              <p className="font-mona text-[11px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
             </div>
           </div>
           <a
             href={linkUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 w-full py-2.5 bg-white hover:bg-white/90 text-black rounded-xl font-lexend font-bold text-[13px] transition-all"
+            className="flex items-center justify-center gap-2 w-full py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg font-lexend font-bold text-[12px] transition-all border border-white/5"
           >
             Open Repository <ExternalLink className="w-3.5 h-3.5" />
           </a>
@@ -923,23 +1180,23 @@ export function TeamChat({
     // YouTube Cards
     if (linkType === 'youtube') {
       return (
-        <div className="mt-3 bg-[#FF0000]/5 border border-[#FF0000]/20 rounded-xl md:rounded-2xl p-3 md:p-5 group hover:bg-[#FF0000]/10 transition-all w-[260px] md:w-[320px] max-w-full">
-          <div className="flex items-center gap-3 md:gap-4 mb-3 md:mb-4">
-            <div className="w-11 h-11 rounded-xl bg-[#FF0000] flex items-center justify-center shadow-lg shadow-[#FF0000]/20 group-hover:scale-110 transition-transform">
-              <Youtube className="w-5 h-5 text-white" />
+        <div className="mt-2.5 bg-white/3 border border-white/5 rounded-lg p-2.5 md:p-3 group hover:bg-white/5 transition-all w-[220px] md:w-[260px] max-w-full">
+          <div className="flex items-center gap-2.5 mb-2.5">
+            <div className="w-9 h-9 rounded-lg bg-[#FF0000]/20 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+              <Youtube className="w-4 h-4 text-[#FF0000]" />
             </div>
             <div className="min-w-0 flex-1">
-              <h4 className="font-lexend font-bold text-[16px] text-white tracking-tight">YouTube Video</h4>
-              <p className="font-mona text-[12px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
+              <h4 className="font-lexend font-bold text-[14px] text-white tracking-tight">YouTube Video</h4>
+              <p className="font-mona text-[11px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
             </div>
           </div>
           <a
             href={linkUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 w-full py-2.5 bg-[#FF0000] hover:bg-[#FF0000]/90 text-white rounded-xl font-lexend font-bold text-[13px] transition-all"
+            className="flex items-center justify-center gap-2 w-full py-2 bg-[#FF0000] hover:bg-[#FF0000]/90 text-white rounded-lg font-lexend font-bold text-[12px] transition-all"
           >
-            Watch Video <Play className="w-3.5 h-3.5 fill-current" />
+            Watch Video <Play className="w-3 h-3 fill-current" />
           </a>
         </div>
       )
@@ -947,21 +1204,21 @@ export function TeamChat({
 
     if (linkType === 'loom') {
       return (
-        <div className="mt-3 bg-[#625df5]/5 border border-[#625df5]/20 rounded-xl md:rounded-2xl p-3 md:p-5 group hover:bg-[#625df5]/10 transition-all w-[260px] md:w-[320px] max-w-full">
-          <div className="flex items-center gap-3 md:gap-4 mb-3 md:mb-4">
-            <div className="w-11 h-11 rounded-xl bg-[#625df5] flex items-center justify-center shadow-lg shadow-[#625df5]/20 group-hover:scale-110 transition-transform">
-              <Play className="w-5 h-5 text-white fill-current" />
+        <div className="mt-2.5 bg-white/3 border border-white/5 rounded-lg p-2.5 md:p-3 group hover:bg-white/5 transition-all w-[220px] md:w-[260px] max-w-full">
+          <div className="flex items-center gap-2.5 mb-2.5">
+            <div className="w-9 h-9 rounded-lg bg-[#625df5]/20 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+              <Play className="w-4 h-4 text-[#625df5] fill-current" />
             </div>
             <div className="min-w-0 flex-1">
-              <h4 className="font-lexend font-bold text-[16px] text-white tracking-tight">Loom Recap</h4>
-              <p className="font-mona text-[12px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
+              <h4 className="font-lexend font-bold text-[14px] text-white tracking-tight">Loom Recap</h4>
+              <p className="font-mona text-[11px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
             </div>
           </div>
           <a
             href={linkUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 w-full py-2.5 bg-[#625df5] hover:bg-[#625df5]/90 text-white rounded-xl font-lexend font-bold text-[13px] transition-all"
+            className="flex items-center justify-center gap-2 w-full py-2 bg-[#625df5] hover:bg-[#625df5]/90 text-white rounded-lg font-lexend font-bold text-[12px] transition-all"
           >
             Watch Space <ExternalLink className="w-3.5 h-3.5" />
           </a>
@@ -975,16 +1232,16 @@ export function TeamChat({
     // Default Fallback
     return (
       <a href={linkUrl} target="_blank" rel="noopener noreferrer"
-        className="mt-3 inline-flex items-center gap-3 bg-white/3 border border-white/8 hover:border-white/20 rounded-xl px-4 py-3 group transition-all max-w-[280px] md:max-w-[340px]"
+        className="mt-2.5 inline-flex items-center gap-2.5 bg-white/3 border border-white/5 hover:border-white/10 rounded-lg px-3 py-2 group transition-all w-[220px] md:w-[260px] max-w-full"
       >
-        <div className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center shrink-0">
+        <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center shrink-0">
           <LinkIcon type={linkType} url={linkUrl} />
         </div>
         <div className="flex flex-col min-w-0 flex-1">
-          <span className="font-lexend font-semibold text-[13px] text-white/90 group-hover:text-white truncate">
+          <span className="font-lexend font-semibold text-[12px] text-white/90 group-hover:text-white truncate">
             {displayTitle || getSafeHostname(linkUrl)}
           </span>
-          <span className="font-mona text-[11px] text-white/40 truncate">{linkUrl}</span>
+          <span className="font-mona text-[10px] text-white/40 truncate">{linkUrl}</span>
         </div>
         <ExternalLink className="w-3.5 h-3.5 text-white/10 group-hover:text-white transition-colors shrink-0" />
       </a>
@@ -1263,8 +1520,13 @@ export function TeamChat({
                                 </div>
                               </div>
                             ) : (
-                              <div className={`flex flex-col gap-1 max-w-full relative ${msg.link_url ? 'p-2 rounded-[22px] border-2 border-[#22C55E]/50 bg-[#22C55E]/5 shadow-[0_0_20px_rgba(34,197,94,0.1)] mb-2' : ''
-                                }`}>
+                              <div className={`flex flex-col gap-1 max-w-full relative ${msg.link_url 
+                                ? `p-3 rounded-lg border shadow-md mb-2 ${
+                                    isOwn 
+                                      ? 'bg-[#7B2FFF]/4 border-[#7B2FFF]/15 shadow-[#7B2FFF]/2' 
+                                      : 'bg-[#1A1A1A] border-white/5'
+                                  }` 
+                                : ''}`}>
                                 {/* Reply Context */}
                                 {msg.reply_to_id && (
                                   <div
@@ -1289,9 +1551,9 @@ export function TeamChat({
 
                                 <div
                                   id={`msg-${msg.id}`}
-                                  className={`relative ${msg.message_type === 'image' ? 'p-[2px]' : 'px-4 py-2'} rounded-2xl w-fit max-w-full ${isOwn
-                                    ? `bg-[#7B2FFF] bg-opacity-[0.18] ${msg.link_url ? 'border-transparent' : 'border border-[#7B2FFF]/30'} text-white rounded-br-sm`
-                                    : `bg-[#1A1A1A] ${msg.link_url ? 'border-transparent' : 'border border-transparent'} text-[#C0C0C0] rounded-bl-sm`
+                                  className={`relative ${msg.message_type === 'image' ? 'p-[2px]' : msg.link_url ? 'p-0.5' : 'px-4 py-2'} rounded-2xl w-fit max-w-full ${isOwn
+                                    ? `bg-[#7B2FFF] bg-opacity-[0.18] ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-[#7B2FFF]/30'} text-white rounded-br-sm`
+                                    : `bg-[#1A1A1A] ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-transparent'} text-[#C0C0C0] rounded-bl-sm`
                                     } ${msg.reply_to_id ? 'rounded-t-none' : ''}`}
                                 >
                                   {msg.message_type === 'image' && msg.attachment_url ? (
@@ -1316,7 +1578,9 @@ export function TeamChat({
                                   <p className={`font-sans ${msg.message_type === 'image' ? 'text-[11px] text-white/40 px-2 pb-1 mt-1' : 'text-[13px] md:text-[15px] lg:text-[16px] text-white/95'} whitespace-pre-wrap leading-relaxed break-words overflow-hidden`}>
                                     {msg.message_type === 'poll' ? 'Launched a team poll ↓' :
                                       msg.message_type === 'event' ? 'Scheduled a team event ↓' :
-                                        msg.message_type === 'code_review' ? 'Requested a code review ↓' :
+                                        (msg.message_type === 'code_review' || 
+                                         msg.decryptedContent?.includes('"type":"code_review_request"') || 
+                                         msg.content?.includes('"type":"code_review_request"')) ? 'Requested a code review ↓' :
                                           (msg.decryptedContent || msg.content)}
                                   </p>
                                 </div>
@@ -1551,6 +1815,7 @@ export function TeamChat({
                     accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain,text/csv,application/zip,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/javascript,text/typescript,application/json,text/markdown"
                   />
                     <textarea
+                      ref={chatInputRef}
                       value={inputText}
                       onChange={e => {
                         setInputText(e.target.value);
@@ -1568,33 +1833,86 @@ export function TeamChat({
                   {/* Emoji Popover */}
                   <Popover.Root>
                     <Popover.Trigger asChild>
-                      <div className="flex items-center justify-center p-1.5 lg:p-2 text-white/40 hover:text-white cursor-pointer transition-colors pb-1.5 lg:pb-2.5">
+                      <button className="flex items-center justify-center p-1.5 lg:p-2 text-white/40 hover:text-white cursor-pointer transition-colors pb-1.5 lg:pb-2.5 outline-none">
                         <Smile className="w-5 h-5 lg:w-4.5 lg:h-4.5 max-h-[20px]" />
-                      </div>
+                      </button>
                     </Popover.Trigger>
                     <Popover.Portal>
                       <Popover.Content
-                        className="z-50 bg-[#0A0A0A] border border-white/10 rounded-xl p-2 shadow-2xl w-70 animate-in fade-in slide-in-from-bottom-2"
+                        className="z-50 bg-[#0A0A0A] border border-white/10 rounded-xl p-3 shadow-2xl w-80 animate-in fade-in slide-in-from-bottom-2 select-none"
                         sideOffset={10}
                       >
-                        <div className="flex flex-wrap gap-1">
-                          {['❤️', '🔥', '😂', '👍', '🚀', '⭐', '✨', '⚡', '🙌', '🎉', '💡', '✅', '❌', '👀', '🔨', '💻', '🎨', '🔍', '📅', '📝'].map((emoji) => (
+                        {/* Emoji Search */}
+                        <div className="flex items-center gap-2 px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-lg mb-2">
+                          <Search className="w-4 h-4 text-white/40 shrink-0" />
+                          <input
+                            type="text"
+                            placeholder="Search emojis..."
+                            value={emojiSearch}
+                            onChange={(e) => setEmojiSearch(e.target.value)}
+                            className="bg-transparent border-none outline-none text-xs text-white placeholder-white/30 flex-1 w-full"
+                          />
+                          {emojiSearch && (
                             <button
-                              key={emoji}
-                              onClick={() => setInputText(prev => prev + emoji)}
-                              className="w-8 h-8 flex items-center justify-center hover:bg-white/10 rounded-md text-lg transition-colors"
+                              onClick={() => setEmojiSearch('')}
+                              className="text-white/40 hover:text-white text-xs font-bold"
                             >
-                              {emoji}
+                              ✕
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Emoji Categories Row */}
+                        <div className="flex gap-1 overflow-x-auto pb-2 mb-2 scrollbar-none border-b border-white/5">
+                          {EMOJI_CATEGORIES.map(cat => (
+                            <button
+                              key={cat.id}
+                              onClick={() => {
+                                setActiveEmojiTab(cat.id);
+                                setEmojiSearch('');
+                              }}
+                              className={`px-2 py-0.5 rounded text-[10px] font-medium transition-all ${
+                                activeEmojiTab === cat.id
+                                  ? 'bg-[#7B2FFF] text-white'
+                                  : 'bg-white/5 text-white/50 hover:bg-white/10 hover:text-white'
+                              }`}
+                            >
+                              {cat.name}
                             </button>
                           ))}
+                        </div>
+
+                        {/* Scrollable Emojis Grid */}
+                        <div className="overflow-y-auto max-h-48 grid grid-cols-6 gap-1 pr-1 custom-scrollbar scroll-smooth">
+                          {filteredEmojis.map(emoji => (
+                            <button
+                              key={`${emoji.category}-${emoji.char}`}
+                              onClick={() => {
+                                setInputText(prev => prev + emoji.char);
+                                chatInputRef.current?.focus();
+                              }}
+                              title={emoji.name}
+                              className="w-9 h-9 flex items-center justify-center hover:bg-white/10 rounded-lg text-xl transition-all duration-150 hover:scale-110 active:scale-95"
+                            >
+                              {emoji.char}
+                            </button>
+                          ))}
+                          {filteredEmojis.length === 0 && (
+                            <div className="col-span-6 py-6 text-center text-xs text-white/40 font-jetbrains">
+                              No emojis found
+                            </div>
+                          )}
                         </div>
                       </Popover.Content>
                     </Popover.Portal>
                   </Popover.Root>
 
-                  <div className="flex items-center justify-center p-1.5 lg:p-2 text-white/40 hover:text-white cursor-pointer transition-colors pb-1.5 lg:pb-2.5 mr-1">
+                  <button
+                    onClick={handleAtClick}
+                    className="flex items-center justify-center p-1.5 lg:p-2 text-white/40 hover:text-white cursor-pointer transition-colors pb-1.5 lg:pb-2.5 mr-1 outline-none"
+                  >
                     <AtSign className="w-5 h-5 lg:w-4.5 lg:h-4.5 max-h-[20px]" />
-                  </div>
+                  </button>
                 </div>
 
                 <button

@@ -1,6 +1,6 @@
 import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
-import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
+import { getSupabaseUserId, unauthorizedResponse, checkAccountStatus } from '@/lib/auth'
 import { checkRateLimit, ratelimit } from '@/lib/rate-limit'
 import { z } from 'zod'
 import type { NextRequest } from 'next/server'
@@ -344,6 +344,10 @@ export async function POST(request: NextRequest) {
     // ── Auth ──────────────────────────────────────────────────────────────
     const { userId: clerkId } = await auth()
     if (!clerkId) return unauthorizedResponse()
+
+    // Enforce account security verification for ban/suspension
+    const accountStatusResponse = await checkAccountStatus(clerkId)
+    if (accountStatusResponse) return accountStatusResponse
 
     // ── Rate limit ────────────────────────────────────────────────────────
     const rateLimitResp = await checkRateLimit(ratelimit, clerkId)

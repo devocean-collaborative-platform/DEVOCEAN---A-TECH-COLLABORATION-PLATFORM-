@@ -60,42 +60,41 @@ export default function OpinionsPreview({ opinions, userId, isOwner }: OpinionsP
   }
 
   return (
-    <section className="shiny-3d-card p-8 group relative overflow-hidden">
-      {/* Subtle top-left light source reflection */}
-      <div className="absolute inset-0 block pointer-events-none bg-[linear-gradient(135deg,rgba(255,255,255,0.05)_0%,rgba(255,255,255,0)_40%)] z-0 mix-blend-overlay"></div>
-      
+    <section className="relative w-full">
       <div className="relative z-10">
-      <div className="flex items-center justify-between mb-5">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
-          <span>💬</span> My Opinions
+      <div className="flex items-center justify-between mb-8 px-4">
+        <h2 className="text-[10px] font-bold text-white uppercase tracking-[0.3em] flex items-center gap-3">
+          <div className="w-1.5 h-1.5 rounded-full bg-purple-500 shadow-[0_0_10px_rgba(163,82,255,0.8)]" />
+          My Opinions
         </h2>
-        <Link href="/opinions" className="flex items-center gap-1 text-xs text-purple-400 font-medium transition-colors">
+        <Link href="/opinions" className="flex items-center gap-2 text-[10px] text-purple-400 font-black uppercase tracking-widest hover:text-purple-300 transition-colors">
           View More <ArrowRight className="w-3 h-3" />
         </Link>
       </div>
-
+      
       {opinions.length === 0 ? (
-        <div className="text-center py-8 text-gray-500 text-sm">
+        <div className="text-center py-20 bg-white/[0.02] rounded-3xl border border-white/[0.05] text-gray-500 text-xs font-medium uppercase tracking-widest">
           No opinions shared yet.
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 gap-6">
           {opinions.map((opinion) => (
             <div 
               key={opinion.id} 
-              onClick={() => handleCardClick(opinion.id)}
-              className="group p-5 rounded-2xl mb-4 shiny-3d-card border-none cursor-pointer transition-all relative overflow-hidden shadow-[inset_1px_1px_2px_rgba(255,255,255,0.02),4px_4px_8px_rgba(0,0,0,0.5)]"
+              className="group p-8 rounded-[32px] bg-[#0a0a0a] border border-white/[0.05] shadow-[0_20px_50px_rgba(0,0,0,0.3)] transition-all relative overflow-hidden"
             >
-              {/* Subtle top-left light source reflection for child card */}
-              <div className="absolute inset-0 block pointer-events-none bg-[linear-gradient(135deg,rgba(255,255,255,0.05)_0%,rgba(255,255,255,0)_40%)] z-0 mix-blend-overlay"></div>
+              {/* Subtle accent glow */}
+              <div className="absolute top-0 right-0 w-64 h-64 bg-purple-500/5 blur-[100px] -mr-32 -mt-32 rounded-full" />
+              
               {opinion.title && (
-                <h3 className="font-semibold text-white text-sm mb-2 transition-colors">
+                <h3 className="text-xs font-black text-white mb-4 tracking-tight leading-tight">
                   {opinion.title}
                 </h3>
               )}
+              
               <div className="relative">
                 <p className={cn(
-                  "text-muted-foreground text-sm leading-relaxed mb-3 whitespace-pre-wrap break-words",
+                  "text-gray-400 text-[10px] md:text-[11px] leading-relaxed mb-6 whitespace-pre-wrap break-words font-medium",
                   mounted && !expandedOpinions.has(opinion.id) && opinion.body.length > 220 && "line-clamp-4"
                 )}>
                   {opinion.body}
@@ -105,10 +104,10 @@ export default function OpinionsPreview({ opinions, userId, isOwner }: OpinionsP
                   <button
                     type="button"
                     onClick={(e) => toggleExpand(opinion.id, e)}
-                    className="text-xs font-bold text-purple-400 mb-4 tracking-wide uppercase relative z-20"
+                    className="text-[10px] font-black text-purple-400 mb-6 tracking-[0.2em] uppercase hover:text-purple-300 transition-colors relative z-20"
                     suppressHydrationWarning
                   >
-                    {expandedOpinions.has(opinion.id) ? 'Collapse' : 'See more'}
+                    {expandedOpinions.has(opinion.id) ? 'Collapse Content' : 'Read Full Opinion'}
                   </button>
                 )}
               </div>
@@ -116,20 +115,21 @@ export default function OpinionsPreview({ opinions, userId, isOwner }: OpinionsP
               {/* Images */}
               {opinion.image_urls && opinion.image_urls.length > 0 && (
                 <div 
-                  className="mb-4 rounded-xl overflow-hidden border border-[var(--card-border)] bg-[var(--sidebar-bg)] cursor-zoom-in relative z-20"
+                  className="mb-6 rounded-2xl overflow-hidden border border-white/5 bg-[#111] cursor-zoom-in relative z-20 group/img"
                   onClick={(e) => handleImageClick(opinion.image_urls![0], e)}
                 >
                   <img 
                     src={opinion.image_urls[0]} 
                     alt="Opinion Image" 
-                    className="w-full h-auto max-h-[300px] object-cover transition-transform duration-500"
+                    className="w-full h-auto max-h-[500px] object-cover transition-transform duration-700 group-hover/img:scale-105"
                   />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover/img:opacity-100 transition-opacity" />
                 </div>
               )}
 
               {/* Links */}
               {opinion.link_urls && opinion.link_urls.length > 0 && (
-                <div className="flex flex-col gap-2 mb-4 relative z-20">
+                <div className="flex flex-col gap-3 mb-6 relative z-20">
                   {opinion.link_urls.map((url, idx) => {
                     const title = opinion.link_titles?.[idx] || url
                     return (
@@ -139,37 +139,33 @@ export default function OpinionsPreview({ opinions, userId, isOwner }: OpinionsP
                         target="_blank" 
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="flex items-center gap-2 p-2.5 rounded-lg bg-blue-500/10 border border-blue-500/20 transition-colors w-full group/link"
+                        className="flex items-center gap-3 p-4 rounded-2xl bg-white/[0.03] border border-white/[0.05] hover:bg-white/[0.08] hover:border-white/10 transition-all w-full group/link"
                       >
-                        <LinkIcon className="w-3.5 h-3.5 text-blue-400 group-hover/link:text-blue-300" />
-                        <span className="text-xs font-semibold text-blue-300 group-hover/link:text-blue-200 truncate flex-1">
+                        <div className="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center border border-blue-500/20">
+                          <LinkIcon className="w-3.5 h-3.5 text-blue-400" />
+                        </div>
+                        <span className="text-xs font-bold text-gray-300 group-hover/link:text-white transition-colors truncate flex-1">
                           {title}
                         </span>
+                        <ArrowRight className="w-3.5 h-3.5 text-gray-600 group-hover/link:text-white transition-all transform group-hover/link:translate-x-1" />
                       </a>
                     )
                   })}
                 </div>
               )}
 
-              {/* Hashtags */}
-              {opinion.opinion_hashtags && opinion.opinion_hashtags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mb-3">
-                  {opinion.opinion_hashtags.slice(0, 4).map(({ hashtag }) => (
-                    <span key={hashtag} className="text-xs text-purple-400/70 font-medium">
-                      #{hashtag}
-                    </span>
-                  ))}
+              <div className="pt-6 border-t border-white/[0.05] flex items-center justify-between">
+                <div className="flex items-center gap-6">
+                  <button className="flex items-center gap-2 text-gray-500 hover:text-red-400 transition-colors group/stat">
+                    <Heart className="w-4 h-4 group-hover/stat:fill-red-400/20" /> 
+                    <span className="text-[11px] font-black uppercase tracking-widest">{opinion.like_count}</span>
+                  </button>
+                  <button className="flex items-center gap-2 text-gray-500 hover:text-blue-400 transition-colors group/stat">
+                    <MessageCircle className="w-4 h-4 group-hover/stat:fill-blue-400/20" /> 
+                    <span className="text-[11px] font-black uppercase tracking-widest">{opinion.comment_count}</span>
+                  </button>
                 </div>
-              )}
-
-              <div className="flex items-center gap-4 text-gray-500 text-xs">
-                <span className="flex items-center gap-1">
-                  <Heart className="w-3.5 h-3.5" /> {opinion.like_count}
-                </span>
-                <span className="flex items-center gap-1">
-                  <MessageCircle className="w-3.5 h-3.5" /> {opinion.comment_count}
-                </span>
-                <span className="ml-auto">
+                <span className="text-[10px] font-bold text-gray-600 uppercase tracking-widest">
                   {mounted && formatDistanceToNow(new Date(opinion.created_at), { addSuffix: true })}
                 </span>
               </div>

@@ -187,7 +187,7 @@ function SubmitLeaveView({
           ) : (
             <LogOut className="w-4 h-4" />
           )}
-          Submit Leave Request
+          {isAdmin ? "Leave Admin Role" : "Submit Leave Request"}
         </button>
       </div>
     </div>
@@ -440,7 +440,9 @@ export default function LeaveRequestModal({
 
   const title = effectiveShowRespond
     ? `Leave Requests — ${workspaceName}`
-    : `Request to Leave ${workspaceName}`;
+    : myRole === "admin"
+      ? `Leave Admin Role — ${workspaceName}`
+      : `Request to Leave ${workspaceName}`;
 
   return (
     <AnimatePresence>
