@@ -283,31 +283,36 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                 <p className="text-white/40 font-mona text-sm">No active pull requests at the moment.</p>
               </div>
             ) : prs.map((pr) => (
-              <div key={pr.pr_id} className="group relative overflow-hidden p-5 rounded-2xl bg-[#0A0A0A] border border-white/[0.06] hover:border-emerald-500/30 hover:bg-[#0D0D0D] transition-all duration-300 shadow-lg">
-                <div className="absolute top-0 right-0 p-4 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <a href={pr.github_url} target="_blank" rel="noopener noreferrer" className="p-2 rounded-lg bg-white/5 hover:bg-emerald-500/20 text-white/40 hover:text-emerald-400 transition-colors inline-block">
-                    <ExternalLink className="w-4 h-4" />
-                  </a>
+              <a 
+                key={pr.pr_id} 
+                href={pr.github_url} 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="group block relative overflow-hidden p-3.5 sm:p-5 rounded-2xl bg-[#0A0A0A] border border-white/[0.06] hover:border-emerald-500/30 hover:bg-[#0D0D0D] transition-all duration-300 shadow-lg cursor-pointer"
+              >
+                {/* Static redirect icon, always visible but elegant */}
+                <div className="absolute top-3.5 right-3.5 text-white/30 group-hover:text-emerald-400 transition-colors">
+                  <ExternalLink className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
 
-                <div className="flex items-start gap-4">
+                <div className="flex items-start gap-2.5 sm:gap-4">
                   <div className="shrink-0 mt-0.5">
                     {pr.status === 'merged' ? (
-                      <div className="w-9 h-9 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center shadow-[0_0_15px_rgba(168,85,247,0.15)]">
-                        <CheckCircle2 className="w-4.5 h-4.5 text-purple-400" />
+                      <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center shadow-[0_0_15px_rgba(168,85,247,0.15)]">
+                        <CheckCircle2 className="w-3.5 h-3.5 sm:w-4.5 sm:h-4.5 text-purple-400" />
                       </div>
                     ) : (
-                      <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shadow-[0_0_15px_rgba(52,211,153,0.15)]">
-                        <GitPullRequest className="w-4.5 h-4.5 text-emerald-400" />
+                      <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shadow-[0_0_15px_rgba(52,211,153,0.15)]">
+                        <GitPullRequest className="w-3.5 h-3.5 sm:w-4.5 sm:h-4.5 text-emerald-400" />
                       </div>
                     )}
                   </div>
 
-                  <div className="flex-1 min-w-0 pr-10">
-                    <div className="flex items-center gap-2 mb-1.5">
-                      <span className="text-[10px] font-bold text-white/30 font-jetbrains uppercase tracking-widest">PR #{pr.pr_number}</span>
+                  <div className="flex-1 min-w-0 pr-6 sm:pr-10">
+                    <div className="flex items-center gap-1.5 sm:gap-2 mb-1 sm:mb-1.5">
+                      <span className="text-[8px] sm:text-[10px] font-bold text-white/30 font-jetbrains uppercase tracking-widest">PR #{pr.pr_number}</span>
                       <span className={cn(
-                        "text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-widest border",
+                        "text-[7px] sm:text-[9px] font-bold px-1 py-0.5 sm:px-1.5 rounded uppercase tracking-widest border",
                         pr.status === 'open' ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" :
                         pr.status === 'merged' ? "bg-purple-500/10 text-purple-400 border-purple-500/20" :
                         "bg-white/5 text-white/40 border-white/10"
@@ -315,24 +320,24 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                         {pr.status}
                       </span>
                     </div>
-                    <h3 className="text-sm font-bold text-white font-lexend truncate group-hover:text-emerald-400 transition-colors">
+                    <h3 className="text-[11px] sm:text-sm font-bold text-white font-lexend truncate group-hover:text-emerald-400 transition-colors">
                       {pr.title}
                     </h3>
                     
-                    <div className="flex items-center gap-4 mt-4">
-                      <div className="flex items-center gap-2 bg-white/5 rounded-full pr-3 p-0.5 border border-white/[0.04]">
-                        <Avatar src={pr.author_avatar_url} fallback={pr.author.charAt(0)} className="w-5 h-5 rounded-full" />
-                        <span className="text-[11px] font-semibold text-white/70 font-mona truncate max-w-[100px]">@{pr.author}</span>
+                    <div className="flex items-center gap-2 sm:gap-4 mt-2 sm:mt-4">
+                      <div className="flex items-center gap-1.5 bg-white/5 rounded-full pr-2.5 p-0.5 border border-white/[0.04]">
+                        <Avatar src={pr.author_avatar_url} fallback={pr.author.charAt(0)} className="w-4 h-4 sm:w-5 sm:h-5 rounded-full" />
+                        <span className="text-[9px] sm:text-[11px] font-semibold text-white/70 font-mona truncate max-w-[80px] sm:max-w-[100px]">@{pr.author}</span>
                       </div>
                       
-                      <div className="flex items-center gap-1.5 text-[11px] font-mona text-white/40 bg-white/5 px-2 py-1 rounded-md border border-white/[0.04]">
-                        <GitBranch className="w-3 h-3 text-white/30" />
-                        <span className="truncate max-w-[120px]">{pr.branch_name}</span>
+                      <div className="flex items-center gap-1 sm:gap-1.5 text-[9px] sm:text-[11px] font-mona text-white/40 bg-white/5 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md border border-white/[0.04]">
+                        <GitBranch className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-white/30" />
+                        <span className="truncate max-w-[90px] sm:max-w-[120px]">{pr.branch_name}</span>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </a>
             ))}
           </div>
         </section>

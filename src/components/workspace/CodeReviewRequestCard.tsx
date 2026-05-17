@@ -171,38 +171,38 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
       <div className="absolute -inset-[1px] bg-gradient-to-br from-white/10 to-transparent rounded-2xl pointer-events-none opacity-50 group-hover/card:opacity-100 transition-opacity" />
 
       {/* Header */}
-      <div className="relative p-3 border-b border-white/5 bg-white/[0.03] flex items-start gap-3 sm:gap-4">
-        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-[#625DF5]/20 to-[#625DF5]/5 flex items-center justify-center flex-shrink-0 border border-[#625DF5]/30 shadow-[0_0_20px_rgba(98,93,245,0.15)] ring-1 ring-white/10">
-          <GitPullRequest className="w-4 h-4 sm:w-5.5 sm:h-5.5 text-[#625DF5]" />
+      <div className="relative p-2.5 sm:p-3 border-b border-white/5 bg-white/[0.03] flex items-start gap-2 sm:gap-4">
+        <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-gradient-to-br from-[#625DF5]/20 to-[#625DF5]/5 flex items-center justify-center flex-shrink-0 border border-[#625DF5]/30 shadow-[0_0_20px_rgba(98,93,245,0.15)] ring-1 ring-white/10">
+          <GitPullRequest className="w-3.5 h-3.5 sm:w-5.5 sm:h-5.5 text-[#625DF5]" />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-            <span className="text-[7px] sm:text-[8px] font-mona font-bold text-[#625DF5] uppercase tracking-[0.25em] bg-[#625DF5]/10 px-2 py-0.5 rounded-full border border-[#625DF5]/20">
+          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 mb-1 sm:mb-1.5">
+            <span className="text-[6px] sm:text-[8px] font-mona font-bold text-[#625DF5] uppercase tracking-[0.25em] bg-[#625DF5]/10 px-1.5 py-0.5 rounded-full border border-[#625DF5]/20">
               PR_REVIEW
             </span>
             {status === 'approved' && (
-              <span className="text-[7px] sm:text-[8px] font-mona font-bold text-green-400 uppercase tracking-widest bg-green-400/10 px-2 py-0.5 rounded-full border border-green-400/20 flex items-center gap-1">
-                <CheckCircle2 className="w-2.5 h-2.5" /> STABLE
+              <span className="text-[6px] sm:text-[8px] font-mona font-bold text-green-400 uppercase tracking-widest bg-green-400/10 px-1.5 py-0.5 rounded-full border border-green-400/20 flex items-center gap-0.5 sm:gap-1">
+                <CheckCircle2 className="w-2 h-2 sm:w-2.5 sm:h-2.5" /> STABLE
               </span>
             )}
             {status === 'changes_requested' && (
-              <span className="text-[7px] sm:text-[8px] font-mona font-bold text-red-400 uppercase tracking-widest bg-red-400/10 px-2 py-0.5 rounded-full border border-red-400/20 flex items-center gap-1">
-                <XCircle className="w-2.5 h-2.5" /> REVISE
+              <span className="text-[6px] sm:text-[8px] font-mona font-bold text-red-400 uppercase tracking-widest bg-red-400/10 px-1.5 py-0.5 rounded-full border border-red-400/20 flex items-center gap-0.5 sm:gap-1">
+                <XCircle className="w-2 h-2 sm:w-2.5 sm:h-2.5" /> REVISE
               </span>
             )}
             {status === 'pending' && (
-              <span className="text-[7px] sm:text-[8px] font-mona font-bold text-amber-400 uppercase tracking-widest bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-400/20 flex items-center gap-1">
-                <Clock className="w-2.5 h-2.5 animate-pulse" /> PENDING
+              <span className="text-[6px] sm:text-[8px] font-mona font-bold text-amber-400 uppercase tracking-widest bg-amber-400/10 px-1.5 py-0.5 rounded-full border border-amber-400/20 flex items-center gap-0.5 sm:gap-1">
+                <Clock className="w-2 h-2 sm:w-2.5 sm:h-2.5 animate-pulse" /> PENDING
               </span>
             )}
           </div>
-          <h3 className="text-[11px] sm:text-xs lg:text-sm font-lexend font-bold text-white truncate leading-snug">
-            {prNumber ? <span className="text-white/40 mr-1.5">#{prNumber}</span> : ''}{title || 'Code Review'}
+          <h3 className="text-[10px] sm:text-xs lg:text-sm font-lexend font-bold text-white truncate leading-snug">
+            {prNumber ? <span className="text-white/40 mr-1">#{prNumber}</span> : ''}{title || 'Code Review'}
           </h3>
           {branch && (
-            <div className="flex items-center gap-2 mt-1">
-              <div className="text-[8px] sm:text-[9px] font-mono text-white/40 bg-white/[0.03] px-1.5 py-0.5 rounded border border-white/5 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#625DF5]" /> {branch.trim()}
+            <div className="flex items-center gap-2 mt-0.5 sm:mt-1">
+              <div className="text-[7px] sm:text-[9px] font-mono text-white/40 bg-white/[0.03] px-1 py-0.5 rounded border border-white/5 flex items-center gap-1">
+                <span className="w-1 h-1 rounded-full bg-[#625DF5]" /> {branch.trim()}
               </div>
             </div>
           )}
@@ -212,34 +212,34 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
       {/* Modern Code Preview */}
       {description && (
         <div className="relative border-b border-white/5 bg-black/40 group/preview">
-          <div className="p-3">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-1.5">
-                <div className="flex gap-1">
-                  <div className="w-1.5 h-1.5 rounded-full bg-red-500/30" />
-                  <div className="w-1.5 h-1.5 rounded-full bg-yellow-500/30" />
-                  <div className="w-1.5 h-1.5 rounded-full bg-green-500/30" />
+          <div className="p-2 sm:p-3">
+            <div className="flex items-center justify-between mb-1.5 sm:mb-2">
+              <div className="flex items-center gap-1 sm:gap-1.5">
+                <div className="flex gap-0.5 sm:gap-1">
+                  <div className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-red-500/30" />
+                  <div className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-yellow-500/30" />
+                  <div className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-green-500/30" />
                 </div>
-                <span className="text-[7px] sm:text-[8px] font-mona font-bold text-white/20 uppercase tracking-[0.2em]">C_SNIPPET</span>
+                <span className="text-[6px] sm:text-[8px] font-mona font-bold text-white/20 uppercase tracking-[0.2em]">C_SNIPPET</span>
               </div>
               <button 
                 onClick={() => setIsExpanded(!isExpanded)}
-                className="text-[7px] sm:text-[8px] text-white/30 hover:text-white flex items-center gap-1.5 transition-all px-2 py-0.5 rounded hover:bg-white/5 border border-transparent hover:border-white/5"
+                className="text-[6px] sm:text-[8px] text-white/30 hover:text-white flex items-center gap-1 transition-all px-1.5 py-0.5 rounded hover:bg-white/5 border border-transparent hover:border-white/5"
               >
                 {isExpanded ? (
-                  <><ChevronUp className="w-3 h-3" /> LESS</>
+                  <><ChevronUp className="w-2.5 h-2.5" /> LESS</>
                 ) : (
-                  <><ChevronDown className="w-3 h-3" /> MORE</>
+                  <><ChevronDown className="w-2.5 h-2.5" /> MORE</>
                 )}
               </button>
             </div>
             <div className={cn(
-              "font-mono text-[9px] sm:text-[10px] lg:text-[11px] text-white/60 whitespace-pre-wrap overflow-hidden relative leading-[1.6] px-2 py-1 border-l border-[#625DF5]/20",
-              isExpanded ? "" : "max-h-[60px] sm:max-h-[100px]"
+              "font-mono text-[8px] sm:text-[10px] lg:text-[11px] text-white/60 whitespace-pre-wrap overflow-hidden relative leading-[1.4] sm:leading-[1.6] px-1.5 py-0.5 border-l border-[#625DF5]/20",
+              isExpanded ? "" : "max-h-[45px] sm:max-h-[100px]"
             )}>
               {description}
               {!isExpanded && (
-                <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-[#0A0A0A] to-transparent pointer-events-none" />
+                <div className="absolute bottom-0 left-0 right-0 h-8 sm:h-12 bg-gradient-to-t from-[#0A0A0A] to-transparent pointer-events-none" />
               )}
             </div>
           </div>
@@ -247,8 +247,8 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
       )}
 
       {/* Reviewers Matrix */}
-      <div className="px-3 py-2.5 border-b border-white/5 bg-white/[0.01]">
-        <div className="flex flex-wrap gap-2">
+      <div className="px-2.5 py-2 sm:px-3 sm:py-2.5 border-b border-white/5 bg-white/[0.01]">
+        <div className="flex flex-wrap gap-1.5 sm:gap-2">
           {reviewerIds?.map((rId: string) => {
             const member = members.find(m => 
               (m?.user?.id === rId) || 
@@ -262,27 +262,27 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
             const rStatus = approvalStatus[rId] || 'pending'
             return (
               <div key={rId} className={cn(
-                "group/rev flex items-center gap-1.5 sm:gap-2 bg-white/[0.03] rounded-full pl-1 pr-2 sm:pr-3 py-1 border border-white/5 transition-all hover:bg-white/[0.06] hover:border-[#625DF5]/20 hover:scale-105",
+                "group/rev flex items-center gap-1 sm:gap-2 bg-white/[0.03] rounded-full pl-0.5 pr-1.5 sm:pr-3 py-0.5 sm:py-1 border border-white/5 transition-all hover:bg-white/[0.06] hover:border-[#625DF5]/20 hover:scale-105",
                 rStatus === 'approved' && "border-green-500/30 bg-green-500/5",
                 rStatus === 'changes_requested' && "border-red-500/30 bg-red-500/5"
               )}>
-                <div className="w-5 h-5 sm:w-6.5 sm:h-6.5 rounded-full bg-white/10 overflow-hidden ring-1 ring-white/10 shadow-lg flex items-center justify-center shrink-0">
+                <div className="w-4 h-4 sm:w-6 sm:h-6 rounded-full bg-white/10 overflow-hidden ring-1 ring-white/10 shadow-lg flex items-center justify-center shrink-0">
                   {avatarUrl ? (
                     <img src={avatarUrl} className="w-full h-full object-cover transition-transform group-hover/rev:scale-110" alt="" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[7px] sm:text-[8px] font-bold text-white/40 bg-white/5">
+                    <div className="w-full h-full flex items-center justify-center text-[6px] sm:text-[8px] font-bold text-white/40 bg-white/5">
                       {fullName.charAt(0).toUpperCase()}
                     </div>
                   )}
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-[8px] sm:text-[9px] font-lexend font-medium text-white/80 leading-none mb-0.5 truncate max-w-[80px]">
+                  <span className="text-[7px] sm:text-[9px] font-lexend font-medium text-white/80 leading-none mb-0.5 truncate max-w-[65px] sm:max-w-[80px]">
                     {fullName.split(' ')[0]}
                   </span>
                   <div className="flex items-center gap-1">
-                    {rStatus === 'approved' && <span className="text-[6px] sm:text-[7px] font-mona font-bold text-green-400/75 uppercase">APPROVED</span>}
-                    {rStatus === 'changes_requested' && <span className="text-[6px] sm:text-[7px] font-mona font-bold text-red-400/75 uppercase">CHANGES</span>}
-                    {rStatus === 'pending' && <span className="text-[6px] sm:text-[7px] font-mona font-bold text-white/30 uppercase">PENDING</span>}
+                    {rStatus === 'approved' && <span className="text-[5px] sm:text-[7px] font-mona font-bold text-green-400/75 uppercase">APPROVED</span>}
+                    {rStatus === 'changes_requested' && <span className="text-[5px] sm:text-[7px] font-mona font-bold text-red-400/75 uppercase">CHANGES</span>}
+                    {rStatus === 'pending' && <span className="text-[5px] sm:text-[7px] font-mona font-bold text-white/30 uppercase">PENDING</span>}
                   </div>
                 </div>
               </div>
@@ -292,38 +292,38 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
       </div>
 
       {/* Integrated Action Bar */}
-      <div className="p-2.5 bg-gradient-to-t from-white/[0.02] to-transparent backdrop-blur-xl flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="p-2 sm:p-2.5 bg-gradient-to-t from-white/[0.02] to-transparent backdrop-blur-xl flex items-center justify-between gap-2">
         <a 
           href={githubPrUrl || '#'} 
           target={githubPrUrl ? "_blank" : undefined}
           rel={githubPrUrl ? "noopener noreferrer" : undefined}
           className={cn(
-            "flex items-center gap-2 px-3 py-1.5 rounded-xl text-[7px] sm:text-[8px] font-mona font-bold transition-all border shadow-2xl relative group/github w-full sm:w-auto justify-center",
+            "flex items-center gap-1 px-2 py-1 rounded-lg text-[6px] sm:text-[8px] font-mona font-bold transition-all border shadow-2xl relative group/github w-auto justify-center",
             githubPrUrl 
               ? "text-white/40 hover:text-[#625DF5] hover:bg-[#625DF5]/10 border-white/5 hover:border-[#625DF5]/30" 
               : "text-white/10 pointer-events-none border-transparent"
           )}
         >
-          <ExternalLink className="w-3 h-3 group-hover/github:rotate-12 transition-transform" />
+          <ExternalLink className="w-2.5 h-2.5 sm:w-3 sm:h-3 group-hover/github:rotate-12 transition-transform" />
           <span className="tracking-[0.1em]">GITHUB_SOURCE</span>
         </a>
         
         {isReviewer && status !== 'approved' && (
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex items-center gap-1.5 w-auto shrink-0">
             <button 
               onClick={() => handleAction('request_changes')}
               disabled={isSubmitting || myStatus === 'changes_requested'}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[7px] sm:text-[8px] font-mona font-bold text-red-400/80 hover:text-red-400 hover:bg-red-400/10 transition-all border border-red-400/20 hover:border-red-400/40 disabled:opacity-50 active:scale-95 uppercase tracking-widest"
+              className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-[6px] sm:text-[8px] font-mona font-bold text-red-400/80 hover:text-red-400 hover:bg-red-400/10 transition-all border border-red-400/20 hover:border-red-400/40 disabled:opacity-50 active:scale-95 uppercase tracking-widest"
             >
-              <XCircle className="w-3 h-3" />
+              <XCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
               REVISE
             </button>
             <button 
               onClick={() => handleAction('approve')}
               disabled={isSubmitting || myStatus === 'approved'}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-[7px] sm:text-[8px] font-mona font-bold text-white bg-gradient-to-br from-[#625DF5] to-[#4F46E5] hover:from-[#706CF6] hover:to-[#5A52E7] transition-all shadow-[0_8px_30px_rgba(98,93,245,0.3)] disabled:opacity-50 ring-1 ring-white/10 active:scale-95 uppercase tracking-widest"
+              className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[6px] sm:text-[8px] font-mona font-bold text-white bg-gradient-to-br from-[#625DF5] to-[#4F46E5] hover:from-[#706CF6] hover:to-[#5A52E7] transition-all shadow-[0_4px_15px_rgba(98,93,245,0.3)] disabled:opacity-50 ring-1 ring-white/10 active:scale-95 uppercase tracking-widest"
             >
-              <CheckCircle2 className="w-3 h-3" />
+              <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
               APPROVE
             </button>
           </div>
