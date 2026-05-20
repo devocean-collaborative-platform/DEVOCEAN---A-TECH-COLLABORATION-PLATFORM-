@@ -1,6 +1,7 @@
 import { auth, currentUser } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { unauthorizedResponse } from '@/lib/auth'
+import { safeRelinkClerkId } from '@/lib/auth-relink'
 import { z } from 'zod'
 
 const onboardingSchema = z.object({
@@ -63,19 +64,71 @@ export async function POST(request: Request) {
     let finalUserId: string | null = null
 
     // STEP 1: Resolve or Create the Supabase user
-    const { data: existingUser, error: lookupErr } = await supabase
+    let existingUser = null
+    const { data: foundUser, error: lookupErr } = await supabase
       .from('users')
-      .select('id, role_locked')
+      .select('id, role_locked, is_banned, is_suspended, clerk_id')
       .eq('clerk_id', clerkId)
       .maybeSingle()
 
     if (lookupErr) {
       console.error('[Onboarding] Lookup error:', lookupErr)
     }
+    existingUser = foundUser
+
+    if (existingUser?.is_banned || existingUser?.is_suspended) {
+      console.log(`[Onboarding] Banned/Suspended user attempted access: ${existingUser.id}`)
+      return Response.json({
+        error: 'Account restricted',
+        message: "you can't make your profile as you are restricted"
+      }, { status: 403 })
+    }
+
+    // Fallback: If not found by Clerk ID, check if there is an existing user with the same verified email address.
+    // Since Clerk verifies the email address before sign-in, we can trust that the current user owns it.
+    if (!existingUser && primaryEmail) {
+      console.log(`[Onboarding] Clerk ID ${clerkId} not found. Checking by email: ${primaryEmail}`)
+      const { data: userByEmail, error: emailErr } = await supabase
+        .from('users')
+        .select('id, role_locked, is_banned, is_suspended, clerk_id')
+        .eq('email', primaryEmail)
+        .maybeSingle()
+
+      if (emailErr) {
+        console.error('[Onboarding] Email lookup error:', emailErr)
+      }
+
+      if (userByEmail) {
+        if (userByEmail.is_banned || userByEmail.is_suspended) {
+          console.log(`[Onboarding] Banned/Suspended email lookup hit: ${userByEmail.id}. Access denied.`)
+          return Response.json({
+            error: 'Account restricted',
+            message: "you can't make your profile as you are restricted"
+          }, { status: 403 })
+        }
+
+        console.log(`[Onboarding] Found existing user by email: ${userByEmail.id}. Relinking clerk_id from ${userByEmail.clerk_id} to new Clerk ID: ${clerkId}`)
+        const { success, error: relinkErr } = await safeRelinkClerkId(
+          supabase,
+          userByEmail.id,
+          userByEmail.clerk_id,
+          clerkId
+        )
+
+        if (!success) {
+          console.error('[Onboarding] Failed to safely update clerk_id for user:', relinkErr)
+        } else {
+          existingUser = {
+            ...userByEmail,
+            clerk_id: clerkId
+          }
+        }
+      }
+    }
 
     if (existingUser) {
       finalUserId = existingUser.id
-      console.log(`[Onboarding] Found existing user: ${finalUserId}`)
+      console.log(`[Onboarding] Resolved existing user: ${finalUserId}`)
     } else {
       console.log(`[Onboarding] Creating new user for clerkId: ${clerkId}`)
       const { data: newUser, error: createErr } = await supabase

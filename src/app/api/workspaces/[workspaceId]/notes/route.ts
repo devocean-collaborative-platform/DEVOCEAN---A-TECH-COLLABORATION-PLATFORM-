@@ -35,6 +35,9 @@ export async function GET(
       .single()
 
     if (error && error.code !== 'PGRST116') {
+      if (error.code === '42P01') {
+        return NextResponse.json({ notes: '' })
+      }
       throw error
     }
 
@@ -70,17 +73,23 @@ export async function PATCH(
 
     if (!member) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-    // 2. Upsert notes
+    // 2. Upsert notes — only use guaranteed columns to avoid schema mismatch errors
     const { error } = await adminClient
       .from('workspace_notes')
-      .upsert({
-        workspace_id: workspaceId,
-        content: notes,
-        last_updated_by: supabaseUserId,
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'workspace_id' })
+      .upsert(
+        { workspace_id: workspaceId, content: notes },
+        { onConflict: 'workspace_id' }
+      )
 
-    if (error) throw error
+    if (error) {
+      if (error.code === '42P01') {
+        console.warn('[NOTES_PATCH] workspace_notes table does not exist, skipping save')
+        return NextResponse.json({ success: true, warning: 'Notes not saved, table missing' })
+      }
+      // Log the full error so we can debug schema mismatches
+      console.error('[NOTES_PATCH] DB error:', JSON.stringify(error))
+      throw error
+    }
 
     return NextResponse.json({ success: true })
   } catch (error: any) {

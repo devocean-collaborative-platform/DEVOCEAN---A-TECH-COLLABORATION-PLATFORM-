@@ -31,7 +31,36 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ comme
     }
 
     // 3. Verify Ownership
-    if (comment.user_id !== user.id) {
+    let isAuthorized = comment.user_id === user.id;
+
+    if (!isAuthorized) {
+      // Check if user is opinion owner
+      const { data: opinion } = await supabase
+        .from('opinions')
+        .select('user_id')
+        .eq('id', comment.opinion_id)
+        .single();
+      
+      if (opinion && opinion.user_id === user.id) {
+        isAuthorized = true;
+      }
+    }
+
+    if (!isAuthorized) {
+      // Check if user is admin
+      const { data: adminAccount } = await supabase
+        .from('admin_accounts')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (adminAccount) {
+        isAuthorized = true;
+      }
+    }
+
+    if (!isAuthorized) {
       return NextResponse.json({ error: 'Forbidden. You can only delete your own comments.' }, { status: 403 })
     }
 

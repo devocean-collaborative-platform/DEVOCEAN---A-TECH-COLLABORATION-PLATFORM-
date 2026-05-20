@@ -56,6 +56,7 @@ interface WorkspaceClientProps {
   initialPollOptions: Record<string, PollOption[]>
   initialPollResponses: Record<string, PollResponse[]>
   initialEvents: MeetingEvent[]
+  initialReactions?: Record<string, any[]>
   unreadCount?: number
   githubUnreadCount?: number
 }
@@ -73,6 +74,7 @@ export function WorkspaceClient({
   initialPollOptions,
   initialPollResponses,
   initialEvents,
+  initialReactions = {},
   unreadCount = 0,
   githubUnreadCount = 0,
 }: WorkspaceClientProps) {
@@ -98,6 +100,7 @@ export function WorkspaceClient({
     setPollOptions,
     setPollResponses,
     setEvents,
+    setReactions,
     messages: storeMessages,
   } = useTeamStore()
 
@@ -123,6 +126,11 @@ export function WorkspaceClient({
       setPollResponses(pollId, responses)
     })
 
+    // Hydrate reactions
+    Object.entries(initialReactions).forEach(([msgId, reactionsList]) => {
+      setReactions(msgId, reactionsList)
+    })
+
     // Mark workspace as read
     const markAsRead = async () => {
       try {
@@ -146,6 +154,7 @@ export function WorkspaceClient({
     initialPollOptions,
     initialPollResponses,
     initialEvents,
+    initialReactions,
     setActiveWorkspace,
     setMembers,
     setThreads,
@@ -155,6 +164,7 @@ export function WorkspaceClient({
     setPollOptions,
     setPollResponses,
     setEvents,
+    setReactions,
   ])
 
   // ── 2. Derive key + decrypt messages ────────────────────────────────────────

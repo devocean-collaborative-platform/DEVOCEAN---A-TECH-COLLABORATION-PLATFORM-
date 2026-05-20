@@ -8,6 +8,8 @@ import { createClient } from '@/lib/supabase/client'
 import { ArrowRight, Play } from 'lucide-react'
 import LaserFlow from '@/components/ui/LaserFlow'
 import { useAuth } from '@clerk/nextjs'
+import { useUserStore } from '@/store/useUserStore'
+import { useRouter } from 'next/navigation'
 
 interface HeroSectionProps {
   teamsFormed: number;
@@ -20,6 +22,8 @@ export function HeroSection({
 }: HeroSectionProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const { isSignedIn } = useAuth()
+  const { profile } = useUserStore()
+  const router = useRouter()
 
   return (
     <section ref={containerRef} className="relative min-h-screen w-full flex flex-col items-center justify-center pt-32 pb-20 px-6 bg-[#0B0B10] overflow-hidden">
@@ -113,11 +117,15 @@ export function HeroSection({
           {isSignedIn ? (
             <button 
               onClick={() => {
-                document.getElementById('domains-showcase')?.scrollIntoView({ behavior: 'smooth' })
+                if (profile?.user_role === 'client') {
+                  router.push('/client-portal')
+                } else {
+                  document.getElementById('domains-showcase')?.scrollIntoView({ behavior: 'smooth' })
+                }
               }}
               className="w-full md:min-w-[400px] h-12 md:h-14 px-12 rounded-full bg-gradient-to-b from-purple-500 to-purple-800 text-white font-lexend font-bold text-[15px] md:text-base flex items-center justify-center gap-3 hover:brightness-110 transition-all shadow-[0_0_20px_rgba(168,85,247,0.4),inset_0_1px_1px_rgba(255,255,255,0.3),0_4px_0_rgb(88,28,135)] active:translate-y-[2px] active:shadow-none"
             >
-              Build Your Team
+              {profile?.user_role === 'client' ? 'Hire Developer' : 'Build Your Team'}
               <ArrowRight className="w-5 h-5 text-white" />
             </button>
           ) : (

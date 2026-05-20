@@ -94,8 +94,9 @@ export function WorkspaceLayout({
           filter: `workspace_id=eq.${workspace.id}`
         },
         (payload) => {
-          if (payload.new && (payload.new as any).notes !== undefined) {
-            const newNotes = (payload.new as any).notes
+          // DB column is 'content', not 'notes'
+          if (payload.new && (payload.new as any).content !== undefined) {
+            const newNotes = (payload.new as any).content
             setNotes(newNotes)
             localStorage.setItem(`DEVOCEAN-notes-${workspace.id}`, newNotes)
           }
@@ -204,12 +205,21 @@ export function WorkspaceLayout({
     const val = e.target.value
     setNotes(val)
     localStorage.setItem(`DEVOCEAN-notes-${workspace.id}`, val)
+    // Broadcast for instant sync — wrapped in try-catch because REST fallback
+    // can fail with 401 if the channel isn't fully subscribed yet.
+    // The debounced PATCH below handles actual persistence regardless.
     if (notesChannel) {
-      notesChannel.send({
-        type: 'broadcast',
-        event: 'notes-update',
-        payload: { notes: val }
-      })
+      try {
+        notesChannel.send({
+          type: 'broadcast',
+          event: 'notes-update',
+          payload: { notes: val }
+        }).catch(() => {
+          // Suppress 401 from REST fallback — not critical
+        })
+      } catch {
+        // Suppress sync errors silently
+      }
     }
   }
 

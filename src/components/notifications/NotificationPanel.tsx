@@ -529,10 +529,10 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
                     if (profileId) router.push(`/profile/${profileId}`);
                   }}
                 >
-                  <span className="font-medium">{sender?.name}</span> liked your post <span className="font-medium">{title}</span>
+                  <span className="font-medium">{sender?.name}</span> has liked your opinion <span className="font-medium">"{action_data?.opinion_title || title || 'post'}"</span>
                 </div>
               )}
-              {(type === 'opinion_commented' || type === 'comment_replied') && (
+              {type === 'opinion_commented' && (
                 <div 
                   className="cursor-pointer hover:underline inline-block"
                   onClick={(e) => {
@@ -541,7 +541,19 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
                     if (profileId) router.push(`/profile/${profileId}`);
                   }}
                 >
-                  <span className="font-medium">{sender?.name}</span> commented on <span className="font-medium">{title}</span>
+                  <span className="font-medium">{sender?.name}</span> has commented on your opinion <span className="font-medium">"{action_data?.opinion_title || title || 'post'}"</span>
+                </div>
+              )}
+              {type === 'comment_replied' && (
+                <div 
+                  className="cursor-pointer hover:underline inline-block"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const profileId = action_data?.sender_id || sender?.id;
+                    if (profileId) router.push(`/profile/${profileId}`);
+                  }}
+                >
+                  <span className="font-medium">{sender?.name}</span> has replied to your comment on <span className="font-medium">"{action_data?.opinion_title || title || 'post'}"</span>
                 </div>
               )}
               {type === 'direct_message' && (

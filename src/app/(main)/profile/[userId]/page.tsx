@@ -281,6 +281,11 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     ? reviews.reduce((acc: any, r: any) => acc + (r.overall_rating || 0), 0) / reviews.length 
     : 0;
 
+  const computedReviewCount = Math.max(profile.review_count || 0, reviews?.length || 0);
+  const computedOverallRating = computedReviewCount > 0 
+    ? (avgRating > 0 ? avgRating : (profile.overall_rating || 0))
+    : 0;
+
   const workspacesList = activeWorkspaces?.map((m: any) => m.workspace).filter(Boolean) as any[] || []
   const totalWorkspacesCount = workspacesList.length
   const activeWorkspacesCount = workspacesList.filter((w: any) => w.workspace_status === 'active').length
@@ -296,7 +301,8 @@ export default async function ProfilePage({ params, searchParams }: Props) {
             ...profile,
             is_admin: isAdmin,
             subscription_tier: subscriptionTier,
-            overall_rating: profile.review_count > 0 ? avgRating : 0,
+            overall_rating: computedOverallRating,
+            review_count: computedReviewCount,
             email: profile.email,
             show_email_publicly: profile.show_email_publicly
           } as any}

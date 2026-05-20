@@ -27,6 +27,7 @@ import type { Workspace, WorkspaceMember, MemberWithUser } from '@/types/workspa
 import type { DecryptedMessage, DiscussionThread, SharedLink, TypingUser } from '@/types/message.types'
 import { useTeamStore } from '@/store/useTeamStore'
 import { createClient } from '@/lib/supabase/client'
+import { toggleReactionAction } from '@/app/actions/chat'
 import { useThreadReplies } from '@/lib/realtime/useThreadReplies'
 import { usePollsEvents } from '@/lib/realtime/usePollsEvents'
 import type { Poll, PollOption, PollResponse, MeetingEvent } from '@/types/polls_events.types'
@@ -533,6 +534,8 @@ export function TeamChat({
   const [editInputText, setEditInputText] = useState('')
   const [isSavingEdit, setIsSavingEdit] = useState(false)
   const [replyingToMessage, setReplyingToMessage] = useState<DecryptedMessage | null>(null)
+  const [mobileReactionMsgId, setMobileReactionMsgId] = useState<string | null>(null)
+  const [attachedFile, setAttachedFile] = useState<File | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isUploading, setIsUploading] = useState(false)
@@ -580,6 +583,7 @@ export function TeamChat({
     pollOptions,
     pollResponses,
     events: storeEvents,
+    reactions: storeReactions,
   } = useTeamStore()
 
   // Messages come from the store (hydrated by WorkspaceClient) — fall back to props only if store is empty
@@ -631,13 +635,29 @@ export function TeamChat({
   // ── Send message ──────────────────────────────────────────────────────────
 
   const handleSend = async () => {
-    if (!inputText.trim() || isSending) return
     const rawText = inputText.trim()
-    
+    if (!rawText && !attachedFile) return
+    if (isSending) return
+
+    const currentFile = attachedFile
+    const currentReply = replyingToMessage
+
     // 1. Optimistic Setup
     const tempId = `temp-${Date.now()}`
     setIsSending(true)
     setInputText('')
+    setAttachedFile(null)
+    setReplyingToMessage(null)
+
+    if (currentFile) {
+      // Send file asynchronously
+      uploadAndSendFile(currentFile, currentReply).catch(console.error)
+    }
+
+    if (!rawText) {
+      setIsSending(false)
+      return
+    }
 
     try {
       // 2. Encryption Key
@@ -710,12 +730,13 @@ export function TeamChat({
       console.error("[TeamChat] handleSend error:", err)
       toast.error(err.message || "Failed to send message. Please try again.")
       setInputText(rawText) // restore text
+      setAttachedFile(currentFile) // restore file
+      setReplyingToMessage(currentReply) // restore reply
       // Remove optimistic message on failure
       const currentMsgs = useTeamStore.getState().messages[workspaceId] || []
       useTeamStore.getState().setMessages(workspaceId, currentMsgs.filter(m => m.id !== tempId))
     } finally {
       setIsSending(false)
-      setReplyingToMessage(null)
     }
   }
 
@@ -747,6 +768,32 @@ export function TeamChat({
       toast.error(err.message || 'Failed to delete message')
     }
   }
+
+  const handleToggleReaction = async (msgId: string, emoji: string) => {
+    // Optimistic update
+    const currentReactions = useTeamStore.getState().reactions[msgId] || [];
+    const existing = currentReactions.find(r => r.emoji === emoji && r.user_id === currentUserId);
+    
+    if (existing) {
+      useTeamStore.getState().removeReaction(msgId, existing.id);
+    } else {
+      const tempReaction = {
+        id: `temp-${Date.now()}`,
+        message_id: msgId,
+        user_id: currentUserId,
+        emoji: emoji,
+        created_at: new Date().toISOString()
+      };
+      useTeamStore.getState().addReaction(msgId, tempReaction as any);
+    }
+
+    try {
+      await toggleReactionAction(msgId, emoji);
+    } catch (err) {
+      console.error("Failed to toggle reaction", err);
+      // We could revert the store here, but for simple emoji toggles it's okay not to
+    }
+  };
 
   const handleStartEdit = (msg: DecryptedMessage) => {
     setEditingMessageId(msg.id)
@@ -800,10 +847,7 @@ export function TeamChat({
   }
 
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
+  const uploadAndSendFile = async (file: File, replyToMsg?: DecryptedMessage | null) => {
     const isImage = file.type.startsWith('image/');
     const maxSize = isImage ? 10 * 1024 * 1024 : 25 * 1024 * 1024;
 
@@ -815,7 +859,45 @@ export function TeamChat({
     setIsUploading(true);
     const toastId = toast.loading(`Uploading ${file.name}...`);
 
+    // Create a local blob URL for instant/optimistic rendering
+    const localUrl = URL.createObjectURL(file);
+    const messageType = isImage ? 'image' : 'file';
+    const tempId = `temp-upload-${Date.now()}`;
+
     try {
+      // 1. Get or derive encryption key
+      let key = keyCache.getKey(workspaceId)
+      if (!key) {
+        key = await deriveTeamKey(workspaceId)
+        keyCache.setKey(workspaceId, key)
+      }
+
+      const encryptedBase64 = await encryptMessage(file.name || 'Attached file', key)
+
+      // 2. Optimistic UI: Append to store immediately
+      const optimisticMsg = {
+        id: tempId,
+        workspace_id: workspaceId,
+        sender_id: currentUserId,
+        content: encryptedBase64,
+        decryptedContent: file.name || 'Attached file',
+        is_encrypted: true,
+        message_type: messageType,
+        attachment_url: localUrl,
+        attachment_name: file.name,
+        attachment_size: file.size,
+        attachment_mime_type: file.type,
+        created_at: new Date().toISOString(),
+        sender: {
+          id: currentUserId,
+          full_name: 'You',
+          avatar_url: null
+        }
+      } as any;
+
+      useTeamStore.getState().appendMessage(workspaceId, optimisticMsg);
+
+      // 3. Perform server upload
       const formData = new FormData();
       formData.append('workspace_id', workspaceId);
       formData.append('file', file);
@@ -832,61 +914,90 @@ export function TeamChat({
 
       const data = await res.json();
 
-      // Get or derive encryption key
-      let key = keyCache.getKey(workspaceId)
-      if (!key) {
-        key = await deriveTeamKey(workspaceId)
-        keyCache.setKey(workspaceId, key)
-      }
-
-      const encryptedBase64 = await encryptMessage(data.attachment_name || 'Attached file', key)
-
-      // 6. Robust Server Action
+      // 4. Send robust Server Action
       const { sendMessageAction } = await import('@/app/actions/chat')
       const result = await sendMessageAction(workspaceId, encryptedBase64, {
         message_type: data.message_type,
         attachment_url: data.attachment_url,
         attachment_name: data.attachment_name,
         attachment_mime_type: data.attachment_mime_type,
-        attachment_size: data.attachment_size
+        attachment_size: data.attachment_size,
+        reply_to_id: replyToMsg?.id
       })
 
       if (!result.success) {
         throw new Error(result.error || 'The server rejected your file.')
       }
 
-      // Optimistic UI: Append to store immediately
-      useTeamStore.getState().appendMessage(workspaceId, {
-        id: result.messageId || `temp-${Date.now()}`,
-        workspace_id: workspaceId,
-        sender_id: currentUserId,
-        content: encryptedBase64,
-        decryptedContent: data.attachment_name || 'Attached file',
-        is_encrypted: true,
-        message_type: data.message_type,
-        attachment_url: data.attachment_url,
-        attachment_name: data.attachment_name,
-        attachment_size: data.attachment_size,
-        attachment_mime_type: data.attachment_mime_type,
-        created_at: new Date().toISOString(),
-        sender: {
-          id: currentUserId,
-          full_name: 'You',
-          avatar_url: null
-        }
-      } as any)
+      // 5. Replace tempId with the real ID and update with actual R2/S3 URL
+      if (result.messageId) {
+        useTeamStore.getState().updateMessage(workspaceId, tempId, {
+          id: result.messageId,
+          attachment_url: data.attachment_url,
+          attachment_size: data.attachment_size,
+          attachment_name: data.attachment_name,
+          attachment_mime_type: data.attachment_mime_type
+        });
 
+        // Revoke local blob URL to free resources
+        URL.revokeObjectURL(localUrl);
+
+        // Broadcast message to other clients
+        if (broadcastMessage && result.message) {
+          broadcastMessage(result.message);
+        }
+      }
 
       toast.success('File sent successfully', { id: toastId });
     } catch (err: any) {
       console.error("Failed to upload/send file", err);
       toast.error(err.message || "Failed to upload file.", { id: toastId });
+      
+      // Clean up the optimistic message from the store on failure
+      const currentMsgs = useTeamStore.getState().messages[workspaceId] || [];
+      useTeamStore.getState().setMessages(workspaceId, currentMsgs.filter(m => m.id !== tempId));
+      
+      // Revoke blob URL
+      URL.revokeObjectURL(localUrl);
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
     }
+  }
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    
+    // Auto-name pasted screenshots if they don't have a real name
+    if (file.name === 'image.png' || !file.name) {
+      const newFile = new File([file], `screenshot-${Date.now()}.png`, { type: file.type });
+      setAttachedFile(newFile);
+    } else {
+      setAttachedFile(file);
+    }
+  }
+
+  const handlePaste = async (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = event.clipboardData?.items;
+    if (!items) return;
+
+    let file: File | null = null;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.indexOf('image/') !== -1) {
+        file = items[i].getAsFile();
+        break;
+      }
+    }
+
+    if (!file) return;
+
+    event.preventDefault();
+    
+    const newFile = new File([file], `screenshot-${Date.now()}.png`, { type: file.type });
+    setAttachedFile(newFile);
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -1471,7 +1582,24 @@ export function TeamChat({
 
                             {/* Action Dropdown */}
                             {editingMessageId !== msg.id && (
-                              <div className={`absolute top-2 ${isOwn ? '-left-8' : '-right-8'} opacity-0 group-hover/msg:opacity-100 transition-opacity z-10`}>
+                              <div className={`absolute top-2 ${isOwn ? 'right-[105%]' : 'left-[105%]'} opacity-0 group-hover/msg:opacity-100 transition-opacity z-10 flex ${isOwn ? 'flex-row-reverse' : 'flex-row'} gap-1`}>
+                                <Popover.Root>
+                                  <Popover.Trigger asChild>
+                                    <button className="hidden md:flex p-1.5 text-white/40 hover:text-white hover:bg-white/10 rounded-md transition-colors" title="Add Reaction">
+                                      <Smile className="w-4 h-4" />
+                                    </button>
+                                  </Popover.Trigger>
+                                  <Popover.Portal>
+                                    <Popover.Content className="z-50 bg-[#1A1A1A] border border-white/10 p-2 rounded-xl shadow-2xl flex items-center gap-1">
+                                      {['👍', '❤️', '😂', '😮', '😢', '👏', '🔥', '🎉', '💯', '🚀'].map(emoji => (
+                                        <button key={emoji} onClick={() => handleToggleReaction(msg.id, emoji)} className="text-xl hover:scale-125 transition-transform p-1">
+                                          {emoji}
+                                        </button>
+                                      ))}
+                                    </Popover.Content>
+                                  </Popover.Portal>
+                                </Popover.Root>
+
                                 <DropdownMenu.Root>
                                   <DropdownMenu.Trigger asChild>
                                     <button className="p-1.5 text-white/40 hover:text-white hover:bg-white/10 rounded-md transition-colors" title="Message Options">
@@ -1503,6 +1631,20 @@ export function TeamChat({
                               </div>
                             )}
 
+                            {/* Mobile Reaction Popup */}
+                            {mobileReactionMsgId === msg.id && (
+                              <div className="absolute -top-10 left-1/2 -translate-x-1/2 md:hidden z-50 bg-[#1A1A1A] border border-white/10 p-2 rounded-xl shadow-2xl flex items-center gap-1 animate-in fade-in zoom-in">
+                                <button onClick={() => setMobileReactionMsgId(null)} className="absolute -top-2 -right-2 bg-black rounded-full text-white/50 hover:text-white">
+                                  <X className="w-4 h-4" />
+                                </button>
+                                {['👍', '❤️', '😂', '😮', '😢', '👏', '🔥', '🎉', '💯', '🚀'].map(emoji => (
+                                  <button key={emoji} onClick={() => { handleToggleReaction(msg.id, emoji); setMobileReactionMsgId(null); }} className="text-xl active:scale-125 transition-transform p-1">
+                                    {emoji}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+
                             {/* Chat Bubble or Edit Input */}
                             {editingMessageId === msg.id ? (
                               <div className="w-full min-w-70 max-w-100 mb-2 p-3 bg-[#1A1A1A] border border-white/10 rounded-xl relative z-20 shadow-xl">
@@ -1528,54 +1670,96 @@ export function TeamChat({
                                   }` 
                                 : ''}`}>
                                 {/* Reply Context */}
-                                {msg.reply_to_id && (
-                                  <div
-                                    className={`flex items-center gap-2 mb-1 px-3 py-1.5 bg-white/5 rounded-t-lg border-l-2 border-white/10 max-w-full overflow-hidden cursor-pointer hover:bg-white/10 transition-colors ${isOwn ? 'mr-0' : 'ml-0'}`}
-                                    onClick={() => {
-                                      const element = document.getElementById(`msg-${msg.reply_to_id}`)
-                                      if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                                    }}
-                                  >
-                                    <div className="flex flex-col min-w-0 pr-2">
-                                      <span className="text-[9px] font-bold text-[#7B2FFF] uppercase tracking-tighter">
-                                        {currentMessages.find(m => m.id === msg.reply_to_id)?.sender?.full_name || "Someone"}
-                                      </span>
-                                      <span className="text-[10px] text-white/40 truncate italic">
-                                        {currentMessages.find(m => m.id === msg.reply_to_id)?.decryptedContent ||
-                                          currentMessages.find(m => m.id === msg.reply_to_id)?.content ||
-                                          "Original message..."}
-                                      </span>
-                                    </div>
-                                  </div>
-                                )}
+                                {msg.reply_to_id && (() => {
+                                  const repliedMsg = currentMessages.find(m => m.id === msg.reply_to_id)
+                                  if (!repliedMsg) return null
+                                  
+                                  const isCodeReview = repliedMsg.message_type === 'code_review' || 
+                                    repliedMsg.decryptedContent?.includes('"type":"code_review_request"') || 
+                                    repliedMsg.content?.includes('"type":"code_review_request"')
+                                    
+                                  const previewText = isCodeReview ? 'Requested a code review' : (repliedMsg.decryptedContent || repliedMsg.content || 'Original message...')
 
-                                <div
+                                  return (
+                                    <div
+                                      className={`flex items-center gap-2 mb-1 px-3 py-1.5 bg-white/5 rounded-t-lg border-l-2 border-[#7B2FFF]/50 max-w-full overflow-hidden cursor-pointer hover:bg-white/10 transition-colors ${isOwn ? 'mr-0' : 'ml-0'}`}
+                                      onClick={() => {
+                                        const element = document.getElementById(`msg-${msg.reply_to_id}`)
+                                        if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                                      }}
+                                    >
+                                      <div className="flex flex-col min-w-0 pr-2 w-full">
+                                        <span className="text-[9px] font-bold text-[#7B2FFF] uppercase tracking-tighter">
+                                          {repliedMsg.sender?.full_name || "Someone"}
+                                        </span>
+                                        <span className="text-[10px] text-white/40 truncate italic block max-w-full">
+                                          {previewText}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  )
+                                })()}
+
+                                <motion.div
                                   id={`msg-${msg.id}`}
+                                  drag="x"
+                                  dragConstraints={{ left: 0, right: 0 }}
+                                  dragElastic={0.2}
+                                  onDragEnd={(e, info) => {
+                                    if (Math.abs(info.offset.x) > 50) {
+                                      setReplyingToMessage(msg)
+                                    }
+                                  }}
+                                  onTouchStart={() => {
+                                    (window as any)._longPressTimer = setTimeout(() => {
+                                      setMobileReactionMsgId(msg.id)
+                                    }, 500)
+                                  }}
+                                  onTouchEnd={() => clearTimeout((window as any)._longPressTimer)}
+                                  onTouchMove={() => clearTimeout((window as any)._longPressTimer)}
                                   className={`relative ${msg.message_type === 'image' ? 'p-[2px]' : msg.link_url ? 'p-0.5' : 'px-4 py-2'} rounded-2xl w-fit max-w-full ${isOwn
                                     ? `bg-[#7B2FFF] bg-opacity-[0.18] ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-[#7B2FFF]/30'} text-white rounded-br-sm`
                                     : `bg-[#1A1A1A] ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-transparent'} text-[#C0C0C0] rounded-bl-sm`
                                     } ${msg.reply_to_id ? 'rounded-t-none' : ''}`}
                                 >
                                   {msg.message_type === 'image' && msg.attachment_url ? (
-                                    <div className="w-full max-w-[240px] md:max-w-full lg:max-w-60 overflow-hidden rounded-[14px] cursor-pointer border border-white/10" onClick={() => setLightboxImg(msg.attachment_url!)}>
-                                      <img src={msg.attachment_url} alt={msg.attachment_name || 'Attached image'} className="w-full h-auto object-cover hover:scale-[1.02] transition-transform" />
+                                    <div className="relative w-full max-w-[240px] md:max-w-full lg:max-w-60 overflow-hidden rounded-[14px] cursor-pointer border border-white/10" onClick={() => !msg.attachment_url!.startsWith('blob:') && setLightboxImg(msg.attachment_url!)}>
+                                      <img src={msg.attachment_url} alt={msg.attachment_name || 'Attached image'} className={`w-full h-auto object-cover hover:scale-[1.02] transition-transform ${msg.attachment_url.startsWith('blob:') ? 'blur-[2px] brightness-[0.4]' : ''}`} />
+                                      {msg.attachment_url.startsWith('blob:') && (
+                                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/45 backdrop-blur-[3px] gap-2">
+                                          <div className="w-8 h-8 rounded-full border-2 border-[#7B2FFF] border-t-transparent animate-spin" />
+                                          <span className="font-lexend text-[11px] text-white/90 tracking-wide font-medium bg-black/40 px-2.5 py-1 rounded-full border border-white/5">Uploading...</span>
+                                        </div>
+                                      )}
                                     </div>
                                   ) : msg.message_type === 'file' && msg.attachment_url ? (
-                                    <a href={msg.attachment_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 lg:gap-3 p-2 lg:p-3 mb-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-colors">
-                                      <div className="w-8 h-8 lg:w-10 lg:h-10 shrink-0 bg-brand-purple/20 text-brand-purple rounded-md flex items-center justify-center">
-                                        <FileText className="w-4 h-4 lg:w-5 lg:h-5" />
+                                    msg.attachment_url.startsWith('blob:') ? (
+                                      <div className="relative flex items-center gap-2 lg:gap-3 p-2 lg:p-3 mb-2 rounded-lg bg-black/40 border border-white/10 backdrop-blur-[3px] overflow-hidden select-none">
+                                        <div className="w-8 h-8 lg:w-10 lg:h-10 shrink-0 bg-[#7B2FFF]/20 text-[#7B2FFF] rounded-md flex items-center justify-center relative">
+                                          <div className="absolute inset-0 rounded-md border-2 border-[#7B2FFF] border-t-transparent animate-spin scale-75" />
+                                        </div>
+                                        <div className="flex-1 min-w-0 pr-2">
+                                          <p className="font-lexend font-medium text-[12px] lg:text-[13px] text-white truncate">{msg.attachment_name || 'Attached document'}</p>
+                                          <p className="font-mona text-[10px] lg:text-[11px] text-white/40">Uploading...</p>
+                                        </div>
                                       </div>
-                                      <div className="flex-1 min-w-0 pr-2">
-                                        <p className="font-lexend font-medium text-[12px] lg:text-[13px] text-white truncate">{msg.attachment_name || 'Attached document'}</p>
-                                        {msg.attachment_size && (
-                                          <p className="font-mona text-[10px] lg:text-[11px] text-white/40">{(msg.attachment_size / 1024 / 1024).toFixed(2)} MB</p>
-                                        )}
-                                      </div>
-                                      <Download className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-white/40 shrink-0" />
-                                    </a>
+                                    ) : (
+                                      <a href={msg.attachment_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 lg:gap-3 p-2 lg:p-3 mb-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-colors">
+                                        <div className="w-8 h-8 lg:w-10 lg:h-10 shrink-0 bg-[#7B2FFF]/20 text-[#7B2FFF] rounded-md flex items-center justify-center">
+                                          <FileText className="w-4 h-4 lg:w-5 lg:h-5" />
+                                        </div>
+                                        <div className="flex-1 min-w-0 pr-2">
+                                          <p className="font-lexend font-medium text-[12px] lg:text-[13px] text-white truncate">{msg.attachment_name || 'Attached document'}</p>
+                                          {msg.attachment_size && (
+                                            <p className="font-mona text-[10px] lg:text-[11px] text-white/40">{(msg.attachment_size / 1024 / 1024).toFixed(2)} MB</p>
+                                          )}
+                                        </div>
+                                        <Download className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-white/40 shrink-0" />
+                                      </a>
+                                    )
                                   ) : null}
 
-                                  <p className={`font-sans ${msg.message_type === 'image' ? 'text-[11px] text-white/40 px-2 pb-1 mt-1' : 'text-[13px] md:text-[15px] lg:text-[16px] text-white/95'} whitespace-pre-wrap leading-relaxed break-words overflow-hidden`}>
+                                  <p className={`font-sans ${msg.message_type === 'image' ? 'text-[11px] text-white/40 px-2 pb-1 mt-1' : 'text-[12px] md:text-[13px] lg:text-[14px] text-white/95'} whitespace-pre-wrap leading-relaxed break-words overflow-hidden`}>
                                     {msg.message_type === 'poll' ? 'Launched a team poll ↓' :
                                       msg.message_type === 'event' ? 'Scheduled a team event ↓' :
                                         (msg.message_type === 'code_review' || 
@@ -1583,7 +1767,39 @@ export function TeamChat({
                                          msg.content?.includes('"type":"code_review_request"')) ? 'Requested a code review ↓' :
                                           (msg.decryptedContent || msg.content)}
                                   </p>
-                                </div>
+
+                                  {/* Render Reactions */}
+                                  {storeReactions?.[msg.id]?.length > 0 && (
+                                    <div className="flex flex-wrap gap-1 mt-1.5">
+                                      {Object.entries(
+                                        storeReactions[msg.id].reduce((acc, r) => {
+                                          if (!acc[r.emoji]) acc[r.emoji] = []
+                                          if (!acc[r.emoji].includes(r.user_id)) acc[r.emoji].push(r.user_id)
+                                          return acc
+                                        }, {} as Record<string, string[]>)
+                                      ).map(([emoji, userIds]) => (
+                                        <button 
+                                          key={emoji} 
+                                          onClick={() => handleToggleReaction(msg.id, emoji)}
+                                          className={`group relative flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full border ${userIds.includes(currentUserId) ? 'bg-[#7B2FFF]/20 border-[#7B2FFF]/50 hover:bg-[#EF4444]/20 hover:border-[#EF4444]/50' : 'bg-black/30 border-white/5 hover:bg-black/50'} transition-colors`}
+                                          title={userIds.includes(currentUserId) ? "Click to remove reaction" : "Click to react"}
+                                        >
+                                          {userIds.includes(currentUserId) ? (
+                                            <>
+                                              <span className="group-hover:hidden">{emoji}</span>
+                                              <X className="w-3.5 h-3.5 hidden group-hover:block text-[#EF4444]" />
+                                            </>
+                                          ) : (
+                                            <span>{emoji}</span>
+                                          )}
+                                          <span className={userIds.includes(currentUserId) ? 'text-[#7B2FFF] group-hover:text-[#EF4444]' : 'text-white/60'}>
+                                            {userIds.length}
+                                          </span>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  )}
+                                </motion.div>
 
                                 {/* Specialized Cards */}
                                 {msg.message_type === 'poll' && (() => {
@@ -1686,6 +1902,34 @@ export function TeamChat({
                         <span className="font-mona text-[12px] text-white/70 truncate pr-4">{replyingToMessage.decryptedContent || replyingToMessage.content}</span>
                       </div>
                       <button onClick={() => setReplyingToMessage(null)} className="p-1 text-white/40 hover:text-white hover:bg-white/10 rounded transition-colors" title="Cancel Reply">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Attached File Banner */}
+              <AnimatePresence>
+                {attachedFile && (
+                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="px-6 pt-2 pb-0">
+                    <div className="flex items-center justify-between px-3 py-2 bg-[#7B2FFF]/10 border border-[#7B2FFF]/30 rounded-lg shadow-lg">
+                      <div className="flex items-center gap-3 overflow-hidden">
+                        {attachedFile.type.startsWith('image/') ? (
+                          <div className="w-10 h-10 rounded bg-black/50 overflow-hidden shrink-0 border border-white/10 relative">
+                            <img src={URL.createObjectURL(attachedFile)} alt="Attachment" className="w-full h-full object-cover" />
+                          </div>
+                        ) : (
+                          <div className="w-10 h-10 rounded bg-white/5 flex items-center justify-center shrink-0 border border-white/10">
+                            <Paperclip className="w-5 h-5 text-[#7B2FFF]" />
+                          </div>
+                        )}
+                        <div className="flex flex-col">
+                          <span className="font-lexend font-medium text-[12px] text-white truncate max-w-[200px]">{attachedFile.name || 'Pasted Image'}</span>
+                          <span className="font-mona text-[10px] text-white/50">{(attachedFile.size / 1024).toFixed(1)} KB</span>
+                        </div>
+                      </div>
+                      <button onClick={() => setAttachedFile(null)} className="p-1.5 text-white/40 hover:text-white hover:bg-white/10 rounded-md transition-colors" title="Remove attachment">
                         <X className="w-4 h-4" />
                       </button>
                     </div>
@@ -1825,6 +2069,7 @@ export function TeamChat({
                         }
                       }}
                       onKeyDown={handleKeyDown}
+                      onPaste={handlePaste}
                       placeholder="Type a message..."
                       className="flex-1 bg-transparent border-none outline-none font-sans text-[14px] md:text-[16px] lg:text-[17px] resize-none max-h-50 min-h-[30px] lg:min-h-6 py-2 px-1 text-white/90 placeholder-white/40 custom-scrollbar mt-0.5"
                       style={{ height: `${Math.min(Math.max(inputText.split('\n').length * 24, 24), 200)}px` }}

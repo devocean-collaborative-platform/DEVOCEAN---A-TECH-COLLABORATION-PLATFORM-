@@ -163,7 +163,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
   const myStatus = approvalStatus[currentUserId]
 
   return (
-    <div className="group relative w-full max-w-sm sm:max-w-md md:max-w-lg lg:max-w-xl mx-auto md:mx-0 bg-[#0A0A0A]/90 backdrop-blur-2xl border border-white/10 rounded-2xl overflow-hidden mt-2 shadow-2xl transition-all duration-500 hover:scale-[1.01] hover:shadow-[0_25px_60px_rgba(0,0,0,0.6)] hover:border-[#625DF5]/40 group/card perspective-1000 animate-in fade-in slide-in-from-bottom-4">
+    <div className="group relative w-full max-w-[280px] sm:max-w-lg md:max-w-xl lg:max-w-2xl bg-[#0A0A0A]/90 backdrop-blur-2xl border border-white/10 rounded-2xl overflow-hidden mt-2 shadow-2xl transition-all duration-500 hover:scale-[1.01] hover:shadow-[0_25px_60px_rgba(0,0,0,0.6)] hover:border-[#625DF5]/40 group/card perspective-1000 animate-in fade-in slide-in-from-bottom-4">
       {/* Dynamic Shine Layer */}
       <div className="absolute inset-0 bg-gradient-to-br from-white/5 via-transparent to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-1000 pointer-events-none" />
       
@@ -235,7 +235,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
             </div>
             <div className={cn(
               "font-mono text-[8px] sm:text-[10px] lg:text-[11px] text-white/60 whitespace-pre-wrap overflow-hidden relative leading-[1.4] sm:leading-[1.6] px-1.5 py-0.5 border-l border-[#625DF5]/20",
-              isExpanded ? "" : "max-h-[45px] sm:max-h-[100px]"
+              isExpanded ? "" : "min-h-[120px] max-h-[140px] sm:min-h-0 sm:max-h-[100px]"
             )}>
               {description}
               {!isExpanded && (

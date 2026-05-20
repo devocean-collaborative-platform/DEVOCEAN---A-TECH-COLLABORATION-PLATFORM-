@@ -328,7 +328,9 @@ export function useTeamChat({
           },
           (payload: any) => {
             const r = payload.new
-            if (!workspaceMessageIds.current.has(r.message_id)) return
+            const messages = useTeamStore.getState().messages[workspaceId] || []
+            const messageExists = messages.some(m => m.id === r.message_id)
+            if (!messageExists && !workspaceMessageIds.current.has(r.message_id)) return
             useTeamStore.getState().addReaction(r.message_id, {
               id: r.id,
               message_id: r.message_id,
@@ -349,7 +351,9 @@ export function useTeamChat({
           },
           (payload: any) => {
             if (payload.old.message_id && payload.old.id) {
-              if (!workspaceMessageIds.current.has(payload.old.message_id)) return
+              const messages = useTeamStore.getState().messages[workspaceId] || []
+              const messageExists = messages.some(m => m.id === payload.old.message_id)
+              if (!messageExists && !workspaceMessageIds.current.has(payload.old.message_id)) return
               useTeamStore.getState().removeReaction(payload.old.message_id, payload.old.id)
             }
           },

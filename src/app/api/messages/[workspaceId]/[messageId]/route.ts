@@ -37,7 +37,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     // Ensure the message belongs to the workspace and the user.
     const { data: message, error: messageError } = await adminClient
       .from('messages')
-      .select('id, sender_id')
+      .select('id, sender_id, attachment_url')
       .eq('id', messageId)
       .eq('workspace_id', workspaceId)
       .single()
@@ -75,6 +75,28 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     if (deleteError) {
       console.error('[messages/delete] Error:', deleteError)
       return new Response(JSON.stringify({ error: 'Failed to delete message' }), { status: 500 })
+    }
+
+    // 4. Delete attachment from Cloudflare R2 / S3 if it exists
+    if (message.attachment_url) {
+      if (message.attachment_url.includes('r2.cloudflarestorage.com') || message.attachment_url.includes('.r2.dev')) {
+        try {
+          const url = new URL(message.attachment_url)
+          const key = url.pathname.startsWith('/') ? url.pathname.substring(1) : url.pathname
+          
+          const { getS3Client, BUCKET_NAME } = await import('@/utils/s3')
+          const { DeleteObjectCommand } = await import('@aws-sdk/client-s3')
+          
+          const s3 = getS3Client()
+          await s3.send(new DeleteObjectCommand({
+            Bucket: BUCKET_NAME,
+            Key: key
+          }))
+          console.log(`[Attachment Cleanup] Deleted attachment from R2: ${key}`)
+        } catch (err) {
+          console.error('[Attachment Cleanup] Failed to delete attachment from R2:', err)
+        }
+      }
     }
 
     return new Response(JSON.stringify({ success: true }), { status: 200 })

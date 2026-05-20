@@ -14,7 +14,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ opinionI
       .from('opinion_comments')
       .select(`
         *,
-        user:users!user_id(id, full_name, username, avatar_url)
+        user:users!user_id(id, full_name, username, avatar_url, clerk_id)
       `)
       .eq('opinion_id', opinionId)
       .order('created_at', { ascending: true })
@@ -84,7 +84,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ opinion
       })
       .select(`
         *,
-        user:users!user_id(id, full_name, username, avatar_url)
+        user:users!user_id(id, full_name, username, avatar_url, clerk_id)
       `)
       .single()
 
@@ -111,7 +111,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ opinion
               type: 'opinion_commented',
               reference_id: opinionId,
               reference_type: 'opinion',
-              message: `${dbUser.full_name || 'Someone'} commented on your opinion`,
+              message: `${dbUser.full_name || 'Someone'} has commented on your opinion "${opinionOwner.title || 'post'}"`,
               action_data: {
                 comment_id: comment.id,
                 sender_id: dbUser.id,
@@ -125,7 +125,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ opinion
        }
     } else {
        const { data: parentCommentOwner } = await supabase.from('opinion_comments').select('user_id').eq('id', parent_id).single()
-       if (parentCommentOwner && parentCommentOwner.user_id !== dbUser.id) {
+       const { data: opinionOwner } = await supabase.from('opinions').select('user_id, title').eq('id', opinionId).single()
+       if (parentCommentOwner && parentCommentOwner.user_id !== dbUser.id && opinionOwner) {
          // Check for existing unread notification to prevent spam
          const { data: existingNotif } = await supabase
            .from('notifications')
@@ -144,7 +145,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ opinion
               type: 'comment_replied',
               reference_id: opinionId,
               reference_type: 'opinion',
-              message: `${dbUser.full_name || 'Someone'} replied to your comment`,
+              message: `${dbUser.full_name || 'Someone'} has replied to your comment on "${opinionOwner.title || 'post'}"`,
               action_data: {
                 comment_id: comment.id,
                 sender_id: dbUser.id,

@@ -53,6 +53,13 @@ export async function POST(request: NextRequest, { params }: Params) {
       .eq('user_id', requester_id)
       .single()
  
+    if (targetMembership?.role === 'admin' && action === 'APPROVED') {
+      return Response.json({ 
+        error: 'Bad Request', 
+        message: 'Admin leave requests require a replacement admin to be assigned. Please manage this request from your Workspace Dashboard.' 
+      }, { status: 400 })
+    }
+
     if (targetMembership?.role === 'admin' && responderRole !== 'owner') {
       return Response.json({ 
         error: 'Forbidden', 

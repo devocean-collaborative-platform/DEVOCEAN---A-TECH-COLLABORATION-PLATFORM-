@@ -236,3 +236,33 @@ export async function updateHiringPost(postId: string, params: CreateHiringPostP
 
   return { success: true };
 }
+
+export async function incrementHiringPostViews(postId: string) {
+  const supabase = await createAdminClient();
+  
+  // 1. Fetch current view count
+  const { data, error } = await supabase
+    .from("hiring_posts")
+    .select("view_count")
+    .eq("id", postId)
+    .single();
+    
+  if (error || !data) {
+    return { error: "Post not found" };
+  }
+  
+  const newViews = (data.view_count || 0) + 1;
+  
+  // 2. Update view count
+  const { error: updateError } = await supabase
+    .from("hiring_posts")
+    .update({ view_count: newViews })
+    .eq("id", postId);
+    
+  if (updateError) {
+    console.error("Failed to increment views:", updateError);
+    return { error: "Failed to update views" };
+  }
+  
+  return { success: true, view_count: newViews };
+}

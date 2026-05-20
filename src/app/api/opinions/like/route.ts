@@ -135,7 +135,7 @@ export async function POST(request: NextRequest) {
               type: 'opinion_liked',
               reference_id: opinion_id,
               reference_type: 'opinion',
-              message: `${fetchUser?.full_name || 'Someone'} liked your opinion`,
+              message: `${fetchUser?.full_name || 'Someone'} has liked your opinion "${opinion.title || 'post'}"`,
               action_data: fetchUser ? {
                 sender_id: supabaseUserId,
                 sender_name: fetchUser.full_name,

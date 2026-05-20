@@ -52,6 +52,7 @@ export interface OpinionComment {
     full_name: string
     username: string
     avatar_url: string | null
+    clerk_id: string | null
   }
 }
 
@@ -78,6 +79,7 @@ export interface OpinionFeedItem extends Opinion {
     subscription_tier?: string | null;
     is_admin?: boolean | null;
     is_verified?: boolean | null;
+    clerk_id?: string | null;
   }
   hashtags: string[]
   user_liked?: boolean // Computed

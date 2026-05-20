@@ -27,7 +27,7 @@ export default function AdminUsersPage() {
   // Action modal state
   const [modalOpen, setModalOpen] = useState(false)
   const [userToAction, setUserToAction] = useState<User | null>(null)
-  const [actionType, setActionType] = useState<'suspend' | 'unsuspend' | 'ban'>('suspend')
+  const [actionType, setActionType] = useState<'suspend' | 'unsuspend' | 'ban' | 'unban'>('suspend')
   const [confirmText, setConfirmText] = useState('')
   const [actionReason, setActionReason] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
@@ -62,7 +62,7 @@ export default function AdminUsersPage() {
     fetchUsers()
   }, [page, search])
 
-  const openActionModal = (user: User, action: 'suspend' | 'unsuspend' | 'ban') => {
+  const openActionModal = (user: User, action: 'suspend' | 'unsuspend' | 'ban' | 'unban') => {
     setUserToAction(user)
     setActionType(action)
     setConfirmText('')
@@ -73,6 +73,7 @@ export default function AdminUsersPage() {
   const confirmAction = async () => {
     if (!userToAction) return
     if (actionType === 'ban' && confirmText !== 'BAN') return
+    if (actionType === 'unban' && confirmText !== 'UNBAN') return
     
     setIsProcessing(true)
     try {
@@ -175,28 +176,36 @@ export default function AdminUsersPage() {
                       {format(new Date(user.created_at), 'MMM d, yyyy')}
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap text-right">
-                      {!user.is_banned && (
-                        <div className="flex items-center justify-end gap-2">
-                          {user.is_suspended ? (
-                            <button 
-                              onClick={() => openActionModal(user, 'unsuspend')}
-                              title="Unsuspend" 
-                              className="p-1.5 rounded-md text-[#888] hover:bg-green-500/20 hover:text-green-500 transition-colors"
-                            ><ShieldCheck className="w-4 h-4" /></button>
-                          ) : (
-                            <button 
-                              onClick={() => openActionModal(user, 'suspend')}
-                              title="Suspend" 
-                              className="p-1.5 rounded-md text-[#888] hover:bg-orange-500/20 hover:text-orange-500 transition-colors"
-                            ><ShieldAlert className="w-4 h-4" /></button>
-                          )}
+                      <div className="flex items-center justify-end gap-2">
+                        {user.is_banned ? (
                           <button 
-                            onClick={() => openActionModal(user, 'ban')}
-                            title="Ban Forever" 
-                            className="p-1.5 rounded-md text-[#888] hover:bg-red-500/20 hover:text-red-500 transition-colors"
-                          ><Ban className="w-4 h-4" /></button>
-                        </div>
-                      )}
+                            onClick={() => openActionModal(user, 'unban')}
+                            title="Unban & Restore Account" 
+                            className="p-1.5 rounded-md text-[#888] hover:bg-green-500/20 hover:text-green-500 transition-colors"
+                          ><ShieldCheck className="w-4 h-4" /></button>
+                        ) : (
+                          <>
+                            {user.is_suspended ? (
+                              <button 
+                                onClick={() => openActionModal(user, 'unsuspend')}
+                                title="Unsuspend" 
+                                className="p-1.5 rounded-md text-[#888] hover:bg-green-500/20 hover:text-green-500 transition-colors"
+                              ><ShieldCheck className="w-4 h-4" /></button>
+                            ) : (
+                              <button 
+                                onClick={() => openActionModal(user, 'suspend')}
+                                title="Suspend" 
+                                className="p-1.5 rounded-md text-[#888] hover:bg-orange-500/20 hover:text-orange-500 transition-colors"
+                              ><ShieldAlert className="w-4 h-4" /></button>
+                            )}
+                            <button 
+                              onClick={() => openActionModal(user, 'ban')}
+                              title="Ban Forever" 
+                              className="p-1.5 rounded-md text-[#888] hover:bg-red-500/20 hover:text-red-500 transition-colors"
+                            ><Ban className="w-4 h-4" /></button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -240,10 +249,10 @@ export default function AdminUsersPage() {
               <h3 className={`font-lexend font-bold text-[20px] ${
                 actionType === 'ban' ? 'text-red-500' : actionType === 'suspend' ? 'text-orange-500' : 'text-green-500'
               }`}>
-                {actionType === 'ban' ? 'Confirm Permanent Ban' : actionType === 'suspend' ? 'Confirm Suspension' : 'Confirm Unsuspension'}
+                {actionType === 'ban' ? 'Confirm Permanent Ban' : actionType === 'unban' ? 'Confirm Unban' : actionType === 'suspend' ? 'Confirm Suspension' : 'Confirm Unsuspension'}
               </h3>
               <p className="font-mona text-[14px] text-[#A0A0A0] leading-relaxed">
-                You are about to {actionType} <strong className="text-white">"{userToAction.full_name}"</strong>.
+                You are about to {actionType === 'unban' ? 'unban and restore' : actionType} <strong className="text-white">"{userToAction.full_name}"</strong>.
                 {actionType === 'ban' && ' This action is irreversible.'}
                 {' '}This action will be logged for accountability.
               </p>
@@ -260,15 +269,21 @@ export default function AdminUsersPage() {
               />
             </div>
 
-            {actionType === 'ban' && (
+            {(actionType === 'ban' || actionType === 'unban') && (
               <div className="flex flex-col gap-2 mt-2">
-                <span className="font-mono text-[11px] text-[#888] uppercase tracking-wider text-red-500">Type BAN to confirm:</span>
+                <span className={`font-mono text-[11px] uppercase tracking-wider ${
+                  actionType === 'ban' ? 'text-red-500' : 'text-green-500'
+                }`}>
+                  Type {actionType === 'ban' ? 'BAN' : 'UNBAN'} to confirm:
+                </span>
                 <input 
                   type="text"
-                  placeholder="BAN"
+                  placeholder={actionType === 'ban' ? 'BAN' : 'UNBAN'}
                   value={confirmText}
                   onChange={(e) => setConfirmText(e.target.value)}
-                  className="w-full bg-[#0A0A0A] border border-red-500/20 rounded-lg px-4 py-2 font-mono text-[14px] text-white focus:border-red-500 outline-none"
+                  className={`w-full bg-[#0A0A0A] border rounded-lg px-4 py-2 font-mono text-[14px] text-white outline-none ${
+                    actionType === 'ban' ? 'border-red-500/20 focus:border-red-500' : 'border-green-500/20 focus:border-green-500'
+                  }`}
                 />
               </div>
             )}
@@ -281,7 +296,11 @@ export default function AdminUsersPage() {
                 Cancel
               </button>
               <button 
-                disabled={(actionType === 'ban' && confirmText !== 'BAN') || isProcessing}
+                disabled={
+                  (actionType === 'ban' && confirmText !== 'BAN') || 
+                  (actionType === 'unban' && confirmText !== 'UNBAN') || 
+                  isProcessing
+                }
                 onClick={confirmAction}
                 className={`px-4 py-2 rounded-lg font-mona text-[14px] font-bold text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                   actionType === 'ban' ? 'bg-red-500 hover:bg-red-600' : actionType === 'suspend' ? 'bg-orange-500 hover:bg-orange-600' : 'bg-green-500 hover:bg-green-600'

@@ -292,6 +292,24 @@ export default async function WorkspacePage({ params }: PageProps) {
     created_at: row.created_at || new Date().toISOString(),
   }))
 
+  // ── Fetch reactions for messages ──────────────────────────────────────────
+  const messageIds = messages.map(m => m.id)
+  const { data: reactionsRaw } = await supabase
+    .from('message_reactions')
+    .select('*')
+    .in('message_id', messageIds.length > 0 ? messageIds : ['none'])
+
+  const initialReactions: Record<string, any[]> = {}
+  reactionsRaw?.forEach((row: any) => {
+    if (!initialReactions[row.message_id]) initialReactions[row.message_id] = []
+    initialReactions[row.message_id].push({
+      id: row.id,
+      message_id: row.message_id,
+      user_id: row.user_id,
+      emoji: row.emoji,
+      created_at: row.created_at || new Date().toISOString(),
+    })
+  })
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -309,6 +327,7 @@ export default async function WorkspacePage({ params }: PageProps) {
       initialPollOptions={pollOptions}
       initialPollResponses={pollResponses}
       initialEvents={events}
+      initialReactions={initialReactions}
       unreadCount={unreadCount || 0}
       githubUnreadCount={githubUnreadCount}
     />

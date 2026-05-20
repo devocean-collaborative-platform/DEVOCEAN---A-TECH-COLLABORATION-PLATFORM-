@@ -7,7 +7,7 @@ import { formatDistanceToNow } from "date-fns";
 import { useHiringPosts } from "@/lib/realtime/useHiringPosts";
 import { 
   Search, X, Heart, DollarSign, Calendar, ChevronRight, 
-  FileX, BadgeCheck, CheckCircle2, Loader2
+  FileX, BadgeCheck, CheckCircle2, Loader2, Eye
 } from "lucide-react";
 import { toggleHiringPostLike } from "@/app/actions/hiring-posts";
 import { toast } from "sonner";
@@ -25,6 +25,7 @@ export default function ClientReachPage() {
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [stats, setStats] = useState({ openPosts: 0, hiringThisWeek: 0, proposalsToday: 0 });
+  const [optimisticLikes, setOptimisticLikes] = useState<Record<string, { isLiked: boolean, count: number }>>({});
   const router = useRouter();
   const { user } = useUser();
   const { profile } = useUserStore();
@@ -76,14 +77,16 @@ export default function ClientReachPage() {
     // Filter Pills
     if (activeFilter === "approved" && post.status !== "approved") return false;
     if (activeFilter === "open" && post.status !== "open") return false;
-    if (activeFilter === "liked" && !post.is_liked_by_me) return false;
 
     return true;
   }).sort((a, b) => {
     if (activeFilter === "liked") {
       const likesA = optimisticLikes[a.id]?.count ?? a.like_count;
       const likesB = optimisticLikes[b.id]?.count ?? b.like_count;
-      return likesB - likesA;
+      if (likesB !== likesA) {
+        return likesB - likesA;
+      }
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     }
     if (activeFilter === "recent") {
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
@@ -92,8 +95,6 @@ export default function ClientReachPage() {
   });
 
   // --- LIKING LOGIC ---
-  const [optimisticLikes, setOptimisticLikes] = useState<Record<string, { isLiked: boolean, count: number }>>({});
-
   const toggleLike = async (postId: string) => {
     if (!user) {
       toast.error("Please sign in to like posts", {
@@ -246,10 +247,10 @@ export default function ClientReachPage() {
                 key={post.id} 
                 className={`relative rounded-[14px] p-4 md:p-5 bg-shiny-card shadow-shiny-card flex flex-col transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-purple/25
                   ${post.status === 'approved' 
-                    ? 'border border-white/5 border-l-4 border-l-brand-green' 
+                    ? 'border-[1.5px] border-brand-green/40 shadow-[0_0_15px_rgba(34,197,94,0.05)]' 
                     : post.status === 'open' && post.proposal_count >= 50
-                    ? 'border border-white/5 border-l-4 border-l-brand-amber'
-                    : 'border border-white/5'
+                    ? 'border-[1.5px] border-brand-amber/40 shadow-[0_0_15px_rgba(245,158,11,0.05)]'
+                    : 'border-[1.5px] border-white/5'
                   }`}
               >
                 {/* Status Badge */}
@@ -339,19 +340,28 @@ export default function ClientReachPage() {
                 {/* Stats & Progress */}
                 <div className="mt-auto flex flex-col gap-3">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-sm">
-                      <Heart className={`w-4 h-4 ${
-                        (optimisticLikes[post.id]?.isLiked ?? post.is_liked_by_me) 
-                          ? 'text-brand-red fill-brand-red' 
-                          : 'text-[#555555]'
-                      }`} />
-                      <span className={`font-lexend text-[11px] ${
-                        (optimisticLikes[post.id]?.isLiked ?? post.is_liked_by_me) 
-                          ? 'text-brand-red' 
-                          : 'text-[#A0A0A0]'
-                      }`}>
-                        {optimisticLikes[post.id]?.count ?? post.like_count}
-                      </span>
+                    <div className="flex items-center gap-4 text-sm">
+                      <div className="flex items-center gap-1.5">
+                        <Heart className={`w-4 h-4 ${
+                          (optimisticLikes[post.id]?.isLiked ?? post.is_liked_by_me) 
+                            ? 'text-brand-red fill-brand-red' 
+                            : 'text-[#555555]'
+                        }`} />
+                        <span className={`font-lexend text-[11px] ${
+                          (optimisticLikes[post.id]?.isLiked ?? post.is_liked_by_me) 
+                            ? 'text-brand-red' 
+                            : 'text-[#A0A0A0]'
+                        }`}>
+                          {optimisticLikes[post.id]?.count ?? post.like_count}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <Eye className="w-4 h-4 text-[#555555]" />
+                        <span className="font-lexend text-[11px] text-[#A0A0A0]">
+                          {post.view_count || 0}
+                        </span>
+                      </div>
                     </div>
                     
                     <div className="flex items-center gap-2 flex-1 max-w-[200px] ml-auto">

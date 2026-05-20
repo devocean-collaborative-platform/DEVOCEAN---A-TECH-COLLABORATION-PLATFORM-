@@ -133,14 +133,14 @@ export async function POST(request: NextRequest, { params }: Params) {
 
     // ── STEP 7: Determine request_type ─────────────────────────
     const requestType = membership.role === 'admin' ? 'admin_leave' : 'member_leave'
-    const memberRole  = membership.role === 'admin' ? 'admin' : 'member'
+    const memberRole  = membership.role === 'admin' ? 'team_admin' : 'member'
 
     // ── STEP 8: No duplicate pending requests ───────────────────
     const { data: existing } = await supabase
       .from('leave_requests')
       .select('id')
       .eq('workspace_id', workspaceId)
-      .eq('requester_id', supabaseUserId)
+      .eq('requester_id', clerkId)
       .eq('status', 'pending')
       .maybeSingle()
 
@@ -167,7 +167,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       .from('leave_requests')
       .insert({
         workspace_id:  workspaceId,
-        requester_id:  supabaseUserId,
+        requester_id:  clerkId,
         request_type:  requestType,
         member_role:   memberRole,
         message:       parsed.data.message ?? null,
@@ -413,9 +413,13 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     // ── Fetch requester info for notifications ──────────────────
     const { data: requester } = await supabase
       .from('users')
-      .select('full_name, avatar_url')
-      .eq('id', leaveReq.requester_id)
-      .single()
+      .select('id, full_name, avatar_url')
+      .eq('clerk_id', leaveReq.requester_id)
+      .maybeSingle()
+
+    if (!requester) {
+      return NextResponse.json({ error: 'Requester user not found' }, { status: 404 })
+    }
 
     const requesterName = requester?.full_name ?? 'The member'
 
@@ -433,7 +437,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
       // Notify requester
       await supabase.from('notifications').insert({
-        user_id:        leaveReq.requester_id,
+        user_id:        requester.id,
         sender_id:      supabaseUserId,
         type:           'team_member_removed',
         message:        `Your leave request for workspace "${workspaceName}" was denied.${response_note ? ` Reason: ${response_note}` : ''}`,
@@ -480,7 +484,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       }
 
       // Cannot designate the leaving admin as their own replacement
-      if (replacement_admin_id === leaveReq.requester_id) {
+      if (replacement_admin_id === requester.id) {
         return NextResponse.json(
           { error: 'INVALID_REPLACEMENT', message: 'The replacement admin cannot be the same person who is leaving.' },
           { status: 400 }
@@ -499,14 +503,14 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         .from('workspace_members')
         .update({ role: 'member' })
         .eq('workspace_id', workspaceId)
-        .eq('user_id', leaveReq.requester_id)
+        .eq('user_id', requester.id)
 
       // 3. Mark leaving admin as 'left'
       await supabase
         .from('workspace_members')
         .update({ status: 'left' })
         .eq('workspace_id', workspaceId)
-        .eq('user_id', leaveReq.requester_id)
+        .eq('user_id', requester.id)
 
       // 4. Update leave request row
       await supabase
@@ -555,7 +559,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
           action_data: {
             workspace_id:      workspaceId,
             workspace_name:    workspaceName,
-            left_member_id:    leaveReq.requester_id,
+            left_member_id:    requester.id,
             left_member_name:  requesterName,
             new_admin_id:      replacement_admin_id,
             new_admin_name:    replacementUser?.full_name,
@@ -566,7 +570,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
       // Also notify the member who left
       await supabase.from('notifications').insert({
-        user_id:        leaveReq.requester_id,
+        user_id:        requester.id,
         sender_id:      supabaseUserId,
         type:           'team_member_removed',
         message:        `Your leave request for "${workspaceName}" has been approved. ${replacementUser?.full_name ?? 'A member'} is the new Team Admin.`,
@@ -585,7 +589,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         .from('workspace_members')
         .update({ status: 'left' })
         .eq('workspace_id', workspaceId)
-        .eq('user_id', leaveReq.requester_id)
+        .eq('user_id', requester.id)
 
       // Update leave request
       await supabase
@@ -610,7 +614,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 
       // Notify the requester
       await supabase.from('notifications').insert({
-        user_id:        leaveReq.requester_id,
+        user_id:        requester.id,
         sender_id:      supabaseUserId,
         type:           'team_member_removed',
         message:        `Your leave request for workspace "${workspaceName}" has been approved. You have been removed from the team.`,

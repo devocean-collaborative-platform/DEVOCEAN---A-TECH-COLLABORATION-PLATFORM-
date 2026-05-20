@@ -348,6 +348,7 @@ export function Navbar() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsMobileMenuOpen(false)}
+              data-lenis-prevent
               className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[90] lg:hidden"
             />
             
@@ -356,7 +357,8 @@ export function Navbar() {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed top-0 right-0 h-full w-screen md:w-[320px] bg-[#0B0B10] z-[100] flex flex-col border-l border-white/10 shadow-2xl"
+              data-lenis-prevent
+              className="fixed top-0 right-0 h-[100dvh] w-screen md:w-[320px] bg-[#0B0B10] z-[100] flex flex-col border-l border-white/10 shadow-2xl"
             >
               <button 
                 onClick={() => setIsMobileMenuOpen(false)}
@@ -411,7 +413,10 @@ export function Navbar() {
                 </div>
               )}
 
-              <div className="flex-1 overflow-y-auto custom-scrollbar px-6 py-4 flex flex-col">
+              <div 
+                className="flex-1 overflow-y-auto custom-scrollbar px-6 py-4 flex flex-col overscroll-contain scroll-smooth"
+                style={{ WebkitOverflowScrolling: 'touch' }}
+              >
                 {/* MOBILE SEARCH (Visible only if not in top bar) */}<div className="mb-6 xl:hidden">
                   <SearchBar />
                 </div>

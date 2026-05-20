@@ -95,5 +95,54 @@ export async function sendMessageAction(
   }
 }
 
+export async function toggleReactionAction(messageId: string, emoji: string) {
+  try {
+    const authUser = await requireAuth()
+    const admin = await createAdminClient()
+
+    // 1. Resolve User
+    const { data: dbUser, error: userError } = await admin
+      .from('users')
+      .select('id')
+      .eq('clerk_id', authUser.clerk_id)
+      .single()
+
+    if (userError || !dbUser) {
+      throw new Error('User profile not found')
+    }
+
+    // 2. Check if this exact reaction already exists
+    const { data: existingReaction } = await admin
+      .from('message_reactions')
+      .select('id')
+      .eq('message_id', messageId)
+      .eq('user_id', dbUser.id)
+      .eq('emoji', emoji)
+      .maybeSingle()
+
+    if (existingReaction) {
+      // Delete existing
+      await admin
+        .from('message_reactions')
+        .delete()
+        .eq('id', existingReaction.id)
+      return { success: true, removed: true }
+    } else {
+      // Insert new
+      await admin
+        .from('message_reactions')
+        .insert({
+          message_id: messageId,
+          user_id: dbUser.id,
+          emoji: emoji
+        })
+      return { success: true, added: true }
+    }
+  } catch (err: any) {
+    console.error('[toggleReactionAction] error:', err)
+    return { success: false, error: err.message }
+  }
+}
+
 
 

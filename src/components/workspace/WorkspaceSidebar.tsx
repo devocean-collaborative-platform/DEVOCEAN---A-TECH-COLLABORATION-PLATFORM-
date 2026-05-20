@@ -74,7 +74,7 @@ export const WorkspaceSidebar = ({
 
   const fetchLeaveRequests = async () => {
     try {
-      const res = await fetch(`/api/workspace/leave-request?workspaceId=${workspaceId}`)
+      const res = await fetch(`/api/workspaces/${workspaceId}/leave-request`)
       if (res.ok) {
         const data = await res.json()
         setPendingLeaveRequests(data.requests || [])

@@ -13,7 +13,7 @@ import { useUserStore } from "@/store/useUserStore";
 import { createClient } from "@/lib/supabase/client";
 import { formatDistanceToNow, differenceInDays } from "date-fns";
 import { RoleGuard } from "@/components/providers/RoleGuard";
-import { toggleHiringPostLike } from "@/app/actions/hiring-posts";
+import { toggleHiringPostLike, incrementHiringPostViews } from "@/app/actions/hiring-posts";
 import { toast } from "sonner";
 
 // --- MOCK DATA FOR UI DEMONSTRATION ---
@@ -195,7 +195,15 @@ export default function ClientReachDetailPage() {
       }
     };
 
-    fetchPostData();
+    // Increment views asynchronously on page view
+    incrementHiringPostViews(postId)
+      .then(() => {
+        if (isMounted) fetchPostData();
+      })
+      .catch((err) => {
+        console.error("Failed to increment views:", err);
+        if (isMounted) fetchPostData();
+      });
 
     const channel = supabase
       .channel(`post_detail_${postId}`)
@@ -207,7 +215,7 @@ export default function ClientReachDetailPage() {
       isMounted = false;
       supabase.removeChannel(channel);
     };
-  }, [postId, user?.id]);
+  }, [postId, user?.id, profile?.id]);
 
   const toggleLike = async () => {
     if (!profile?.id) {

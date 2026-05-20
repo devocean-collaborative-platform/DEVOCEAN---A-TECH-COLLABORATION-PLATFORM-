@@ -18,7 +18,7 @@ interface WorkspaceMember {
 interface LeaveRequest {
   id:           string;
   request_type: "admin_leave" | "member_leave";
-  member_role:  "admin" | "member";
+  member_role:  "team_admin" | "member";
   message:      string | null;
   created_at:   string;
   requester: {

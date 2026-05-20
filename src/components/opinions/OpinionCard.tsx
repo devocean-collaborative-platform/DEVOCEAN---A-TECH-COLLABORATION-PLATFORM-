@@ -223,9 +223,9 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
     },
     onSuccess: (deletedId) => {
       queryClient.setQueryData(['opinions', opinion.id, 'comments'], (old: UIComment[] = []) => {
-        return old.filter(c => c.id !== deletedId)
+        // Also remove any replies associated with the deleted comment
+        return old.filter(c => c.id !== deletedId && c.parent_id !== deletedId)
       })
-      queryClient.invalidateQueries({ queryKey: ['opinions'] })
       toast.success('Comment deleted')
     },
     onError: (err: any) => {
@@ -793,7 +793,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                           >
                             Reply
                           </button>
-                          {comment.user_id === (user as any)?.id && (
+                          {(comment.user?.clerk_id === user?.id || opinion.user?.clerk_id === user?.id || isAdmin) && (
                             <button 
                               onClick={() => {
                                 if (window.confirm('Delete this comment permanently?')) {
@@ -872,7 +872,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                                       >
                                         Reply
                                       </button>
-                                      {reply.user_id === (user as any)?.id && (
+                                      {(reply.user?.clerk_id === user?.id || opinion.user?.clerk_id === user?.id || isAdmin) && (
                                         <button 
                                           onClick={() => {
                                             if (window.confirm('Delete this reply permanently?')) {

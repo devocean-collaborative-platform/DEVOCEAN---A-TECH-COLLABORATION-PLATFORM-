@@ -2,6 +2,7 @@ import { headers } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { Webhook } from 'svix'
 import { createAdminClient } from '@/lib/supabase/server'
+import { safeRelinkClerkId } from '@/lib/auth-relink'
 
 // Clerk webhook event types we handle
 type ClerkUserCreatedEvent = {
@@ -103,7 +104,10 @@ export async function POST(request: Request) {
     const username = `${baseUsername}_${Math.random().toString(36).slice(2, 6)}`
 
     // INSERT user row
-    const { data: newUser, error: userError } = await supabase
+    let newUser = null
+    let userError = null
+
+    const { data: insertedUser, error: insertError } = await supabase
       .from('users')
       .insert({
         clerk_id:   data.id,
@@ -113,9 +117,43 @@ export async function POST(request: Request) {
         avatar_url: data.image_url || null,
       })
       .select('id')
-      .single()
+      .maybeSingle()
 
-    if (userError) {
+    newUser = insertedUser
+    userError = insertError
+
+    // If it failed (possibly because of a duplicate email from an old deleted Clerk account),
+    // we can attempt to resolve the existing user by email and relink their clerk_id.
+    if (userError || !newUser) {
+      if (primaryEmail) {
+        console.log(`[webhook] user.created — Insert failed or returned no row, checking for duplicate email: ${primaryEmail}`);
+        const { data: existingUser, error: emailLookupError } = await supabase
+          .from('users')
+          .select('id, clerk_id')
+          .eq('email', primaryEmail)
+          .maybeSingle();
+
+        if (existingUser) {
+          console.log(`[webhook] user.created — Found existing user with email: ${existingUser.id}. Relinking clerk_id from ${existingUser.clerk_id} to: ${data.id}`);
+          const { success, error: relinkErr } = await safeRelinkClerkId(
+            supabase,
+            existingUser.id,
+            existingUser.clerk_id,
+            data.id
+          );
+
+          if (success) {
+            newUser = { id: existingUser.id };
+            userError = null;
+            console.log(`[webhook] user.created — Successfully relinked clerk_id for user: ${newUser.id}`);
+          } else {
+            console.error('[webhook] user.created — Failed to update clerk_id for duplicate email:', relinkErr);
+          }
+        }
+      }
+    }
+
+    if (userError || !newUser) {
       console.error('[webhook] user.created — INSERT users failed:', userError)
       return NextResponse.json({ error: 'DB insert failed' }, { status: 500 })
     }
