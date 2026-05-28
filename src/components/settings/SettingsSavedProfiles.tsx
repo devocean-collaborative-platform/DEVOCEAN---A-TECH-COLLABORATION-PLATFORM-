@@ -9,6 +9,7 @@ import { getSavedProfiles } from '@/app/actions/saved-profiles'
 
 interface SavedProfile {
   id: string
+  reason: string | null
   saved_user: {
     id: string
     full_name: string
@@ -99,7 +100,7 @@ export default function SettingsSavedProfiles({ userId }: { userId: string }) {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-6 w-full">
           {profiles.map((profile) => {
             const user = profile.saved_user
             // Failsafe in case of broken relation
@@ -137,6 +138,11 @@ export default function SettingsSavedProfiles({ userId }: { userId: string }) {
                   {user.username && (
                     <p className="text-[10px] text-white/30 truncate mt-1">
                       @{user.username}
+                    </p>
+                  )}
+                  {profile.reason && (
+                    <p className="text-[11px] text-brand-amber/70 font-lexend mt-1.5 border-l-2 border-brand-amber/30 pl-2 whitespace-pre-wrap break-words">
+                      {profile.reason}
                     </p>
                   )}
                 </div>

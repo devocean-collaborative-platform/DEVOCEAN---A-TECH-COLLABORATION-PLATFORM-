@@ -27,7 +27,7 @@ import type { Workspace, WorkspaceMember, MemberWithUser } from '@/types/workspa
 import type { DecryptedMessage, DiscussionThread, SharedLink, TypingUser } from '@/types/message.types'
 import { useTeamStore } from '@/store/useTeamStore'
 import { createClient } from '@/lib/supabase/client'
-import { toggleReactionAction } from '@/app/actions/chat'
+import { toggleReactionAction, sendMessageAction } from '@/app/actions/chat'
 import { useThreadReplies } from '@/lib/realtime/useThreadReplies'
 import { usePollsEvents } from '@/lib/realtime/usePollsEvents'
 import type { Poll, PollOption, PollResponse, MeetingEvent } from '@/types/polls_events.types'
@@ -544,7 +544,8 @@ export function TeamChat({
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
 
   // --- Threads & Links State ---
-  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null)
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
+  const [expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({})
   const [threadMessage, setThreadMessage] = useState('')
   const [threadIsSending, setThreadIsSending] = useState(false)
 
@@ -701,11 +702,10 @@ export function TeamChat({
       useTeamStore.getState().appendMessage(workspaceId, optimisticMsg)
 
       // 6. Robust Server Action
-      const { sendMessageAction } = await import('@/app/actions/chat')
       const result = await sendMessageAction(workspaceId, encryptedBase64, {
         link_url: linkUrl,
         link_type: linkType,
-        reply_to_id: replyingToMessage?.id,
+        reply_to_id: currentReply?.id,
         message_type: linkUrl ? 'link' : 'text'
       })
 
@@ -915,7 +915,6 @@ export function TeamChat({
       const data = await res.json();
 
       // 4. Send robust Server Action
-      const { sendMessageAction } = await import('@/app/actions/chat')
       const result = await sendMessageAction(workspaceId, encryptedBase64, {
         message_type: data.message_type,
         attachment_url: data.attachment_url,
@@ -1633,7 +1632,7 @@ export function TeamChat({
 
                             {/* Mobile Reaction Popup */}
                             {mobileReactionMsgId === msg.id && (
-                              <div className="absolute -top-10 left-1/2 -translate-x-1/2 md:hidden z-50 bg-[#1A1A1A] border border-white/10 p-2 rounded-xl shadow-2xl flex items-center gap-1 animate-in fade-in zoom-in">
+                              <div className="absolute -top-10 left-1/2 -translate-x-1/2 md:hidden z-50 bg-[#1A1A1A] border border-white/10 p-2 rounded-xl shadow-2xl flex items-center gap-1 animate-in fade-in zoom-in max-w-[200px] overflow-x-auto custom-scrollbar">
                                 <button onClick={() => setMobileReactionMsgId(null)} className="absolute -top-2 -right-2 bg-black rounded-full text-white/50 hover:text-white">
                                   <X className="w-4 h-4" />
                                 </button>
@@ -1717,7 +1716,7 @@ export function TeamChat({
                                   }}
                                   onTouchEnd={() => clearTimeout((window as any)._longPressTimer)}
                                   onTouchMove={() => clearTimeout((window as any)._longPressTimer)}
-                                  className={`relative ${msg.message_type === 'image' ? 'p-[2px]' : msg.link_url ? 'p-0.5' : 'px-4 py-2'} rounded-2xl w-fit max-w-full ${isOwn
+                                  className={`relative ${msg.message_type === 'image' ? 'p-[2px]' : msg.link_url ? 'p-0.5' : 'px-4 py-2'} rounded-2xl w-fit min-w-[60px] max-w-full ${isOwn
                                     ? `bg-[#7B2FFF] bg-opacity-[0.18] ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-[#7B2FFF]/30'} text-white rounded-br-sm`
                                     : `bg-[#1A1A1A] ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-transparent'} text-[#C0C0C0] rounded-bl-sm`
                                     } ${msg.reply_to_id ? 'rounded-t-none' : ''}`}
@@ -1800,6 +1799,38 @@ export function TeamChat({
                                     </div>
                                   )}
                                 </motion.div>
+
+                                {/* Inline Replies */}
+                                {repliesByParent[msg.id]?.length > 0 && (
+                                  <div className={`mt-1 flex flex-col ${isOwn ? 'items-end' : 'items-start'} w-full`}>
+                                    <button 
+                                      onClick={() => setExpandedReplies(prev => ({...prev, [msg.id]: !prev[msg.id]}))}
+                                      className="flex items-center gap-1.5 text-[11px] font-lexend font-medium text-white/50 hover:text-white transition-colors py-1"
+                                    >
+                                      <Reply className="w-3.5 h-3.5" />
+                                      {repliesByParent[msg.id].length} {repliesByParent[msg.id].length === 1 ? 'reply' : 'replies'}
+                                    </button>
+                                    
+                                    {expandedReplies[msg.id] && (
+                                      <div className={`mt-2 flex flex-col gap-2 w-full max-w-[90%] ${isOwn ? 'items-end' : 'items-start'}`}>
+                                        {repliesByParent[msg.id].map((reply: any) => (
+                                          <div key={reply.id} className={`flex items-start gap-2 ${reply.sender_id === currentUserId ? 'flex-row-reverse' : 'flex-row'}`}>
+                                            <div className="w-6 shrink-0">
+                                              <Avatar src={reply.sender?.avatar_url} fallback={reply.sender?.full_name?.[0] || '?'} size="sm" className="!w-6 !h-6" />
+                                            </div>
+                                            <div className={`bg-white/5 border border-white/10 rounded-xl px-3 py-2 max-w-full ${reply.sender_id === currentUserId ? 'rounded-tr-sm' : 'rounded-tl-sm'}`}>
+                                              <div className="flex items-center gap-2 mb-0.5">
+                                                <span className="font-lexend font-medium text-[10px] text-white/80">{reply.sender?.full_name}</span>
+                                                <span className="font-mona text-[9px] text-white/30">{new Date(reply.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                              </div>
+                                              <p className="font-sans text-[12px] text-white/90 whitespace-pre-wrap leading-relaxed break-words">{reply.decryptedContent || reply.content}</p>
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
 
                                 {/* Specialized Cards */}
                                 {msg.message_type === 'poll' && (() => {
