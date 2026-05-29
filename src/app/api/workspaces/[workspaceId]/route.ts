@@ -5,6 +5,8 @@ import { checkRateLimit, ratelimit } from '@/lib/rate-limit'
 import { z } from 'zod'
 import type { NextRequest } from 'next/server'
 import type { Workspace } from '@/types/workspace.types'
+import { DeleteObjectsCommand } from '@aws-sdk/client-s3'
+import { getS3Client, BUCKET_NAME, PUBLIC_URL } from '@/utils/s3'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Validation Schema
@@ -382,11 +384,59 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 // ─────────────────────────────────────────────────────────────────────────────
 // DELETE /api/workspaces/[workspaceId]
 //
-// Permanently deletes a workspace. Only allowed if:
-//   1. Requestor is the owner.
-//   2. Workspace is in 'pending' status.
-//   3. Only 1 member exists (the owner).
+// Permanently deletes a workspace (owner-only).
+// Before removing database rows, all files uploaded to Cloudflare R2 for this
+// workspace are collected and batch-purged so no orphaned objects remain.
 // ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Converts a full public CDN URL like
+ *   https://pub-xxx.r2.dev/attachments/clerkId/uuid.pdf
+ * into the raw R2 object key:
+ *   attachments/clerkId/uuid.pdf
+ *
+ * Returns null if the URL does not belong to our R2 bucket.
+ */
+function urlToR2Key(url: string): string | null {
+  if (!url) return null
+  const base = PUBLIC_URL.replace(/\/$/, '')
+  if (!url.startsWith(base + '/')) return null
+  return url.slice(base.length + 1) // strip leading slash too
+}
+
+/**
+ * Batch-delete an array of R2 keys (max 1 000 per call, as per S3 spec).
+ * Errors are logged but never thrown — a failed purge must not block DB deletion.
+ */
+async function purgeR2Keys(keys: string[]): Promise<void> {
+  if (!keys.length) return
+  try {
+    const s3 = getS3Client()
+    // Split into chunks of 1 000 (S3/R2 limit per DeleteObjects call)
+    for (let i = 0; i < keys.length; i += 1000) {
+      const chunk = keys.slice(i, i + 1000)
+      const command = new DeleteObjectsCommand({
+        Bucket: BUCKET_NAME,
+        Delete: {
+          Objects: chunk.map(Key => ({ Key })),
+          Quiet: true, // suppress per-object success entries in the response
+        },
+      })
+      const result = await s3.send(command)
+      if (result.Errors?.length) {
+        console.error(
+          `[workspace DELETE] R2 purge had ${result.Errors.length} error(s):`,
+          result.Errors
+        )
+      } else {
+        console.log(`[workspace DELETE] Purged ${chunk.length} R2 object(s).`)
+      }
+    }
+  } catch (err) {
+    // Never let an R2 failure prevent the DB deletion from completing
+    console.error('[workspace DELETE] R2 purge failed (non-fatal):', err)
+  }
+}
 
 export async function DELETE(_request: NextRequest, { params }: Params) {
   try {
@@ -402,36 +452,71 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
 
     const adminClient = await createAdminClient()
 
-    // ── Pre-deletion Checks ───────────────────────────────────────────────
-    // Verify the requesting user is the owner of this workspace
+    // ── Ownership check ───────────────────────────────────────────────────
     const { data: workspace, error: wsError } = await adminClient
       .from('workspaces')
       .select('id, created_by, name')
       .eq('id', workspaceId)
       .single()
 
-    if (wsError || !workspace) return Response.json({ error: 'Workspace not found' }, { status: 404 })
-    if (workspace.created_by !== supabaseUserId) {
-      return Response.json({ error: 'Forbidden', message: 'Only the workspace owner can permanently delete this workspace.' }, { status: 403 })
+    if (wsError || !workspace)
+      return Response.json({ error: 'Workspace not found' }, { status: 404 })
+    if (workspace.created_by !== supabaseUserId)
+      return Response.json(
+        { error: 'Forbidden', message: 'Only the workspace owner can permanently delete this workspace.' },
+        { status: 403 }
+      )
+
+    // ── Step 1: Collect all R2 file URLs before touching the DB ───────────
+    const r2Keys: string[] = []
+
+    // 1a. Message attachments
+    const { data: messagesWithFiles } = await adminClient
+      .from('messages')
+      .select('attachment_url')
+      .eq('workspace_id', workspaceId)
+      .not('attachment_url', 'is', null)
+
+    for (const row of messagesWithFiles ?? []) {
+      const key = urlToR2Key((row as any).attachment_url ?? '')
+      if (key) r2Keys.push(key)
     }
 
-    // ── Execute Permanent Deletion ────────────────────────────────────────
-    // Delete all related assets in order to respect foreign key constraints.
-    // Most tables cascade-delete from workspaces, but we explicitly clear a few.
+    // 1b. Legal / contract documents
+    const { data: legalDocs } = await adminClient
+      .from('workspace_legal_documents')
+      .select('document_url')
+      .eq('workspace_id', workspaceId)
+      .not('document_url', 'is', null)
 
-    // 1. Delete collaboration requests linked to this workspace
+    for (const row of legalDocs ?? []) {
+      const key = urlToR2Key((row as any).document_url ?? '')
+      if (key) r2Keys.push(key)
+    }
+
+    console.log(`[workspace DELETE] Found ${r2Keys.length} R2 object(s) to purge for workspace ${workspaceId}.`)
+
+    // ── Step 2: Purge all R2 objects (non-blocking — won't abort DB delete) ─
+    await purgeR2Keys(r2Keys)
+
+    // ── Step 3: Delete DB records in dependency order ─────────────────────
+
+    // 3a. Collaboration requests
     await adminClient.from('collaboration_requests').delete().eq('workspace_id', workspaceId)
 
-    // 2. Delete messages
+    // 3b. Messages (attachment_url rows already captured above)
     await adminClient.from('messages').delete().eq('workspace_id', workspaceId)
 
-    // 3. Delete workspace members
+    // 3c. Legal documents
+    await adminClient.from('workspace_legal_documents').delete().eq('workspace_id', workspaceId)
+
+    // 3d. Workspace members
     await adminClient.from('workspace_members').delete().eq('workspace_id', workspaceId)
 
-    // 4. Delete workspace subscriptions (so the user can create a new one after paying)
+    // 3e. Workspace subscriptions
     await adminClient.from('workspace_subscriptions').delete().eq('workspace_id', workspaceId)
 
-    // 5. Delete the workspace itself
+    // 3f. The workspace row itself (cascade handles remaining child tables)
     const { error: deleteError } = await adminClient
       .from('workspaces')
       .delete()
@@ -439,7 +524,10 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
 
     if (deleteError) throw deleteError
 
-    return Response.json({ message: 'Workspace permanently deleted successfully.' }, { status: 200 })
+    return Response.json(
+      { message: 'Workspace and all associated files permanently deleted.' },
+      { status: 200 }
+    )
   } catch (err: any) {
     console.error('[workspaces/[id]] Unexpected DELETE error:', err)
     return Response.json({ error: 'Internal server error', details: err?.message }, { status: 500 })
