@@ -84,7 +84,7 @@ export default function ClientPortalPage() {
   if (!isLoaded || isLoading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#0A0A0A]">
-        <AnimatedIcon src="https://cdn.lordicon.com/xjovfsqh.json" size={80} colors="primary:#8B5CF6,secondary:#8B5CF6" trigger="loop" />
+        <AnimatedIcon src="https://cdn.lordicon.com/msoeawqm.json" size={80} colors="primary:#8B5CF6,secondary:#8B5CF6" trigger="loop" />
         <span className="font-lexend text-[14px] text-[#A0A0A0] mt-4 animate-pulse">Initializing Portal...</span>
       </div>
     );

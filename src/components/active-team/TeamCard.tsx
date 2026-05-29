@@ -164,8 +164,8 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
         body: JSON.stringify({ ...rating, comment: modalInput })
       })
       
-      const d = await res.json()
-      if (!res.ok) throw new Error(d.message || 'Failed to submit rating')
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error((d as any).message || 'Failed to submit rating')
       
       toast.success('Rating submitted! Thanks for your feedback.')
       setActiveModal(null)
@@ -201,8 +201,8 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
     setIsDeleting(true)
     try {
       const res = await fetch(`/api/workspaces/${workspace.id}`, { method: 'DELETE' })
-      const d = await res.json()
-      if (!res.ok) throw new Error(d.message || d.error || 'Failed to delete workspace')
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error((d as any).message || (d as any).error || 'Failed to delete workspace')
       toast.success('Workspace permanently deleted.')
       setActiveModal(null)
       window.dispatchEvent(new CustomEvent('DEVOCEAN:workspace:refresh'))
@@ -225,8 +225,8 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: modalInput })
       })
-      const d = await res.json()
-      if (!res.ok) throw new Error(d.message || 'Failed to request leave')
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error((d as any).message || 'Failed to request leave')
       
       toast.success('Leave request sent to owner.')
       setActiveModal(null)
@@ -432,31 +432,43 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
               </DropdownMenu.Root>
             </div>
 
-            {/* ROW 2: Members */}
-            <div className="flex items-center gap-4 mb-8 mt-4">
-              <div className="flex -space-x-3.5 isolate">
-                {workspace.members?.slice(0, 3).map((member, i) => (
-                  <div key={member.id} className="relative" style={{ zIndex: 10 - i }}>
-                    <Avatar 
-                      src={member.user?.avatar_url} 
-                      seed={member.user?.id}
-                      alt={member.user?.full_name || "Team Member"}
-                      size="md" 
-                      className="rounded-full !w-7 !h-7 sm:!w-8 sm:!h-8 border-[2px] sm:border-[3px] border-[#0A0A0A] shadow-2xl transition-transform hover:scale-110 hover:z-20" 
-                    />
-                  </div>
-                ))}
-                {workspace.members && workspace.members.length > 3 && (
-                  <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-full border-[2px] sm:border-[3px] border-[#0A0A0A] bg-[#1A1A1A] flex items-center justify-center relative z-0 shadow-2xl">
-                    <span className="text-[11px] font-bold text-white/50">+{workspace.members.length - 3}</span>
-                  </div>
-                )}
+            {/* ROW 2: Members — all avatars with hover tooltip, owner name only */}
+            <div className="flex items-center gap-3 mb-8 mt-4">
+              <div className="flex flex-wrap gap-1.5">
+                {workspace.members?.map((member, i) => {
+                  const isOwnerMember = member.role === 'owner'
+                  const name = member.user?.id === currentUserId
+                    ? 'You'
+                    : (member.user?.full_name || 'Member')
+                  return (
+                    <div key={member.id} className="relative group/avatar" style={{ zIndex: 10 - Math.min(i, 9) }}>
+                      <Avatar
+                        src={member.user?.avatar_url}
+                        seed={member.user?.id}
+                        alt={name}
+                        size="md"
+                        className={`rounded-full !w-7 !h-7 sm:!w-8 sm:!h-8 border-[2px] border-[#0A0A0A] shadow-xl transition-transform hover:scale-125 hover:z-30 cursor-pointer ${isOwnerMember ? 'ring-1 ring-offset-1 ring-offset-[#0A0A0A] ring-brand-purple/60' : ''}`}
+                      />
+                      {/* Tooltip */}
+                      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-[#1a1a1a] border border-white/10 rounded-lg text-[10px] font-lexend font-semibold text-white whitespace-nowrap pointer-events-none opacity-0 group-hover/avatar:opacity-100 transition-opacity duration-150 shadow-xl z-50">
+                        {name}{isOwnerMember ? ' 👑' : ''}
+                        <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-[#1a1a1a]" />
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-lexend font-medium text-[14px] text-white/60 leading-tight truncate italic">
-                  {getMemberText()}
-                </p>
-              </div>
+              {/* Owner name only */}
+              {(() => {
+                const owner = workspace.members?.find(m => m.role === 'owner')
+                if (!owner) return null
+                const ownerName = owner.user?.id === currentUserId ? 'You' : owner.user?.full_name?.split(' ')[0]
+                return (
+                  <p className="font-lexend text-[11px] text-white/40 italic leading-tight truncate">
+                    {ownerName} <span className="text-white/20">Owner</span>
+                  </p>
+                )
+              })()}
             </div>
 
             {/* ROW 3: Type & Role */}

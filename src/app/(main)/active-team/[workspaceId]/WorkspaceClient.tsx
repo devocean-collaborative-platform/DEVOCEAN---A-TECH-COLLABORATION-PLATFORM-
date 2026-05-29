@@ -16,6 +16,9 @@ import { FilesPanel } from '@/components/active-team/FilesPanel'
 import { ProjectUpdatePanel } from '@/components/active-team/ProjectUpdatePanel'
 import { GitHubActivity } from '@/components/workspace/github/GitHubActivity'
 import { KanbanBoard } from '@/components/workspace/tasks/KanbanBoard'
+import WorkspaceBlockedBanner from '@/components/workspace/WorkspaceBlockedBanner'
+import WorkspaceBlockedOverlay from '@/components/workspace/WorkspaceBlockedOverlay'
+import WorkspaceWarningFlicker from '@/components/workspace/WorkspaceWarningFlicker'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { ShinyButton } from '@/components/ui/ShinyButton'
@@ -89,6 +92,18 @@ export function WorkspaceClient({
   const [isSubmittingRemoval, setIsSubmittingRemoval] = useState(false)
   const [isSubmittingAdmin, setIsSubmittingAdmin] = useState<string | null>(null)
 
+  // ── Subscription Limits State ────────────────────────────────────────────
+  const [subLimits, setSubLimits] = useState<{
+    status: string
+    can_write_messages: boolean
+    show_warning_banner: boolean
+    show_blocked_banner: boolean
+    show_grace_banner: boolean
+    billing_cycle_end?: string
+    payment_mode?: string
+    warning_dismissed?: boolean
+  } | null>(null)
+
   const {
     setActiveWorkspace,
     setMembers,
@@ -106,6 +121,14 @@ export function WorkspaceClient({
 
   const workspaceId = workspace.id
   const router = useRouter()
+
+  // ── Fetch subscription limits ─────────────────────────────────────────────
+  useEffect(() => {
+    fetch(`/api/payments/workspace/limits?workspace_id=${workspaceId}`)
+      .then(r => { if (!r.ok) throw new Error('no limits'); return r.json() })
+      .then(d => setSubLimits(d))
+      .catch(() => {}) // fail silently — free/trial workspaces don't have records
+  }, [workspaceId])
 
   // ── 1. Hydrate store with server-prefetched data ────────────────────────────
 
@@ -406,6 +429,33 @@ export function WorkspaceClient({
         unreadCount={unreadCount}
         githubUnreadCount={githubUnreadCount}
       >
+        {/* ── Subscription Warning / Blocked Banners ── */}
+        {subLimits?.show_blocked_banner && (
+          <WorkspaceBlockedBanner
+            workspaceId={workspaceId}
+            status="blocked"
+            userRole={currentUserRole as any}
+          />
+        )}
+        {subLimits?.show_warning_banner && subLimits.billing_cycle_end && (
+          <WorkspaceWarningFlicker
+            workspaceId={workspaceId}
+            billingCycleEnd={subLimits.billing_cycle_end}
+            paymentMode={(subLimits.payment_mode as any) || 'manual'}
+            userRole={currentUserRole as any}
+            onDismiss={async () => {
+              await fetch('/api/payments/workspace/warning-dismiss', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ workspace_id: workspaceId })
+              })
+              setSubLimits(prev => prev ? { ...prev, show_warning_banner: false } : prev)
+            }}
+            onPayNow={() => {
+              router.push(`/active-team/${workspaceId}`)
+            }}
+          />
+        )}
         {isDecrypting && currentTab === 'chat' && (
           <div className="flex-1 flex items-center justify-center bg-[#000000]">
             <div className="text-center">
@@ -461,19 +511,39 @@ export function WorkspaceClient({
         )}
 
         {currentTab === 'github' && (
-          <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar">
-            <GitHubActivity workspaceId={workspace.id} />
+          <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative">
+            {subLimits?.show_blocked_banner ? (
+              <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mb-6">
+                  <span className="text-3xl">🔒</span>
+                </div>
+                <h3 className="font-lexend font-bold text-xl text-white mb-2">Upgrade the team to continue</h3>
+                <p className="font-mona text-sm text-white/40 max-w-sm">Your workspace subscription has expired. Renew to access GitHub Activity and all other features.</p>
+              </div>
+            ) : (
+              <GitHubActivity workspaceId={workspace.id} />
+            )}
           </div>
         )}
 
         {currentTab === 'tasks' && (
-          <div className="flex-1 flex flex-col overflow-hidden">
-            <KanbanBoard
-              workspaceId={workspace.id}
-              currentUserId={currentUserId}
-              currentUserRole={currentUserRole}
-              teamKey={teamKey}
-            />
+          <div className="flex-1 flex flex-col overflow-hidden relative">
+            {subLimits?.show_blocked_banner ? (
+              <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mb-6">
+                  <span className="text-3xl">🔒</span>
+                </div>
+                <h3 className="font-lexend font-bold text-xl text-white mb-2">Upgrade the team to continue</h3>
+                <p className="font-mona text-sm text-white/40 max-w-sm">Your workspace subscription has expired. Renew to assign tasks and manage your project board.</p>
+              </div>
+            ) : (
+              <KanbanBoard
+                workspaceId={workspace.id}
+                currentUserId={currentUserId}
+                currentUserRole={currentUserRole}
+                teamKey={teamKey}
+              />
+            )}
           </div>
         )}
 

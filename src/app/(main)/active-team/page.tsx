@@ -31,7 +31,10 @@ export default function ActiveTeamPage() {
   useEffect(() => {
     if (!isLoaded || !user) return
     fetch('/api/users/me')
-      .then(r => r.json())
+      .then(r => {
+        if (!r.ok) throw new Error('Not found')
+        return r.json()
+      })
       .then(d => {
         if (d?.data?.id) setSupabaseUserId(d.data.id)
       })
@@ -55,10 +58,12 @@ export default function ActiveTeamPage() {
       if (!resolvedUserId) {
         try {
           const meRes = await fetch('/api/users/me')
-          const meData = await meRes.json()
-          if (meData?.data?.id) {
-            resolvedUserId = meData.data.id
-            setSupabaseUserId(resolvedUserId)
+          if (meRes.ok) {
+            const meData = await meRes.json()
+            if (meData?.data?.id) {
+              resolvedUserId = meData.data.id
+              setSupabaseUserId(resolvedUserId)
+            }
           }
         } catch {}
       }
