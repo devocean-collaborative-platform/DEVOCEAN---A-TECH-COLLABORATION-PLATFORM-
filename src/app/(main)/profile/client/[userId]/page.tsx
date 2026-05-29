@@ -199,10 +199,12 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   ] = await Promise.all([
     adminClient.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', uuidForLookup),
     adminClient.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', uuidForLookup).not('approved_developer_id', 'is', null),
-    adminClient.from('workspaces')
-      .select('*', { count: 'exact', head: true })
-      .or(`id.in.(${userWsIds.length > 0 ? userWsIds.join(',') : 'none'}),created_by.eq.${uuidForLookup}`)
-      .in('workspace_status', ['completed', 'Completed', 'complete'])
+    (() => {
+      const base = adminClient.from('workspaces').select('*', { count: 'exact', head: true }).in('workspace_status', ['completed', 'Completed', 'complete']);
+      return userWsIds.length > 0
+        ? base.or(`id.in.(${userWsIds.join(',')}),created_by.eq.${uuidForLookup}`)
+        : base.eq('created_by', uuidForLookup);
+    })()
   ]);
   
   if (!profileData) {
@@ -309,7 +311,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     wsIdsFromMembership = (allMemberships || []).map((m: any) => m.workspace_id);
   }
 
-  const { data: completedWorkspacesData } = await adminClient
+  let completedWorkspacesQuery = adminClient
     .from('workspaces')
     .select(`
       id, 
@@ -322,10 +324,17 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
         user:users!workspace_members_user_id_fkey(full_name, avatar_url)
       )
     `)
-    .or(`id.in.(${wsIdsFromMembership.length > 0 ? wsIdsFromMembership.join(',') : 'none'}),created_by.eq.${uuidForLookup}`)
     .in('workspace_status', ['completed', 'Completed', 'complete'])
     .order('updated_at', { ascending: false })
     .limit(10);
+
+  if (wsIdsFromMembership.length > 0) {
+    completedWorkspacesQuery = completedWorkspacesQuery.or(`id.in.(${wsIdsFromMembership.join(',')}),created_by.eq.${uuidForLookup}`);
+  } else {
+    completedWorkspacesQuery = completedWorkspacesQuery.eq('created_by', uuidForLookup);
+  }
+
+  const { data: completedWorkspacesData } = await completedWorkspacesQuery;
 
   const completedProjects = (completedWorkspacesData || []).map((w: any) => {
     // Find a member who is likely the developer (not the current user)

@@ -59,10 +59,12 @@ export function ClientRealtimeStats({
       ] = await Promise.all([
         supabase.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', userId),
         supabase.from('hiring_posts').select('*', { count: 'exact', head: true }).eq('client_id', userId).not('approved_developer_id', 'is', null),
-        supabase.from('workspaces')
-          .select('*', { count: 'exact', head: true })
-          .or(`id.in.(${wsIds.length > 0 ? wsIds.join(',') : 'none'}),created_by.eq.${userId}`)
-          .in('workspace_status', ['completed', 'Completed', 'complete'])
+        (() => {
+          const base = supabase.from('workspaces').select('*', { count: 'exact', head: true }).in('workspace_status', ['completed', 'Completed', 'complete'])
+          return wsIds.length > 0
+            ? base.or(`id.in.(${wsIds.join(',')}),created_by.eq.${userId}`)
+            : base.eq('created_by', userId)
+        })()
       ])
 
       if (postsCount !== null) setTotalPosts(postsCount)

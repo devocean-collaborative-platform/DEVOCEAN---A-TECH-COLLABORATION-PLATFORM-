@@ -67,7 +67,7 @@ export default function ClientSettingsClient({ initialProfile, initialSettings }
     company_description: initialProfile?.company_description || "",
     tagline: initialProfile?.tagline || "",
     is_hiring: initialProfile?.is_hiring || false,
-    visibility: initialProfile?.profile_visibility || "public",
+    profile_visibility: initialProfile?.profile_visibility || "public",
     project_types: initialProfile?.project_types || [],
     tech_domains: initialProfile?.tech_domains || [],
     budget_min: initialProfile?.budget_min || 0,
