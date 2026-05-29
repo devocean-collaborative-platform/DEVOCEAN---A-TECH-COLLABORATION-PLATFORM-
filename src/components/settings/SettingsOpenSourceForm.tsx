@@ -22,6 +22,7 @@ interface Props {
   github_stars?: number
   github_contributions?: number
   github_verified?: boolean
+  developerPlan?: string | null
 }
 
 const TYPES = [
@@ -42,7 +43,8 @@ export default function SettingsOpenSourceForm({
   github_username,
   github_stars = 0,
   github_contributions = 0,
-  github_verified = false
+  github_verified = false,
+  developerPlan
 }: Props) {
   const [items, setItems] = useState(init)
   const [adding, setAdding] = useState(false)
@@ -61,6 +63,12 @@ export default function SettingsOpenSourceForm({
   const router = useRouter()
 
   const handleGitHubSync = async () => {
+    if (developerPlan !== 'developer_pro') {
+      toast.error('Upgrade to pro to avail this feature');
+      window.dispatchEvent(new CustomEvent('DEVOCEAN-upgrade-trigger', { detail: 'github_sync' }))
+      return
+    }
+    
     if (!ghUsername) {
       toast.error('Enter your GitHub username first.')
       return

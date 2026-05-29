@@ -72,6 +72,17 @@ export function WorkspaceHeader({
     }
   }
 
+  const handleRestore = async () => {
+    setMenuOpen(false)
+    try {
+      const res = await fetch(`/api/workspaces/${workspace.id}/restore`, { method: 'POST' })
+      if (!res.ok) throw new Error()
+      window.location.reload()
+    } catch {
+      alert('Failed to restore team.')
+    }
+  }
+
   return (
     <>
       <div className="h-24 shrink-0 bg-[#1b1b20] border-b border-white/5 flex flex-col justify-between px-4 sm:px-8 z-10 relative">
@@ -140,13 +151,23 @@ export function WorkspaceHeader({
                   </button>
                   <div className="h-px bg-white/5 mx-4" />
                   {isOwner && (
-                    <button
-                      onClick={handleArchive}
-                      className="w-full flex items-center gap-3 px-4 py-3 text-[13px] font-mona text-orange-400/80 hover:text-orange-400 hover:bg-orange-500/5 transition-all text-left"
-                    >
-                      <Archive className="w-4 h-4" />
-                      Archive Team
-                    </button>
+                    workspace.workspace_status === 'archived' ? (
+                      <button
+                        onClick={handleRestore}
+                        className="w-full flex items-center gap-3 px-4 py-3 text-[13px] font-mona text-green-400/80 hover:text-green-400 hover:bg-green-500/5 transition-all text-left"
+                      >
+                        <Archive className="w-4 h-4" />
+                        Restore Team
+                      </button>
+                    ) : (
+                      <button
+                        onClick={handleArchive}
+                        className="w-full flex items-center gap-3 px-4 py-3 text-[13px] font-mona text-orange-400/80 hover:text-orange-400 hover:bg-orange-500/5 transition-all text-left"
+                      >
+                        <Archive className="w-4 h-4" />
+                        Archive Team
+                      </button>
+                    )
                   )}
                 </div>
               )}

@@ -49,7 +49,17 @@ export async function createHiringPost(params: CreateHiringPostParams) {
     return { error: "User profile not found in database. Please complete onboarding." };
   }
 
-  // 2. Insert the hiring post using the resolved UUID
+  // 2. Fetch client's auto_archive_days preference (defaults to 30)
+  const { data: clientPref } = await supabase
+    .from("client_profiles")
+    .select("auto_archive_days")
+    .eq("user_id", userRow.id)
+    .maybeSingle();
+
+  const archiveDays = clientPref?.auto_archive_days ?? 30;
+  const expiresAt = new Date(Date.now() + archiveDays * 24 * 60 * 60 * 1000).toISOString();
+
+  // 3. Insert the hiring post using the resolved UUID
   // We use the admin client to bypass RLS and ensure the record is created.
   const { data, error: insertError } = await supabase
     .from("hiring_posts")
@@ -64,7 +74,7 @@ export async function createHiringPost(params: CreateHiringPostParams) {
       budget_min: params.budget_min || null,
       budget_max: params.budget_max || null,
       budget_currency: "INR", 
-      expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      expires_at: expiresAt,
       status: "open",
     })
     .select("id")

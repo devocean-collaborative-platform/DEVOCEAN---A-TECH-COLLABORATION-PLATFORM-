@@ -113,6 +113,33 @@ export async function POST(request: NextRequest) {
     }
 
     // ═══════════════════════════════════════════════════════════════════════
+    // STEP 1.5: Enforce 5GB Workspace Storage Limit
+    // ═══════════════════════════════════════════════════════════════════════
+    const MAX_WORKSPACE_STORAGE = 5 * 1024 * 1024 * 1024 // 5 GB
+
+    const { data: usageData, error: usageError } = await adminClient
+      .from('messages')
+      .select('attachment_size')
+      .eq('workspace_id', workspaceId)
+      .not('attachment_size', 'is', null)
+
+    if (usageError) {
+      return NextResponse.json(
+        { error: 'Internal Server Error', message: 'Failed to verify workspace storage limit' },
+        { status: 500 }
+      )
+    }
+
+    const currentStorageUsed = usageData?.reduce((acc, curr) => acc + (curr.attachment_size || 0), 0) || 0
+
+    if (currentStorageUsed + file.size > MAX_WORKSPACE_STORAGE) {
+      return NextResponse.json(
+        { error: 'Storage Limit Exceeded', message: 'Workspace has reached its 5GB storage limit.' },
+        { status: 403 }
+      )
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
     // STEP 2: Validation of File Type and Size
     // ═══════════════════════════════════════════════════════════════════════
 

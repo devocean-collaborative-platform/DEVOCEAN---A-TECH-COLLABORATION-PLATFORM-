@@ -204,6 +204,8 @@ export default function ProfileHeader({
   const status = STATUS_CONFIG[profile.current_status] || STATUS_CONFIG.open
   const [isSaved, setIsSaved] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [isReasonModalOpen, setIsReasonModalOpen] = useState(false)
+  const [saveReason, setSaveReason] = useState('')
   const [mounted, setMounted] = useState(false)
   
   // Real-time states
@@ -369,24 +371,20 @@ export default function ProfileHeader({
     isOnline: profile.is_active
   }
 
-  const handleToggleSave = async () => {
-    if (!currentUserId || isSaving) {
-      if (!currentUserId) toast.info('Please sign in to save profiles')
-      return
-    }
-    
+  const executeSave = async (reason?: string) => {
     setIsSaving(true)
     const originalState = isSaved
-    setIsSaved(!isSaved) // Optimistic update
+    setIsSaved(true) // Optimistic update
 
     try {
       const res = await fetch(`/api/users/${profile.id}/save`, {
-        method: originalState ? 'DELETE' : 'POST'
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: reason || null })
       })
       
       const data = await res.json()
       if (!res.ok) {
-        // Trigger Upgrade Popup for free tier users
         if (res.status === 403 && data.code === 'UPGRADE_REQUIRED') {
           window.dispatchEvent(new CustomEvent('DEVOCEAN-upgrade-trigger', { detail: 'save_profile_attempt' }))
           setIsSaved(originalState)
@@ -396,7 +394,7 @@ export default function ProfileHeader({
         throw new Error(data.error || 'Failed to update bookmark')
       }
       
-      toast.success(originalState ? 'Profile removed from bookmarks' : 'Profile saved to bookmarks')
+      toast.success('Profile saved to bookmarks')
     } catch (err: any) {
       setIsSaved(originalState) // Revert on error
       if (err.message !== 'Pro Feature Required') {
@@ -405,6 +403,33 @@ export default function ProfileHeader({
     } finally {
       setIsSaving(false)
     }
+  }
+
+  const handleToggleSave = async () => {
+    if (!currentUserId || isSaving) {
+      if (!currentUserId) toast.info('Please sign in to save profiles')
+      return
+    }
+
+    if (isSaved) {
+        setIsSaving(true)
+        setIsSaved(false)
+        try {
+            const res = await fetch(`/api/users/${profile.id}/save`, { method: 'DELETE' })
+            if (!res.ok) throw new Error('Failed to remove bookmark')
+            toast.success('Profile removed from bookmarks')
+        } catch (err: any) {
+            setIsSaved(true)
+            toast.error(err.message || 'Failed to remove bookmark')
+        } finally {
+            setIsSaving(false)
+        }
+        return
+    }
+    
+    // Open modal to get reason before saving
+    setSaveReason('')
+    setIsReasonModalOpen(true)
   }
 
   return (
@@ -966,6 +991,54 @@ export default function ProfileHeader({
         imageUrl={imgError ? defaultAvatar : (profile.avatar_url || defaultAvatar)}
         userName={profile.full_name}
       />
+
+      <AnimatePresence>
+        {isReasonModalOpen && (
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsReasonModalOpen(false)}
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="relative w-full max-w-md bg-[#0a0a0a] border border-white/10 rounded-2xl p-6 shadow-[0_20px_50px_rgba(0,0,0,0.5)] z-10"
+            >
+              <h3 className="text-lg font-black text-white font-lexend mb-2">Save Profile</h3>
+              <p className="text-sm text-gray-400 mb-4">Add a short note to remember why you saved this profile (optional).</p>
+              
+              <textarea
+                value={saveReason}
+                onChange={(e) => setSaveReason(e.target.value)}
+                placeholder="e.g., Good frontend developer for my next project..."
+                className="w-full h-24 bg-white/5 border border-white/10 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-brand-purple resize-none mb-4"
+              />
+              
+              <div className="flex gap-3 justify-end">
+                <button
+                  onClick={() => setIsReasonModalOpen(false)}
+                  className="px-4 py-2 text-sm font-bold text-gray-400 hover:text-white transition-colors"
+                >
+                  Cancel
+                </button>
+                <ShinyButton
+                  onClick={() => {
+                    setIsReasonModalOpen(false)
+                    executeSave(saveReason)
+                  }}
+                  className="!px-6 !py-2 !text-sm bg-brand-purple/20 border-brand-purple/50 text-brand-purple"
+                >
+                  Save Profile
+                </ShinyButton>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

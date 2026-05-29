@@ -48,6 +48,7 @@ async function SettingsDataWrapper({ profile }: { profile: any }) {
       experience={(experience || []).map(e => ({ ...e, is_current: e.is_current ?? false }))}
       openSource={openSource || []}
       subscription={subscription}
+      userRole={profile.user_role}
     />
   )
 }

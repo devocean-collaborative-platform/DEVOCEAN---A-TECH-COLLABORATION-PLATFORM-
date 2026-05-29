@@ -10,7 +10,7 @@ interface User {
   email: string
   avatar_url: string
   primary_domain: string
-  subscription_tier: string
+  developer_plan: string
   is_suspended: boolean
   is_banned: boolean
   created_at: string
@@ -158,9 +158,9 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap">
                       <span className={`px-2 py-1 rounded text-[11px] font-mono uppercase tracking-wider ${
-                        user.subscription_tier === 'pro' ? 'bg-[#7B2FFF]/10 text-[#7B2FFF]' : 'bg-white/5 text-[#888]'
+                        user.developer_plan === 'developer_pro' ? 'bg-[#7B2FFF]/10 text-[#7B2FFF]' : 'bg-white/5 text-[#888]'
                       }`}>
-                        {user.subscription_tier || 'free'}
+                        {user.developer_plan === 'developer_pro' ? 'pro' : 'free'}
                       </span>
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap">

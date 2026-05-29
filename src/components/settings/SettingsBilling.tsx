@@ -5,42 +5,82 @@ import { CheckCircle2, XCircle, CreditCard, Sparkles, Loader2, AlertTriangle } f
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { ShinyCard } from '@/components/ui/ShinyCard'
-import { useRazorpay } from '@/hooks/useRazorpay'
 import BorderGlow from '@/components/ui/BorderGlow'
+import { useRazorpay } from '@/hooks/useRazorpay'
+import { useAuth } from '@/hooks/useAuth'
 
 export default function SettingsBilling({ subscription }: { subscription: any }) {
   const [isCancelling, setIsCancelling] = useState(false)
+  const [isUpgrading, setIsUpgrading] = useState(false)
   const router = useRouter()
+  const { displayRazorpay } = useRazorpay()
+  const { profile, refetchProfile } = useAuth()
   
-  // Refresh page on success to pull updated subscription rows
-  const { subscribe } = useRazorpay({
-    onSuccess: () => {
-      router.refresh()
-    }
-  })
+  const subscribe = async () => {
+    try {
+      setIsUpgrading(true)
+      const res = await fetch('/api/payments/create-subscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan_key: 'developer_pro' })
+      })
 
-  const isPro = subscription.plan_name === 'pro' && subscription.status === 'active'
+      const data = await res.json()
+      
+      if (!res.ok) throw new Error(data.error || 'Failed to initialize payment')
+
+      displayRazorpay({
+        subscription_id: data.subscription_id,
+        name: 'DEVOCEAN',
+        description: 'Developer Pro Subscription',
+        handler: async function (response) {
+          toast.success('Payment successful! Upgrading your account...')
+          // We don't verify here directly, the webhook does it.
+          // Just poll or refetch profile after a few seconds.
+          setTimeout(() => {
+            refetchProfile()
+            toast.success('Welcome to Developer Pro!')
+          }, 3000)
+        },
+        prefill: {
+          name: data.user_name,
+          email: data.user_email,
+        },
+        theme: {
+          color: '#8B5CF6'
+        }
+      })
+
+    } catch (error: any) {
+      toast.error(error.message || 'Something went wrong')
+    } finally {
+      setIsUpgrading(false)
+    }
+  }
+
+  // Fallback to subscription object if profile is somehow missing
+  const isPro = profile?.developer_plan === 'developer_pro' || subscription?.plan_key === 'developer_pro'
 
   const handleCancelClick = async () => {
-    if (!confirm('Are you sure you want to cancel your Pro membership? You will lose access to premium features immediately upon cancellation.')) {
+    if (!confirm('Are you sure you want to cancel your Pro membership? You will lose access at the end of your billing cycle.')) {
       return
     }
-
-    setIsCancelling(true)
+    
     try {
-      const res = await fetch('/api/payments/cancel', {
-        method: 'POST'
+      setIsCancelling(true)
+      const res = await fetch('/api/payments/cancel-subscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan_key: 'developer_pro' })
       })
       const data = await res.json()
-
-      if (res.ok && data.success) {
-        toast.success(data.message || 'Subscription cancelled successfully.')
-        router.refresh()
-      } else {
-        toast.error(data.message || 'Failed to cancel subscription.')
-      }
-    } catch (error) {
-      toast.error('An error occurred. Please try again.')
+      
+      if (!res.ok) throw new Error(data.error || 'Cancellation failed')
+      
+      toast.success('Subscription cancelled successfully.')
+      refetchProfile()
+    } catch (error: any) {
+      toast.error(error.message || 'Cancellation failed')
     } finally {
       setIsCancelling(false)
     }
@@ -85,8 +125,8 @@ export default function SettingsBilling({ subscription }: { subscription: any })
                 </div>
                 <p className="text-white/60 text-sm mt-2">
                   {isPro 
-                    ? 'You have full access to priority search, unlimited profiles, 20 monthly collaborations, and 5 monthly projects.' 
-                    : 'You are on the basic plan. Enjoy standard discovery limits.'}
+                    ? 'You have full Developer Pro access. Your benefits are active and listed below.' 
+                    : 'You are on the free plan. Upgrade to unlock the full DEVOCEAN experience.'}
                 </p>
               </div>
 
@@ -94,10 +134,11 @@ export default function SettingsBilling({ subscription }: { subscription: any })
                 {!isPro ? (
                   <button
                     onClick={subscribe}
+                    disabled={isUpgrading}
                     className="w-full md:w-auto px-8 py-3 rounded-xl bg-white text-black font-bold font-lexend hover:bg-gray-200 transition-all active:scale-[0.98] shadow-[0_0_20px_rgba(255,255,255,0.2)] flex items-center justify-center gap-2"
                   >
-                    <Sparkles className="w-4 h-4" />
-                    Upgrade to Pro — ₹199/mo
+                    {isUpgrading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                    Upgrade to Pro — ₹99/mo
                   </button>
                 ) : (
                   <button
@@ -112,35 +153,24 @@ export default function SettingsBilling({ subscription }: { subscription: any })
               </div>
             </div>
             
-            {/* If Not Pro -> Show Features */}
-            {!isPro && (
-              <div className="mt-8 pt-8 border-t border-white/5 grid sm:grid-cols-2 gap-4 relative z-10">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-4 h-4 text-[#00F5FF]" />
+            {/* Features Grid — always visible, dimmed for free users */}
+            <div className="mt-8 pt-8 border-t border-white/5 grid sm:grid-cols-2 gap-4 relative z-10">
+              {[
+                { label: 'Priority placement in developer search results', pro: true },
+                { label: 'Direct Messaging (DM) to any developer', pro: true },
+                { label: 'Save / bookmark developer profiles with notes', pro: true },
+                { label: 'Submit unlimited collaboration proposals', pro: true },
+                { label: 'Exclusive Verified Pro Badge on your profile', pro: true },
+                { label: 'Up to 5 project uploads per month', pro: true },
+              ].map(({ label }) => (
+                <div key={label} className="flex items-center gap-3">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${isPro ? 'bg-white/5' : 'bg-white/[0.02]'}`}>
+                    <CheckCircle2 className={`w-4 h-4 ${isPro ? 'text-[#00F5FF]' : 'text-white/20'}`} />
                   </div>
-                  <span className="text-sm text-white/80">Priority placement in search results</span>
+                  <span className={`text-sm ${isPro ? 'text-white/80' : 'text-white/30'}`}>{label}</span>
                 </div>
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-4 h-4 text-[#00F5FF]" />
-                  </div>
-                  <span className="text-sm text-white/80">20 Collaboration skips per month</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-4 h-4 text-[#00F5FF]" />
-                  </div>
-                  <span className="text-sm text-white/80">Upload 5 new projects every month</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center shrink-0">
-                    <Sparkles className="w-4 h-4 text-[#7B2FFF]" />
-                  </div>
-                  <span className="text-sm text-white/80">Exclusive Verified Badge</span>
-                </div>
-              </div>
-            )}
+              ))}
+            </div>
             
             {/* If Pro -> Show Billing Details */}
             {isPro && (
@@ -148,7 +178,7 @@ export default function SettingsBilling({ subscription }: { subscription: any })
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
                   <div>
                     <span className="text-[11px] font-lexend text-white/40 uppercase tracking-widest block mb-1">Billing Amount</span>
-                    <span className="text-sm font-medium text-white">₹199.00 INR<span className="text-white/40">/month</span></span>
+                    <span className="text-sm font-medium text-white">₹99.00 INR<span className="text-white/40">/month</span></span>
                   </div>
                   <div>
                     <span className="text-[11px] font-lexend text-white/40 uppercase tracking-widest block mb-1">Status</span>
@@ -160,7 +190,7 @@ export default function SettingsBilling({ subscription }: { subscription: any })
                   </div>
                 </div>
                 <p className="text-xs text-white/40 mt-6 bg-white/5 p-3 rounded-lg border border-white/5">
-                  Cancellation will demote your account to the Free tier immediately. If you have exceeded limits as a Pro user, your posts and collaborations remain active, but you won't be able to initiate new ones until the next monthly cycle.
+                  Cancellation will demote your account to the Free tier at the end of your billing cycle. If you have exceeded limits as a Pro user, your posts and collaborations remain active, but you won't be able to initiate new ones until the next monthly cycle.
                 </p>
               </div>
             )}

@@ -149,26 +149,18 @@ export function ProjectUpdatePanel({ workspace, isAuthority }: { workspace: Work
           </div>
 
           {['freelance', 'startup_equity'].includes(formData.project_type) && (
-            <div className={`space-y-2 p-4 rounded-xl border ${workspace.terms_locked ? 'bg-[#F59E0B]/5 border-[#F59E0B]/20' : 'bg-[#111] border-white/[0.08]'}`}>
+            <div className="space-y-2 p-4 rounded-xl border bg-[#F59E0B]/5 border-[#F59E0B]/20">
               <div className="flex items-center justify-between mb-1">
                  <label className="font-mona text-[13px] text-[#F59E0B] flex items-center gap-2">
                    <ShieldCheck className="w-4 h-4" />
-                   Compensation Terms
+                   Important Notice
                  </label>
-                 {workspace.terms_locked && (
-                   <span className="font-jetbrains text-[10px] text-[#F59E0B] px-2 py-0.5 rounded bg-[#F59E0B]/10 border border-[#F59E0B]/20">
-                     LOCKED — CANNOT EDIT
-                   </span>
-                 )}
               </div>
-              <textarea 
-                name="compensation_terms"
-                value={formData.compensation_terms}
-                onChange={handleChange}
-                disabled={!isAuthority || workspace.terms_locked}
-                className={`w-full bg-black/40 border border-transparent rounded-lg px-3 py-2 text-white font-mona text-[14px] focus:outline-none focus:border-[#F59E0B]/50 transition-colors resize-none h-20 placeholder-[#F59E0B]/30 ${(workspace.terms_locked || !isAuthority) ? 'opacity-70' : ''}`}
-                placeholder="E.g., $5,000 for MVP or 5% equity vested over 4 years..."
-              />
+              <p className="font-mona text-[12px] text-[#F59E0B] leading-relaxed uppercase">
+                MEMBER MUST ENSURE THAT IF YOU ARE WORKING ON PAYMENT BASIS THEN DO CHECK RESOURCE AND LEGAL DOCUMENT UPLOADED BY THE OWNER OF TEAM AND IT CANT BE CHANGED, DELETED OR UPDATED ONCE UPLOADED.
+                <br /><br />
+                DEVOCEAN WILL NOT TAKE RESPONSIBILITY OF PAYMENT IN ANY WAY.
+              </p>
             </div>
           )}
 

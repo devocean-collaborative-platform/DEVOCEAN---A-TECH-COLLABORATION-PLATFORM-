@@ -8,6 +8,7 @@ import type { NextRequest } from 'next/server'
 const SendDirectMessageSchema = z.object({
   receiver_id: z.string().uuid(),
   message: z.string().min(1).max(400),
+  notification_id: z.string().uuid().optional(),
 })
 
 export async function POST(request: NextRequest) {
@@ -34,13 +35,13 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const { receiver_id, message } = result.data
+    const { receiver_id, message, notification_id } = result.data
     const adminClient = await createAdminClient()
 
     // Resolve sender
     const { data: sender, error: senderError } = await adminClient
       .from('users')
-      .select('id, full_name, avatar_url, primary_domain, username, is_suspended, is_banned, user_role')
+      .select('id, full_name, avatar_url, primary_domain, username, is_suspended, is_banned, user_role, developer_plan')
       .eq('clerk_id', clerkId)
       .single()
 
@@ -54,6 +55,44 @@ export async function POST(request: NextRequest) {
         { error: 'Action restricted', message: 'Your account is currently suspended or banned.' },
         { status: 403 }
       )
+    }
+
+    let hasAccess = sender.developer_plan === 'developer_pro' || sender.user_role === 'client'
+    let isReplyToNotification = false
+
+    if (notification_id) {
+      const { data: notif } = await adminClient
+        .from('notifications')
+        .select('id, sender_id')
+        .eq('id', notification_id)
+        .eq('user_id', sender.id)
+        .eq('type', 'direct_message')
+        .single()
+      
+      if (notif && notif.sender_id === receiver_id) {
+        hasAccess = true
+        isReplyToNotification = true
+      }
+    }
+    
+    if (!hasAccess) {
+      const { data: ws } = await adminClient
+        .from('workspace_subscriptions')
+        .select('id')
+        .eq('owner_user_id', sender.id)
+        .in('status', ['active', 'trialing'])
+        .limit(1)
+        .maybeSingle()
+        
+      if (ws) hasAccess = true
+    }
+
+    if (!hasAccess) {
+      return Response.json({ 
+        error: 'Pro Feature Required', 
+        message: 'Direct messaging is a premium feature. Upgrade your plan to unlock.',
+        code: 'UPGRADE_REQUIRED'
+      }, { status: 403 })
     }
 
     if (receiver_id === sender.id) {
@@ -108,6 +147,10 @@ export async function POST(request: NextRequest) {
     if (notifError) {
       console.error('[messages/direct] notification INSERT error:', notifError)
       return Response.json({ error: 'Failed to send message', details: notifError.message }, { status: 500 })
+    }
+
+    if (isReplyToNotification && notification_id) {
+      await adminClient.from('notifications').delete().eq('id', notification_id)
     }
 
     return Response.json({ success: true, notification_id: notification.id }, { status: 201 })

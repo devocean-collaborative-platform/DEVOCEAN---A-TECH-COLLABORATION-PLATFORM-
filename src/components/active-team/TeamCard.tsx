@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { 
   MoreVertical, ShieldCheck, Check, X, Clock, Users, ArrowRight,
   ExternalLink, Pencil, CheckCircle, Archive, LogOut, AlertTriangle,
-  Star, MessageSquare, Save, MoreHorizontal, UserPlus
+  Star, MessageSquare, Save, MoreHorizontal, UserPlus, Trash2, TriangleAlert
 } from 'lucide-react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -47,7 +47,7 @@ function MenuItem({
   label: string, 
   badge?: string, 
   disabled?: boolean, 
-  variant?: 'default' | 'danger',
+  variant?: 'default' | 'danger' | 'success',
   onClick?: () => void 
 }) {
   return (
@@ -65,8 +65,8 @@ function MenuItem({
       )}
     >
       <div className="flex items-center gap-3">
-        <Icon className={cn("w-[15px] h-[15px]", variant === 'danger' ? "text-brand-red" : "text-white/80")} />
-        <span className={cn("text-[13px] font-medium", variant === 'danger' ? "text-brand-red" : "text-white")}>
+        <Icon className={cn("w-[15px] h-[15px]", variant === 'danger' ? "text-brand-red" : variant === 'success' ? "text-[#22C55E]" : "text-white/80")} />
+        <span className={cn("text-[13px] font-medium", variant === 'danger' ? "text-brand-red" : variant === 'success' ? "text-[#22C55E]" : "text-white")}>
           {label}
         </span>
       </div>
@@ -96,7 +96,9 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
   const [rejectReason, setRejectReason] = useState('')
 
   // Modals state
-  const [activeModal, setActiveModal] = useState<'rename' | 'complete' | 'archive' | 'rate' | 'leave' | 'cancel_delete' | 'track' | 'reject' | null>(null)
+  const [activeModal, setActiveModal] = useState<'rename' | 'complete' | 'archive' | 'rate' | 'leave' | 'cancel_delete' | 'track' | 'reject' | 'delete_workspace' | null>(null)
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState('')
+  const [isDeleting, setIsDeleting] = useState(false)
   const [modalInput, setModalInput] = useState('')
   const [rating, setRating] = useState({ communication: 5, reliability: 5, technical_skill: 5, teamwork: 5, transparency: 5 })
 
@@ -107,9 +109,18 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
   const isAdmin = (team.baseRole || team.role)?.toLowerCase() === 'admin'
   const isAuthority = isOwner || isAdmin
 
-  const handleManagementAction = async (action: 'rename' | 'complete' | 'archive') => {
+  const handleManagementAction = async (action: 'rename' | 'complete' | 'archive' | 'restore') => {
     setIsLoading(true)
     try {
+      if (action === 'restore') {
+        const res = await fetch(`/api/workspaces/${workspace.id}/restore`, { method: 'POST' })
+        if (!res.ok) throw new Error('Failed to restore team')
+        toast.success('Team restored successfully!')
+        setActiveModal(null)
+        window.dispatchEvent(new CustomEvent('DEVOCEAN:workspace:refresh'))
+        return
+      }
+
       const payload: any = {}
       if (action === 'rename') {
         if (!modalInput.trim()) throw new Error('Name cannot be empty')
@@ -179,6 +190,26 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
       toast.error(err.message || 'Failed to cancel team')
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const handlePermanentDelete = async () => {
+    if (deleteConfirmInput !== 'DELETE') {
+      toast.error('Please type DELETE to confirm')
+      return
+    }
+    setIsDeleting(true)
+    try {
+      const res = await fetch(`/api/workspaces/${workspace.id}`, { method: 'DELETE' })
+      const d = await res.json()
+      if (!res.ok) throw new Error(d.message || d.error || 'Failed to delete workspace')
+      toast.success('Workspace permanently deleted.')
+      setActiveModal(null)
+      window.dispatchEvent(new CustomEvent('DEVOCEAN:workspace:refresh'))
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete workspace')
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -351,12 +382,33 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                               label="Mark Project Complete" 
                               onClick={() => { setModalInput(''); setActiveModal('complete') }}
                             />
-                            <MenuItem 
-                              icon={Archive} 
-                              label="Archive Team" 
-                              variant="danger"
-                              onClick={() => setActiveModal('archive')}
-                            />
+                            {workspace.workspace_status === 'archived' ? (
+                              <MenuItem 
+                                icon={Archive} 
+                                label="Restore Team" 
+                                variant="success"
+                                onClick={() => handleManagementAction('restore')}
+                              />
+                            ) : (
+                              <MenuItem 
+                                icon={Archive} 
+                                label="Archive Team" 
+                                variant="danger"
+                                onClick={() => setActiveModal('archive')}
+                              />
+                            )}
+                            {isOwner && (
+                              <>
+                                <DropdownMenu.Separator className="h-px bg-red-500/20 my-1" />
+                                <MenuItem 
+                                  icon={Trash2} 
+                                  label="Delete Workspace" 
+                                  variant="danger"
+                                  badge="PERMANENT"
+                                  onClick={() => { setDeleteConfirmInput(''); setActiveModal('delete_workspace') }}
+                                />
+                              </>
+                            )}
                           </>
                         ) : (
                           <>
@@ -794,6 +846,73 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                 <ShinyButton onClick={() => setActiveModal(null)} className="w-full">
                   Close Tracker
                 </ShinyButton>
+              </div>
+            )}
+            {activeModal === 'delete_workspace' && (
+              <div className="space-y-6">
+                {/* Header */}
+                <div className="flex flex-col items-center text-center gap-3">
+                  <div className="w-14 h-14 bg-[#F43F5E]/10 border border-[#F43F5E]/30 rounded-2xl flex items-center justify-center">
+                    <Trash2 className="w-7 h-7 text-[#F43F5E]" />
+                  </div>
+                  <Dialog.Title className="text-xl font-bold text-white">Permanently Delete Workspace</Dialog.Title>
+                  <Dialog.Description className="text-sm text-white/50 leading-relaxed">
+                    This action is <span className="text-[#F43F5E] font-bold">irreversible</span>. Once deleted, all team assets — messages, members, files, tasks, integrations — will be <span className="font-bold text-white">permanently erased from the database</span>.
+                  </Dialog.Description>
+                </div>
+
+                {/* Warning Box */}
+                <div className="bg-[#F43F5E]/5 border border-[#F43F5E]/20 rounded-xl p-4 space-y-2">
+                  <div className="flex items-start gap-2.5">
+                    <TriangleAlert className="w-4 h-4 text-[#F43F5E] shrink-0 mt-0.5" />
+                    <p className="text-[12px] text-[#F43F5E]/90 leading-relaxed font-medium">
+                      This will cause permanent deletion of all team assets from the database. To create a new workspace afterwards, you will be required to pay the ₹399 subscription fee again.
+                    </p>
+                  </div>
+                  <ul className="mt-2 space-y-1 pl-6 text-[11px] text-white/40 list-disc">
+                    <li>All team messages & threads</li>
+                    <li>All workspace members & their access</li>
+                    <li>GitHub integrations & activity logs</li>
+                    <li>Tasks, notes, and collaboration history</li>
+                  </ul>
+                </div>
+
+                {/* Confirmation Input */}
+                <div className="space-y-2">
+                  <label className="text-[11px] font-jetbrains text-white/40 uppercase tracking-widest">
+                    Type <span className="text-[#F43F5E] font-bold">DELETE</span> to confirm
+                  </label>
+                  <input
+                    autoFocus
+                    type="text"
+                    value={deleteConfirmInput}
+                    onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                    placeholder="DELETE"
+                    className="w-full bg-[#F43F5E]/5 border border-[#F43F5E]/30 rounded-xl px-4 py-3 text-white font-mono tracking-widest focus:outline-none focus:border-[#F43F5E] placeholder:text-white/20 text-center text-lg"
+                  />
+                </div>
+
+                {/* Actions */}
+                <div className="flex gap-3">
+                  <button
+                    disabled={isDeleting}
+                    onClick={() => setActiveModal(null)}
+                    className="flex-1 h-11 rounded-xl bg-white/5 border border-white/10 text-white font-medium hover:bg-white/10 transition-all disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    disabled={isDeleting || deleteConfirmInput !== 'DELETE'}
+                    onClick={handlePermanentDelete}
+                    className="flex-1 h-11 rounded-xl font-bold transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed bg-[#F43F5E] hover:bg-[#E11D48] text-white"
+                  >
+                    {isDeleting ? (
+                      <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    ) : (
+                      <><Trash2 className="w-4 h-4" /> Delete Forever</>
+                    )}
+                  </button>
+                </div>
               </div>
             )}
           </Dialog.Content>

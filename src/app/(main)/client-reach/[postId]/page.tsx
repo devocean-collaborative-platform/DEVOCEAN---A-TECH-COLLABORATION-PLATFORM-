@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { 
-  ArrowLeft, BadgeCheck, Star, Calendar, DollarSign, 
+  ArrowLeft, BadgeCheck, Calendar, DollarSign, 
   Clock, Heart, Eye, CheckCircle2, AlertCircle, Briefcase, Loader2
 } from "lucide-react";
 import SubmitProposalModal from "@/components/client-reach/SubmitProposalModal";
@@ -30,6 +30,7 @@ interface HiringPostDetail {
   company_name: string;
   client_rating: number;
   client_completed_projects: number;
+  client_is_hiring: boolean;
   
   title: string;
   short_summary: string;
@@ -118,6 +119,7 @@ export default function ClientReachDetailPage() {
               display_name,
               avatar_url,
               is_verified,
+              is_hiring,
               company_name,
               avg_developer_rating,
               total_completed,
@@ -167,6 +169,7 @@ export default function ClientReachDetailPage() {
             client_avatar: clientAvatar,
             client_banner: clientProf?.banner_url || undefined,
             client_verified: clientProf?.is_verified || clientUser?.is_verified || false,
+            client_is_hiring: clientProf?.is_hiring || false,
             company_name: clientProf?.company_name || (clientUser ? "DEVOCEAN Member" : "Independent Client"),
             client_rating: Number(clientProf?.avg_developer_rating) || 0,
             client_completed_projects: clientProf?.total_completed || 0,
@@ -323,32 +326,31 @@ export default function ClientReachDetailPage() {
                           {post.client_avatar ? (
                             <img src={post.client_avatar} alt={post.client_name} className="w-full h-full object-cover" />
                           ) : (
-                            <img 
-                              src="https://api.dicebear.com/7.x/micah/svg?seed=Felix&backgroundColor=b6e3f4" 
-                              alt="Placeholder Avatar" 
-                              className="w-full h-full object-cover scale-110" 
-                            />
+                            <div className="w-full h-full bg-gradient-to-br from-brand-purple/20 to-brand-cyan/20 flex items-center justify-center p-2">
+                              <img 
+                                src="https://api.dicebear.com/7.x/adventurer/svg?seed=Gentleman&backgroundColor=transparent" 
+                                alt="Animated Gentleman Avatar" 
+                                className="w-full h-full object-contain animate-[pulse_4s_ease-in-out_infinite]"
+                              />
+                            </div>
                           )}
                         </div>
+                        {post.client_is_hiring && (
+                          <div className="absolute bottom-0 left-0 bg-brand-green text-black font-lexend font-bold text-[9px] uppercase px-1.5 py-0.5 rounded shadow-lg translate-y-1/2 -translate-x-1/4">
+                            HIRING
+                          </div>
+                        )}
                       </div>
 
-                      {/* Name & Title */}
-                      <div className="pb-1">
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <h3 className="font-lexend font-bold text-[18px] md:text-[22px] text-white">{post.client_name}</h3>
-                          {post.client_verified && <BadgeCheck className="w-5 h-5 text-brand-electricBlue fill-brand-electricBlue/20" />}
-                        </div>
-                        <div className="flex items-center gap-2 font-mona text-[13px] text-[#A0A0A0]">
-                          <span>{post.company_name || "Independent Client"}</span>
-                          <span>•</span>
-                          <div className="flex items-center gap-1">
-                            <Star className="w-3 h-3 fill-brand-amber text-brand-amber" />
-                            <span className="text-white font-mono">{post.client_rating}</span>
+                        <div className="pb-1">
+                          <div className="flex items-center gap-1.5 mb-1">
+                            <h3 className="font-lexend font-bold text-[18px] md:text-[22px] text-white">{post.client_name}</h3>
+                            {post.client_verified && <BadgeCheck className="w-5 h-5 text-brand-electricBlue fill-brand-electricBlue/20" />}
                           </div>
-                          <span>•</span>
-                          <span className="text-white font-mono">{post.client_completed_projects}</span>
+                          <div className="flex items-center gap-2 font-mona text-[13px] text-[#A0A0A0]">
+                            <span>{post.company_name || "Independent Client"}</span>
+                          </div>
                         </div>
-                      </div>
                     </div>
 
                     <Link 

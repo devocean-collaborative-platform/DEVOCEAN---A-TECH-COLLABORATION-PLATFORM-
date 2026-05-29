@@ -26,12 +26,18 @@ export async function GET(
 
     const adminClient = await createAdminClient()
 
+    // Get the supabaseUserId to embed in the OAuth state
+    const supabaseUserId = await getSupabaseUserId(clerkId)
+    if (!supabaseUserId) {
+      return NextResponse.json({ error: 'User profile not found in database.' }, { status: 404 })
+    }
+
     // Use the same robust join pattern as workspace page.tsx
     const { data: membership } = await adminClient
       .from('workspace_members')
-      .select('role, status, users!inner(clerk_id)')
+      .select('role, status')
       .eq('workspace_id', workspaceId)
-      .eq('users.clerk_id', clerkId)
+      .eq('user_id', supabaseUserId)
       .in('status', ['active', 'joined'])
       .maybeSingle() as any
 
@@ -58,10 +64,7 @@ export async function GET(
     }
 
     // Get the supabaseUserId to embed in the OAuth state
-    const supabaseUserId = await getSupabaseUserId(clerkId)
-    if (!supabaseUserId) {
-      return NextResponse.json({ error: 'User profile not found in database.' }, { status: 404 })
-    }
+    // Moved up earlier
 
     const scopes = ['repo', 'read:user'].join(' ')
     const statePayload = JSON.stringify({ workspaceId, userId: supabaseUserId })

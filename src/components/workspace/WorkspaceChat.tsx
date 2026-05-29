@@ -5,7 +5,7 @@ import React, { useEffect, useState, useRef } from 'react'
 import { decryptForWorkspace, encryptForWorkspace } from '@/lib/encryption'
 import { deriveTeamKey } from '@/lib/encryption/keyDerive'
 import { useTeamStore } from '@/store/useTeamStore'
-import { Send, Image as ImageIcon, CheckCircle2, Bot, Lock, BarChart3, CalendarPlus } from 'lucide-react'
+import { Send, Image as ImageIcon, CheckCircle2, Bot, Lock, BarChart3, CalendarPlus, Reply, X } from 'lucide-react'
 import type { WorkspaceChatProps } from './types'
 import { cn } from '@/lib/utils/cn'
 import { PollMessage } from './PollMessage'
@@ -25,6 +25,8 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
   const [isPollModalOpen, setPollModalOpen] = useState(false)
   const [isEventModalOpen, setEventModalOpen] = useState(false)
   const [isCodeReviewModalOpen, setCodeReviewModalOpen] = useState(false)
+  const [replyingTo, setReplyingTo] = useState<any>(null)
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const [teamKey, setTeamKey] = useState<CryptoKey | null>(null)
 
@@ -79,13 +81,14 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
     return () => { active = false }
   }, [workspace.id, setMessages])
 
-  const handleSend = async (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent, overrideReplyId?: string) => {
     e.preventDefault()
     
     const text = inputText.trim()
     if (!text) return
 
     const tempId = `temp-${Date.now()}`
+    const replyTarget = overrideReplyId || replyingTo?.id || null
     
     // 1. Optimistic Update
     const me = members.find(m => m.users.id === currentUserId)
@@ -94,6 +97,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
       content: text,
       workspace_id: workspace.id,
       sender_id: currentUserId,
+      reply_to_id: replyTarget,
       created_at: new Date().toISOString(),
       is_encrypted: true,
       sender: {
@@ -105,6 +109,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
     
     appendMessage(workspace.id, optimisticMsg as any)
     setInputText('')
+    if (!overrideReplyId) setReplyingTo(null)
     sendTypingIndicator('')
 
     try {
@@ -117,7 +122,9 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
       }
 
       // 3. Server Action
-      const result = await sendMessageAction(workspace.id, ciphertext)
+      const result = await sendMessageAction(workspace.id, ciphertext, {
+        reply_to_id: replyTarget
+      })
       
       if (!result.success) {
         throw new Error(result.error || 'The server rejected your message.')
@@ -143,6 +150,14 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
   const myRole = members.find(m => m.users.id === currentUserId)?.role || 'member'
 
   const currentMessages = messages[workspace.id] || []
+  
+  const parentMessages = currentMessages.filter(m => !m.reply_to_id)
+  const repliesByParent = currentMessages.filter(m => m.reply_to_id).reduce((acc: any, m: any) => {
+    const pid = m.reply_to_id
+    if (!acc[pid]) acc[pid] = []
+    acc[pid].push(m)
+    return acc
+  }, {})
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -150,7 +165,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
   }, [currentMessages])
 
   // Group messages by date
-  const groupedMessages = currentMessages.reduce((groups: any, message) => {
+  const groupedMessages = parentMessages.reduce((groups: any, message) => {
     const date = formatChatHeader(message.created_at)
     if (!groups[date]) groups[date] = []
     groups[date].push(message)
@@ -218,7 +233,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
 
             {msgs.map((msg: any) => (
               <div key={msg.id} className={cn(
-                "flex gap-4 group animate-in fade-in slide-in-from-bottom-2 duration-300",
+                "flex gap-4 w-full group animate-in fade-in slide-in-from-bottom-2 duration-300",
                 msg.sender_id === currentUserId ? "flex-row-reverse" : "flex-row"
               )}>
                 <div className="flex-shrink-0 pt-1">
@@ -234,7 +249,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                 </div>
 
                 <div className={cn(
-                  "flex flex-col gap-1 max-w-[85%] sm:max-w-[80%]",
+                  "flex flex-col gap-1 max-w-[85%] sm:max-w-[75%]",
                   msg.sender_id === currentUserId ? "items-end" : "items-start"
                 )}>
                   <div className="flex items-center gap-2 px-1">
@@ -244,10 +259,13 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                     <span className="text-[9px] font-mona text-white/20">
                       {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
+                    <button onClick={() => setReplyingTo(msg)} className="text-white/20 hover:text-brand-purple transition-colors ml-2" title="Reply">
+                      <Reply className="w-3 h-3" />
+                    </button>
                   </div>
 
                   <div className={cn(
-                    "px-4 py-2 sm:py-2.5 rounded-2xl text-[15px] font-open-sans leading-relaxed transition-all shadow-lg",
+                    "px-4 py-2 sm:py-2.5 rounded-2xl text-[15px] font-open-sans leading-relaxed transition-all shadow-lg w-fit whitespace-pre-wrap break-words max-w-full",
                     msg.sender_id === currentUserId 
                       ? "bg-[#625DF5] text-white rounded-tr-none hover:bg-[#625DF5]/90 shadow-[#625DF5]/10" 
                       : "bg-white/5 text-white/90 rounded-tl-none border border-white/5 hover:bg-white/[0.08] shadow-black/20"
@@ -269,6 +287,15 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                       />
                     </div>
                   )}
+
+                  {repliesByParent[msg.id] && repliesByParent[msg.id].length > 0 && (
+                    <button 
+                      onClick={() => setActiveThreadId(msg.id)} 
+                      className={cn("mt-1 text-[11px] font-bold text-brand-purple hover:underline flex items-center gap-1 bg-white/5 px-3 py-1 rounded-full w-fit", msg.sender_id === currentUserId && "self-end")}
+                    >
+                      {repliesByParent[msg.id].length} {repliesByParent[msg.id].length === 1 ? 'reply' : 'replies'}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -278,14 +305,25 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
       </div>
 
       {/* Input Area */}
-      <div className="p-4 sm:p-6 bg-white/[0.02] border-t border-white/5">
+      <div className="p-4 sm:p-6 bg-white/[0.02] border-t border-white/5 flex flex-col">
+        {replyingTo && (
+          <div className="flex items-center justify-between bg-white/5 border-l-2 border-brand-purple px-4 py-2 rounded-t-xl mb-1 text-xs">
+            <div className="flex flex-col max-w-[80%]">
+              <span className="font-bold text-brand-purple">Replying to {replyingTo.sender?.full_name || 'Someone'}</span>
+              <span className="text-white/60 truncate">{replyingTo.decryptedContent || replyingTo.content}</span>
+            </div>
+            <button onClick={() => setReplyingTo(null)} className="text-white/40 hover:text-white p-1">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
         <form onSubmit={handleSend} className="relative group">
           <input
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             placeholder="Secure message..."
-            className="w-full h-12 bg-white/5 border border-white/5 rounded-xl pl-12 pr-12 text-sm text-white placeholder:text-white/20 focus:outline-none focus:ring-2 focus:ring-[#625DF5]/50 focus:border-[#625DF5]/50 transition-all group-hover:bg-white/[0.08]"
+            className={cn("w-full h-12 bg-white/5 border border-white/5 pl-12 pr-12 text-sm text-white placeholder:text-white/20 focus:outline-none focus:ring-2 focus:ring-[#625DF5]/50 focus:border-[#625DF5]/50 transition-all group-hover:bg-white/[0.08]", replyingTo ? "rounded-b-xl" : "rounded-xl")}
           />
           <div className="absolute left-4 top-1/2 -translate-y-1/2 text-white/20">
             <ImageIcon className="w-4 h-4" />
@@ -321,6 +359,110 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
         currentUserId={currentUserId}
         members={members}
       />
+
+      {/* Replies Bottom Sheet Overlay */}
+      {activeThreadId && (() => {
+        const parentMsg = parentMessages.find((m: any) => m.id === activeThreadId)
+        if (!parentMsg) return null
+        return (
+          <div className="absolute inset-0 z-50 flex flex-col justify-end bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setActiveThreadId(null)}>
+            <div 
+              className="w-full h-[85vh] bg-[#1a1b23] border-t border-white/10 rounded-t-[32px] shadow-2xl flex flex-col animate-in slide-in-from-bottom-full duration-300"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Handle */}
+              <div className="w-full flex justify-center pt-3 pb-1 shrink-0">
+                <div className="w-12 h-1.5 rounded-full bg-white/20" />
+              </div>
+
+              {/* Header */}
+              <div className="flex items-center justify-between px-6 pb-4 border-b border-white/10 shrink-0">
+                <button onClick={() => setActiveThreadId(null)} className="p-2 -ml-2 text-white/40 hover:text-white transition-colors">
+                  <X className="w-6 h-6" />
+                </button>
+                <h3 className="text-base font-bold text-white">Replies</h3>
+                <div className="w-10" />
+              </div>
+
+              {/* Thread Content */}
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 custom-scrollbar">
+                {/* Parent Message Preview */}
+                <div className="flex gap-4 mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-white/5 overflow-hidden flex-shrink-0">
+                    {parentMsg.sender?.avatar_url ? (
+                      <img src={parentMsg.sender.avatar_url} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/40">
+                        {parentMsg.sender?.full_name?.charAt(0) || '?'}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-1 w-fit max-w-[85%]">
+                    <div className="flex items-center gap-2 px-1">
+                      <span className="text-[13px] font-lexend font-bold text-brand-purple tracking-tight">
+                        {parentMsg.sender_id === currentUserId ? 'You' : parentMsg.sender?.full_name}
+                      </span>
+                      <span className="text-[10px] font-mona text-white/20">
+                        {new Date(parentMsg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                    <div className="px-4 py-2.5 rounded-2xl rounded-tl-none bg-white/5 border border-white/5 text-[15px] text-white/90 whitespace-pre-wrap break-words max-w-full">
+                      {parentMsg.decryptedContent || parentMsg.content}
+                    </div>
+                  </div>
+                </div>
+                
+                {repliesByParent[activeThreadId]?.map((reply: any) => (
+                  <div key={reply.id} className="flex gap-4 group">
+                    <div className="w-10 h-10 rounded-xl bg-white/5 overflow-hidden flex-shrink-0">
+                      {reply.sender?.avatar_url ? (
+                        <img src={reply.sender.avatar_url} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/40">
+                          {reply.sender?.full_name?.charAt(0) || '?'}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-1 w-fit max-w-[85%]">
+                      <div className="flex items-center gap-2 px-1">
+                        <span className="text-[13px] font-lexend font-bold text-white/60 tracking-tight">
+                          {reply.sender_id === currentUserId ? 'You' : reply.sender?.full_name}
+                        </span>
+                        <span className="text-[10px] font-mona text-white/20">
+                          {new Date(reply.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      <div className="text-[15px] text-white/90 whitespace-pre-wrap break-words max-w-full pl-1">
+                        {reply.decryptedContent || reply.content}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Reply Input */}
+              <div className="p-4 bg-white/[0.02] border-t border-white/5 shrink-0">
+                <form onSubmit={(e) => handleSend(e, activeThreadId)} className="relative group flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={inputText}
+                    onChange={(e) => setInputText(e.target.value)}
+                    placeholder="Add a reply..."
+                    className="w-full h-12 bg-white/5 border border-white/5 rounded-full pl-5 pr-12 text-sm text-white placeholder:text-white/20 focus:outline-none focus:ring-2 focus:ring-brand-purple/50 focus:border-brand-purple/50 transition-all"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!inputText.trim()}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-brand-purple flex items-center justify-center text-white disabled:opacity-50 disabled:bg-white/5 transition-all shadow-lg"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }

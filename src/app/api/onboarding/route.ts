@@ -147,6 +147,13 @@ export async function POST(request: Request) {
 
       if (createErr) {
         console.error('[Onboarding] Error creating user:', createErr)
+        if (createErr.code === '23505') {
+          return Response.json({
+            error: 'Validation failed',
+            message: 'Username is already taken. Please choose another.',
+            issues: { username: ['Username is already taken.'] }
+          }, { status: 400 })
+        }
         // Fallback to lookup in case of race condition
         const { data: retryUser } = await supabase
           .from('users')

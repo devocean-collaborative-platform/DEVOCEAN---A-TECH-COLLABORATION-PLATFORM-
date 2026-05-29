@@ -49,7 +49,7 @@ export function Modal({ isOpen, onClose, title, children, className, width = 'md
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center sm:items-center sm:justify-center items-end pointer-events-auto">
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center pointer-events-auto p-4 sm:p-0">
       {/* Backdrop */}
       <div 
         className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300"
@@ -59,17 +59,17 @@ export function Modal({ isOpen, onClose, title, children, className, width = 'md
       {/* Modal Dialog */}
       <div 
         className={cn(
-          'relative z-10 w-full animate-in slide-in-from-bottom-5 sm:zoom-in-95 fade-in duration-300 sm:mx-4 mb-0 sm:mb-auto',
+          'relative z-10 w-full animate-in slide-in-from-bottom-5 sm:zoom-in-95 fade-in duration-300 mx-auto',
           widthClasses[width],
           className
         )}
       >
-        <div className="shiny-3d-card border-white/5 overflow-hidden shadow-[20px_20px_40px_rgba(0,0,0,0.8),-10px_-10px_30px_rgba(255,255,255,0.02)] rounded-t-[2.5rem] rounded-b-none sm:rounded-[2.5rem]">
+        <div className="shiny-3d-card border-white/5 overflow-hidden shadow-[20px_20px_40px_rgba(0,0,0,0.8),-10px_-10px_30px_rgba(255,255,255,0.02)] rounded-[2.5rem] flex flex-col max-h-[90vh]">
           {/* Subtle top-left reflection */}
           <div className="absolute inset-0 block pointer-events-none bg-[linear-gradient(135deg,rgba(255,255,255,0.05)_0%,rgba(255,255,255,0)_40%)] z-0 mix-blend-overlay"></div>
           
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 bg-white/[0.02] relative z-10">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 bg-white/[0.02] relative z-10 shrink-0">
             {title && <h3 className="text-lg font-semibold text-white">{title}</h3>}
             <button 
               onClick={onClose}
@@ -80,7 +80,7 @@ export function Modal({ isOpen, onClose, title, children, className, width = 'md
           </div>
           
           {/* Content */}
-          <div className="px-6 py-6 max-h-[85vh] sm:max-h-[75vh] overflow-y-auto relative z-10">
+          <div className="px-6 py-6 overflow-y-auto relative z-10 flex-1" data-lenis-prevent>
             {children}
           </div>
           

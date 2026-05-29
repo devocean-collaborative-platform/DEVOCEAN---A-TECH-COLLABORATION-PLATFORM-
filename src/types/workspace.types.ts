@@ -16,6 +16,7 @@ export interface Workspace {
   
   // Status
   workspace_status: 'pending' | 'active' | 'completed' | 'cancelled' | 'archived'
+  subscription_status?: 'trial' | 'active' | 'grace_period' | 'warning' | 'blocked' | 'cancelled'
   
   // Project Completion
   completion_message?: string | null
@@ -81,6 +82,7 @@ export interface MemberWithUser extends WorkspaceMember {
     avatar_url: string | null
     primary_domain: string | null
     username: string
+    github_url?: string | null
   }
 }
 

@@ -45,17 +45,21 @@ async function SettingsDataWrapper() {
   // Flatten the users join for easier client-side consumption
   const flattenedProfile = profile ? {
     ...profile,
+    company_description: profile.about, // Company bio is stored in client_profiles.about
     id: user.id,
     clerk_id: user.clerk_id,
     full_name: (profile as any).users?.full_name || user.full_name,
     avatar_url: (profile as any).users?.avatar_url || user.avatar_url,
-    about: (profile as any).users?.about || user.about
+    about: (profile as any).users?.about || user.about,
+    portfolio_url: user.portfolio_url
   } : {
     id: user.id,
     clerk_id: user.clerk_id,
     full_name: user.full_name,
     avatar_url: user.avatar_url,
-    about: user.about
+    about: user.about,
+    portfolio_url: user.portfolio_url,
+    company_description: ""
   }
 
   return (

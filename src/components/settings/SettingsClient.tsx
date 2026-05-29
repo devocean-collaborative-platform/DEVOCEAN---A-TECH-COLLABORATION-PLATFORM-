@@ -46,15 +46,22 @@ interface SettingsClientProps {
   experience: any[]
   openSource: any[]
   subscription: any
+  userRole?: 'developer' | 'client' | 'admin'
 }
 
 export default function SettingsClient({
-  profile: initialProfile, techStack, skills, education, certificates, experience, openSource, subscription
+  profile: initialProfile, techStack, skills, education, certificates, experience, openSource, subscription, userRole
 }: SettingsClientProps) {
   const [activeSection, setActiveSection] = useState('identity')
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
   const [localProfile, setLocalProfile] = useState(initialProfile)
+
+  // Hide following tab for developers — only clients and admins can follow
+  const visibleNavItems = NAV_ITEMS.filter(item => {
+    if (item.id === 'following' && userRole === 'developer') return false
+    return true
+  })
 
   // Sync local profile if prop changes (e.g. on router.refresh())
   useEffect(() => {
@@ -115,6 +122,7 @@ export default function SettingsClient({
             github_stars={localProfile.github_stars}
             github_contributions={localProfile.github_contributions}
             github_verified={localProfile.github_verified}
+            developerPlan={localProfile.developer_plan}
           />
         )
       case 'links':
@@ -206,7 +214,7 @@ export default function SettingsClient({
               </h2>
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3 px-2">Account Settings</p>
               <nav className="space-y-1">
-                {NAV_ITEMS.map(({ id, label, iconSrc }) => (
+                {visibleNavItems.map(({ id, label, iconSrc }) => (
                   <button
                     key={id}
                     onClick={() => handleNavClick(id)}

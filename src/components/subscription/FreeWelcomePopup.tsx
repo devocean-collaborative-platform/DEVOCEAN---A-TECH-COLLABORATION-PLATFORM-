@@ -107,20 +107,26 @@ export function FreeWelcomePopup({ isOpen, onClose }: FreeWelcomePopupProps) {
                 </div>
 
                 {/* Key Benefits */}
-                <div className="space-y-4 mb-10">
-                  <div className="p-4 rounded-xl bg-white/5 border border-white/10 flex items-start gap-4 transition-colors hover:bg-white/[0.07]">
-                    <CheckCircle2 className="text-cyan-400 w-6 h-6 shrink-0 mt-0.5" />
+                <div className="space-y-4 mb-10 text-sm">
+                  <div className="p-3 sm:p-4 rounded-xl bg-white/5 border border-white/10 flex items-start gap-4 transition-colors hover:bg-white/[0.07]">
+                    <CheckCircle2 className="text-cyan-400 w-5 h-5 sm:w-6 sm:h-6 shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="font-lexend font-bold text-white text-[15px]">3 Free Collaborations</h4>
-                      <p className="font-mona text-[13px] text-[#888888]">You can freely send 3 successful collaboration requests to start building projects.</p>
+                      <h4 className="font-lexend font-bold text-white text-[14px] sm:text-[15px]">Free Tier Features</h4>
+                      <ul className="font-mona text-[12px] sm:text-[13px] text-[#888888] list-disc list-inside mt-1 space-y-1">
+                        <li>2 project uploads / month</li>
+                        <li>Unlimited opinions sharing</li>
+                        <li>Unlimited team members</li>
+                        <li>10 proposal submissions / month</li>
+                        <li>Follow unlimited developers</li>
+                      </ul>
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-white/5 border border-white/10 flex items-start gap-4 transition-colors hover:bg-white/[0.07]">
-                    <Sparkles className="text-purple-400 w-6 h-6 shrink-0 mt-0.5" />
+                  <div className="p-3 sm:p-4 rounded-xl bg-white/5 border border-white/10 flex items-start gap-4 transition-colors hover:bg-white/[0.07]">
+                    <Sparkles className="text-purple-400 w-5 h-5 sm:w-6 sm:h-6 shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="font-lexend font-bold text-purple-400 text-[15px]">Maximize Your Potential</h4>
-                      <p className="font-mona text-[13px] text-[#A0A0A0]">
+                      <h4 className="font-lexend font-bold text-purple-400 text-[14px] sm:text-[15px]">Maximize Your Potential</h4>
+                      <p className="font-mona text-[11px] sm:text-[12px] text-[#A0A0A0]">
                         <span className="font-bold">BUY SUBSCRIPTION FOR BETTER ACCESSIBILITY</span> ON THE DEVOCEAN PLATFORM TO UNLOCK UNLIMITED NETWORKING.
                       </p>
                     </div>

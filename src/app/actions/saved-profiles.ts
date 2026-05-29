@@ -17,6 +17,7 @@ export async function getSavedProfiles() {
       .from('saved_profiles')
       .select(`
         id,
+        reason,
         saved_user:users!saved_profiles_saved_id_fkey (
           id,
           full_name,

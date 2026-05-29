@@ -122,9 +122,9 @@ export function NotificationPanel({ notifications, onClose }: NotificationPanelP
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -10 }}
-      className="fixed top-20 right-4 left-4 md:top-16 md:left-auto md:right-8 w-auto md:w-[345px] rounded-[24px] border border-gray-200 shadow-[0_10px_40px_rgba(0,0,0,0.08)] flex flex-col z-[99999] overflow-hidden bg-white"
+      className="fixed top-20 right-4 left-4 md:top-16 md:left-auto md:right-8 w-auto md:w-[345px] lg:w-[420px] rounded-[24px] border border-gray-200 shadow-[0_10px_40px_rgba(0,0,0,0.08)] flex flex-col z-[99999] overflow-hidden bg-white"
       style={{
-        maxHeight: 'calc(100vh - 100px)'
+        maxHeight: '85vh'
       }}
     >
       {/* ── HEADER ── */}
@@ -186,7 +186,10 @@ export function NotificationPanel({ notifications, onClose }: NotificationPanelP
       </div>
 
       {/* ── NOTIFICATION LIST ── */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar flex flex-col min-h-[350px] px-2 py-3">
+      <div 
+        className="flex-1 overflow-y-auto overscroll-contain custom-scrollbar min-h-[300px] max-h-[60vh] px-2 py-3 block"
+        data-lenis-prevent="true"
+      >
         <AnimatePresence mode="popLayout">
           {filteredNotifications.length === 0 ? (
             <motion.div 
@@ -412,6 +415,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
         body: JSON.stringify({
           receiver_id: sender.id,
           message: replyText.trim(),
+          notification_id: notification.id,
         })
       })
 
@@ -422,9 +426,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
       setReplyText('')
       
       const currentNotifs = useNotificationStore.getState().notifications
-      setNotifications((currentNotifs || []).map((n: any) => 
-        n.id === notification.id ? { ...n, is_read: true } : n
-      ))
+      setNotifications((currentNotifs || []).filter((n: any) => n.id !== notification.id))
       
     } catch (err: any) {
       toast.error(err.message || 'Something went wrong')

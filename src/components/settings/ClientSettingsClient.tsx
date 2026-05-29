@@ -5,17 +5,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { 
   User, Building2, Target, CreditCard, FolderKanban, Bell, Shield,
-  X, AlertCircle, Menu, ExternalLink,
+  X, AlertCircle, Menu, ExternalLink, Bookmark,
   MapPin, Globe, Linkedin, Twitter, Github, Lock, Trash2, Download, Search,
   Loader2, CheckCircle2, ChevronRight, Upload, Save
 } from "lucide-react";
-import { useUser } from "@clerk/nextjs";
+import { useUser, useClerk } from "@clerk/nextjs";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { UploadButton } from "@/utils/uploadthing";
 import Image from "next/image";
 import { useUserStore } from "@/store/useUserStore";
 import SettingsFollowing from "./SettingsFollowing";
+import ClientSavedDevelopers from "./ClientSavedDevelopers";
 
 type SettingsSection = 
   | "identity" 
@@ -25,7 +26,8 @@ type SettingsSection =
   | "projects" 
   | "notifications" 
   | "security"
-  | "following";
+  | "following"
+  | "saved";
 
 interface ClientSettingsClientProps {
   initialProfile: any;
@@ -40,6 +42,12 @@ export default function ClientSettingsClient({ initialProfile, initialSettings }
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [bioCharCount, setBioCharCount] = useState(initialProfile?.tagline?.length || 0);
   const [imgError, setImgError] = useState(false);
+
+  // Delete Account States
+  const { signOut } = useClerk();
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Form State initialized from Server Data
   const [formData, setFormData] = useState({
@@ -56,7 +64,7 @@ export default function ClientSettingsClient({ initialProfile, initialSettings }
     company_website: initialProfile?.company_website || "",
     industry: initialProfile?.industry || "",
     company_size: initialProfile?.company_size || "",
-    company_description: initialProfile?.company_description || initialProfile?.about || "",
+    company_description: initialProfile?.company_description || "",
     tagline: initialProfile?.tagline || "",
     is_hiring: initialProfile?.is_hiring || false,
     visibility: initialProfile?.profile_visibility || "public",
@@ -109,6 +117,25 @@ export default function ClientSettingsClient({ initialProfile, initialSettings }
 
   // Auto-save logic removed as requested
 
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText !== "DELETE") return;
+    setIsDeleting(true);
+    try {
+      const { deleteAccountAction } = await import("@/app/actions/delete-account");
+      const result = await deleteAccountAction();
+      if (result.success) {
+        toast.success("Account deleted successfully.");
+        await signOut(); // Force client logout
+        window.location.href = "/";
+      } else {
+        throw new Error(result.error || "Failed to delete account");
+      }
+    } catch (e: any) {
+      toast.error("Failed to delete account: " + e.message);
+      setIsDeleting(false);
+    }
+  };
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
     const val = type === "checkbox" ? (e.target as HTMLInputElement).checked : value;
@@ -124,6 +151,7 @@ export default function ClientSettingsClient({ initialProfile, initialSettings }
     { id: "projects", label: "Projects & Hiring", icon: FolderKanban },
     { id: "notifications", label: "Notifications", icon: Bell },
     { id: "security", label: "Security", icon: Shield },
+    { id: "saved", label: "Saved Developers", icon: Bookmark },
     { id: "following", label: "Following", icon: Search },
   ] as const;
 
@@ -600,18 +628,51 @@ export default function ClientSettingsClient({ initialProfile, initialSettings }
                 </div>
               </div>
 
+              {activeSection === "security" && (
+                <div className="space-y-6 pt-6 border-t border-white/5">
+                  <div className="flex items-center justify-between p-4 bg-white/[0.03] border border-white/10 rounded-2xl">
+                    <div className="space-y-0.5">
+                      <div className="text-sm font-bold text-white uppercase tracking-tight">Private Profile</div>
+                      <div className="text-[10px] text-muted-foreground">Hide your client profile from public view</div>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input 
+                        type="checkbox" 
+                        name="profile_visibility"
+                        checked={formData.profile_visibility === "private"}
+                        onChange={(e) => {
+                          setFormData(prev => ({ 
+                            ...prev, 
+                            profile_visibility: e.target.checked ? "private" : "public" 
+                          }));
+                        }}
+                        className="sr-only peer" 
+                      />
+                      <div className="w-11 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-purple"></div>
+                    </label>
+                  </div>
+                </div>
+              )}
+
               <div className="pt-6 border-t border-white/5">
                 <div className="p-4 rounded-2xl bg-red-500/5 border border-red-500/10 flex items-center justify-between">
                   <div>
                     <h4 className="text-sm font-bold text-red-500 uppercase tracking-tight">Danger Zone</h4>
                     <p className="text-[10px] text-muted-foreground mt-1">Permanently delete your client profile and all associated data.</p>
                   </div>
-                  <button className="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-500 text-[10px] font-black uppercase tracking-widest rounded-lg border border-red-500/20 transition-all">
+                  <button 
+                    onClick={() => setShowDeleteModal(true)}
+                    className="px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-500 text-[10px] font-black uppercase tracking-widest rounded-lg border border-red-500/20 transition-all"
+                  >
                     Delete Account
                   </button>
                 </div>
               </div>
             </div>
+          )}
+
+          {activeSection === "saved" && (
+            <ClientSavedDevelopers clientId={initialProfile?.id || ""} />
           )}
 
           {activeSection === "following" && (
@@ -623,8 +684,8 @@ export default function ClientSettingsClient({ initialProfile, initialSettings }
             </div>
           )}
 
-          {/* Manual Update Button (Only for Form Sections) */}
-          {['identity', 'company', 'hiring', 'payment'].includes(activeSection) && (
+          {/* Manual Update Button (All editable form sections) */}
+          {['identity', 'company', 'hiring', 'payment', 'projects', 'notifications', 'security'].includes(activeSection) && (
             <div className="mt-12 pt-8 border-t border-white/5 flex items-center justify-end">
               <button
                 onClick={handleManualUpdate}
@@ -651,6 +712,61 @@ export default function ClientSettingsClient({ initialProfile, initialSettings }
             </div>
           )}
         </div>
+
+        {/* Delete Confirmation Modal */}
+        {showDeleteModal && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+            <div className="w-full max-w-md bg-[#0A0A0A] border border-red-500/30 rounded-2xl shadow-2xl p-6 relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-red-500 to-rose-500" />
+              
+              <div className="flex items-center gap-3 mb-4 text-red-500">
+                <AlertCircle className="w-6 h-6" />
+                <h3 className="text-xl font-bold">Delete Account?</h3>
+              </div>
+              
+              <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+                This will strictly delete your personal data, profile, options, and projects. 
+                Your account on Clerk will be permanently removed.
+                <br /><br />
+                <strong>Note:</strong> Your contributions, chats, and work in Team Workspaces will be preserved as <span className="text-foreground">"Former Member"</span> so your team doesn't lose data.
+              </p>
+
+              <div className="mb-6">
+                <label className="text-sm text-white font-medium mb-2 block">
+                  Type <span className="font-bold text-red-500 select-none">DELETE</span> to confirm
+                </label>
+                <input
+                  type="text"
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder="DELETE"
+                  className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-red-500 transition-colors"
+                  disabled={isDeleting}
+                />
+              </div>
+
+              <div className="flex gap-3 justify-end">
+                <button
+                  onClick={() => {
+                    setShowDeleteModal(false)
+                    setDeleteConfirmText("")
+                  }}
+                  disabled={isDeleting}
+                  className="px-5 py-2 rounded-xl text-sm font-medium text-white hover:bg-white/5 transition-colors disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDeleteAccount}
+                  disabled={deleteConfirmText !== 'DELETE' || isDeleting}
+                  className="px-5 py-2 rounded-xl bg-red-500 text-white text-sm font-bold hover:bg-red-600 transition-colors disabled:opacity-50 flex items-center gap-2"
+                >
+                  {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Yes, Delete My Account'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );

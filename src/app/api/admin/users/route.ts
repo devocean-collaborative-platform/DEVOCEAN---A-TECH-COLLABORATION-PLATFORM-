@@ -47,7 +47,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         is_banned,
         collab_count,
         overall_rating,
-        subscription_tier,
+        developer_plan,
         created_at
       `, { count: 'exact' })
 

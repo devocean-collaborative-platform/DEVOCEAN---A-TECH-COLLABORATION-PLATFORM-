@@ -1,9 +1,11 @@
 'use client'
 
 import React, { useState } from 'react'
-import { X, Settings2, Loader2, CheckCircle2, Github } from 'lucide-react'
+import { X, Settings2, Loader2, CheckCircle2, Github, CreditCard, Sparkles, AlertTriangle } from 'lucide-react'
 import type { Workspace } from '@/types/workspace.types'
 import { cn } from '@/lib/utils/cn'
+import { useRazorpay } from '@/hooks/useRazorpay'
+import { toast } from 'sonner'
 
 interface WorkspaceSettingsModalProps {
   isOpen: boolean
@@ -27,18 +29,26 @@ export function WorkspaceSettingsModal({
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [integrations, setIntegrations] = useState<{repo_url: string}[]>([])
+  const [isUpgrading, setIsUpgrading] = useState(false)
+  const [isCancelling, setIsCancelling] = useState(false)
+  const { displayRazorpay } = useRazorpay()
 
   // Fetch all connected integrations when modal opens
   React.useEffect(() => {
     if (isOpen) {
       fetch(`/api/workspaces/${workspace.id}/github/activity`)
-        .then(res => res.json())
+        .then(res => {
+          if (!res.ok) throw new Error('Failed to fetch integrations')
+          return res.json()
+        })
         .then(data => {
-          if (data.all_repos) {
+          if (data && data.all_repos) {
             setIntegrations(data.all_repos.map((url: string) => ({ repo_url: url })))
           }
         })
-        .catch(err => console.error('Failed to fetch integrations', err))
+        .catch(() => {
+          // Silently handle error to prevent sensitive console output
+        })
     }
   }, [isOpen, workspace.id])
 
@@ -87,6 +97,71 @@ export function WorkspaceSettingsModal({
       alert(err.message || 'Failed to save settings.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleUpgradeWorkspace = async () => {
+    try {
+      setIsUpgrading(true)
+      const res = await fetch('/api/payments/create-subscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan_key: 'workspace_plan', workspace_id: workspace.id })
+      })
+
+      const data = await res.json()
+      
+      if (!res.ok) throw new Error(data.error || 'Failed to initialize payment')
+
+      displayRazorpay({
+        subscription_id: data.subscription_id,
+        name: 'DEVOCEAN',
+        description: `Workspace Plan: ${workspace.name}`,
+        handler: async function (response) {
+          toast.success('Payment successful! Your workspace is now active.')
+          setTimeout(() => {
+            window.location.reload()
+          }, 2000)
+        },
+        prefill: {
+          name: data.user_name,
+          email: data.user_email,
+        },
+        theme: {
+          color: '#8B5CF6'
+        }
+      })
+    } catch (error: any) {
+      toast.error(error.message || 'Something went wrong')
+    } finally {
+      setIsUpgrading(false)
+    }
+  }
+
+  const handleCancelWorkspace = async () => {
+    const userInput = prompt('Type "CANCEL" to confirm cancelling the subscription for this workspace. Access will be revoked at the end of your billing cycle.')
+    if (userInput !== 'CANCEL') {
+      if (userInput !== null) toast.error('Cancellation aborted: You must type CANCEL exactly.')
+      return
+    }
+    
+    try {
+      setIsCancelling(true)
+      const res = await fetch('/api/payments/cancel-subscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan_key: 'workspace_plan', workspace_id: workspace.id })
+      })
+      const data = await res.json()
+      
+      if (!res.ok) throw new Error(data.error || 'Cancellation failed')
+      
+      toast.success('Workspace subscription cancelled successfully.')
+      setTimeout(() => window.location.reload(), 2000)
+    } catch (error: any) {
+      toast.error(error.message || 'Cancellation failed')
+    } finally {
+      setIsCancelling(false)
     }
   }
 
@@ -180,11 +255,11 @@ export function WorkspaceSettingsModal({
                   onClick={async () => {
                     try {
                       const res = await fetch(`/api/workspaces/${workspace.id}/github/auth-url`)
-                      const data = await res.json()
                       if (!res.ok) {
-                        alert(data.error || 'Failed to start GitHub authorization.')
+                        alert('Failed to start GitHub authorization.')
                         return
                       }
+                      const data = await res.json()
                       // Navigate to GitHub OAuth — this is a clean external redirect, not an API call
                       window.location.href = data.url
                     } catch (err) {
@@ -227,6 +302,56 @@ export function WorkspaceSettingsModal({
             <p className="text-[10px] text-white/20 font-mona pl-1">
               Click 'Authorize New Repo' first, then paste the URL here and click Save to link it.
             </p>
+          </div>
+
+          {/* Billing Section */}
+          <div className="space-y-3 pt-4 border-t border-white/5">
+            <div className="flex items-center gap-2">
+              <CreditCard className="w-3.5 h-3.5 text-white/40" />
+              <label className="text-[11px] font-bold text-white/40 uppercase tracking-widest font-mona">
+                Billing & Subscription
+              </label>
+            </div>
+            
+            <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 flex flex-col sm:flex-row gap-4 justify-between items-center">
+              <div>
+                <p className="text-[13px] font-semibold text-white font-mona mb-1">Workspace Plan</p>
+                <p className="text-[11px] text-white/50 font-mona">₹399/month for active team collaboration</p>
+              </div>
+              
+              {isOwner ? (
+                workspace.subscription_status === 'trial' || workspace.subscription_status === 'blocked' ? (
+                  <button
+                    type="button"
+                    onClick={handleUpgradeWorkspace}
+                    disabled={isUpgrading}
+                    className="w-full sm:w-auto px-4 py-2 rounded-lg bg-white text-black font-bold text-[12px] flex items-center justify-center gap-2 hover:bg-gray-200 transition-all shadow-[0_0_15px_rgba(255,255,255,0.15)] whitespace-nowrap"
+                  >
+                    {isUpgrading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                    Upgrade to Active
+                  </button>
+                ) : (
+                  <div className="flex flex-col items-center sm:items-end w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={handleCancelWorkspace}
+                      disabled={isCancelling}
+                      className="w-full sm:w-auto px-4 py-2 rounded-lg bg-red-500/10 text-red-400 font-bold text-[12px] flex items-center justify-center gap-2 hover:bg-red-500/20 transition-all border border-red-500/20 whitespace-nowrap"
+                    >
+                      {isCancelling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <AlertTriangle className="w-3.5 h-3.5" />}
+                      Cancel Subscription
+                    </button>
+                    <p className="text-[10px] text-red-400/60 font-mona mt-2 text-center sm:text-right max-w-[200px]">
+                      This action will block your team activity when the month ends.
+                    </p>
+                  </div>
+                )
+              ) : (
+                <div className="text-[11px] text-white/40 italic font-mona bg-white/5 px-3 py-1.5 rounded-lg">
+                  Only owner can manage billing
+                </div>
+              )}
+            </div>
           </div>
 
           {!isAuthority && (

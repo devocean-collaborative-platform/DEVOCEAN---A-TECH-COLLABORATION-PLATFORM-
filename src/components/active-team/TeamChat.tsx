@@ -535,6 +535,8 @@ export function TeamChat({
   const [isSavingEdit, setIsSavingEdit] = useState(false)
   const [replyingToMessage, setReplyingToMessage] = useState<DecryptedMessage | null>(null)
   const [mobileReactionMsgId, setMobileReactionMsgId] = useState<string | null>(null)
+  const [expandedEmojisMsgId, setExpandedEmojisMsgId] = useState<string | null>(null)
+  const [mobileMenuPosition, setMobileMenuPosition] = useState<'above' | 'below'>('above')
   const [attachedFile, setAttachedFile] = useState<File | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -544,7 +546,7 @@ export function TeamChat({
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
 
   // --- Threads & Links State ---
-  const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
+  const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null)
   const [expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({})
   const [threadMessage, setThreadMessage] = useState('')
   const [threadIsSending, setThreadIsSending] = useState(false)
@@ -589,6 +591,13 @@ export function TeamChat({
 
   // Messages come from the store (hydrated by WorkspaceClient) — fall back to props only if store is empty
   const currentMessages = storeMessages[workspaceId] ?? messages
+
+  const repliesByParent = currentMessages.filter((m: any) => m.reply_to_id).reduce((acc: any, m: any) => {
+    const pid = m.reply_to_id
+    if (!acc[pid]) acc[pid] = []
+    acc[pid].push(m)
+    return acc
+  }, {})
 
   // --- Realtime Hooks (thread replies + polls) ---
   // NOTE: useTeamChat is intentionally NOT called here.
@@ -1562,7 +1571,13 @@ export function TeamChat({
                             </div>
                           )}
 
-                          <div className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} group/msg relative`}>
+                          <div 
+                            onContextMenu={(e) => {
+                              e.preventDefault()
+                              document.getElementById(`dropdown-trigger-${msg.id}`)?.click()
+                            }}
+                            className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} group/msg relative ${mobileReactionMsgId === msg.id ? 'z-50' : 'z-10 hover:z-20'}`}
+                          >
                             {(!isOwn && showAvatar) && (
                               <div className="flex items-baseline gap-2 mb-1 pl-1">
                                 <div className="flex items-center gap-1.5">
@@ -1581,7 +1596,7 @@ export function TeamChat({
 
                             {/* Action Dropdown */}
                             {editingMessageId !== msg.id && (
-                              <div className={`absolute top-2 ${isOwn ? 'right-[105%]' : 'left-[105%]'} opacity-0 group-hover/msg:opacity-100 transition-opacity z-10 flex ${isOwn ? 'flex-row-reverse' : 'flex-row'} gap-1`}>
+                              <div className={`absolute top-2 ${isOwn ? 'right-[105%]' : 'left-[105%]'} opacity-100 z-10 flex ${isOwn ? 'flex-row-reverse' : 'flex-row'} gap-1`}>
                                 <Popover.Root>
                                   <Popover.Trigger asChild>
                                     <button className="hidden md:flex p-1.5 text-white/40 hover:text-white hover:bg-white/10 rounded-md transition-colors" title="Add Reaction">
@@ -1589,9 +1604,9 @@ export function TeamChat({
                                     </button>
                                   </Popover.Trigger>
                                   <Popover.Portal>
-                                    <Popover.Content className="z-50 bg-[#1A1A1A] border border-white/10 p-2 rounded-xl shadow-2xl flex items-center gap-1">
-                                      {['👍', '❤️', '😂', '😮', '😢', '👏', '🔥', '🎉', '💯', '🚀'].map(emoji => (
-                                        <button key={emoji} onClick={() => handleToggleReaction(msg.id, emoji)} className="text-xl hover:scale-125 transition-transform p-1">
+                                    <Popover.Content className="z-50 bg-[#1A1A1A] border border-white/10 p-2 rounded-xl shadow-2xl grid grid-cols-5 gap-1 max-w-[200px]">
+                                      {['👍', '👎', '❤️', '😂', '😮', '😢', '👏', '🔥', '🎉', '💯', '🚀', '👀', '🤔', '🙌', '✨'].map(emoji => (
+                                        <button key={emoji} onClick={() => handleToggleReaction(msg.id, emoji)} className="text-xl hover:scale-125 transition-transform p-1 flex items-center justify-center">
                                           {emoji}
                                         </button>
                                       ))}
@@ -1601,7 +1616,7 @@ export function TeamChat({
 
                                 <DropdownMenu.Root>
                                   <DropdownMenu.Trigger asChild>
-                                    <button className="p-1.5 text-white/40 hover:text-white hover:bg-white/10 rounded-md transition-colors" title="Message Options">
+                                    <button id={`dropdown-trigger-${msg.id}`} className="p-1.5 text-white/40 hover:text-white hover:bg-white/10 rounded-md transition-colors" title="Message Options">
                                       <MoreHorizontal className="w-4 h-4" />
                                     </button>
                                   </DropdownMenu.Trigger>
@@ -1630,18 +1645,121 @@ export function TeamChat({
                               </div>
                             )}
 
-                            {/* Mobile Reaction Popup */}
+                            {/* Mobile Long Press Backdrop & Reaction Overlay */}
                             {mobileReactionMsgId === msg.id && (
-                              <div className="absolute -top-10 left-1/2 -translate-x-1/2 md:hidden z-50 bg-[#1A1A1A] border border-white/10 p-2 rounded-xl shadow-2xl flex items-center gap-1 animate-in fade-in zoom-in max-w-[200px] overflow-x-auto custom-scrollbar">
-                                <button onClick={() => setMobileReactionMsgId(null)} className="absolute -top-2 -right-2 bg-black rounded-full text-white/50 hover:text-white">
-                                  <X className="w-4 h-4" />
-                                </button>
-                                {['👍', '❤️', '😂', '😮', '😢', '👏', '🔥', '🎉', '💯', '🚀'].map(emoji => (
-                                  <button key={emoji} onClick={() => { handleToggleReaction(msg.id, emoji); setMobileReactionMsgId(null); }} className="text-xl active:scale-125 transition-transform p-1">
-                                    {emoji}
-                                  </button>
-                                ))}
-                              </div>
+                              <>
+                                {/* Fixed screen backdrop that closes on click anywhere */}
+                                <div 
+                                  className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px] transition-opacity duration-150" 
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setMobileReactionMsgId(null);
+                                    setMobileMenuPosition('above');
+                                  }}
+                                />
+                                
+                                {/* Menu popup containing both floating emojis & action items */}
+                                <div 
+                                  className={`absolute md:hidden z-50 bg-[#151515] border border-white/10 p-3 rounded-2xl shadow-2xl flex flex-col gap-3 animate-in fade-in zoom-in-95 duration-150 w-[270px] max-w-[85vw] ${
+                                    mobileMenuPosition === 'below'
+                                      ? `top-[calc(100%+10px)] ${isOwn ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`
+                                      : `bottom-[calc(100%+10px)] ${isOwn ? 'right-0 origin-bottom-right' : 'left-0 origin-bottom-left'}`
+                                  }`}
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {/* Emoji Reactions Row (WhatsApp style: 👍, ❤️, 😂, 😮, 😢, 🙏, 😜, +) */}
+                                  <div className="flex items-center justify-between w-full border-b border-white/5 pb-2.5">
+                                    {expandedEmojisMsgId === msg.id ? (
+                                      <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1 w-full snap-x">
+                                        <button 
+                                          onClick={(e) => { e.stopPropagation(); setExpandedEmojisMsgId(null); }}
+                                          className="shrink-0 w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/50 hover:text-white transition-colors mr-1"
+                                        >
+                                          <span className="text-[14px]">←</span>
+                                        </button>
+                                        {['👍', '❤️', '😂', '😮', '😢', '🙏', '😜', '🔥', '🎉', '💯', '🚀', '👀', '👏', '🥳', '🌟', '💡', '👑', '💔', '💩', '✅', '❌', '🎵'].map(emoji => (
+                                          <button 
+                                            key={emoji} 
+                                            onClick={() => { 
+                                              handleToggleReaction(msg.id, emoji); 
+                                              setMobileReactionMsgId(null);
+                                              setExpandedEmojisMsgId(null);
+                                            }} 
+                                            className="text-2xl shrink-0 active:scale-135 transition-transform p-1 hover:scale-115 snap-center"
+                                          >
+                                            {emoji}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <>
+                                        {['👍', '❤️', '😂', '😮', '😢', '🙏', '😜'].map(emoji => (
+                                          <button 
+                                            key={emoji} 
+                                            onClick={() => { 
+                                              handleToggleReaction(msg.id, emoji); 
+                                              setMobileReactionMsgId(null); 
+                                            }} 
+                                            className="text-2.5xl active:scale-135 transition-transform p-0.5 hover:scale-115"
+                                          >
+                                            {emoji}
+                                          </button>
+                                        ))}
+                                        {/* Quick plus icon */}
+                                        <button 
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setExpandedEmojisMsgId(msg.id);
+                                          }}
+                                          className="shrink-0 w-7 h-7 rounded-full bg-white/10 active:bg-white/20 flex items-center justify-center text-white/80 active:scale-110 transition-transform ml-1"
+                                        >
+                                          <span className="text-[17px] font-bold">+</span>
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                  
+                                  {/* Mobile Actions Menu (Reply, Edit, Delete) */}
+                                  <div className="flex flex-col gap-1 w-full">
+                                    <button 
+                                      onClick={() => { 
+                                        setReplyingToMessage(msg); 
+                                        setMobileReactionMsgId(null); 
+                                      }} 
+                                      className="flex items-center gap-3 w-full px-3 py-2 text-[13.5px] font-lexend font-medium text-white/85 active:bg-white/10 rounded-xl transition-colors text-left"
+                                    >
+                                      <Reply className="w-4 h-4 text-[#7B2FFF]" />
+                                      <span>Reply</span>
+                                    </button>
+                                    
+                                    {isOwn && (
+                                      <button 
+                                        onClick={() => { 
+                                          handleStartEdit(msg); 
+                                          setMobileReactionMsgId(null); 
+                                        }} 
+                                        className="flex items-center gap-3 w-full px-3 py-2 text-[13.5px] font-lexend font-medium text-white/85 active:bg-white/10 rounded-xl transition-colors text-left"
+                                      >
+                                        <Edit2 className="w-4 h-4 text-[#7B2FFF]" />
+                                        <span>Edit</span>
+                                      </button>
+                                    )}
+                                    
+                                    {(isOwn || isOwner || isAdmin) && (
+                                      <button 
+                                        onClick={() => { 
+                                          handleDeleteMessage(msg.id); 
+                                          setMobileReactionMsgId(null); 
+                                        }} 
+                                        className="flex items-center gap-3 w-full px-3 py-2 text-[13.5px] font-lexend font-medium text-red-500 active:bg-red-500/10 rounded-xl transition-colors text-left"
+                                      >
+                                        <Trash className="w-4 h-4 text-red-500" />
+                                        <span>Delete</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              </>
                             )}
 
                             {/* Chat Bubble or Edit Input */}
@@ -1681,19 +1799,19 @@ export function TeamChat({
 
                                   return (
                                     <div
-                                      className={`flex items-center gap-2 mb-1 px-3 py-1.5 bg-white/5 rounded-t-lg border-l-2 border-[#7B2FFF]/50 max-w-full overflow-hidden cursor-pointer hover:bg-white/10 transition-colors ${isOwn ? 'mr-0' : 'ml-0'}`}
+                                      className={`flex items-start gap-2 mb-1.5 px-3 py-2 bg-black/25 rounded-lg border-l-[3px] border-l-[#7B2FFF] max-w-full overflow-hidden cursor-pointer hover:bg-black/40 transition-all ${isOwn ? 'mr-0' : 'ml-0'}`}
                                       onClick={() => {
                                         const element = document.getElementById(`msg-${msg.reply_to_id}`)
                                         if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' })
                                       }}
                                     >
-                                      <div className="flex flex-col min-w-0 pr-2 w-full">
-                                        <span className="text-[9px] font-bold text-[#7B2FFF] uppercase tracking-tighter">
+                                      <div className="flex flex-col min-w-0 pr-2 w-full gap-0.5">
+                                        <span className="text-[10px] font-bold text-[#7B2FFF] uppercase tracking-wide">
                                           {repliedMsg.sender?.full_name || "Someone"}
                                         </span>
-                                        <span className="text-[10px] text-white/40 truncate italic block max-w-full">
+                                        <p className="text-[11px] text-white/55 line-clamp-2 break-words leading-tight">
                                           {previewText}
-                                        </span>
+                                        </p>
                                       </div>
                                     </div>
                                   )
@@ -1712,6 +1830,25 @@ export function TeamChat({
                                   onTouchStart={() => {
                                     (window as any)._longPressTimer = setTimeout(() => {
                                       setMobileReactionMsgId(msg.id)
+                                      
+                                      // Safely scroll message into view so popup isn't clipped
+                                      const el = document.getElementById(`msg-${msg.id}`);
+                                      if (el) {
+                                        const rect = el.getBoundingClientRect();
+                                        // If the message bubble is close to the top of the screen, place the menu below it
+                                        if (rect.top < 220) {
+                                          setMobileMenuPosition('below');
+                                        } else {
+                                          setMobileMenuPosition('above');
+                                        }
+                                        
+                                        // Scroll to center if it is extreme top or bottom
+                                        if (rect.top < 120 || rect.bottom > window.innerHeight - 120) {
+                                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                        }
+                                      } else {
+                                        setMobileMenuPosition('above');
+                                      }
                                     }, 500)
                                   }}
                                   onTouchEnd={() => clearTimeout((window as any)._longPressTimer)}
@@ -1719,7 +1856,7 @@ export function TeamChat({
                                   className={`relative ${msg.message_type === 'image' ? 'p-[2px]' : msg.link_url ? 'p-0.5' : 'px-4 py-2'} rounded-2xl w-fit min-w-[60px] max-w-full ${isOwn
                                     ? `bg-[#7B2FFF] bg-opacity-[0.18] ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-[#7B2FFF]/30'} text-white rounded-br-sm`
                                     : `bg-[#1A1A1A] ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-transparent'} text-[#C0C0C0] rounded-bl-sm`
-                                    } ${msg.reply_to_id ? 'rounded-t-none' : ''}`}
+                                    } ${msg.reply_to_id ? 'rounded-t-none' : ''} ${mobileReactionMsgId === msg.id ? 'ring-2 ring-[#7B2FFF]/60 bg-opacity-35 scale-[1.01] z-45' : ''}`}
                                 >
                                   {msg.message_type === 'image' && msg.attachment_url ? (
                                     <div className="relative w-full max-w-[240px] md:max-w-full lg:max-w-60 overflow-hidden rounded-[14px] cursor-pointer border border-white/10" onClick={() => !msg.attachment_url!.startsWith('blob:') && setLightboxImg(msg.attachment_url!)}>
@@ -1805,10 +1942,10 @@ export function TeamChat({
                                   <div className={`mt-1 flex flex-col ${isOwn ? 'items-end' : 'items-start'} w-full`}>
                                     <button 
                                       onClick={() => setExpandedReplies(prev => ({...prev, [msg.id]: !prev[msg.id]}))}
-                                      className="flex items-center gap-1.5 text-[11px] font-lexend font-medium text-white/50 hover:text-white transition-colors py-1"
+                                      className="flex items-center gap-1.5 text-[11.5px] font-lexend font-semibold text-yellow-500 hover:text-yellow-400 active:scale-95 transition-all py-1"
                                     >
-                                      <Reply className="w-3.5 h-3.5" />
-                                      {repliesByParent[msg.id].length} {repliesByParent[msg.id].length === 1 ? 'reply' : 'replies'}
+                                      <Reply className="w-3.5 h-3.5 text-yellow-500" />
+                                      <span>{repliesByParent[msg.id].length} {repliesByParent[msg.id].length === 1 ? 'reply' : 'replies'}</span>
                                     </button>
                                     
                                     {expandedReplies[msg.id] && (
@@ -1926,13 +2063,17 @@ export function TeamChat({
               <AnimatePresence>
                 {replyingToMessage && (
                   <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="px-6 pt-2 pb-0">
-                    <div className="flex items-center justify-between px-3 py-2 bg-[#7B2FFF]/10 border-l-2 border-[#7B2FFF] rounded-r-lg">
-                      <div className="flex items-center gap-2 overflow-hidden">
-                        <Reply className="w-4 h-4 text-[#7B2FFF] shrink-0" />
-                        <span className="font-lexend font-medium text-[12px] text-[#7B2FFF] shrink-0">Replying to {replyingToMessage.sender?.full_name || 'Someone'}:</span>
-                        <span className="font-mona text-[12px] text-white/70 truncate pr-4">{replyingToMessage.decryptedContent || replyingToMessage.content}</span>
+                    <div className="flex items-start justify-between px-3 py-2 bg-black/25 border border-white/5 border-l-[3px] border-l-[#7B2FFF] rounded-r-lg max-w-full">
+                      <div className="flex flex-col min-w-0 gap-0.5 flex-1 pr-4">
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Reply className="w-3.5 h-3.5 text-[#7B2FFF] shrink-0" />
+                          <span className="font-lexend font-bold text-[11px] text-[#7B2FFF] uppercase tracking-wide">Replying to {replyingToMessage.sender?.full_name || 'Someone'}</span>
+                        </div>
+                        <p className="font-sans text-[12px] text-white/60 line-clamp-2 break-words leading-snug">
+                          {replyingToMessage.decryptedContent || replyingToMessage.content}
+                        </p>
                       </div>
-                      <button onClick={() => setReplyingToMessage(null)} className="p-1 text-white/40 hover:text-white hover:bg-white/10 rounded transition-colors" title="Cancel Reply">
+                      <button onClick={() => setReplyingToMessage(null)} className="p-1 text-white/40 hover:text-white hover:bg-white/10 rounded transition-colors shrink-0" title="Cancel Reply">
                         <X className="w-4 h-4" />
                       </button>
                     </div>

@@ -14,7 +14,7 @@ export async function GET() {
   // First get the user to check role and get internal ID
   const { data: user, error: userError } = await supabase
     .from('users')
-    .select('id, user_role, full_name, avatar_url, about')
+    .select('id, user_role, full_name, avatar_url, about, portfolio_url')
     .eq('clerk_id', clerkId)
     .single()
 
@@ -47,7 +47,8 @@ export async function GET() {
     company_description: profile.about, // Company bio is stored in client_profiles.about
     full_name: (profile as any).users?.full_name || (user as any).full_name,
     avatar_url: (profile as any).users?.avatar_url || (user as any).avatar_url,
-    about: (profile as any).users?.about || (user as any).about // Personal bio is in users.about
+    about: (profile as any).users?.about || (user as any).about, // Personal bio is in users.about
+    portfolio_url: (user as any).portfolio_url
   } : null
 
   return Response.json({ data: flattenedProfile, settings: settings || null }, { status: 200 })
@@ -125,6 +126,11 @@ export async function PATCH(request: Request) {
   // Handle mapping from visibility to profile_visibility if needed
   if ('visibility' in body) {
     profileUpdates.profile_visibility = body.visibility
+  }
+  
+  // Sync visibility to the global users table for universal search filtering
+  if ('profile_visibility' in profileUpdates) {
+    userUpdates.is_profile_public = profileUpdates.profile_visibility !== 'private'
   }
 
   // 3. Update users table

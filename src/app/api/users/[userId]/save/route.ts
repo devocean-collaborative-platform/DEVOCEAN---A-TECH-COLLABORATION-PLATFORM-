@@ -43,12 +43,24 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
  * Saves a profile to the current user's bookmarks.
  */
 export async function POST(request: NextRequest, { params }: RouteContext) {
+  let step = 'start'
   try {
+    let body: any = {}
+    try {
+      body = await request.json()
+    } catch (e) {
+      // Body is optional
+    }
+    const { reason } = body
+
+    step = 'params'
     const { userId: targetUserId } = await params
+    step = 'auth'
     const { userId: clerkId } = await auth()
     
     if (!clerkId) return unauthorizedResponse()
     
+    step = 'getSupabaseUserId'
     const supabaseUserId = await getSupabaseUserId(clerkId)
     if (!supabaseUserId) return Response.json({ error: 'User not found' }, { status: 404 })
 
@@ -56,31 +68,52 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         return Response.json({ error: 'Cannot save your own profile' }, { status: 400 })
     }
 
-    // ── Resolve user & check tier ──────────────────────────────────────────
+    step = 'createAdminClient'
     const adminClient = await createAdminClient()
-    const { data: currentUser } = await adminClient
+    
+    step = 'query_users'
+    const { data: currentUser, error: userErr } = await adminClient
       .from('users')
-      .select('subscription_tier, is_suspended, is_banned')
+      .select('id, developer_plan, is_suspended, is_banned, user_role')
       .eq('id', supabaseUserId)
       .single()
 
+    if (userErr) throw userErr
     if (!currentUser) return Response.json({ error: 'User not found' }, { status: 404 })
     
     if (!!currentUser.is_suspended || !!currentUser.is_banned) {
       return Response.json({ error: 'Action restricted' }, { status: 403 })
     }
 
-    if (currentUser.subscription_tier === 'free') {
+    step = 'check_hasAccess'
+    let hasAccess = currentUser.developer_plan === 'developer_pro' || currentUser.user_role === 'client'
+    
+    if (!hasAccess) {
+      step = 'query_workspace'
+      const { data: ws, error: wsErr } = await adminClient
+        .from('workspace_subscriptions')
+        .select('id')
+        .eq('owner_user_id', currentUser.id)
+        .in('status', ['active', 'trialing'])
+        .limit(1)
+        .maybeSingle()
+        
+      if (wsErr) throw wsErr
+      if (ws) hasAccess = true
+    }
+
+    if (!hasAccess) {
       return Response.json({ 
         error: 'Pro Feature Required', 
-        message: 'Saving profiles is a DEVOCEAN Pro feature. Upgrade to build your network.',
+        message: 'Saving profiles is a premium feature. Upgrade to build your network.',
         code: 'UPGRADE_REQUIRED'
       }, { status: 403 })
     }
 
+    step = 'insert_saved_profiles'
     const { error } = await adminClient
       .from('saved_profiles')
-      .insert({ user_id: supabaseUserId, saved_id: targetUserId })
+      .insert({ user_id: supabaseUserId, saved_id: targetUserId, reason: reason || null })
 
     if (error) {
         if (error.code === '23505') {
@@ -90,9 +123,9 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     }
 
     return Response.json({ success: true })
-  } catch (err) {
-    console.error('[save] POST error:', err)
-    return Response.json({ error: 'Internal server error' }, { status: 500 })
+  } catch (err: any) {
+    console.error(`[save] POST error at step ${step}:`, err)
+    return Response.json({ error: `Failed at ${step}: ${err?.message || String(err)}` }, { status: 500 })
   }
 }
 

@@ -30,12 +30,74 @@ export function FilteredProposalsList({ proposals, post, selectedFilters }: Filt
             key={proposal.id}
             className="group relative bg-black border border-white/10 rounded-2xl overflow-hidden hover:border-brand-purple/50 transition-all duration-500 flex flex-col shadow-2xl shadow-black"
           >
-            {/* Ranking Badge */}
-            <div className={`absolute top-0 left-0 w-9 h-9 flex items-center justify-center font-lexend font-black text-[13px] z-10 rounded-br-lg
-              ${index === 0 ? 'bg-brand-amber text-black' : index === 1 ? 'bg-slate-300 text-black' : index === 2 ? 'bg-[#CD7F32] text-black' : 'bg-white/5 text-slate-500'}
-            `}>
-              {index + 1}
-            </div>
+            {/* Ranking Badge with Explanation Tooltip */}
+            {(() => {
+              // Build tooltip lines based on active filters
+              const reasons: { label: string; value: string; active: boolean }[] = [
+                {
+                  label: '🏆 Tech Match',
+                  value: `${proposal.stats.matchPercentage}%`,
+                  active: selectedFilters.includes('tech_stack'),
+                },
+                {
+                  label: '⭐ Avg Rating',
+                  value: proposal.stats.avgRating > 0 ? `${proposal.stats.avgRating.toFixed(1)} / 5` : 'No reviews',
+                  active: selectedFilters.includes('rating'),
+                },
+                {
+                  label: '🤝 Workspaces',
+                  value: `${proposal.stats.activeWorkspaces} active`,
+                  active: selectedFilters.includes('collaboration'),
+                },
+                {
+                  label: '📁 Relevant Projects',
+                  value: `Score ${proposal.stats.relevantProjectScore}`,
+                  active: selectedFilters.includes('projects'),
+                },
+                {
+                  label: '✅ Verified',
+                  value: proposal.developer.is_verified ? 'Yes (+50 pts)' : 'No',
+                  active: selectedFilters.includes('verified'),
+                },
+                {
+                  label: '⏱ Timeline',
+                  value: `${proposal.timeline_days} days`,
+                  active: selectedFilters.includes('timeline'),
+                },
+              ];
+              const activeReasons = reasons.filter(r => r.active);
+              const allReasons = activeReasons.length > 0 ? activeReasons : reasons.slice(0, 3);
+
+              return (
+                <div className="absolute top-0 left-0 z-20 group/rank">
+                  {/* Badge */}
+                  <div className={`w-9 h-9 flex items-center justify-center font-lexend font-black text-[13px] rounded-br-lg cursor-help
+                    ${index === 0 ? 'bg-brand-amber text-black' : index === 1 ? 'bg-slate-300 text-black' : index === 2 ? 'bg-[#CD7F32] text-black' : 'bg-white/5 text-slate-500'}
+                  `}>
+                    {index + 1}
+                  </div>
+
+                  {/* Tooltip */}
+                  <div className="absolute top-10 left-0 w-52 bg-[#0f0f14] border border-white/10 rounded-xl shadow-2xl shadow-black p-3 opacity-0 group-hover/rank:opacity-100 pointer-events-none transition-all duration-200 translate-y-1 group-hover/rank:translate-y-0 z-50">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-white/40 mb-2">Why ranked #{index + 1}</p>
+                    <div className="flex flex-col gap-1.5">
+                      {allReasons.map((r) => (
+                        <div key={r.label} className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] text-slate-400 font-lexend">{r.label}</span>
+                          <span className={`text-[10px] font-black font-mono ${r.active ? 'text-brand-cyan' : 'text-slate-600'}`}>{r.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {activeReasons.length === 0 && (
+                      <p className="text-[9px] text-white/20 mt-2 font-lexend">No filters selected — showing all proposals</p>
+                    )}
+                    {/* Arrow */}
+                    <div className="absolute -top-1.5 left-3 w-3 h-3 bg-[#0f0f14] border-l border-t border-white/10 rotate-45" />
+                  </div>
+                </div>
+              );
+            })()}
+
 
             <div className="p-5 flex flex-col flex-1">
               {/* Header: Profile Left, Stats Right */}
@@ -124,6 +186,7 @@ export function FilteredProposalsList({ proposals, post, selectedFilters }: Filt
               <div className="mt-6 pt-4 border-t border-white/5 flex items-center gap-3">
                 <button 
                   onClick={() => setSelectedProposal(proposal)}
+                  suppressHydrationWarning
                   className="flex-1 h-10 rounded-xl bg-brand-purple text-white font-lexend font-black text-[10px] uppercase tracking-widest hover:bg-brand-purple/80 transition-all shadow-lg shadow-brand-purple/10"
                 >
                   View Proposal

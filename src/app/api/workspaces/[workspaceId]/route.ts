@@ -403,27 +403,35 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
     const adminClient = await createAdminClient()
 
     // ── Pre-deletion Checks ───────────────────────────────────────────────
-    // 1. Get workspace and check status/owner
+    // Verify the requesting user is the owner of this workspace
     const { data: workspace, error: wsError } = await adminClient
       .from('workspaces')
-      .select('id, created_by, workspace_status')
+      .select('id, created_by, name')
       .eq('id', workspaceId)
       .single()
 
     if (wsError || !workspace) return Response.json({ error: 'Workspace not found' }, { status: 404 })
-    if (workspace.created_by !== supabaseUserId) return Response.json({ error: 'Forbidden', message: 'Only owner can delete' }, { status: 403 })
-    if (workspace.workspace_status !== 'pending') return Response.json({ error: 'Forbidden', message: 'Only pending workspaces can be deleted' }, { status: 403 })
+    if (workspace.created_by !== supabaseUserId) {
+      return Response.json({ error: 'Forbidden', message: 'Only the workspace owner can permanently delete this workspace.' }, { status: 403 })
+    }
 
-    // 2. Check member count
-    const { count, error: countError } = await adminClient
-      .from('workspace_members')
-      .select('id', { count: 'exact', head: true })
-      .eq('workspace_id', workspaceId)
+    // ── Execute Permanent Deletion ────────────────────────────────────────
+    // Delete all related assets in order to respect foreign key constraints.
+    // Most tables cascade-delete from workspaces, but we explicitly clear a few.
 
-    if (countError) throw countError
-    if ((count ?? 0) > 1) return Response.json({ error: 'Forbidden', message: 'Cannot delete workspace with joined members' }, { status: 403 })
+    // 1. Delete collaboration requests linked to this workspace
+    await adminClient.from('collaboration_requests').delete().eq('workspace_id', workspaceId)
 
-    // ── Execute Deletion ──────────────────────────────────────────────────
+    // 2. Delete messages
+    await adminClient.from('messages').delete().eq('workspace_id', workspaceId)
+
+    // 3. Delete workspace members
+    await adminClient.from('workspace_members').delete().eq('workspace_id', workspaceId)
+
+    // 4. Delete workspace subscriptions (so the user can create a new one after paying)
+    await adminClient.from('workspace_subscriptions').delete().eq('workspace_id', workspaceId)
+
+    // 5. Delete the workspace itself
     const { error: deleteError } = await adminClient
       .from('workspaces')
       .delete()
@@ -431,7 +439,7 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
 
     if (deleteError) throw deleteError
 
-    return Response.json({ message: 'Workspace deleted successfully' }, { status: 200 })
+    return Response.json({ message: 'Workspace permanently deleted successfully.' }, { status: 200 })
   } catch (err: any) {
     console.error('[workspaces/[id]] Unexpected DELETE error:', err)
     return Response.json({ error: 'Internal server error', details: err?.message }, { status: 500 })

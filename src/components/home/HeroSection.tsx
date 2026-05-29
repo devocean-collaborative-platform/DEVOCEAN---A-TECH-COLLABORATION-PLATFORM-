@@ -44,7 +44,7 @@ export function HeroSection({
         {/* Very small Light Aqua Tech Grid */}
         <div className="absolute inset-0 opacity-60" 
           style={{ 
-            backgroundImage: `linear-gradient(rgba(34,211,238,0.3) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,0.3) 1px, transparent 1px)`, 
+            backgroundImage: `linear-gradient(rgba(34,211,238,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,0.5) 1px, transparent 1px)`, 
             backgroundSize: '24px 24px',
             maskImage: 'radial-gradient(ellipse 70% 60% at 50% 30%, #000 20%, transparent 100%)'
           }} 
@@ -83,8 +83,7 @@ export function HeroSection({
             transition={{ delay: 0.3 }}
             className="text-zinc-400 font-fredoka text-[13px] sm:text-[18px] md:text-xl w-full sm:max-w-4xl sm:mx-auto leading-relaxed px-4"
           >
-             
-            Connect with trusted developers and clients worldwide, form high-performing teams, and collaborate in secure encrypted workspaces.
+            Build Powerful Engineering Partnerships, Collaborate in Secure Workspaces, and Turn Technical Ideas into Real-World Products at Startup Speed.
           </motion.p>
         </div>
 

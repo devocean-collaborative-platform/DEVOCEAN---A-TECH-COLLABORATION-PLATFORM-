@@ -39,6 +39,7 @@ export interface User {
   
   // Subscription & Activity
   subscription_tier: 'free' | 'pro' | 'enterprise'
+  developer_plan: 'developer_free' | 'developer_pro'
   last_active_at: string
   created_at: string
   updated_at: string

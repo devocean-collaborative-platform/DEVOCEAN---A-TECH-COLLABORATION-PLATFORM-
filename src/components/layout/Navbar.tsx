@@ -143,104 +143,110 @@ export function Navbar() {
           </div>
 
           {/* CENTER: NAV ITEMS */}
-          <div className={cn(
-            "hidden lg:flex flex-none justify-center px-4 transition-all duration-300",
-            isSearchFocused ? "opacity-0 scale-95 pointer-events-none w-0 overflow-hidden px-0" : "opacity-100 scale-100"
-          )}>
-            <motion.nav 
-              className="flex items-center gap-2 xl:gap-3"
-            >
-            {navigation.map((item) => {
-              const isActive = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href))
-              const isProfession = item.name === 'Profession'
+          {isSignedIn && (
+            <div className={cn(
+              "hidden lg:flex flex-none justify-center px-4 transition-all duration-300",
+              isSearchFocused ? "opacity-0 scale-95 pointer-events-none w-0 overflow-hidden px-0" : "opacity-100 scale-100"
+            )}>
+              <motion.nav 
+                className="flex items-center gap-2 xl:gap-3"
+              >
+              {navigation.map((item) => {
+                const isActive = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href))
+                const isProfession = item.name === 'Profession'
 
-              return (
-                <div 
-                  key={item.name} 
-                  className="relative group/nav"
-                  onMouseEnter={() => {
-                    if (isProfession) setIsProfessionHovered(true)
-                  }}
-                  onMouseLeave={() => {
-                    if (isProfession) setIsProfessionHovered(false)
-                  }}
-                >
-                  <Link 
-                    href={item.href}
-                    className={cn(
-                      'relative font-lexend font-bold text-[13px] xl:text-[14px] transition-all py-2 px-3 rounded-full flex items-center gap-2 z-10 whitespace-nowrap group overflow-hidden',
-                      isActive ? 'text-white' : 'text-zinc-400 group-hover:text-white'
-                    )}
+                return (
+                  <div 
+                    key={item.name} 
+                    className="relative group/nav"
+                    onMouseEnter={() => {
+                      if (isProfession) setIsProfessionHovered(true)
+                    }}
+                    onMouseLeave={() => {
+                      if (isProfession) setIsProfessionHovered(false)
+                    }}
                   >
-                    {item.name}
-                    {isProfession && <ChevronDown className="w-3.5 h-3.5 opacity-40 group-hover:opacity-100 ml-0.5" />}
-                    
-                    {isActive && (
+                    <Link 
+                      href={item.href}
+                      className={cn(
+                        'relative font-lexend font-bold text-[13px] xl:text-[14px] transition-all py-2 px-3 rounded-full flex items-center gap-2 z-10 whitespace-nowrap group overflow-hidden',
+                        isActive ? 'text-white' : 'text-zinc-400 group-hover:text-white'
+                      )}
+                    >
+                      {item.name}
+                      {isProfession && <ChevronDown className="w-3.5 h-3.5 opacity-40 group-hover:opacity-100 ml-0.5" />}
+                      
+                      {isActive && (
+                        <motion.div
+                          layoutId="nav-active"
+                          className={cn(
+                            "absolute inset-0 rounded-full -z-10",
+                            "bg-cyan-500/10 border border-cyan-500/30 shadow-[0_0_15px_rgba(34,211,238,0.15)] overflow-hidden"
+                          )}
+                          transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                        >
+                          {/* Aqua Shiny Highlight Effect */}
+                          <motion.div 
+                            className="absolute inset-0 bg-gradient-to-r from-transparent via-cyan-300/30 to-transparent -skew-x-12"
+                            initial={{ x: '-100%' }}
+                            animate={{ x: '200%' }}
+                            transition={{ 
+                              duration: 2.5, 
+                              repeat: Infinity, 
+                              repeatDelay: 0.5,
+                              ease: "easeInOut" 
+                            }}
+                          />
+                        </motion.div>
+                      )}
+                      
                       <motion.div
-                        layoutId="nav-active"
-                        className={cn(
-                          "absolute inset-0 rounded-full -z-10",
-                          "bg-cyan-500/10 border border-cyan-500/30 shadow-[0_0_15px_rgba(34,211,238,0.15)] overflow-hidden"
-                        )}
-                        transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
-                      >
-                        {/* Aqua Shiny Highlight Effect */}
-                        <motion.div 
-                          className="absolute inset-0 bg-gradient-to-r from-transparent via-cyan-300/30 to-transparent -skew-x-12"
-                          initial={{ x: '-100%' }}
-                          animate={{ x: '200%' }}
-                          transition={{ 
-                            duration: 2.5, 
-                            repeat: Infinity, 
-                            repeatDelay: 0.5,
-                            ease: "easeInOut" 
-                          }}
-                        />
-                      </motion.div>
-                    )}
-                    
-                    <motion.div
-                      className="absolute inset-0 bg-white/[0.03] rounded-full -z-10 opacity-0 group-hover/nav:opacity-100 transition-opacity"
-                      initial={false}
-                    />
-                  </Link>
+                        className="absolute inset-0 bg-white/[0.03] rounded-full -z-10 opacity-0 group-hover/nav:opacity-100 transition-opacity"
+                        initial={false}
+                      />
+                    </Link>
 
-                  {isProfession && (
-                    <ProfessionDropdown 
-                      isOpen={isProfessionHovered} 
-                      onMouseEnter={() => setIsProfessionHovered(true)}
-                      onMouseLeave={() => setIsProfessionHovered(false)}
-                    />
-                  )}
-                </div>
-              )
-            })}
-          </motion.nav>
-        </div>
+                    {isProfession && (
+                      <ProfessionDropdown 
+                        isOpen={isProfessionHovered} 
+                        onMouseEnter={() => setIsProfessionHovered(true)}
+                        onMouseLeave={() => setIsProfessionHovered(false)}
+                      />
+                    )}
+                  </div>
+                )
+              })}
+            </motion.nav>
+          </div>
+          )}
 
           {/* RIGHT SIDE ACTIONS */}
           <div className="flex-1 flex items-center justify-end gap-4 sm:gap-6 lg:translate-x-4 xl:translate-x-6">
             
             {/* Search - Desktop vs Tablet/Mobile */}
             {/* Desktop Search */}
-            <div className="hidden xl:block">
-              <SearchBar onFocusChange={setIsSearchFocused} />
-            </div>
+            {isSignedIn && (
+              <div className="hidden xl:block">
+                <SearchBar onFocusChange={setIsSearchFocused} />
+              </div>
+            )}
 
             {/* Mobile Search Toggle */}
-            <button 
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsSearchExpanded(true);
-              }}
-              className="xl:hidden p-2 transition-colors relative z-[60] text-zinc-400 hover:text-white"
-              aria-label="Toggle Search"
-            >
-              <Search className="w-5 h-5" />
-            </button>
+            {isSignedIn && (
+              <button 
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsSearchExpanded(true);
+                }}
+                className="xl:hidden p-2 transition-colors relative z-[60] text-zinc-400 hover:text-white"
+                aria-label="Toggle Search"
+              >
+                <Search className="w-5 h-5" />
+              </button>
+            )}
 
             {/* Notification Bell */}
-            {(isHydrated && isSignedIn) && (
+            {isSignedIn && (
               <NotificationBell notifications={notifications} />
             )}
 
@@ -266,7 +272,7 @@ export function Navbar() {
             )}
 
             {/* Settings (Desktop only) */}
-            {(isHydrated && isSignedIn) && (
+            {isSignedIn && (
               <Link 
                 href="/settings"
                 className="hidden xl:flex p-2 text-zinc-400 hover:text-white transition-all"
@@ -275,11 +281,9 @@ export function Navbar() {
               </Link>
             )}
 
-            {/* User Button (Avatar) - Desktop only (>= 1280px) */}
-            <div className="hidden xl:flex items-center gap-4">
-              {!isHydrated ? (
-                <div className="w-[88px] h-8 bg-zinc-800/20 animate-pulse rounded-[6px]" />
-              ) : isSignedIn ? (
+            {/* User Button (Avatar) or Login Button */}
+            <div className={cn("items-center gap-4", isSignedIn ? "hidden xl:flex" : "flex")}>
+              {isSignedIn ? (
                 <div className="w-9 h-9 relative rounded-full">
                   <UserButton />
                 </div>
@@ -296,12 +300,14 @@ export function Navbar() {
             </div>
 
             {/* Hamburger Button - Below 1280px */}
-            <button 
-              className="xl:hidden p-2 text-zinc-400 hover:text-white z-50 ml-1"
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            >
-              {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
+            {isSignedIn && (
+              <button 
+                className="xl:hidden p-2 text-zinc-400 hover:text-white z-50 ml-1"
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              >
+                {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              </button>
+            )}
           </div>
         </div>
       </header>

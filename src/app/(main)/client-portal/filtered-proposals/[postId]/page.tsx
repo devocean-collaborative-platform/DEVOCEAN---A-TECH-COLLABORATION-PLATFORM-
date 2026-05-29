@@ -87,10 +87,10 @@ export default async function FilteredProposalsPage({ params, searchParams }: Pr
     const devId = proposal.developer.id;
     
     const [
-      { count: projectCount },
+      { data: projects },
       { data: reviews }
     ] = await Promise.all([
-      supabase.from('projects').select('id', { count: 'exact', head: true }).eq('user_id', devId),
+      supabase.from('projects').select('id, title, description, project_tech_stack(tech)').eq('user_id', devId),
       supabase.from('collaboration_reviews').select('overall_rating').eq('reviewed_id', devId)
     ]);
 
@@ -98,18 +98,88 @@ export default async function FilteredProposalsPage({ params, searchParams }: Pr
       ? reviews.reduce((acc: any, r: any) => acc + (r.overall_rating || 0), 0) / reviews.length 
       : 0;
 
-    // Tech Stack Match Calculation
+    // ─── 3-Source Verified Match % ────────────────────────────────────────────
+    // Source 1 (50%): Actual profile project tech stacks (VERIFIED PROOF)
+    // Source 2 (30%): Developer self-reported skills in proposal (CLAIMED)
+    // Source 3 (20%): Keywords in project titles/descriptions (INDIRECT PROOF)
+    // If a developer has no projects, they can only earn the 30% claimed portion.
     const requiredSkills = post.required_skills || [];
-    const devSkills = proposal.tech_stack_for_this || [];
-    const matches = requiredSkills.filter((s: string) => 
-      devSkills.some((ds: string) => ds.toLowerCase().includes(s.toLowerCase()))
-    ).length;
-    const matchPercentage = requiredSkills.length > 0 ? (matches / requiredSkills.length) * 100 : 0;
+
+    let source1Score = 0; // verified profile tech stacks
+    let source2Score = 0; // proposal self-reported skills
+    let source3Score = 0; // keyword hits in project text
+
+    if (requiredSkills.length > 0) {
+      // Source 2: proposal self-reported skills (max 30 points)
+      const devSkills = (proposal.tech_stack_for_this || []).map((s: string) => s.toLowerCase());
+      const claimedMatches = requiredSkills.filter((s: string) =>
+        devSkills.some((ds: string) => ds.includes(s.toLowerCase()))
+      ).length;
+      source2Score = (claimedMatches / requiredSkills.length) * 30;
+
+      if (projects && projects.length > 0) {
+        // Collect all unique techs from actual profile projects
+        const allProfileTechs = new Set<string>();
+        const allProjectText = projects.map((p: any) =>
+          `${p.title || ''} ${p.description || ''}`.toLowerCase()
+        ).join(' ');
+
+        projects.forEach((proj: any) => {
+          (proj.project_tech_stack || []).forEach((ts: any) => {
+            allProfileTechs.add(ts.tech.toLowerCase());
+          });
+        });
+
+        // Source 1: actual project tech stack matches (max 50 points)
+        const verifiedMatches = requiredSkills.filter((s: string) =>
+          allProfileTechs.has(s.toLowerCase())
+        ).length;
+        source1Score = (verifiedMatches / requiredSkills.length) * 50;
+
+        // Source 3: keyword presence in project titles/descriptions (max 20 points)
+        const postTitleWords = (post.title || '').toLowerCase().split(/\s+/).filter((w: string) => w.length > 2);
+        const postKeywords = [...requiredSkills.map((s: string) => s.toLowerCase()), ...postTitleWords];
+        const keywordHits = postKeywords.filter((k: string) => allProjectText.includes(k)).length;
+        const keywordCoverage = Math.min(keywordHits / Math.max(postKeywords.length, 1), 1);
+        source3Score = keywordCoverage * 20;
+      }
+    }
+
+    const matchPercentage = Math.round(source1Score + source2Score + source3Score);
+
+    // Contextual Project Relevance Calculation
+    let relevantProjectScore = 0;
+    const postTitleWords = (post.title || '').toLowerCase().split(/\s+/).filter((w: string) => w.length > 2);
+    const postKeywords = [...requiredSkills.map((s: string) => s.toLowerCase()), ...postTitleWords];
+    
+    if (projects && projects.length > 0) {
+      projects.forEach((proj: any) => {
+        let isRelevant = false;
+        
+        // 1. Check exact tech stack match
+        if (proj.project_tech_stack && proj.project_tech_stack.length > 0) {
+          const projectTechs = proj.project_tech_stack.map((ts: any) => ts.tech.toLowerCase());
+          if (requiredSkills.some((s: string) => projectTechs.includes(s.toLowerCase()))) {
+            relevantProjectScore += 2; // High weight for exact tech match
+            isRelevant = true;
+          }
+        }
+        
+        // 2. Fallback check on title/description keywords
+        if (!isRelevant) {
+          const projText = `${proj.title || ''} ${proj.description || ''}`.toLowerCase();
+          if (postKeywords.some((k: string) => projText.includes(k))) {
+            relevantProjectScore += 1; // Medium weight for keyword match
+          }
+        }
+      });
+    }
 
     return {
       ...proposal,
       stats: {
-        projectCount: projectCount || 0,
+        projectCount: projects ? projects.length : 0,
+        relevantProjectScore,
         avgRating,
         matchPercentage,
         activeWorkspaces: proposal.developer.active_workspace_count || 0
@@ -129,8 +199,9 @@ export default async function FilteredProposalsPage({ params, searchParams }: Pr
           scoreB += b.stats.activeWorkspaces * 10;
           break;
         case 'projects':
-          scoreA += a.stats.projectCount * 5;
-          scoreB += b.stats.projectCount * 5;
+          // Use relevant project score instead of raw total count
+          scoreA += a.stats.relevantProjectScore * 10;
+          scoreB += b.stats.relevantProjectScore * 10;
           break;
         case 'tech_stack':
           scoreA += a.stats.matchPercentage;

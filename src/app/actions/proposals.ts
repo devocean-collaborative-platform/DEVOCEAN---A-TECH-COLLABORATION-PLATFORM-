@@ -47,9 +47,56 @@ export async function submitProposal(params: SubmitProposalParams) {
   }
 
   const supabase = await createAdminClient();
-  // Using one admin client for all operations in this action for consistency.
 
-  // 1. Enforce 50-proposal limit.
+  // ─────────────────────────────────────────────────────────────
+  // STRICT FREE-TIER LIMIT: max 10 proposals per calendar month
+  // ─────────────────────────────────────────────────────────────
+  const { data: devProfile, error: profileFetchErr } = await supabase
+    .from('users')
+    .select('developer_plan, proposals_submitted_this_month, proposals_month_reset_at')
+    .eq('id', dbUserId)
+    .single();
+
+  if (profileFetchErr || !devProfile) {
+    return { error: "Failed to verify your account status. Please try again." };
+  }
+
+  const FREE_PROPOSAL_LIMIT = 10;
+  const isProMember = devProfile.developer_plan === 'developer_pro';
+
+  if (!isProMember) {
+    // Calculate start of current calendar month in UTC
+    const now = new Date();
+    const currentMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const storedResetAt = new Date(devProfile.proposals_month_reset_at || 0);
+
+    let usedThisMonth: number = devProfile.proposals_submitted_this_month || 0;
+
+    // If the stored reset is before the current month, reset counter
+    if (storedResetAt < currentMonthStart) {
+      await supabase
+        .from('users')
+        .update({
+          proposals_submitted_this_month: 0,
+          proposals_month_reset_at: currentMonthStart.toISOString(),
+        })
+        .eq('id', dbUserId);
+      usedThisMonth = 0;
+    }
+
+    // Enforce the hard limit
+    if (usedThisMonth >= FREE_PROPOSAL_LIMIT) {
+      const nextMonthDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+      const daysLeft = Math.ceil((nextMonthDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      return {
+        error: `You've used all ${FREE_PROPOSAL_LIMIT} free proposal submissions for this month. Your limit resets in ${daysLeft} day${daysLeft !== 1 ? 's' : ''}. Upgrade to Developer Pro for unlimited submissions.`,
+        errorCode: 'PROPOSAL_LIMIT_REACHED',
+      };
+    }
+  }
+  // ─────────────────────────────────────────────────────────────
+
+  // 1. Enforce 50-proposal limit per post.
   const { data: post, error: postError } = await supabase
     .from("hiring_posts")
     .select("proposal_count, status")
@@ -71,9 +118,9 @@ export async function submitProposal(params: SubmitProposalParams) {
   // 2. Insert the proposal
   const { error } = await supabase
     .from("developer_proposals")
-      .insert({
-        post_id: params.post_id,
-        developer_id: clerkId, // Using clerkId (TEXT) as the database trigger still expects it
+    .insert({
+      post_id: params.post_id,
+      developer_id: clerkId,
       expertise_summary: params.expertise_summary,
       what_i_will_build: params.what_i_will_build,
       relevant_experience: params.relevant_experience || null,
@@ -87,19 +134,28 @@ export async function submitProposal(params: SubmitProposalParams) {
 
   if (error) {
     console.error("Error submitting proposal:", error);
-    if (error.code === '23505') { // unique violation
+    if (error.code === '23505') {
        return { error: "You have already submitted a proposal for this post." };
     }
     return { error: `Failed to submit proposal: ${error.message}` };
   }
-  
-  // Update the proposal count manually to trigger real-time UI updates
+
+  // 3. Increment monthly counter for free-tier developers
+  if (!isProMember) {
+    const currentUsed: number = devProfile.proposals_submitted_this_month || 0;
+    await supabase
+      .from('users')
+      .update({ proposals_submitted_this_month: currentUsed + 1 })
+      .eq('id', dbUserId);
+  }
+
+  // 4. Update the proposal count on the post
   await supabase
     .from('hiring_posts')
     .update({ proposal_count: post.proposal_count + 1 })
     .eq('id', params.post_id);
   
-  // Create notification for the client
+  // 5. Create notification for the client
   try {
      const { data: clientPost } = await supabase.from('hiring_posts').select('client_id, title').eq('id', params.post_id).single();
      if (clientPost) {
@@ -118,7 +174,6 @@ export async function submitProposal(params: SubmitProposalParams) {
      }
   } catch (err) {
       console.error("Failed to create notification", err);
-      // We don't fail the proposal submission if notification fails
   }
 
   revalidatePath(`/client-reach/${params.post_id}`);
@@ -238,7 +293,7 @@ export async function acceptProposal(proposalId: string, postId: string, develop
     .from('hiring_posts')
     .update({ 
       status: 'closed',
-      approved_developer_id: devRow.id // Use the guaranteed UUID
+      approved_developer_id: devRow.id
     })
     .eq('id', postId);
 

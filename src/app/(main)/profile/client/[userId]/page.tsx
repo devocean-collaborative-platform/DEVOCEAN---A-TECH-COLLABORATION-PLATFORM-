@@ -35,6 +35,8 @@ interface ClientProfileData {
   total_approved: number;
   total_completed: number;
   avg_developer_rating: number;
+  email?: string;
+  budget_range?: string;
   social_links?: {
     linkedin?: string;
     twitter?: string;
@@ -90,11 +92,19 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
       users:user_id (
         full_name,
         avatar_url,
-        about
+        about,
+        email,
+        is_profile_public
       )
     `)
     .eq('user_id', uuidForLookup)
     .single();
+
+  const { data: settingsData } = await adminClient
+    .from('platform_settings')
+    .select('show_email')
+    .eq('user_id', uuidForLookup)
+    .maybeSingle();
 
   let profileData = profileResponse;
 
@@ -102,7 +112,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     // Fallback: check if the user is a client but has no profile row yet
     const { data: userData } = await adminClient
       .from('users')
-      .select('id, user_role, full_name, avatar_url')
+      .select('id, user_role, full_name, avatar_url, is_profile_public, email')
       .eq('id', uuidForLookup)
       .single();
     
@@ -153,7 +163,9 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
       users: {
         full_name: userData.full_name,
         avatar_url: userData.avatar_url,
-        about: 'No bio provided.'
+        about: 'No bio provided.',
+        is_profile_public: userData.is_profile_public,
+        email: userData.email
       }
     } as any;
   }
@@ -161,8 +173,9 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   // 3. Visibility enforcement
   const isOwner = uuidForLookup === myId;
   if (!isOwner && profileData) {
-    // If private, nobody but owner can see
-    if (profileData.profile_visibility === 'private') {
+    const isPublic = ((profileData as any).users as any)?.is_profile_public;
+    // If private or explicitly set to not public, nobody but owner can see
+    if (profileData.profile_visibility === 'private' || isPublic === false) {
       redirect("/client-portal");
     }
     // If developers_only, only developers and admins can see
@@ -230,6 +243,12 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     ? (reviewsData?.reduce((acc, r) => acc + (r.overall_rating || 0), 0) || 0) / totalReviews 
     : 0;
 
+  const budgetStr = profileData.budget_min && profileData.budget_max 
+    ? `$${profileData.budget_min} - $${profileData.budget_max}`
+    : undefined;
+
+  const showEmail = settingsData?.show_email === true;
+
   // Map the DB data to our UI structure
   const profile: ClientProfileData = {
     id: (profileData as any).id,
@@ -252,6 +271,8 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     total_approved: approvedPostsCount || 0,
     total_completed: completedWorkspacesCount || 0,
     avg_developer_rating: avgRating || Number((profileData as any).avg_developer_rating) || 0,
+    email: showEmail ? ((profileData as any).users as any)?.email : undefined,
+    budget_range: budgetStr,
     social_links: {
       linkedin: profileData.linkedin_url || undefined,
       twitter: profileData.twitter_url || undefined,
@@ -418,11 +439,28 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
                   </span>
                 </div>
 
-                <div className="flex items-center justify-center md:justify-start gap-1 font-mona text-[13px] text-[#555555]">
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>{profile.location}</span>
-                  <span className="mx-1.5">•</span>
-                  <span>{profile.timezone}</span>
+                <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 font-mona text-[13px] text-[#555555]">
+                  <div className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /><span>{profile.location}</span></div>
+                  <span className="hidden sm:inline">•</span>
+                  <div className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" /><span>{profile.timezone}</span></div>
+                  
+                  {profile.budget_range && (
+                    <>
+                      <span className="hidden sm:inline">•</span>
+                      <div className="flex items-center gap-1 text-brand-purple">
+                        <span>Typical Budget: {profile.budget_range}</span>
+                      </div>
+                    </>
+                  )}
+                  
+                  {profile.email && (
+                    <>
+                      <span className="hidden sm:inline">•</span>
+                      <div className="flex items-center gap-1 text-brand-electricBlue">
+                        <a href={`mailto:${profile.email}`}>{profile.email}</a>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

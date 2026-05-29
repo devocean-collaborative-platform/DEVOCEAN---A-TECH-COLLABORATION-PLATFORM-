@@ -108,16 +108,10 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
   }
 
   const canSubmit = () => {
-    const isPaymentRequired = projectPurpose === 'freelance' || projectPurpose === 'startup'
-    let paymentValid = true
-    if (isPaymentRequired && paymentType !== 'to_be_discussed' && paymentType !== 'revenue_share' && paymentType !== 'equity') {
-      paymentValid = paymentAmount.length > 0
-    }
     return (
       senderRole.length >= 1 &&
       receiverRole.length >= 1 &&
-      message.length >= 0 &&
-      paymentValid
+      message.length >= 0
     )
   }
 
@@ -304,39 +298,17 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                   </p>
                 </div>
                 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-lg mx-auto">
-                  {/* Option: Build New Workspace */}
-                  <button
-                    onClick={() => setWorkspaceOption('new')}
-                    className={`p-6 rounded-2xl border transition-all text-left flex flex-col gap-3 group relative overflow-hidden ${
-                      workspaceOption === 'new' 
-                        ? 'bg-[#7B2FFF]/10 border-[#7B2FFF] ring-4 ring-[#7B2FFF]/10' 
-                        : 'bg-white/[0.03] border-white/[0.06] hover:border-white/20'
-                    }`}
-                  >
-                    <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center transition-colors ${
-                      workspaceOption === 'new' ? 'bg-[#7B2FFF] text-white' : 'bg-white/10 text-white/40 group-hover:bg-white/20'
-                    }`}>
-                      <Plus className="w-5 h-5 sm:w-6 sm:h-6" />
-                    </div>
-                    <div>
-                      <h4 className="font-lexend font-bold text-xs sm:text-sm text-white">New Team Workspace</h4>
-                      <p className="font-mona text-[10px] text-white/40 mt-1 leading-relaxed">
-                        Start a fresh collaboration from scratch.
-                      </p>
-                    </div>
-                    {workspaceOption === 'new' && (
-                      <div className="absolute top-4 right-4 text-[#7B2FFF]">
-                        <Check className="w-5 h-5" />
-                      </div>
-                    )}
-                  </button>
-
+                <div className="max-w-lg mx-auto">
+                  <div className="mb-4 p-4 bg-[#7B2FFF]/10 border border-[#7B2FFF]/30 rounded-xl">
+                    <p className="font-mona text-xs text-[#7B2FFF]">
+                      To send a collaboration request, you must select an existing workspace that you own. New workspaces can be created and activated from the Active Team tab.
+                    </p>
+                  </div>
                   {/* Option: Add to Existing Workspace */}
                   <button
                     onClick={() => setWorkspaceOption('existing')}
                     disabled={existingWorkspaces.length === 0}
-                    className={`p-6 rounded-2xl border transition-all text-left flex flex-col gap-3 group relative overflow-hidden ${
+                    className={`w-full p-6 rounded-2xl border transition-all text-left flex flex-col gap-3 group relative overflow-hidden ${
                       workspaceOption === 'existing' 
                         ? 'bg-[#00D4FF]/10 border-[#00D4FF] ring-4 ring-[#00D4FF]/10' 
                         : existingWorkspaces.length === 0 
@@ -350,11 +322,11 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                       <UsersIcon className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div>
-                      <h4 className="font-lexend font-bold text-xs sm:text-sm text-white">Existing Team</h4>
+                      <h4 className="font-lexend font-bold text-xs sm:text-sm text-white">Existing Team Workspace</h4>
                       <p className="font-mona text-[10px] text-white/40 mt-1 leading-relaxed">
                         {existingWorkspaces.length > 0 
-                          ? `Add to one of your ${existingWorkspaces.length} teams.`
-                          : "You don't have authority in any active teams yet."}
+                          ? `Select one of your ${existingWorkspaces.length} teams to invite ${receiver.full_name.split(' ')[0]}.`
+                          : "You don't have authority in any active teams yet. Create one in the Active Team tab."}
                       </p>
                     </div>
                     {workspaceOption === 'existing' && (
@@ -367,34 +339,6 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
 
                 {/* Conditional Input UI Based on Selection */}
                 <AnimatePresence mode="wait">
-                  {workspaceOption === 'new' && (
-                    <motion.div
-                      key="new-input"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      className="max-w-md mx-auto mt-8 p-4 bg-white/[0.02] border border-white/[0.06] rounded-xl space-y-4"
-                    >
-                      <div className="space-y-1.5">
-                        <label className="text-[9px] font-jetbrains text-[#7B2FFF] uppercase tracking-widest font-bold">Workspace Name / Brand</label>
-                        <input
-                          type="text"
-                          value={workspaceName}
-                          onChange={(e) => {
-                            setWorkspaceName(e.target.value)
-                            setProjectTitle(e.target.value) // Sync title for convenience
-                          }}
-                          placeholder="e.g. Project DEVOCEAN..."
-                          className="w-full bg-black/40 border border-[#7B2FFF]/30 rounded-lg px-4 py-3 text-white placeholder:text-white/20 focus:outline-none focus:border-[#7B2FFF] font-mona text-xs transition-all"
-                          autoFocus
-                        />
-                      </div>
-                      <p className="text-[10px] text-white/30 font-mona leading-relaxed">
-                        Tip: Choose a name that represents the team or the project brand. You will be the sole owner of this space.
-                      </p>
-                    </motion.div>
-                  )}
-
                   {workspaceOption === 'existing' && (
                     <motion.div
                       key="existing-input"
@@ -581,60 +525,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
                   <div className="text-right text-[10px] sm:text-xs text-white/40">{message.length}/500</div>
                 </div>
 
-                {/* Conditional Payment Section (Moved to Step 3) */}
-                <AnimatePresence>
-                  {isShowPayment && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="overflow-hidden"
-                    >
-                      <div className="bg-[#F59E0B]/[0.06] border border-[#F59E0B]/25 rounded-[10px] p-[14px] mt-2 space-y-4">
-                        <div className="flex flex-wrap gap-2">
-                          {PAYMENT_TYPES.map(type => (
-                            <button
-                              key={type.id}
-                              onClick={() => setPaymentType(type.id)}
-                              className={`px-3 py-1.5 rounded-full font-mona text-xs font-medium border transition-colors ${
-                                paymentType === type.id
-                                  ? 'bg-[#F59E0B] text-black border-[#F59E0B]'
-                                  : 'bg-black/40 text-white/60 border-white/10 hover:border-[#F59E0B]/50'
-                              }`}
-                            >
-                              {type.label}
-                            </button>
-                          ))}
-                        </div>
 
-                        {paymentType && paymentType !== 'to_be_discussed' && paymentType !== 'revenue_share' && paymentType !== 'equity' && (
-                          <input
-                            type="text"
-                            value={paymentAmount}
-                            onChange={(e) => setPaymentAmount(e.target.value)}
-                            placeholder={paymentType === 'fixed' ? '₹ Amount' : '₹/hour'}
-                            className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white font-mona text-sm focus:border-[#F59E0B] focus:outline-none"
-                          />
-                        )}
-
-                        <textarea
-                          placeholder="Payment Terms (e.g. 50% on start, 50% on delivery) - Optional"
-                          value={paymentTerms}
-                          onChange={(e) => setPaymentTerms(e.target.value)}
-                          rows={2}
-                          className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white font-mona text-sm focus:border-[#F59E0B] focus:outline-none resize-none"
-                        />
-
-                        <div className="flex gap-2 items-start mt-2">
-                          <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
-                          <p className="font-mona text-xs text-[#F59E0B]">
-                            ⚠️ This payout promise is immutable once accepted and only visible to {receiver.full_name.split(' ')[0]}.
-                          </p>
-                        </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
 
                 {userProjects.length > 0 && (
                   <div className="space-y-1">

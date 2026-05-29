@@ -24,6 +24,7 @@ import { formatDistanceToNow } from 'date-fns'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Avatar } from '@/components/ui/Avatar'
 import { ShinyButton } from '@/components/ui/ShinyButton'
+import { useTeamStore } from '@/store/useTeamStore'
 
 interface PR {
   pr_id: string
@@ -97,6 +98,22 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
   const [selectedCommit, setSelectedCommit] = useState<Commit | null>(null)
   const [commitDetail, setCommitDetail] = useState<CommitDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
+
+  const members = useTeamStore(state => state.members[workspaceId] || [])
+
+  const getMemberByGithub = (githubAuthor: string, githubLogin: string) => {
+    const loginLower = (githubLogin || '').toLowerCase();
+    const authorLower = (githubAuthor || '').toLowerCase();
+    
+    return members.find(m => {
+      if (!m.user) return false;
+      const url = (m.user.github_url || '').toLowerCase();
+      if (loginLower && (url.endsWith(`/${loginLower}`) || url.endsWith(`/${loginLower}/`))) return true;
+      if (loginLower && m.user.username.toLowerCase() === loginLower) return true;
+      if (authorLower && m.user.full_name.toLowerCase() === authorLower) return true;
+      return false;
+    });
+  }
 
   const fetchData = async (repo?: string) => {
     setLoading(true)
@@ -282,7 +299,12 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                 <GitMerge className="w-8 h-8 text-white/10 mb-3" />
                 <p className="text-white/40 font-mona text-sm">No active pull requests at the moment.</p>
               </div>
-            ) : prs.map((pr) => (
+            ) : prs.map((pr) => {
+              const matchedMember = getMemberByGithub(pr.author, pr.author);
+              const displayName = matchedMember ? matchedMember.user.full_name : pr.author;
+              const displayAvatar = matchedMember?.user.avatar_url || pr.author_avatar_url;
+
+              return (
               <a 
                 key={pr.pr_id} 
                 href={pr.github_url} 
@@ -326,8 +348,8 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                     
                     <div className="flex items-center gap-2 sm:gap-4 mt-2 sm:mt-4">
                       <div className="flex items-center gap-1.5 bg-white/5 rounded-full pr-2.5 p-0.5 border border-white/[0.04]">
-                        <Avatar src={pr.author_avatar_url} fallback={pr.author.charAt(0)} className="w-4 h-4 sm:w-5 sm:h-5 rounded-full" />
-                        <span className="text-[9px] sm:text-[11px] font-semibold text-white/70 font-mona truncate max-w-[80px] sm:max-w-[100px]">@{pr.author}</span>
+                        <Avatar src={displayAvatar} fallback={displayName.charAt(0)} className="w-4 h-4 sm:w-5 sm:h-5 rounded-full" />
+                        <span className="text-[9px] sm:text-[11px] font-semibold text-white/70 font-mona truncate max-w-[80px] sm:max-w-[100px]">@{displayName}</span>
                       </div>
                       
                       <div className="flex items-center gap-1 sm:gap-1.5 text-[9px] sm:text-[11px] font-mona text-white/40 bg-white/5 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md border border-white/[0.04]">
@@ -338,7 +360,8 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                   </div>
                 </div>
               </a>
-            ))}
+              )
+            })}
           </div>
         </section>
 
@@ -364,7 +387,12 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
               </div>
             ) : (
               <div className="divide-y divide-white/[0.02]">
-                {commits.map((commit) => (
+                {commits.map((commit) => {
+                  const matchedMember = getMemberByGithub(commit.author, commit.author_login || '');
+                  const displayName = matchedMember ? matchedMember.user.full_name : (commit.author_login || commit.author);
+                  const displayAvatar = matchedMember?.user.avatar_url || commit.author_avatar_url;
+
+                  return (
                   <div 
                     key={commit.commit_id} 
                     onClick={() => openCommitDetail(commit)}
@@ -375,7 +403,7 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                     
                     <div className="shrink-0 pt-0.5">
                       <div className="p-[1px] rounded-full bg-gradient-to-b from-white/20 to-transparent">
-                        <Avatar src={commit.author_avatar_url} fallback={commit.author.charAt(0)} className="w-9 h-9 rounded-full" />
+                        <Avatar src={displayAvatar} fallback={displayName.charAt(0)} className="w-9 h-9 rounded-full" />
                       </div>
                     </div>
 
@@ -388,7 +416,7 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                         </div>
                         
                         <div className="flex items-center gap-2 text-[10px] font-mona tracking-wider uppercase">
-                          <span className="font-bold text-white/50 bg-white/5 px-1.5 py-0.5 rounded">@{commit.author_login || commit.author}</span>
+                          <span className="font-bold text-white/50 bg-white/5 px-1.5 py-0.5 rounded">@{displayName}</span>
                           <span className="text-white/10">•</span>
                           <span className="text-white/30 flex items-center gap-1">
                             <Clock className="w-3 h-3 text-white/20" />
@@ -409,7 +437,8 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                       </div>
                     </div>
                   </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </div>
@@ -456,9 +485,9 @@ export function GitHubActivity({ workspaceId }: GitHubActivityProps) {
                     {commitDetail?.message || selectedCommit.message}
                   </h2>
                   <div className="flex items-center gap-3 mt-4">
-                    <Avatar src={selectedCommit.author_avatar_url} fallback={selectedCommit.author.charAt(0)} className="w-5 h-5 border border-white/10" />
+                    <Avatar src={getMemberByGithub(selectedCommit.author, selectedCommit.author_login || '')?.user.avatar_url || selectedCommit.author_avatar_url} fallback={(getMemberByGithub(selectedCommit.author, selectedCommit.author_login || '')?.user.full_name || selectedCommit.author_login || selectedCommit.author).charAt(0)} className="w-5 h-5 border border-white/10" />
                     <span className="text-[10px] md:text-sm font-mona text-white/60">
-                      <strong className="text-white">@{selectedCommit.author_login || selectedCommit.author}</strong> committed {formatDistanceToNow(new Date(selectedCommit.created_at))} ago
+                      <strong className="text-white">@{(getMemberByGithub(selectedCommit.author, selectedCommit.author_login || '')?.user.full_name || selectedCommit.author_login || selectedCommit.author)}</strong> committed {formatDistanceToNow(new Date(selectedCommit.created_at))} ago
                     </span>
                   </div>
                 </div>

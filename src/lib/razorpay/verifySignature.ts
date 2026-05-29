@@ -1,43 +1,55 @@
 import crypto from 'crypto'
 
-// ---------------------------------------------------------------------------
-// Payment verification
-// Called after the Razorpay checkout modal closes successfully.
-// Validates that the payment_id + subscription_id pair was signed by Razorpay.
-// ---------------------------------------------------------------------------
+/**
+ * Verifies a Razorpay payment signature after a successful subscription checkout.
+ *
+ * The signature is computed as:
+ *   HMAC-SHA256(razorpay_payment_id + "|" + razorpay_subscription_id, KEY_SECRET)
+ *
+ * @see https://razorpay.com/docs/payments/subscriptions/subscription-integration/#step-3-handle-payment-capture
+ */
 export function verifyPaymentSignature(params: {
   razorpay_payment_id: string
   razorpay_subscription_id: string
   razorpay_signature: string
 }): boolean {
-  const { razorpay_payment_id, razorpay_subscription_id, razorpay_signature } =
-    params
+  const { razorpay_payment_id, razorpay_subscription_id, razorpay_signature } = params
 
-  const body = razorpay_payment_id + '|' + razorpay_subscription_id
+  const body = `${razorpay_payment_id}|${razorpay_subscription_id}`
 
-  const expectedSignature = crypto
+  const expected = crypto
     .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET!)
     .update(body)
     .digest('hex')
 
-  return expectedSignature === razorpay_signature
+  return crypto.timingSafeEqual(
+    Buffer.from(expected, 'hex'),
+    Buffer.from(razorpay_signature, 'hex'),
+  )
 }
 
-// ---------------------------------------------------------------------------
-// Webhook verification
-// Called in the POST /api/webhooks/razorpay route handler.
-// `body` must be the raw request body string (NOT parsed JSON).
-// `signature` comes from the X-Razorpay-Signature request header.
-// ---------------------------------------------------------------------------
-export function verifyWebhookSignature(
-  body: string,
-  signature: string
-): boolean {
-  const expectedSignature = crypto
+/**
+ * Verifies a Razorpay webhook signature.
+ *
+ * Razorpay sends `X-Razorpay-Signature` in the request headers.
+ * Pass the raw request body (as a string) and that header value here.
+ *
+ * @see https://razorpay.com/docs/webhooks/validate-test/
+ */
+export function verifyWebhookSignature(body: string, sig: string): boolean {
+  const expected = crypto
     .createHmac('sha256', process.env.RAZORPAY_WEBHOOK_SECRET!)
     .update(body)
     .digest('hex')
 
-  return expectedSignature === signature
+  // Use timingSafeEqual to prevent timing-attack leakage
+  try {
+    return crypto.timingSafeEqual(
+      Buffer.from(expected, 'hex'),
+      Buffer.from(sig, 'hex'),
+    )
+  } catch {
+    // Buffer lengths differ → invalid signature
+    return false
+  }
 }
-

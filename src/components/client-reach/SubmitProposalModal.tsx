@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, ArrowLeft, Plus, CheckCircle2, Loader2 } from "lucide-react";
+import { X, ArrowLeft, Plus, CheckCircle2, Loader2, Zap, Lock } from "lucide-react";
 import { submitProposal } from "@/app/actions/proposals";
 import { Database } from "@/lib/supabase/types";
 import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 
 type HiringPost = Database["public"]["Tables"]["hiring_posts"]["Row"];
 
@@ -41,6 +42,9 @@ export default function SubmitProposalModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [limitReached, setLimitReached] = useState(false);
+  const [limitMessage, setLimitMessage] = useState("");
+  const router = useRouter();
 
   // Responsive Check
   useEffect(() => {
@@ -108,7 +112,13 @@ export default function SubmitProposalModal({
     setIsSubmitting(false);
 
     if (result.error) {
-      toast.error(result.error);
+      if ((result as any).errorCode === 'PROPOSAL_LIMIT_REACHED') {
+        // Show a dedicated upgrade screen instead of just a toast
+        setLimitMessage(result.error);
+        setLimitReached(true);
+      } else {
+        toast.error(result.error);
+      }
       return;
     }
 
@@ -193,6 +203,36 @@ export default function SubmitProposalModal({
                     You'll be notified if your proposal is approved.
                   </p>
                 </motion.div>
+              ) : limitReached ? (
+                // LIMIT REACHED STATE — upgrade prompt
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="flex-1 flex flex-col items-center justify-center p-8 text-center"
+                >
+                  <div className="w-20 h-20 rounded-full bg-orange-500/10 border border-orange-500/20 flex items-center justify-center mb-6">
+                    <Lock className="w-10 h-10 text-orange-400" />
+                  </div>
+                  <h2 className="font-lexend font-bold text-2xl text-white mb-3">Proposal Limit Reached</h2>
+                  <p className="font-mona text-[14px] text-[#A0A0A0] max-w-[320px] mb-6 leading-relaxed">
+                    {limitMessage}
+                  </p>
+                  <div className="w-full max-w-[300px] space-y-3">
+                    <button
+                      onClick={() => { onClose(); router.push('/#pricing'); }}
+                      className="w-full h-[52px] rounded-xl bg-gradient-to-r from-purple-600 to-purple-500 hover:from-purple-500 hover:to-purple-400 text-white font-lexend font-bold text-[15px] flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(139,92,246,0.3)] hover:scale-[1.01]"
+                    >
+                      <Zap className="w-5 h-5" />
+                      Upgrade to Developer Pro
+                    </button>
+                    <button
+                      onClick={() => { setLimitReached(false); onClose(); }}
+                      className="w-full h-[44px] rounded-xl bg-white/5 hover:bg-white/10 text-[#A0A0A0] hover:text-white font-mona text-[14px] transition-colors"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </motion.div>
               ) : (
                 // FORM STATE
                 <>
@@ -221,7 +261,7 @@ export default function SubmitProposalModal({
                   </div>
 
                   {/* Scrollable Content */}
-                  <div className="flex-1 overflow-y-auto p-4 md:p-6 custom-scrollbar">
+                  <div className="flex-1 overflow-y-auto p-4 md:p-6 custom-scrollbar" data-lenis-prevent>
                     <form id="proposal-form" onSubmit={handleSubmit} className="flex flex-col gap-8">
                       
                       {/* 1. Expertise Summary */}

@@ -86,7 +86,7 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
       {/* Drop Zone */}
       <div
         ref={setNodeRef}
-        className={`flex-1 flex flex-col gap-3 min-h-[200px] rounded-2xl p-3 transition-all duration-200 ${
+        className={`flex-1 flex flex-col gap-3 min-h-[200px] overflow-y-auto custom-scrollbar rounded-2xl p-3 transition-all duration-200 ${
           isOver
             ? 'bg-blue-500/[0.04] border border-blue-500/20 shadow-[inset_0_0_30px_rgba(59,130,246,0.05)]'
             : 'bg-white/[0.01] border border-white/[0.04]'

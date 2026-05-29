@@ -31,7 +31,7 @@ export default function SplashWrapper({ children }: { children: React.ReactNode 
       </AnimatePresence>
       <div 
         suppressHydrationWarning
-        className={`transition-opacity duration-500 ${mounted && !showSplash ? 'opacity-100' : 'opacity-0'} ${showSplash ? 'pointer-events-none' : 'pointer-events-auto'}`}
+        className={`transition-opacity duration-500 opacity-100 ${showSplash ? 'pointer-events-none' : 'pointer-events-auto'}`}
       >
         {children}
       </div>

@@ -38,13 +38,13 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, workspaceId, onClick }
     <motion.div
       layoutId={task.task_id}
       onClick={onClick}
-      className="group relative bg-[#0D0D0D] border border-white/[0.06] rounded-2xl p-4 cursor-grab active:cursor-grabbing hover:border-blue-500/30 hover:bg-[#111111] transition-all shadow-xl"
+      className="group relative bg-gradient-to-br from-[#1a1a1a] to-[#0a0a0a] shadow-[0_8px_16px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.1)] border border-white/[0.06] rounded-md p-4 cursor-grab active:cursor-grabbing hover:border-blue-500/30 hover:from-[#222222] hover:to-[#111111] transition-all"
       whileHover={{ y: -4 }}
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
     >
       {/* Glow Effect */}
-      <div className="absolute -inset-[1px] bg-gradient-to-br from-blue-500/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-2xl pointer-events-none" />
+      <div className="absolute -inset-[1px] bg-gradient-to-br from-blue-500/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-md pointer-events-none" />
 
       <div className="space-y-4 relative z-10">
         {/* Header: Priority + Actions */}

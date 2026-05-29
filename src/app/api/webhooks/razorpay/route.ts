@@ -1,198 +1,125 @@
-import { NextResponse } from 'next/server'
 import { headers } from 'next/headers'
 import { createAdminClient } from '@/lib/supabase/server'
-import { verifyWebhookSignature } from '@/lib/razorpay/verifySignature'
-
-// Payment tables not yet in generated types — typed escape hatch.
-function paymentDb(supabase: Awaited<ReturnType<typeof createAdminClient>>) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return supabase as unknown as { from: (table: string) => any }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// POST /api/webhooks/razorpay
-//
-// Razorpay Dashboard → Settings → Webhooks:
-//   URL:    https://YOUR_DOMAIN/api/webhooks/razorpay
-//   Secret: RAZORPAY_WEBHOOK_SECRET in .env.local
-//   Events: subscription.activated, subscription.charged,
-//           subscription.cancelled, subscription.paused,
-//           subscription.resumed, payment.failed
-// ─────────────────────────────────────────────────────────────────────────────
-
-interface RazorpaySubscriptionEntity {
-  id: string
-  plan_id: string
-  customer_id: string
-  status: string
-  current_start: number | null
-  current_end: number | null
-  total_count: number
-  paid_count: number
-  notes: Record<string, string>
-}
-
-interface RazorpayPaymentEntity {
-  id: string
-  amount: number
-  currency: string
-  status: string
-  method: string
-  error_code: string | null
-  error_description: string | null
-}
-
-interface RazorpayWebhookPayload {
-  event: string
-  payload: {
-    subscription?: { entity: RazorpaySubscriptionEntity }
-    payment?: { entity: RazorpayPaymentEntity }
-  }
-}
+import { verifyWebhookSignature } from '@/lib/razorpay'
 
 export async function POST(request: Request) {
-  // 1. Read raw body for HMAC verification
-  const rawBody = await request.text()
-  const headerPayload = await headers()
-  const signature = headerPayload.get('x-razorpay-signature')
+  try {
+    const body = await request.text()
+    const signature = (await headers()).get('x-razorpay-signature')
 
-  if (!signature) {
-    return NextResponse.json({ error: 'Missing signature' }, { status: 400 })
-  }
-
-  // 2. Verify signature
-  if (!verifyWebhookSignature(rawBody, signature)) {
-    console.error('[razorpay-webhook] Signature verification failed')
-    return NextResponse.json({ error: 'Invalid signature' }, { status: 400 })
-  }
-
-  const webhook = JSON.parse(rawBody) as RazorpayWebhookPayload
-  const { event, payload } = webhook
-  console.log(`[razorpay-webhook] Received: ${event}`)
-
-  const supabaseRaw = await createAdminClient()
-  const db = paymentDb(supabaseRaw)
-
-  // ─── subscription.activated / subscription.charged ────────────────────────
-  if (event === 'subscription.activated' || event === 'subscription.charged') {
-    const sub = payload.subscription?.entity
-    const payment = payload.payment?.entity
-
-    if (!sub) {
-      return NextResponse.json({ error: 'Missing subscription data' }, { status: 400 })
+    if (!signature) {
+      return Response.json({ error: 'Missing signature' }, { status: 400 })
     }
 
-    const userId = sub.notes?.user_id
-    if (!userId) {
-      return NextResponse.json({ error: 'Missing user_id in notes' }, { status: 400 })
+    if (!verifyWebhookSignature(body, signature)) {
+      return Response.json({ error: 'Invalid signature' }, { status: 400 })
     }
 
-    const cycleStart = sub.current_start
-      ? new Date(sub.current_start * 1000).toISOString()
-      : new Date().toISOString()
-    const cycleEnd = sub.current_end
-      ? new Date(sub.current_end * 1000).toISOString()
-      : null
+    const event = JSON.parse(body)
+    const supabase = await createAdminClient()
 
-    const { error: subErr } = await db
-      .from('user_subscriptions')
-      .update({
-        plan_name: 'pro',
-        status: 'active',
-        razorpay_subscription_id: sub.id,
-        razorpay_customer_id: sub.customer_id,
-        billing_cycle_start: cycleStart,
-        billing_cycle_end: cycleEnd,
-        upgraded_at: new Date().toISOString(),
-      })
-      .eq('user_id', userId)
+    if (event.event === 'subscription.charged') {
+      const subscription = event.payload.subscription.entity
+      const payment = event.payload.payment.entity
+      const notes = subscription.notes || {}
+      
+      const userId = notes.user_id
+      const planKey = notes.plan_key
+      const workspaceId = notes.workspace_id
 
-    if (subErr) {
-      console.error(`[razorpay-webhook] ${event}: DB update failed:`, subErr)
-      return NextResponse.json({ error: 'DB update failed' }, { status: 500 })
+      if (!userId) {
+        return Response.json({ success: true, message: 'No user_id in notes, ignoring' })
+      }
+
+      // Update payment transaction
+      await supabase
+        .from('payment_transactions')
+        .update({
+          razorpay_payment_id: payment.id,
+          razorpay_order_id: payment.order_id,
+          status: 'captured',
+          captured_at: new Date().toISOString()
+        })
+        .eq('razorpay_subscription_id', subscription.id)
+
+      if (planKey === 'developer_pro') {
+        // Upgrade Developer
+        await supabase
+          .from('user_developer_subscriptions')
+          .upsert({
+            user_id: userId,
+            plan_key: 'developer_pro',
+            status: 'active',
+            razorpay_subscription_id: subscription.id,
+            razorpay_customer_id: payment.customer_id,
+            billing_cycle_start: new Date(subscription.current_start * 1000).toISOString(),
+            billing_cycle_end: new Date(subscription.current_end * 1000).toISOString(),
+            upgraded_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          }, { onConflict: 'user_id' })
+
+        // Unlock features immediately
+        await supabase
+          .from('users')
+          .update({ developer_plan: 'developer_pro', is_verified: true })
+          .eq('id', userId)
+          
+      } else if (planKey === 'workspace_plan' && workspaceId) {
+        // Upgrade Workspace
+        await supabase
+          .from('workspace_subscriptions')
+          .update({
+            status: 'active',
+            payment_mode: 'automatic',
+            razorpay_subscription_id: subscription.id,
+            razorpay_customer_id: payment.customer_id,
+            billing_cycle_start: new Date(subscription.current_start * 1000).toISOString(),
+            billing_cycle_end: new Date(subscription.current_end * 1000).toISOString(),
+            last_payment_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            warning_dismissed: false
+          })
+          .eq('workspace_id', workspaceId)
+      }
+
+    } else if (event.event === 'subscription.cancelled' || event.event === 'subscription.halted') {
+      const subscription = event.payload.subscription.entity
+      const notes = subscription.notes || {}
+      
+      const userId = notes.user_id
+      const planKey = notes.plan_key
+      const workspaceId = notes.workspace_id
+
+      if (planKey === 'developer_pro') {
+        await supabase
+          .from('user_developer_subscriptions')
+          .update({
+            status: 'cancelled',
+            cancelled_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          })
+          .eq('razorpay_subscription_id', subscription.id)
+          
+        // Downgrade user back to free
+        await supabase
+          .from('users')
+          .update({ developer_plan: 'developer_free', is_verified: false })
+          .eq('id', userId)
+
+      } else if (planKey === 'workspace_plan' && workspaceId) {
+        await supabase
+          .from('workspace_subscriptions')
+          .update({
+            status: 'cancelled',
+            updated_at: new Date().toISOString()
+          })
+          .eq('workspace_id', workspaceId)
+      }
     }
 
-    if (payment) {
-      const validMethods = ['upi', 'card', 'netbanking', 'wallet', 'emi']
-      const paymentMethod = validMethods.includes(payment.method) ? payment.method : 'other'
-
-      await db.from('payment_transactions').insert({
-        user_id: userId,
-        razorpay_payment_id: payment.id,
-        razorpay_subscription_id: sub.id,
-        amount_paise: payment.amount,
-        currency: payment.currency || 'INR',
-        plan_name: 'pro',
-        status: 'captured',
-        payment_method: paymentMethod,
-        covers_cycle_start: cycleStart,
-        covers_cycle_end: cycleEnd,
-        captured_at: new Date().toISOString(),
-      })
-    }
-
-    const { data: promptRows } = await db
-      .from('upgrade_prompt_log')
-      .select('id')
-      .eq('user_id', userId)
-      .eq('action_taken', 'upgrade_clicked')
-      .order('shown_at', { ascending: false })
-      .limit(1)
-
-    if (promptRows?.[0]?.id) {
-      await db
-        .from('upgrade_prompt_log')
-        .update({ action_taken: 'paid_successfully', acted_at: new Date().toISOString() })
-        .eq('id', promptRows[0].id)
-    }
-
-    console.log(`[razorpay-webhook] ${event}: User ${userId} → Pro ✓`)
-    return NextResponse.json({ ok: true }, { status: 200 })
+    return Response.json({ success: true })
+  } catch (error: any) {
+    console.error('Webhook error:', error)
+    return Response.json({ error: 'Webhook processing failed' }, { status: 500 })
   }
-
-  // ─── subscription.cancelled ───────────────────────────────────────────────
-  if (event === 'subscription.cancelled') {
-    const userId = payload.subscription?.entity?.notes?.user_id
-    if (!userId) return NextResponse.json({ error: 'Missing user_id' }, { status: 400 })
-
-    await db
-      .from('user_subscriptions')
-      .update({ status: 'cancelled', cancelled_at: new Date().toISOString() })
-      .eq('user_id', userId)
-
-    console.log(`[razorpay-webhook] subscription.cancelled: User ${userId}`)
-    return NextResponse.json({ ok: true }, { status: 200 })
-  }
-
-  // ─── subscription.paused ──────────────────────────────────────────────────
-  if (event === 'subscription.paused') {
-    const userId = payload.subscription?.entity?.notes?.user_id
-    if (!userId) return NextResponse.json({ error: 'Missing user_id' }, { status: 400 })
-
-    await db.from('user_subscriptions').update({ status: 'paused' }).eq('user_id', userId)
-    console.log(`[razorpay-webhook] subscription.paused: User ${userId}`)
-    return NextResponse.json({ ok: true }, { status: 200 })
-  }
-
-  // ─── subscription.resumed ─────────────────────────────────────────────────
-  if (event === 'subscription.resumed') {
-    const userId = payload.subscription?.entity?.notes?.user_id
-    if (!userId) return NextResponse.json({ error: 'Missing user_id' }, { status: 400 })
-
-    await db.from('user_subscriptions').update({ status: 'active' }).eq('user_id', userId)
-    console.log(`[razorpay-webhook] subscription.resumed: User ${userId}`)
-    return NextResponse.json({ ok: true }, { status: 200 })
-  }
-
-  // ─── payment.failed ───────────────────────────────────────────────────────
-  if (event === 'payment.failed') {
-    const payment = payload.payment?.entity
-    console.warn(`[razorpay-webhook] payment.failed: ${payment?.id} — ${payment?.error_description}`)
-    return NextResponse.json({ ok: true }, { status: 200 })
-  }
-
-  // Unhandled — acknowledge so Razorpay doesn't retry
-  console.log(`[razorpay-webhook] Unhandled event: ${event}`)
-  return NextResponse.json({ ok: true, skipped: true }, { status: 200 })
 }
-

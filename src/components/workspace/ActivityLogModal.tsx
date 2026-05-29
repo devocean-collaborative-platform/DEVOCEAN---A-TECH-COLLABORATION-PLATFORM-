@@ -72,9 +72,14 @@ export function ActivityLogModal({ isOpen, onClose, workspaceId, workspaceName }
     if (!isOpen) return
     setLoading(true)
     fetch(`/api/workspaces/${workspaceId}/activity-log`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error('Activity log not found')
+        return r.json()
+      })
       .then((d) => setData(d))
-      .catch(console.error)
+      .catch(() => {
+        // Silently fail to avoid exposing sensitive errors in the console
+      })
       .finally(() => setLoading(false))
   }, [isOpen, workspaceId])
 

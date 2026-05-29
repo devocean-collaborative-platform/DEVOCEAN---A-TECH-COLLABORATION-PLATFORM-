@@ -23,7 +23,7 @@ export function VerifiedBadge({
   githubStars,
   className
 }: VerifiedBadgeProps) {
-  const isPro = tier === 'pro' || tier === 'enterprise'
+  const isPro = tier === 'pro' || tier === 'enterprise' || tier === 'developer_pro' || !!isVerified
   const showsBadge = isPro || !!isAdmin || !!isVerified || !!isGithubVerified
 
   if (!showsBadge) return null

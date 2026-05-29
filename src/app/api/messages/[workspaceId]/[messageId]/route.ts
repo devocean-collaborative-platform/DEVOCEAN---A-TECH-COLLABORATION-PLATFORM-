@@ -61,8 +61,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
         .eq('status', 'active')
         .single()
 
-      if (membership?.role !== 'owner') {
-        return new Response(JSON.stringify({ error: 'Forbidden', message: 'Only the sender or the workspace owner can delete this message.' }), { status: 403 })
+      if (membership?.role !== 'owner' && membership?.role !== 'admin') {
+        return new Response(JSON.stringify({ error: 'Forbidden', message: 'Only the sender, workspace owner, or workspace admin can delete this message.' }), { status: 403 })
       }
     }
 
