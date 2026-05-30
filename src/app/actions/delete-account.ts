@@ -29,7 +29,13 @@ export async function deleteAccountAction() {
     const randomSuffix = Math.random().toString(36).substring(2, 10)
     const newUsername = `deleted_${randomSuffix}`
 
-    // 2. Anonymize the user record to preserve team messages/collaborations
+    // 2a. Delete dependent records that reference clerk_id or are purely personal
+    // user_follows references clerk_id, so we must delete these before updating clerk_id
+    await supabaseAdmin.from('user_follows').delete().eq('follower_id', clerkId)
+    await supabaseAdmin.from('user_follows').delete().eq('following_id', clerkId)
+    await supabaseAdmin.from('notifications').delete().eq('user_id', userId)
+
+    // 2b. Anonymize the user record to preserve team messages/collaborations
     const { error: updateError } = await supabaseAdmin
       .from('users')
       .update({
@@ -52,7 +58,7 @@ export async function deleteAccountAction() {
 
     if (updateError) {
       console.error('Failed to anonymize user:', updateError)
-      throw new Error('Failed to anonymize user')
+      throw new Error(`Failed to anonymize user: ${updateError.message} | ${updateError.details}`)
     }
 
     // 3. Delete personal data (cascades where applicable)
