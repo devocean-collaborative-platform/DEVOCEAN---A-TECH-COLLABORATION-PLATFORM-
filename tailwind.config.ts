@@ -109,6 +109,10 @@ const config: Config = {
           "0%": { transform: "translateX(-50%)" },
           "100%": { transform: "translateX(0%)" },
         },
+        marqueeVertical: {
+          "0%": { transform: "translateY(0%)" },
+          "100%": { transform: "translateY(-50%)" },
+        },
       },
       animation: {
         "blob-drift": "blobDrift 15s ease-in-out infinite",
@@ -120,6 +124,7 @@ const config: Config = {
         "spin-slow": "spin 8s linear infinite",
         "marquee": "marquee 40s linear infinite",
         "marquee2": "marquee2 40s linear infinite",
+        "marquee-vertical": "marqueeVertical 40s linear infinite",
       },
     },
   },

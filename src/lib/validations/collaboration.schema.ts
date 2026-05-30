@@ -33,15 +33,7 @@ export const SendRequestSchema = z.object({
   if (data.workspace_option === 'new') return !!data.project_title;
   return true;
 }, { message: 'Project title required', path: ['project_title'] })
-.refine(data => {
-  if (data.project_purpose === 'freelance') {
-    if (!data.payment_type) return false;
-    if (data.payment_type !== 'to_be_discussed' && data.payment_type !== 'revenue_share' && data.payment_type !== 'equity') {
-      return !!data.payment_amount;
-    }
-  }
-  return true;
-}, { message: 'Payment details required for freelance', path: ['payment_type'] });
+;
 
 export type SendRequestInput = z.infer<typeof SendRequestSchema>;
 

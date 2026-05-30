@@ -74,6 +74,17 @@ export default function WorkspacePlanModal({ isOpen, onClose, workspaceId, onSuc
         subscription_id: data.subscription_id,
         name: 'DEVOCEAN',
         description: 'Workspace Plan Subscription',
+        modal: {
+          ondismiss: async function () {
+            if (!workspaceId && finalWorkspaceId) {
+              try {
+                await fetch(`/api/workspaces/${finalWorkspaceId}`, { method: 'DELETE' })
+              } catch (err) {
+                console.error('Failed to cleanup unpaid workspace', err)
+              }
+            }
+          }
+        },
         handler: async function (response: any) {
           toast.success('Payment successful! Activating workspace...')
           

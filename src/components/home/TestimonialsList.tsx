@@ -99,7 +99,7 @@ export function TestimonialsList({ reviews }: TestimonialsListProps) {
     <TiltCard key={`${review.id}-${i}`} className="shrink-0">
       <div 
         onClick={() => setSelectedReview(review)}
-        className="group relative w-[380px] p-6 rounded-md bg-white border border-zinc-200 hover:border-green-500/30 transition-all duration-500 cursor-pointer shadow-sm hover:shadow-xl hover:shadow-green-500/10"
+        className="group relative w-full sm:w-[380px] max-w-[380px] mx-auto p-6 rounded-md bg-white border border-zinc-200 hover:border-green-500/30 transition-all duration-500 cursor-pointer shadow-sm hover:shadow-xl hover:shadow-green-500/10"
       >
         <div className="relative z-10 flex flex-col h-full">
           <div className="flex items-center gap-4 mb-4">
@@ -147,17 +147,20 @@ export function TestimonialsList({ reviews }: TestimonialsListProps) {
 
   return (
     <div className="w-full mt-12">
-      <div className="relative flex overflow-hidden">
-        <div className="flex gap-8 py-10 animate-marquee whitespace-nowrap hover:[animation-play-state:paused]">
+      <div className="relative flex flex-col sm:flex-row overflow-hidden h-[600px] sm:h-auto">
+        <div className="flex flex-col sm:flex-row gap-8 py-10 animate-marquee-vertical sm:animate-marquee sm:whitespace-nowrap hover:[animation-play-state:paused]">
           {marqueeReviews.map((review, i) => renderReviewCard(review, i))}
         </div>
-        <div className="flex gap-8 py-10 animate-marquee whitespace-nowrap hover:[animation-play-state:paused]" aria-hidden="true">
+        <div className="flex flex-col sm:flex-row gap-8 py-10 animate-marquee-vertical sm:animate-marquee sm:whitespace-nowrap hover:[animation-play-state:paused]" aria-hidden="true">
           {marqueeReviews.map((review, i) => renderReviewCard(review, i + 1000))}
         </div>
         
-        {/* Gradients to fade edges */}
-        <div className="absolute inset-y-0 left-0 w-40 bg-gradient-to-r from-[#0B0B10] to-transparent z-10 pointer-events-none" />
-        <div className="absolute inset-y-0 right-0 w-40 bg-gradient-to-l from-[#0B0B10] to-transparent z-10 pointer-events-none" />
+        {/* Gradients to fade edges (Vertical for mobile, Horizontal for desktop) */}
+        <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#0B0B10] to-transparent z-10 pointer-events-none sm:hidden" />
+        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#0B0B10] to-transparent z-10 pointer-events-none sm:hidden" />
+        
+        <div className="hidden sm:block absolute inset-y-0 left-0 w-40 bg-gradient-to-r from-[#0B0B10] to-transparent z-10 pointer-events-none" />
+        <div className="hidden sm:block absolute inset-y-0 right-0 w-40 bg-gradient-to-l from-[#0B0B10] to-transparent z-10 pointer-events-none" />
       </div>
 
       <AnimatePresence>
