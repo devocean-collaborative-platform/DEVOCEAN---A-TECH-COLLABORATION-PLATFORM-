@@ -147,21 +147,44 @@ export async function POST(request: Request) {
 
       if (createErr) {
         console.error('[Onboarding] Error creating user:', createErr)
-        if (createErr.code === '23505') {
+
+        // Handle broken trigger referencing user_subscriptions
+        if (createErr.message?.includes('user_subscriptions') && createErr.message?.includes('does not exist')) {
+          console.error('[Onboarding] CRITICAL: Broken DB trigger references user_subscriptions table. This must be fixed in Supabase SQL editor.')
           return Response.json({
-            error: 'Validation failed',
-            message: 'Username is already taken. Please choose another.',
-            issues: { username: ['Username is already taken.'] }
-          }, { status: 400 })
+            error: 'Database configuration error',
+            message: 'Our database has a configuration issue affecting new account creation. Please contact support at support@devocean.in and we will fix your account within minutes.',
+            code: 'TRIGGER_ERROR',
+          }, { status: 500 })
         }
-        // Fallback to lookup in case of race condition
-        const { data: retryUser } = await supabase
-          .from('users')
-          .select('id')
-          .eq('clerk_id', clerkId)
-          .maybeSingle()
-        
-        finalUserId = retryUser?.id || null
+
+        if (createErr.code === '23505') {
+          // Could be username OR clerk_id duplicate
+          if (createErr.message?.includes('clerk_id')) {
+            // Race condition: user already exists, just look it up
+            const { data: raceUser } = await supabase
+              .from('users')
+              .select('id')
+              .eq('clerk_id', clerkId)
+              .maybeSingle()
+            finalUserId = raceUser?.id || null
+          } else {
+            return Response.json({
+              error: 'Validation failed',
+              message: 'Username is already taken. Please choose another.',
+              issues: { username: ['Username is already taken.'] }
+            }, { status: 400 })
+          }
+        } else {
+          // Fallback to lookup in case of race condition
+          const { data: retryUser } = await supabase
+            .from('users')
+            .select('id')
+            .eq('clerk_id', clerkId)
+            .maybeSingle()
+          
+          finalUserId = retryUser?.id || null
+        }
       } else {
         finalUserId = newUser?.id || null
       }
@@ -170,6 +193,7 @@ export async function POST(request: Request) {
     if (!finalUserId) {
       return Response.json({ error: 'Failed to resolve your profile ID.' }, { status: 500 })
     }
+
 
     // STEP 2: Client Profile Upsert
     if (user_role === 'client') {
