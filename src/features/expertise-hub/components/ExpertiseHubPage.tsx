@@ -140,6 +140,24 @@ export const ExpertiseHubPage: React.FC = () => {
     }).catch(() => {});
   }, [clerkId]);
 
+  const [ownedWorkspaces, setOwnedWorkspaces] = useState<any[]>([]);
+  useEffect(() => {
+    if (!supabaseUserId) return;
+    fetch('/api/workspaces')
+      .then(r => r.json())
+      .then(d => {
+        if (d.workspaces) {
+          const myWorkspaces = d.workspaces.filter((ws: any) => ws.my_role === 'owner' || ws.my_role === 'team_admin');
+          setOwnedWorkspaces(myWorkspaces.map((ws: any) => ({
+             id: ws.id, 
+             name: ws.name, 
+             memberCount: ws.member_count, 
+             domainColor: ({ Frontend:'#00D4FF', Backend:'#22C55E', Fullstack:'#7B2FFF', Mobile:'#F59E0B', 'AI/ML':'#EC4899' } as any)[ws.tech_domain] || '#A0A0A0'
+          })));
+        }
+      }).catch(console.error);
+  }, [supabaseUserId]);
+
   // Real stats from DB
   const [stats, setStats] = useState({ activeBuilds: 0, openRoles: 0, developersBrowsing: 886 });
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -249,10 +267,10 @@ export const ExpertiseHubPage: React.FC = () => {
     }
   }, [queryClient]);
 
-  const handleJoinTeamConfirm = useCallback(async (workspaceId: string) => {
+  const handleJoinTeamConfirm = useCallback(async (workspaceId: string, closeRole: boolean) => {
     if (!selectedProposalToJoin) return;
     try {
-      await joinTeam({ proposalId: selectedProposalToJoin.id, workspaceId });
+      await joinTeam({ proposalId: selectedProposalToJoin.id, workspaceId, closeRole });
       setSelectedProposalToJoin(null);
     } catch (err) {
       console.error(err);
@@ -340,7 +358,9 @@ export const ExpertiseHubPage: React.FC = () => {
           onClose={() => setSelectedProposalToJoin(null)}
           proposal={selectedProposalToJoin}
           onConfirm={handleJoinTeamConfirm}
-          workspaces={[{ id: 'ws1', name: 'DevOcean Core Team' }, { id: 'ws2', name: 'Alpha Project' }]}
+          workspaces={ownedWorkspaces}
+          developerInfo={(selectedProposalToJoin as any).developer}
+          roleInfo={(selectedProposalToJoin as any).role}
         />
       )}
     </div>

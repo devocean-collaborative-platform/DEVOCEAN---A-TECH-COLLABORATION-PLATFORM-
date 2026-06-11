@@ -1,6 +1,7 @@
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
 import { HubPost, HubProposal, ProposalStatus } from '../types';
 import { proposalService } from '../services/proposalService';
 import { ProposalCard } from './ProposalCard';
@@ -18,24 +19,18 @@ export const OwnerProposalPanel: React.FC<OwnerProposalPanelProps> = ({
   onClose,
   onAccept
 }) => {
-  const [proposals, setProposals] = useState<HubProposal[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'PENDING' | 'ACCEPTED' | 'REJECTED'>('PENDING');
 
-  useEffect(() => {
-    if (isOpen && post) {
-      setIsLoading(true);
-      proposalService.getProposalsForPost(post.id)
-        .then(setProposals)
-        .catch(console.error)
-        .finally(() => setIsLoading(false));
-    }
-  }, [isOpen, post]);
+  const { data: proposals = [], isLoading, refetch } = useQuery({
+    queryKey: ['proposals', post.id],
+    queryFn: () => proposalService.getProposalsForPost(post.id),
+    enabled: isOpen && !!post.id
+  });
 
   const handleReject = async (proposal: HubProposal) => {
     try {
       await proposalService.respondToProposal(proposal.id, ProposalStatus.REJECTED);
-      setProposals(prev => prev.map(p => p.id === proposal.id ? { ...p, status: ProposalStatus.REJECTED } : p));
+      refetch();
     } catch (err) {
       console.error(err);
     }
@@ -66,7 +61,7 @@ export const OwnerProposalPanel: React.FC<OwnerProposalPanelProps> = ({
             animate={{ x: 0, y: 0 }}
             exit={{ x: '100%', y: 0 }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="relative w-full md:w-[440px] h-full flex flex-col bg-black border-l border-white/[0.06] shadow-2xl z-10"
+            className="relative w-full md:w-[80vw] lg:w-[60vw] max-w-4xl h-full flex flex-col bg-black border-l border-white/[0.06] shadow-2xl z-10"
             // On mobile, it could be `y: '100%'` but keeping consistent slide from right for now as it works well.
           >
             {/* Header */}

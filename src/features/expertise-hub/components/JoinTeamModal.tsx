@@ -8,7 +8,7 @@ interface JoinTeamModalProps {
   proposal: HubProposal;
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: (workspaceId: string) => void;
+  onConfirm: (workspaceId: string, closeRole: boolean) => void;
   workspaces: Array<{ id: string; name: string; memberCount?: number; domainColor?: string }>;
   developerInfo?: {
     full_name?: string;
@@ -46,7 +46,7 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
     
     // In a real app, `closeRole` would be passed back or handled here
     setTimeout(() => {
-      onConfirm(selectedWorkspace);
+      onConfirm(selectedWorkspace, closeRole);
     }, 2500);
   };
 
@@ -194,7 +194,7 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
                       
                       {workspaces.length === 0 && (
                         <div className="text-center p-4 text-[#A0A0A0]" style={{ fontFamily: '"Mona Sans", sans-serif', fontSize: '13px' }}>
-                          No active workspaces found. <a href="/active-team" className="text-[#00D4FF] hover:underline">Create one</a>
+                          You don't have any team. To add a member, I suggest you <a href="/active-team" className="text-[#00D4FF] hover:underline">create a team first</a>.
                         </div>
                       )}
                     </div>

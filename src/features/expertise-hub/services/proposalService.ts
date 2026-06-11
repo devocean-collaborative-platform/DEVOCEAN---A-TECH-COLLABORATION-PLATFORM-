@@ -61,11 +61,11 @@ export const proposalService = {
     return { id: proposalId, status: action } as HubProposal;
   },
 
-  async joinTeamFromProposal(proposalId: string, workspaceId: string) {
+  async joinTeamFromProposal(proposalId: string, workspaceId: string, closeRole: boolean = true) {
     const res = await fetch(`/api/expertise-hub/proposals/${proposalId}/respond`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'ACCEPTED', workspace_id: workspaceId })
+      body: JSON.stringify({ action: 'ACCEPTED', workspace_id: workspaceId, close_role: closeRole })
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));

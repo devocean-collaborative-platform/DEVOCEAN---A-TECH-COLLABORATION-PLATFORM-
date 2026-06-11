@@ -16,6 +16,7 @@ const RespondSchema = z.union([
   z.object({
     action:       z.literal('ACCEPTED'),
     workspace_id: z.string().uuid({ message: 'workspace_id is required when accepting a proposal' }),
+    close_role:   z.boolean().optional(),
     owner_note:   z.string().max(300).optional(),
   }),
   // REJECTED or UNDER_REVIEW — workspace_id not needed
@@ -154,7 +155,7 @@ export async function PATCH(
     // ACCEPTED branch — full transactional flow
     // ═══════════════════════════════════════════════════════════════════════
 
-    const { workspace_id } = parsed.data as { workspace_id: string; action: 'ACCEPTED'; owner_note?: string }
+    const { workspace_id, close_role } = parsed.data as { workspace_id: string; action: 'ACCEPTED'; owner_note?: string; close_role?: boolean }
 
     // ── Verify owner is a member of the target workspace ──────────────────
     const { data: ownerMembership } = await adminClient
@@ -202,6 +203,19 @@ export async function PATCH(
     if (proposalUpdateErr) {
       console.error('[hub/respond] proposal update error:', proposalUpdateErr)
       return Response.json({ error: proposalUpdateErr.message }, { status: 500 })
+    }
+
+    // ── Update role if close_role is true ─────────────────────────────────
+    if (close_role && p.role_id) {
+      await (adminClient as any).from('expertise_hub_roles').update({ status: 'filled' }).eq('id', p.role_id)
+      
+      // Reject all other pending proposals for this role
+      await (adminClient as any)
+        .from('expertise_hub_proposals')
+        .update({ status: 'REJECTED', responded_at: now })
+        .eq('role_id', p.role_id)
+        .in('status', ['PENDING', 'UNDER_REVIEW'])
+        .neq('id', proposalId)
     }
 
     // ── 2. INSERT workspace_members ───────────────────────────────────────
