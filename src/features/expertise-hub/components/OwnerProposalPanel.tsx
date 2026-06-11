@@ -36,13 +36,13 @@ export const OwnerProposalPanel: React.FC<OwnerProposalPanelProps> = ({
     }
   };
 
-  const filteredProposals = proposals.filter(p => {
+  const filteredProposals = (proposals as HubProposal[]).filter((p: HubProposal) => {
     if (activeTab === 'PENDING') return p.status === ProposalStatus.PENDING || p.status === ProposalStatus.UNDER_REVIEW;
     return p.status === activeTab;
   });
 
-  const pendingCount = proposals.filter(p => p.status === ProposalStatus.PENDING || p.status === ProposalStatus.UNDER_REVIEW).length;
-  const reviewedCount = proposals.length - pendingCount;
+  const pendingCount = (proposals as HubProposal[]).filter((p: HubProposal) => p.status === ProposalStatus.PENDING || p.status === ProposalStatus.UNDER_REVIEW).length;
+  const reviewedCount = (proposals as HubProposal[]).length - pendingCount;
 
   return (
     <AnimatePresence>
@@ -123,7 +123,7 @@ export const OwnerProposalPanel: React.FC<OwnerProposalPanelProps> = ({
                   </p>
                 </div>
               ) : (
-                filteredProposals.map(proposal => (
+                filteredProposals.map((proposal: HubProposal) => (
                   <ProposalCard
                     key={proposal.id}
                     proposal={proposal}
