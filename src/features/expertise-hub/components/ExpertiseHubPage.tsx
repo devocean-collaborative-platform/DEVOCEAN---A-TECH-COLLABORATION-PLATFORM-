@@ -268,14 +268,17 @@ export const ExpertiseHubPage: React.FC = () => {
   }, [queryClient]);
 
   const handleJoinTeamConfirm = useCallback(async (workspaceId: string, closeRole: boolean) => {
-    if (!selectedProposalToJoin) return;
+    if (!selectedProposalToJoin) return false;
     try {
       await joinTeam({ proposalId: selectedProposalToJoin.id, workspaceId, closeRole });
-      setSelectedProposalToJoin(null);
-    } catch (err) {
+      queryClient.invalidateQueries({ queryKey: ['proposals', selectedPostForPanel?.id] });
+      return true;
+    } catch (err: any) {
       console.error(err);
+      toast.error(err.message || 'Failed to add developer to team');
+      return false;
     }
-  }, [selectedProposalToJoin, joinTeam]);
+  }, [selectedProposalToJoin, joinTeam, selectedPostForPanel, queryClient]);
 
   return (
     <div className="min-h-screen bg-black">

@@ -218,19 +218,39 @@ export async function PATCH(
         .neq('id', proposalId)
     }
 
-    // ── 2. INSERT workspace_members ───────────────────────────────────────
-    const { error: memberError } = await adminClient
+    // ── 2. Add or Update workspace_members ───────────────────────────────
+    const { data: existingMember } = await adminClient
       .from('workspace_members')
-      .insert({
-        workspace_id,
-        user_id:      p.developer_id,
-        role:         'member',
-        project_role: p.role?.role_title ?? null,
-        status:       'active',
-      })
+      .select('id, status')
+      .eq('workspace_id', workspace_id)
+      .eq('user_id', p.developer_id)
+      .maybeSingle()
+
+    let memberError = null;
+
+    if (existingMember) {
+      if (existingMember.status !== 'active') {
+        const { error } = await adminClient
+          .from('workspace_members')
+          .update({ status: 'active', role: 'member', project_role: p.role?.role_title ?? null })
+          .eq('id', existingMember.id)
+        memberError = error
+      }
+    } else {
+      const { error } = await adminClient
+        .from('workspace_members')
+        .insert({
+          workspace_id,
+          user_id:      p.developer_id,
+          role:         'member',
+          project_role: p.role?.role_title ?? null,
+          status:       'active',
+        })
+      memberError = error
+    }
 
     if (memberError) {
-      console.error('[hub/respond] INSERT workspace_members error:', memberError)
+      console.error('[hub/respond] INSERT/UPDATE workspace_members error:', memberError)
       // Best-effort: revert proposal status
       await (adminClient as any)
         .from('expertise_hub_proposals')
@@ -276,11 +296,14 @@ export async function PATCH(
       sender_id: supabaseUserId,
       type:      'proposal_accepted',
       message:   `Your proposal was accepted! You joined ${workspace?.name ?? 'the team'}.`,
+      reference_id: p.post_id,
+      reference_type: 'hiring_post',
       action_data: {
         workspace_id,
         workspace_name: workspace?.name,
         role_title:     p.role?.role_title,
         post_title:     p.post?.project_title,
+        link:           `/workspace/${workspace_id}`
       },
       is_read: false,
     })

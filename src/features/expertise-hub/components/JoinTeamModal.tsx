@@ -8,7 +8,7 @@ interface JoinTeamModalProps {
   proposal: HubProposal;
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: (workspaceId: string, closeRole: boolean) => void;
+  onConfirm: (workspaceId: string, closeRole: boolean) => Promise<boolean | void>;
   workspaces: Array<{ id: string; name: string; memberCount?: number; domainColor?: string }>;
   developerInfo?: {
     full_name?: string;
@@ -40,14 +40,22 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
     }
   }, [isOpen]);
 
-  const handleConfirm = () => {
-    if (!selectedWorkspace) return;
-    setIsSuccess(true);
-    
-    // In a real app, `closeRole` would be passed back or handled here
-    setTimeout(() => {
-      onConfirm(selectedWorkspace, closeRole);
-    }, 2500);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleConfirm = async () => {
+    if (!selectedWorkspace || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const success = await onConfirm(selectedWorkspace, closeRole);
+      if (success !== false) {
+        setIsSuccess(true);
+        setTimeout(() => {
+          onClose();
+        }, 2500);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const devName = developerInfo?.full_name || 'Developer';
@@ -217,7 +225,7 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
                   {/* Submit */}
                   <button
                     onClick={handleConfirm}
-                    disabled={!selectedWorkspace}
+                    disabled={!selectedWorkspace || isSubmitting}
                     className="w-full h-[48px] rounded-[8px] flex items-center justify-center transition-all disabled:opacity-35"
                     style={{
                       fontFamily: 'Lexend, sans-serif',
@@ -229,7 +237,7 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
                       boxShadow: '0 0 15px rgba(34,197,94,0.15)'
                     }}
                   >
-                    Add {devName} to Team
+                    {isSubmitting ? 'Adding...' : `Add ${devName} to Team`}
                   </button>
                 </div>
               </>
