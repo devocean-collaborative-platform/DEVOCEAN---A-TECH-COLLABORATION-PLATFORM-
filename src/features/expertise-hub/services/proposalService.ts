@@ -30,13 +30,12 @@ export const proposalService = {
   },
 
   async getProposalsForPost(postId: string) {
-    const { data, error } = await supabase
-      .from('expertise_hub_proposals')
-      .select('*, developer:users(*)')
-      .eq('post_id', postId)
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    return data;
+    const res = await fetch(`/api/expertise-hub/posts/${postId}/proposals`);
+    if (!res.ok) {
+      throw new Error('Failed to fetch proposals');
+    }
+    const data = await res.json();
+    return data.proposals || [];
   },
 
   async getMyProposals(developerId: string) {
@@ -50,28 +49,28 @@ export const proposalService = {
   },
 
   async respondToProposal(proposalId: string, action: ProposalStatus, note?: string) {
-    const { data, error } = await (supabase as any)
-      .from('expertise_hub_proposals')
-      .update({ status: action, owner_note: note, responded_at: new Date().toISOString() })
-      .eq('id', proposalId)
-      .select()
-      .single();
-    if (error) throw error;
-    return data as HubProposal;
+    const res = await fetch(`/api/expertise-hub/proposals/${proposalId}/respond`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, owner_note: note })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || err.error || 'Failed to respond to proposal');
+    }
+    return { id: proposalId, status: action } as HubProposal;
   },
 
   async joinTeamFromProposal(proposalId: string, workspaceId: string) {
-    const { data, error } = await (supabase as any)
-      .from('expertise_hub_proposals')
-      .update({ 
-        status: ProposalStatus.ACCEPTED, 
-        joined_workspace_id: workspaceId,
-        responded_at: new Date().toISOString()
-      })
-      .eq('id', proposalId)
-      .select()
-      .single();
-    if (error) throw error;
-    return data as HubProposal;
+    const res = await fetch(`/api/expertise-hub/proposals/${proposalId}/respond`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'ACCEPTED', workspace_id: workspaceId })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || err.error || 'Failed to accept proposal');
+    }
+    return { id: proposalId, status: ProposalStatus.ACCEPTED } as HubProposal;
   }
 };
