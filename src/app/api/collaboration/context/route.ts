@@ -3,7 +3,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { unauthorizedResponse } from '@/lib/auth'
 
 // Cache valid workspace statuses
-const VALID_WORKSPACE_STATUSES = new Set(['active', 'pending', 'completed'])
+const VALID_WORKSPACE_STATUSES = new Set(['active', 'pending'])
 
 export async function GET() {
   try {

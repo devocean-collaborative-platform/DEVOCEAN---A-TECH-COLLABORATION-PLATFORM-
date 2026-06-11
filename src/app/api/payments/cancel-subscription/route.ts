@@ -58,11 +58,20 @@ export async function POST(request: Request) {
     }
 
     // 2. Call Razorpay API to cancel at the end of the billing cycle
-    // Note: 'cancel_at_cycle_end: 1' means it remains active until the current period ends.
     await razorpay.subscriptions.cancel(subscriptionId, true)
 
-    // The webhook will handle the actual database status update when Razorpay sends 'subscription.cancelled'
-    // But we can mark it as 'cancelling' or similar if we want. For now, Razorpay will handle it.
+    // 3. Immediately update the database to reflect the cancellation intent so UI updates properly on refresh
+    if (plan_key === 'developer_pro') {
+      await supabase
+        .from('user_developer_subscriptions')
+        .update({ status: 'cancelled' })
+        .eq('razorpay_subscription_id', subscriptionId)
+    } else {
+      await supabase
+        .from('workspace_subscriptions')
+        .update({ status: 'cancelled' })
+        .eq('razorpay_subscription_id', subscriptionId)
+    }
 
     return Response.json({ success: true })
 

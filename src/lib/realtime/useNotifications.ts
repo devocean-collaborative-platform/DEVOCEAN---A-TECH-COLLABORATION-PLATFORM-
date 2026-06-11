@@ -78,6 +78,7 @@ interface NotificationActionData {
   sender_message?: string
   direct_message?: string
   workspace_role?: string
+  button_text?: string
 }
 
 // ─── Parse action_data safely ─────────────────────────────────────────────────
@@ -298,6 +299,19 @@ export function useNotifications({
           })
           break
         }
+
+        case 'workspace_reactivated':
+          toast.success(`🚀 ${message}`, {
+            duration: 8000,
+            action: a.workspace_id || row.reference_id
+              ? {
+                  label: a.button_text || 'See Workspace',
+                  onClick: () => router.push(`/active-team/${a.workspace_id || row.reference_id}`),
+                }
+              : undefined,
+          })
+          window.dispatchEvent(new CustomEvent('DEVOCEAN:workspace:refresh'))
+          break
 
         default:
           toast(message, {

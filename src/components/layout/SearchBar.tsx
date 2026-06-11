@@ -14,6 +14,8 @@ interface SearchUser {
   full_name: string
   username: string
   avatar_url: string | null
+  primary_profession?: string | null
+  location?: string | null
   is_verified?: boolean
   github_verified?: boolean
 }
@@ -191,7 +193,10 @@ export function SearchBar({ isMobile, onResultClick, onFocusChange }: SearchBarP
                         {user.full_name}
                         <VerifiedBadge isVerified={user.is_verified} isGithubVerified={user.github_verified} size="sm" showTooltip={false} />
                       </span>
-                      <span className="text-xs font-mona text-white/40 truncate">@{user.username}</span>
+                      <span className="text-xs font-mona text-white/40 truncate">
+                        {user.primary_profession || `@${user.username}`}
+                        {user.location && ` • ${user.location}`}
+                      </span>
                     </div>
                   </button>
                 ))}

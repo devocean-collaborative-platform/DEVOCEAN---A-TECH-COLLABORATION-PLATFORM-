@@ -21,7 +21,8 @@ import {
   MessageSquare,
   Users as UsersIcon,
   LayoutDashboard,
-  Send
+  Send,
+  Layers
 } from 'lucide-react'
 import { SignInButton, UserButton, useAuth, useUser } from '@clerk/nextjs'
 import { cn } from '@/lib/utils/cn'
@@ -34,6 +35,7 @@ import { useHydrateNotifications } from '@/lib/realtime/useHydrateNotifications'
 import { useNotifications } from '@/lib/realtime/useNotifications'
 import { DOMAINS } from '@/constants/domains'
 import dynamic from 'next/dynamic'
+import { useQuery } from '@tanstack/react-query'
 
 const SearchBar = dynamic(() => import('./SearchBar').then(mod => mod.SearchBar), { ssr: false })
 const NotificationBell = dynamic(() => import('@/components/notifications/NotificationBell').then(mod => mod.NotificationBell), { ssr: false })
@@ -66,6 +68,20 @@ export function Navbar() {
   const activeDomain = DOMAINS.find(d => 
     d.id === userDomainId || d.name === userDomainId
   )
+
+  // Pending Proposals Count
+  const { data: pendingData } = useQuery({
+    queryKey: ['hub-pending-count', userId],
+    queryFn: async () => {
+      const res = await fetch('/api/expertise-hub/owner-pending-count')
+      if (!res.ok) return { count: 0 }
+      return res.json()
+    },
+    enabled: !!userId,
+    staleTime: 60000,
+    refetchInterval: 60000,
+  })
+  const hasPendingProposals = pendingData?.count > 0;
 
   // Hydration state to prevent flickering
   const [isHydrated, setIsHydrated] = useState(false)
@@ -109,6 +125,7 @@ export function Navbar() {
       navigation = [
         ...base,
         { name: 'Client Reach', href: '/client-reach' },
+        { name: 'Expertise Hub', href: '/expertise-hub' },
         { name: 'Profile', href: '/profile' },
       ]
     }
@@ -174,6 +191,9 @@ export function Navbar() {
                       )}
                     >
                       {item.name}
+                      {item.name === 'Expertise Hub' && hasPendingProposals && (
+                        <div className="absolute top-1 right-1 w-[6px] h-[6px] rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]" />
+                      )}
                       {isProfession && <ChevronDown className="w-3.5 h-3.5 opacity-40 group-hover:opacity-100 ml-0.5" />}
                       
                       {isActive && (
@@ -289,7 +309,7 @@ export function Navbar() {
                 </div>
               ) : (
                 <Link href="/sign-in" className="ml-4">
-                  <button className="relative px-3 py-1.5 text-[11px] font-bold font-lexend text-white rounded-[6px] overflow-hidden flex items-center gap-2 transition-all duration-200 active:translate-y-[1px] group whitespace-nowrap bg-gradient-to-b from-[#2563eb] to-[#1e40af] shadow-[0_4px_12px_rgba(37,99,235,0.4),0_1px_0_rgba(255,255,255,0.1)_inset,0_-1px_0_rgba(0,0,0,0.3)_inset] border border-blue-400/20 hover:shadow-[0_6px_16px_rgba(37,99,235,0.6),0_1px_0_rgba(255,255,255,0.2)_inset] hover:from-[#3b82f6] hover:to-[#2563eb]">
+                  <button suppressHydrationWarning className="relative px-3 py-1.5 text-[11px] font-bold font-lexend text-white rounded-[6px] overflow-hidden flex items-center gap-2 transition-all duration-200 active:translate-y-[1px] group whitespace-nowrap bg-gradient-to-b from-[#2563eb] to-[#1e40af] shadow-[0_4px_12px_rgba(37,99,235,0.4),0_1px_0_rgba(255,255,255,0.1)_inset,0_-1px_0_rgba(0,0,0,0.3)_inset] border border-blue-400/20 hover:shadow-[0_6px_16px_rgba(37,99,235,0.6),0_1px_0_rgba(255,255,255,0.2)_inset] hover:from-[#3b82f6] hover:to-[#2563eb]">
                     {/* top sheen */}
                     <span className="absolute inset-x-0 top-0 h-[40%] bg-gradient-to-b from-white/10 to-transparent rounded-t-[6px] pointer-events-none" />
                     <LogIn className="w-3 h-3 opacity-90 relative z-10" />
@@ -508,14 +528,18 @@ export function Navbar() {
                           className="absolute left-[-24px] top-4 bottom-4 w-[3px] bg-brand-purple" 
                         />
                       )}
+                      {item.name === 'Expertise Hub' && <Layers className="w-5 h-5 text-zinc-400 shrink-0" />}
                       <span className="text-[16px] font-lexend font-medium">{item.name}</span>
+                      {item.name === 'Expertise Hub' && hasPendingProposals && (
+                        <div className="w-[6px] h-[6px] rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)] ml-auto shrink-0" />
+                      )}
                     </Link>
                   )
                 })}
 
                 {!isSignedIn && (
                   <Link href="/sign-in" onClick={() => setIsMobileMenuOpen(false)}>
-                    <button className="flex items-center gap-4 py-4 border-b border-white/5 transition-all text-[#A0A0A0] hover:text-white group w-full text-left">
+                    <button suppressHydrationWarning className="flex items-center gap-4 py-4 border-b border-white/5 transition-all text-[#A0A0A0] hover:text-white group w-full text-left">
                       <div className="w-5 h-5 flex items-center justify-center">
                         <LogIn className="w-5 h-5 text-brand-purple" />
                       </div>

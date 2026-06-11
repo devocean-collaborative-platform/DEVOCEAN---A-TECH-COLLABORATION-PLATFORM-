@@ -108,7 +108,7 @@ export async function PATCH(request: Request) {
   // Whitelist of fields the user can update directly
   const allowed = [
     'full_name', 'username', 'tagline', 'about',
-    'primary_domain', 'primary_profession', 'current_status',
+    'primary_domain', 'primary_profession', 'current_status', 'location',
     'github_url', 'linkedin_url', 'portfolio_url', 'twitter_url',
     'avatar_url',
     'is_profile_public', 'show_email_publicly',

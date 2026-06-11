@@ -60,6 +60,7 @@ interface ProfileHeaderProps {
     follower_count?: number
     email?: string | null
     show_email_publicly?: boolean
+    location?: string | null
   }
   isOwner: boolean
   currentUserId: string | undefined
@@ -868,6 +869,17 @@ export default function ProfileHeader({
                </div>
             </div>
 
+            {/* Location Badge (If Available) */}
+            {profile.location && (
+              <div className="w-full flex items-center justify-center px-4 py-2.5 rounded-full border border-white/5 bg-white/[0.02] mt-2 shadow-inner">
+                <div className="flex items-center gap-2">
+                  <span className="text-white/60 text-[10px] font-lexend font-bold tracking-widest uppercase text-center">
+                    📍 LOCATED IN{" "}<span className="text-emerald-400">{profile.location}</span>
+                  </span>
+                </div>
+              </div>
+            )}
+
             {/* Main Action Button */}
             {!isOwner && !isDevViewingClient && (
               <div className="w-full relative overflow-hidden group rounded-lg mt-3">
@@ -894,51 +906,19 @@ export default function ProfileHeader({
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mt-4 pt-4 border-t border-white/5 relative z-40">
               {mounted && (
                 isOwner ? (
-                  <div className="flex-1 flex flex-col sm:flex-row gap-3">
-                    <Link href="/settings" className="flex-1">
+                  <div className="w-full">
+                    <Link href="/settings" className="w-full block">
                       <button
                         type="button"
-                        className="w-full h-[48px] inline-flex items-center justify-center gap-2.5 text-[9px] uppercase tracking-[0.2em] font-medium px-6 py-2 rounded-xl bg-slate-950 border-t border-white/10 hover:border-white/20 transition-all shadow-[0_8px_20px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.15)] group relative overflow-hidden text-white hover:scale-[1.02] active:scale-95 whitespace-nowrap"
+                        className="w-full h-[48px] inline-flex items-center justify-center gap-2.5 text-[9px] uppercase tracking-[0.2em] font-medium px-10 py-2 rounded-xl bg-slate-950 border-t border-white/10 hover:border-white/20 transition-all shadow-[0_8px_20px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.15)] group relative overflow-hidden text-white hover:scale-[1.02] active:scale-95 whitespace-nowrap"
                       >
                         <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.08] to-transparent -translate-x-full group-hover:animate-shimmer" />
                         <div className="w-1.5 h-1.5 rounded-full bg-brand-purple relative z-10 shadow-[0_0_10px_rgba(163,82,255,0.8)]" />
                         <Settings2 className="w-3.5 h-3.5 text-white/50 group-hover:rotate-90 transition-transform duration-500 relative z-10" />
                         <span className="relative z-10">EDIT PROFILE</span>
-                        {/* 3D Depth Layer */}
                         <div className="absolute inset-0 bg-gradient-to-b from-white/10 to-transparent pointer-events-none" />
                       </button>
                     </Link>
-                    <div className="group/tip relative flex-1">
-                      <StatusDropdown 
-                        currentStatus={localStatus}
-                        onStatusChange={async (newStatus) => {
-                          setLocalStatus(newStatus as any)
-                          try {
-                            await fetch('/api/users/me', { 
-                              method: 'PUT', 
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ current_status: newStatus }) 
-                            });
-                            toast.success('Availability status updated real-time');
-                          } catch (err) {
-                            setLocalStatus(profile.current_status)
-                            toast.error('Failed to update status')
-                          }
-                        }}
-                        trigger={
-                          <button
-                            type="button"
-                            className="w-full h-[48px] inline-flex items-center justify-center gap-3 text-[9px] uppercase tracking-[0.2em] font-medium px-6 py-2 rounded-xl bg-slate-950 border-t border-white/10 hover:border-white/20 transition-all shadow-[0_8px_20px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.15)] group relative overflow-hidden text-white hover:scale-[1.02] active:scale-95 whitespace-nowrap"
-                          >
-                            <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.08] to-transparent -translate-x-full group-hover:animate-shimmer" />
-                            <Activity className="w-3.5 h-3.5 text-white/50 relative z-10" />
-                            <span className="relative z-10">STATUS: {localStatus?.toUpperCase()}</span>
-                            {/* 3D Depth Layer */}
-                            <div className="absolute inset-0 bg-gradient-to-b from-white/10 to-transparent pointer-events-none" />
-                          </button>
-                        }
-                      />
-                    </div>
                   </div>
                 ) : (
                     <div className="flex-1 flex gap-2">

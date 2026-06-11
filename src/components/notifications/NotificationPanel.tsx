@@ -40,6 +40,7 @@ export type EnrichedNotificationType =
   | 'ownership_transferred'
   | 'removal_scheduled'
   | 'new_follower'
+  | 'workspace_reactivated'
 
 export interface EnrichedNotification {
   id: string
@@ -245,7 +246,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
     'workspace_completed', 'team_leave_request', 'team_leave_response', 
     'direct_message', 'team_member_joined', 'team_member_removed',
     'ownership_transferred', 'removal_scheduled', 'new_follower',
-    'ownership_reclaim_requested'
+    'ownership_reclaim_requested', 'workspace_reactivated'
   ]
   const isHandledType = handledTypes.includes(type)
 
@@ -582,7 +583,21 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
                   <span className="font-medium">{sender?.name}</span> joined <span className="font-medium">{workspace_name || title}</span>
                 </div>
               )}
-              {!['collab_request', 'new_follower', 'project_liked', 'opinion_liked', 'opinion_commented', 'comment_replied', 'direct_message', 'team_member_joined'].includes(type) && (
+              {type === 'workspace_reactivated' && (
+                <div 
+                  className="cursor-pointer hover:underline inline-block"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const targetId = workspace_id || notification.reference_id || action_data?.workspace_id;
+                    if (targetId) router.push(`/active-team/${targetId}`);
+                  }}
+                >
+                  <span className="font-medium">{title || 'Team Reactivated 🚀'}</span>
+                  <br />
+                  <span className="text-gray-600">{message || content}</span>
+                </div>
+              )}
+              {!['collab_request', 'new_follower', 'project_liked', 'opinion_liked', 'opinion_commented', 'comment_replied', 'direct_message', 'team_member_joined', 'workspace_reactivated'].includes(type) && (
                 <span>{message || content || 'System update'}</span>
               )}
             </div>
@@ -628,6 +643,19 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
                 className="px-3 py-1.5 rounded-lg border border-gray-200 text-black font-lexend font-bold text-[11px] hover:bg-gray-50 transition-all"
               >
                 View Profile
+              </button>
+            )}
+
+            {type === 'workspace_reactivated' && (
+              <button 
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const targetId = workspace_id || notification.reference_id || action_data?.workspace_id;
+                  if (targetId) router.push(`/active-team/${targetId}`);
+                }}
+                className="px-4 py-1.5 rounded-lg bg-black text-white font-lexend font-bold text-[11px] hover:opacity-90 transition-all"
+              >
+                {action_data?.button_text || 'See Workspace'}
               </button>
             )}
 

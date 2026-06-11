@@ -310,9 +310,40 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
         </div>
       </div>
 
+      {/* Smart Summary */}
+      <div className="shrink-0 px-4 md:px-10 py-3 bg-[#080808] border-b border-white/[0.04] flex flex-wrap gap-4 items-center">
+        {(() => {
+          const activeTasks = tasks.filter(t => !t.is_archived && !t.parent_task_id)
+          const blocked = activeTasks.filter(t => t.metadata?.internal_state === 'blocked').length
+          const review = activeTasks.filter(t => t.metadata?.internal_state === 'pending_review').length
+          const completed = activeTasks.filter(t => t.status === 'done').length
+          
+          return (
+            <>
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.02] border border-white/[0.05]">
+                <span className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest">Active</span>
+                <span className="text-xs font-lexend font-bold text-white/90">{activeTasks.length}</span>
+              </div>
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-500/5 border border-red-500/10">
+                <span className="text-[10px] font-jetbrains text-red-400/50 uppercase tracking-widest">Blocked</span>
+                <span className="text-xs font-lexend font-bold text-red-400">{blocked}</span>
+              </div>
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-blue-500/5 border border-blue-500/10">
+                <span className="text-[10px] font-jetbrains text-blue-400/50 uppercase tracking-widest">Waiting Review</span>
+                <span className="text-xs font-lexend font-bold text-blue-400">{review}</span>
+              </div>
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/5 border border-emerald-500/10">
+                <span className="text-[10px] font-jetbrains text-emerald-400/50 uppercase tracking-widest">Completed</span>
+                <span className="text-xs font-lexend font-bold text-emerald-400">{completed}</span>
+              </div>
+            </>
+          )
+        })()}
+      </div>
+
       {/* Board Body — horizontally scrollable */}
       <div className="flex-1 overflow-x-auto overflow-y-hidden">
-        <div className="flex gap-5 p-6 lg:p-8 h-full min-h-[calc(100vh-10rem)]">
+        <div className="flex gap-5 p-6 lg:p-8 h-full">
           <DndContext
             sensors={sensors}
             collisionDetection={closestCorners}
@@ -326,6 +357,8 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 column={column}
                 tasks={getTasksByStatus(column.id)}
                 workspaceId={workspaceId}
+                currentUserId={currentUserId}
+                currentUserRole={currentUserRole}
                 onTaskClick={(task) => setSelectedTask(task)}
                 onAddTask={(status) => setCreateStatus(status)}
               />
@@ -338,6 +371,8 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                   <TaskCard
                     task={activeTask}
                     workspaceId={workspaceId}
+                    currentUserId={currentUserId}
+                    currentUserRole={currentUserRole}
                     onClick={() => {}}
                   />
                 </div>

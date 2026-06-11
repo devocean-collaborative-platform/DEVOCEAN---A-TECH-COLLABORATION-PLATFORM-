@@ -14,7 +14,8 @@ function paymentDb(supabase: Awaited<ReturnType<typeof createAdminClient>>): { f
 //
 // Called by the front-end immediately after Razorpay checkout succeeds for a
 // workspace subscription. Verifies signature, fetches authoritative billing
-// cycle dates from Razorpay, then atomically activates the workspace.
+// cycle dates from Razorpay, then atomically activates the workspace and
+// sends real-time reactivation notifications to all team members.
 //
 // Body: {
 //   razorpay_payment_id:      string
@@ -107,14 +108,36 @@ export async function POST(request: Request) {
       return Response.json({ error: 'USER_NOT_FOUND', message: 'User record not found.' }, { status: 404 })
     }
 
-    // Fetch the current workspace subscription to detect reactivation
+    // ── Detect reactivation BEFORE making any changes ────────────────────
+    // A reactivation is when the workspace was previously marked as 'completed'
+    // by the owner, or the subscription was blocked/cancelled.
     const { data: existingSub } = await db
       .from('workspace_subscriptions')
       .select('status')
       .eq('workspace_id', workspace_id)
       .single()
 
-    const wasBlocked = existingSub?.status === 'blocked'
+    const { data: existingWs } = await supabase
+      .from('workspaces')
+      .select('workspace_status, name')
+      .eq('id', workspace_id)
+      .single()
+
+    const prevSubStatus   = existingSub?.status as string | null | undefined
+    const prevWsStatus    = existingWs?.workspace_status as string | null | undefined
+    const teamName        = existingWs?.name || 'the team'
+
+    // isReactivation = workspace was 'completed' OR subscription was 'cancelled'/'blocked'
+    const isReactivation  = prevWsStatus === 'completed'
+                          || prevSubStatus === 'cancelled'
+                          || prevSubStatus === 'blocked'
+
+    console.log('[workspace/verify] Reactivation check:', {
+      prevWsStatus,
+      prevSubStatus,
+      isReactivation,
+      workspace_id,
+    })
 
     const now = new Date().toISOString()
 
@@ -144,11 +167,15 @@ export async function POST(request: Request) {
       return Response.json({ error: 'DB_ERROR', message: 'Failed to activate workspace subscription.' }, { status: 500 })
     }
 
-    // Keep the workspaces.workspace_status in sync
-    await supabase
+    // Keep the workspaces.workspace_status in sync — set to 'active'
+    const { error: wsUpdateError } = await supabase
       .from('workspaces')
       .update({ workspace_status: 'active' })
       .eq('id', workspace_id)
+
+    if (wsUpdateError) {
+      console.error('[workspace/verify] Failed to update workspaces.workspace_status:', wsUpdateError)
+    }
 
     // ── STEP 4: Record payment transaction ────────────────────────────────
     const { error: txnError } = await db
@@ -172,52 +199,92 @@ export async function POST(request: Request) {
       console.error('[workspace/verify] Failed to insert payment transaction (non-fatal):', txnError)
     }
 
-    // ── STEP 5: System message if workspace was blocked (reactivation) ────
-    if (wasBlocked) {
-      await supabase
+    // ── STEP 5: Post system message to workspace chat on reactivation ──────
+    if (isReactivation) {
+      const { error: msgError } = await supabase
         .from('messages')
         .insert({
           workspace_id,
           sender_id:    user.id,
-          content:      '✅ Workspace has been reactivated. All features restored.',
+          content:      '⚡ Workspace has been reactivated. All features restored.',
           type:         'system',
           created_at:   now,
         })
-        .then(({ error }) => {
-          if (error) console.warn('[workspace/verify] System message insert failed (non-fatal):', error)
-        })
+      if (msgError) {
+        console.warn('[workspace/verify] System message insert failed (non-fatal):', msgError)
+      }
     }
 
-    // ── STEP 6: Notify all active workspace members ───────────────────────
-    const { data: members } = await supabase
+    // ── STEP 6: Notify all active workspace members in real-time ──────────
+    // Fetch every member EXCEPT the owner — they already know, they paid.
+    const { data: members, error: membersError } = await supabase
       .from('workspace_members')
       .select('user_id')
       .eq('workspace_id', workspace_id)
       .eq('status', 'active')
-      .neq('user_id', user.id) // owner doesn't need to notify themselves
+      .neq('user_id', user.id)
 
-    const memberNotifications = (members ?? []).map((m) => ({
-      user_id:    m.user_id as string,
-      type:       'system_alert',
-      title:      'Workspace subscription renewed 🎉',
-      message:    'Your workspace subscription has been renewed. All features are active.',
-      is_read:    false,
-      created_at: now,
-    }))
+    console.log('[workspace/verify] Members to notify:', members?.length ?? 0, membersError ? `(fetch error: ${JSON.stringify(membersError)})` : '')
 
-    if (memberNotifications.length > 0) {
-      await supabase
+    if (members && members.length > 0) {
+      const memberNotifications = members.map((m: { user_id: string }) => {
+        if (isReactivation) {
+          // workspace_reactivated type → shows "See Workspace" button in the UI
+          return {
+            user_id:        m.user_id,
+            type:           'workspace_reactivated',
+            title:          'Team Reactivated 🚀',
+            message:        `The owner of ${teamName} has re-activated the team.`,
+            reference_id:   workspace_id,
+            reference_type: 'workspace',
+            is_read:        false,
+            created_at:     now,
+            action_data: {
+              button_text:    'See Workspace',
+              button_url:     `/active-team/${workspace_id}`,
+              workspace_id:   workspace_id,
+              workspace_name: teamName,
+            },
+          }
+        } else {
+          // Regular monthly renewal — just a system alert
+          return {
+            user_id:    m.user_id,
+            type:       'system_alert',
+            title:      'Workspace subscription renewed ✅',
+            message:    `${teamName} subscription has been renewed. All features are active.`,
+            is_read:    false,
+            created_at: now,
+          }
+        }
+      })
+
+      const { error: notifInsertError } = await supabase
         .from('notifications')
         .insert(memberNotifications)
-        .then(({ error }) => {
-          if (error) console.warn('[workspace/verify] Member notifications failed (non-fatal):', error)
-        })
+
+      if (notifInsertError) {
+        // Log full error details — this was being swallowed silently before
+        console.error(
+          '[workspace/verify] FAILED to insert member notifications:',
+          JSON.stringify(notifInsertError),
+          '| isReactivation:', isReactivation,
+          '| memberCount:', memberNotifications.length,
+        )
+      } else {
+        console.log(
+          '[workspace/verify] ✅ Sent', memberNotifications.length,
+          isReactivation ? 'reactivation' : 'renewal',
+          'notifications to members of workspace', workspace_id,
+        )
+      }
     }
 
     // ── STEP 7: Return success ────────────────────────────────────────────
     return Response.json({
       success:           true,
       billing_cycle_end: billingCycleEnd,
+      is_reactivation:   isReactivation,
     })
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Internal Server Error'

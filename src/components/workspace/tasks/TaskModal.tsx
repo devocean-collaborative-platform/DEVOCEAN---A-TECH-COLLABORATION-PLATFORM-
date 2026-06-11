@@ -16,7 +16,10 @@ import {
   Edit3,
   Send,
   ChevronDown,
-  Plus
+  Plus,
+  AlertCircle,
+  Eye,
+  UserCheck
 } from 'lucide-react'
 import type { WorkspaceTask, TaskPriority, TaskStatus } from '@/types/task.types'
 import { useTeamStore } from '@/store/useTeamStore'
@@ -48,6 +51,16 @@ const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
   { value: 'done', label: 'Done' },
 ]
 
+type InternalState = 'normal' | 'blocked' | 'waiting_member' | 'waiting_client' | 'pending_review'
+
+const INTERNAL_STATE_OPTIONS: { value: InternalState; label: string; icon: any; color: string }[] = [
+  { value: 'normal', label: 'In Progress (Normal)', icon: CheckSquare, color: 'text-white/70' },
+  { value: 'blocked', label: 'Blocked', icon: AlertCircle, color: 'text-red-400' },
+  { value: 'waiting_member', label: 'Waiting Member', icon: UserCheck, color: 'text-amber-400' },
+  { value: 'waiting_client', label: 'Waiting Client', icon: Clock, color: 'text-purple-400' },
+  { value: 'pending_review', label: 'Pending Review', icon: Eye, color: 'text-blue-400' },
+]
+
 export const TaskModal: React.FC<TaskModalProps> = ({
   task,
   workspaceId,
@@ -70,15 +83,39 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [saving, setSaving] = useState(false)
   const [newSubtask, setNewSubtask] = useState('')
   const [isAddingSubtask, setIsAddingSubtask] = useState(false)
+  
+  // Activities state
+  const [activities, setActivities] = useState<any[]>([])
+  const [loadingActivities, setLoadingActivities] = useState(true)
 
   const tasks = useTaskStore(s => s.tasks[workspaceId] || [])
   const subtasks = tasks.filter(t => t.parent_task_id === task.task_id)
+
+  const meta = task.metadata || {}
+  const internalState = (meta.internal_state as InternalState) || 'normal'
 
   // Sync state with props
   React.useEffect(() => {
     setTitleInput(task.title)
     setDescInput(task.decryptedDescription || '')
   }, [task.task_id, task.title, task.decryptedDescription])
+
+  // Fetch activities
+  React.useEffect(() => {
+    let cancelled = false
+    setLoadingActivities(true)
+    fetch(`/api/workspaces/${workspaceId}/tasks/${task.task_id}/activities`)
+      .then(res => res.json())
+      .then(data => {
+        if (!cancelled && Array.isArray(data)) {
+          setActivities(data)
+        }
+      })
+      .catch(console.error)
+      .finally(() => { if (!cancelled) setLoadingActivities(false) })
+      
+    return () => { cancelled = true }
+  }, [workspaceId, task.task_id])
 
   const handleSaveTitle = async () => {
     if (titleInput.trim() === task.title) { setEditingTitle(false); return }
@@ -134,6 +171,66 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       default: return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
     }
   }
+
+  const handleMetadataChange = (key: string, value: any) => {
+    onUpdate(task.task_id, {
+      metadata: { ...meta, [key]: value }
+    })
+  }
+
+  const renderActivityFeed = (className: string) => (
+    <div className={`pt-6 border-t border-white/[0.04] ${className}`}>
+      <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-4 block">
+        Activity Feed
+      </label>
+      
+      {loadingActivities ? (
+        <div className="text-xs font-mona text-white/30 animate-pulse">Loading activity...</div>
+      ) : activities.length === 0 ? (
+        <div className="text-xs font-mona text-white/30 italic">No recent activity.</div>
+      ) : (
+        <div className="space-y-4">
+          {activities.map(activity => {
+            let icon = <CheckSquare className="w-3.5 h-3.5 text-blue-400" />
+            let message = ''
+            
+            if (activity.action === 'moved') {
+              message = `moved task from ${activity.from_value} to ${activity.to_value}`
+            } else if (activity.action === 'internal_state_change') {
+              icon = <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
+              message = `changed state from ${activity.from_value} to ${activity.to_value}`
+            } else {
+              message = activity.action
+            }
+
+            return (
+              <div key={activity.activity_id} className="flex gap-3 relative">
+                <div className="w-6 h-6 rounded-full shrink-0 border border-white/10 bg-[#141414] overflow-hidden flex items-center justify-center relative z-10">
+                  {activity.user?.avatar_url ? (
+                    <img src={activity.user.avatar_url} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <User className="w-3 h-3 text-white/40" />
+                  )}
+                </div>
+                
+                <div className="flex-1 min-w-0 pt-0.5">
+                  <p className="text-[11px] font-mona text-white/60 leading-relaxed">
+                    <span className="text-white/90 font-medium">{activity.user?.full_name || 'Someone'}</span>{' '}
+                    {message}
+                  </p>
+                  <span className="text-[9px] font-jetbrains text-white/30">
+                    {new Date(activity.timestamp).toLocaleString(undefined, { 
+                      month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' 
+                    })}
+                  </span>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
 
   return (
     <motion.div
@@ -305,6 +402,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   )}
                 </div>
               </div>
+
+              {/* Activity Timeline (Desktop) */}
+              {renderActivityFeed('hidden lg:block')}
             </div>
 
             {/* Right: Sidebar */}
@@ -322,6 +422,95 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     <option key={s.value} value={s.value}>{s.label}</option>
                   ))}
                 </select>
+              </div>
+
+              {/* Internal State (Sub-Status) */}
+              <div className="bg-white/[0.02] border border-white/[0.05] rounded-xl p-3 space-y-3">
+                <div>
+                  <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-1.5 block flex items-center gap-1.5">
+                    Internal State
+                  </label>
+                  <select
+                    value={internalState}
+                    onChange={(e) => handleMetadataChange('internal_state', e.target.value)}
+                    className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white focus:outline-none focus:border-blue-500/40 cursor-pointer"
+                  >
+                    {INTERNAL_STATE_OPTIONS.map(s => (
+                      <option key={s.value} value={s.value} className="bg-[#141414] text-white">{s.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Conditional Fields Based on State */}
+                {internalState === 'blocked' && (
+                  <div className="pt-2 border-t border-white/[0.05]">
+                    <label className="text-[10px] font-mona text-red-400/80 mb-1 block">Blocked Reason</label>
+                    <input
+                      type="text"
+                      value={meta.blocked_reason || ''}
+                      onChange={(e) => handleMetadataChange('blocked_reason', e.target.value)}
+                      placeholder="Why is this blocked?"
+                      className="w-full bg-[#0D0D0D] border border-red-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-red-500/50"
+                    />
+                  </div>
+                )}
+
+                {internalState === 'waiting_member' && (
+                  <div className="pt-2 border-t border-white/[0.05] space-y-2">
+                    <div>
+                      <label className="text-[10px] font-mona text-amber-400/80 mb-1 block">Reason</label>
+                      <input
+                        type="text"
+                        value={meta.waiting_reason || ''}
+                        onChange={(e) => handleMetadataChange('waiting_reason', e.target.value)}
+                        placeholder="What are we waiting for?"
+                        className="w-full bg-[#0D0D0D] border border-amber-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500/50"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mona text-amber-400/80 mb-1 block">Waiting On</label>
+                      <select
+                        value={meta.waiting_on_member_id || ''}
+                        onChange={(e) => handleMetadataChange('waiting_on_member_id', e.target.value)}
+                        className="w-full bg-[#0D0D0D] border border-amber-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500/50"
+                      >
+                        <option value="" className="bg-[#141414]">Select member...</option>
+                        {members.map(m => (
+                          <option key={m.user_id} value={m.user_id} className="bg-[#141414] text-white">{m.user?.full_name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                {internalState === 'waiting_client' && (
+                  <div className="pt-2 border-t border-white/[0.05]">
+                    <label className="text-[10px] font-mona text-purple-400/80 mb-1 block">Client Reason</label>
+                    <input
+                      type="text"
+                      value={meta.waiting_client_reason || ''}
+                      onChange={(e) => handleMetadataChange('waiting_client_reason', e.target.value)}
+                      placeholder="e.g. Need approval on landing page"
+                      className="w-full bg-[#0D0D0D] border border-purple-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-purple-500/50"
+                    />
+                  </div>
+                )}
+
+                {internalState === 'pending_review' && (
+                  <div className="pt-2 border-t border-white/[0.05]">
+                    <label className="text-[10px] font-mona text-blue-400/80 mb-1 block">Reviewer</label>
+                    <select
+                      value={meta.reviewer_id || ''}
+                      onChange={(e) => handleMetadataChange('reviewer_id', e.target.value)}
+                      className="w-full bg-[#0D0D0D] border border-blue-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500/50"
+                    >
+                      <option value="" className="bg-[#141414]">Select reviewer...</option>
+                      {members.map(m => (
+                        <option key={m.user_id} value={m.user_id} className="bg-[#141414] text-white">{m.user?.full_name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               {/* Priority */}
@@ -407,6 +596,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   </button>
                 </div>
               )}
+
+              {/* Activity Timeline (Mobile) */}
+              {renderActivityFeed('block lg:hidden')}
             </div>
           </div>
         </div>

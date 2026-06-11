@@ -40,7 +40,7 @@ const GetNotificationsSchema = z.object({
       'opinion_liked', 'opinion_commented', 'comment_replied',
       'workspace_completed', 'owner_inactive_warning', 'direct_message',
       'new_follower', 'proposal_received', 'proposal_accepted', 'hiring_post_liked',
-      'mention', 'team_mention', 'system_alert'
+      'mention', 'team_mention', 'system_alert', 'workspace_reactivated'
     ])
     .optional(),
 })

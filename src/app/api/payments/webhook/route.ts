@@ -193,11 +193,43 @@ async function handleWorkspaceCharged(
     console.error('[webhook] handleWorkspaceCharged: sub update failed', subError)
   }
 
+  // Check if it's a reactivation
+  const { data: currentWs } = await db.from('workspaces').select('name, workspace_status').eq('id', workspaceId).single()
+  const isReactivation = currentWs?.workspace_status === 'completed'
+
   // Keep workspaces table in sync
   await supabase
     .from('workspaces')
     .update({ workspace_status: 'active' })
     .eq('id', workspaceId)
+
+  // Reactivation Notifications
+  if (isReactivation && currentWs) {
+    const { data: members } = await supabase
+      .from('workspace_members')
+      .select('user_id')
+      .eq('workspace_id', workspaceId)
+      .eq('status', 'active')
+      .neq('user_id', ownerId) // Exclude owner if we only want to notify members, or we can include owner. The prompt says "send real-time notification to members".
+
+    if (members && members.length > 0) {
+      const notifs = members.map((m: any) => ({
+        user_id: m.user_id,
+        type: 'workspace_reactivated',
+        title: 'Team Reactivated 🚀',
+        message: `The owner of the team ${currentWs.name} re-activated the team.`,
+        reference_id: workspaceId,
+        reference_type: 'workspace',
+        is_read: false,
+        created_at: now,
+        action_data: {
+          button_text: 'See Workspace',
+          button_url: `/active-team/${workspaceId}`
+        }
+      }))
+      await supabase.from('notifications').insert(notifs)
+    }
+  }
 
   // Record payment transaction
   await db

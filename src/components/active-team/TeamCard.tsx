@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { 
   MoreVertical, ShieldCheck, Check, X, Clock, Users, ArrowRight,
   ExternalLink, Pencil, CheckCircle, Archive, LogOut, AlertTriangle,
-  Star, MessageSquare, Save, MoreHorizontal, UserPlus, Trash2, TriangleAlert
+  Star, MessageSquare, Save, MoreHorizontal, UserPlus, Trash2, TriangleAlert, Sparkles, Loader2
 } from 'lucide-react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -17,6 +17,7 @@ import type { CollaborationRequestWithUsers } from '@/types/collaboration.types'
 import { cn } from '@/lib/utils/cn'
 import { formatDistanceToNow } from 'date-fns'
 import { toast } from 'sonner'
+import WorkspacePlanModal from '@/components/subscription/WorkspacePlanModal'
 
 // Custom combined type that the page will pass to the card
 export interface TeamItem {
@@ -96,7 +97,8 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
   const [rejectReason, setRejectReason] = useState('')
 
   // Modals state
-  const [activeModal, setActiveModal] = useState<'rename' | 'complete' | 'archive' | 'rate' | 'leave' | 'cancel_delete' | 'track' | 'reject' | 'delete_workspace' | null>(null)
+  const [activeModal, setActiveModal] = useState<'rename' | 'complete' | 'archive' | 'rate' | 'leave' | 'cancel_delete' | 'track' | 'reject' | 'delete_workspace' | 'view_completion' | null>(null)
+  const [showPlanModal, setShowPlanModal] = useState(false)
   const [deleteConfirmInput, setDeleteConfirmInput] = useState('')
   const [isDeleting, setIsDeleting] = useState(false)
   const [modalInput, setModalInput] = useState('')
@@ -367,21 +369,33 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                         <DropdownMenu.Separator className="h-px bg-white/5 my-1" />
                         {isAuthority ? (
                           <>
-                            <MenuItem 
-                              icon={Pencil} 
-                              label="Rename Team" 
-                              onClick={() => { setModalInput(workspace.name); setActiveModal('rename') }}
-                            />
-                            <MenuItem 
-                              icon={UserPlus} 
-                              label="Invite Member" 
-                              onClick={() => router.push('/profession')}
-                            />
-                            <MenuItem 
-                              icon={CheckCircle} 
-                              label="Mark Project Complete" 
-                              onClick={() => { setModalInput(''); setActiveModal('complete') }}
-                            />
+                            {workspace.workspace_status !== 'completed' && (
+                              <>
+                                <MenuItem 
+                                  icon={Pencil} 
+                                  label="Rename Team" 
+                                  onClick={() => { setModalInput(workspace.name); setActiveModal('rename') }}
+                                />
+                                <MenuItem 
+                                  icon={UserPlus} 
+                                  label="Invite Member" 
+                                  onClick={() => router.push('/profession')}
+                                />
+                                <MenuItem 
+                                  icon={CheckCircle} 
+                                  label="Mark Project Complete" 
+                                  onClick={() => { setModalInput(''); setActiveModal('complete') }}
+                                />
+                              </>
+                            )}
+                            {workspace.workspace_status === 'completed' && (
+                              <MenuItem 
+                                icon={Sparkles} 
+                                label="Reactivate Team" 
+                                variant="success"
+                                onClick={() => setShowPlanModal(true)}
+                              />
+                            )}
                             {workspace.workspace_status === 'archived' ? (
                               <MenuItem 
                                 icon={Archive} 
@@ -389,14 +403,14 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                                 variant="success"
                                 onClick={() => handleManagementAction('restore')}
                               />
-                            ) : (
+                            ) : workspace.workspace_status !== 'completed' ? (
                               <MenuItem 
                                 icon={Archive} 
                                 label="Archive Team" 
                                 variant="danger"
                                 onClick={() => setActiveModal('archive')}
                               />
-                            )}
+                            ) : null}
                             {isOwner && (
                               <>
                                 <DropdownMenu.Separator className="h-px bg-red-500/20 my-1" />
@@ -557,7 +571,13 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
             {/* Action Area */}
             <div className="mt-auto pt-6">
                {status === 'active' && (
-                 <ShinyButton className="w-full h-11 transition-all" style={{ borderColor: `${typeColor}30`, backgroundColor: `${typeColor}10` }} onClick={() => router.push(`/active-team/${workspace.id}`)}>
+                 <ShinyButton className="w-full h-11 transition-all" style={{ borderColor: `${typeColor}30`, backgroundColor: `${typeColor}10` }} onClick={() => {
+                   if (workspace.workspace_status === 'completed' && !isOwner) {
+                     setActiveModal('view_completion');
+                   } else {
+                     router.push(`/active-team/${workspace.id}`);
+                   }
+                 }}>
                    <span className="text-[14px] font-lexend font-bold flex items-center justify-center gap-2 group-hover/btn:gap-3 transition-all" style={{ color: typeColor }}>
                      {workspace.workspace_status === 'completed' ? 'View Archive' : 'Open Workspace'} <ArrowRight className="w-4 h-4" />
                    </span>
@@ -623,7 +643,14 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                 <div>
                   <Badge className="bg-success/10 text-success border-success/20 mb-2 font-jetbrains text-[10px]">PROJECT COMPLETION</Badge>
                   <Dialog.Title className="text-xl font-bold text-white mb-2">Mark Project Complete</Dialog.Title>
-                  <Dialog.Description className="text-sm text-white/50 leading-relaxed">This locks the workspace for all members except the owner.</Dialog.Description>
+                  <Dialog.Description className="text-sm text-white/50 leading-relaxed mb-4">This locks the workspace for all members except the owner.</Dialog.Description>
+                  <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex items-start gap-3">
+                    <AlertTriangle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+                    <p className="text-sm text-red-400 font-mona leading-relaxed">
+                      This action is reversible, but to reactivate this team in the future you will have to pay the ₹399 subscription again. 
+                      Marking this project complete will instantly pause your automatic payment and block all team activity.
+                    </p>
+                  </div>
                 </div>
                 <textarea autoFocus value={modalInput} onChange={e => setModalInput(e.target.value)} className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand-purple h-32 resize-none text-[14px]" placeholder="Summary message..." />
                 <ShinyButton variant="primary" onClick={() => handleManagementAction('complete')} disabled={isLoading || modalInput.trim().length < 5} className="w-full py-6">{isLoading ? 'Processing...' : 'Complete Project'}</ShinyButton>
@@ -635,6 +662,18 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                 <Dialog.Title className="text-xl font-bold text-white mb-2">Archive Team</Dialog.Title>
                 <Dialog.Description className="sr-only">Confirm deletion or archival of the team.</Dialog.Description>
                 <div className="flex gap-3 pt-2"><button onClick={() => setActiveModal(null)} className="flex-1 h-11 rounded-xl bg-white/5 text-white/70 hover:bg-white/10 transition-colors">Cancel</button><ShinyButton variant="danger" onClick={() => handleManagementAction('archive')} disabled={isLoading} className="flex-1 h-11">Confirm Archive</ShinyButton></div>
+              </div>
+            )}
+            {activeModal === 'view_completion' && (
+              <div className="space-y-6 text-center">
+                <div className="w-16 h-16 bg-[#22C55E]/10 rounded-full flex items-center justify-center mx-auto mb-2"><CheckCircle className="w-8 h-8 text-[#22C55E]" /></div>
+                <Dialog.Title className="text-xl font-bold text-white mb-2">Project Completed</Dialog.Title>
+                <Dialog.Description className="text-sm text-white/70 mb-4 whitespace-pre-wrap text-left p-4 bg-white/5 rounded-xl border border-white/10 font-mona leading-relaxed">
+                  {workspace.completion_message || "This project has been marked as completed by the owner."}
+                </Dialog.Description>
+                <div className="flex justify-center pt-2">
+                  <ShinyButton variant="default" onClick={() => setActiveModal(null)} className="w-full h-11">Close</ShinyButton>
+                </div>
               </div>
             )}
             {activeModal === 'cancel_delete' && (
@@ -930,6 +969,12 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+
+      <WorkspacePlanModal 
+        isOpen={showPlanModal}
+        onClose={() => setShowPlanModal(false)}
+        workspaceId={workspace.id}
+      />
     </>
   )
 }

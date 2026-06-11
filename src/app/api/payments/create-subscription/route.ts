@@ -35,8 +35,8 @@ export async function POST(request: Request) {
     // 2. Map plan_key to Razorpay Plan ID
     // Defaulting to env variables. You would ideally map these accurately.
     const rzpPlanId = plan_key === 'developer_pro' 
-      ? process.env.RAZORPAY_PLAN_ID 
-      : process.env.RAZORPAY_WORKSPACE_PLAN_ID || process.env.RAZORPAY_PLAN_ID
+      ? process.env.RAZORPAY_DEV_PRO_PLAN_ID 
+      : process.env.RAZORPAY_WORKSPACE_PLAN_ID || process.env.RAZORPAY_DEV_PRO_PLAN_ID
 
     if (!rzpPlanId) {
       console.error('Razorpay Plan ID not configured')

@@ -5,7 +5,7 @@ import React, { useEffect, useState, useRef } from 'react'
 import { decryptForWorkspace, encryptForWorkspace } from '@/lib/encryption'
 import { deriveTeamKey } from '@/lib/encryption/keyDerive'
 import { useTeamStore } from '@/store/useTeamStore'
-import { Send, Image as ImageIcon, CheckCircle2, Bot, Lock, BarChart3, CalendarPlus, Reply, X } from 'lucide-react'
+import { Send, Image as ImageIcon, CheckCircle2, Bot, Lock, BarChart3, CalendarPlus, Reply, X, Copy, MoreHorizontal, Edit2, Trash2 } from 'lucide-react'
 import type { WorkspaceChatProps } from './types'
 import { cn } from '@/lib/utils/cn'
 import { PollMessage } from './PollMessage'
@@ -17,6 +17,7 @@ import { CodeReviewRequestCard } from './CodeReviewRequestCard'
 import { formatChatHeader } from '@/lib/utils/formatDate'
 import { useTeamChat } from '@/lib/realtime/useTeamChat'
 import { sendMessageAction } from '@/app/actions/chat'
+import { toast } from 'sonner'
 
 export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceChatProps) {
 
@@ -27,8 +28,19 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
   const [isCodeReviewModalOpen, setCodeReviewModalOpen] = useState(false)
   const [replyingTo, setReplyingTo] = useState<any>(null)
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
+  const [activeMessageOptions, setActiveMessageOptions] = useState<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const longPressTimerRef = useRef<NodeJS.Timeout | null>(null)
   const [teamKey, setTeamKey] = useState<CryptoKey | null>(null)
+
+  const handlePointerDown = (msgId: string) => {
+    longPressTimerRef.current = setTimeout(() => {
+      setActiveMessageOptions(msgId)
+    }, 500)
+  }
+  const handlePointerUp = () => {
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current)
+  }
 
   const { messages, setMessages, appendMessage } = useTeamStore()
   
@@ -173,7 +185,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
   }, {})
 
   return (
-    <div className="flex flex-col h-full bg-[#0A0A0A] border-l border-white/5">
+    <div className="flex flex-col h-full bg-[#0A0A0A] border-l border-white/5" onClick={() => setActiveMessageOptions(null)}>
       {/* Chat Header */}
       <div className="h-16 flex items-center justify-between px-4 sm:px-6 border-b border-white/5 bg-white/[0.02]">
         <div className="flex items-center gap-3">
@@ -262,14 +274,74 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                     <button onClick={() => setReplyingTo(msg)} className="text-white/20 hover:text-brand-purple transition-colors ml-2" title="Reply">
                       <Reply className="w-3 h-3" />
                     </button>
+                    <div className="relative ml-1">
+                      <button onClick={(e) => { e.stopPropagation(); setActiveMessageOptions(activeMessageOptions === msg.id ? null : msg.id); }} className="text-white/20 hover:text-brand-purple transition-colors p-1" title="More Options">
+                        <MoreHorizontal className="w-3 h-3" />
+                      </button>
+                      
+                      {activeMessageOptions === msg.id && (
+                        <div className="absolute right-0 top-full mt-1 w-32 bg-[#1a1b23] border border-white/10 rounded-lg shadow-xl z-50 overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
+                          <button 
+                            className="flex items-center gap-2 px-3 py-2 text-xs text-white/80 hover:bg-white/5 hover:text-white w-full text-left transition-colors"
+                            onClick={() => {
+                              const content = msg.decryptedContent || msg.content;
+                              if (content && !content.includes('"type":"code_review_request"')) {
+                                navigator.clipboard.writeText(content);
+                                toast.success('Copied!');
+                              }
+                              setActiveMessageOptions(null);
+                            }}
+                          >
+                            <Copy className="w-3.5 h-3.5" /> Copy
+                          </button>
+                          <button 
+                            className="flex items-center gap-2 px-3 py-2 text-xs text-white/80 hover:bg-white/5 hover:text-white w-full text-left transition-colors"
+                            onClick={() => {
+                              setReplyingTo(msg);
+                              setActiveMessageOptions(null);
+                            }}
+                          >
+                            <Reply className="w-3.5 h-3.5" /> Reply
+                          </button>
+                          {msg.sender_id === currentUserId && (
+                            <>
+                              <button 
+                                className="flex items-center gap-2 px-3 py-2 text-xs text-white/80 hover:bg-white/5 hover:text-white w-full text-left transition-colors"
+                                onClick={() => {
+                                  toast.info('Edit coming soon');
+                                  setActiveMessageOptions(null);
+                                }}
+                              >
+                                <Edit2 className="w-3.5 h-3.5" /> Edit
+                              </button>
+                              <button 
+                                className="flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300 w-full text-left transition-colors"
+                                onClick={() => {
+                                  toast.info('Delete coming soon');
+                                  setActiveMessageOptions(null);
+                                }}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" /> Delete
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  <div className={cn(
-                    "px-4 py-2 sm:py-2.5 rounded-2xl text-[15px] font-open-sans leading-relaxed transition-all shadow-lg w-fit whitespace-pre-wrap break-words max-w-full",
-                    msg.sender_id === currentUserId 
-                      ? "bg-[#625DF5] text-white rounded-tr-none hover:bg-[#625DF5]/90 shadow-[#625DF5]/10" 
-                      : "bg-white/5 text-white/90 rounded-tl-none border border-white/5 hover:bg-white/[0.08] shadow-black/20"
-                  )}>
+                  <div 
+                    className={cn(
+                      "px-4 py-2 sm:py-2.5 rounded-2xl text-[15px] font-open-sans leading-relaxed transition-all shadow-lg w-fit whitespace-pre-wrap break-words max-w-full cursor-auto",
+                      msg.sender_id === currentUserId 
+                        ? "bg-[#625DF5] text-white rounded-tr-none hover:bg-[#625DF5]/90 shadow-[#625DF5]/10" 
+                        : "bg-white/5 text-white/90 rounded-tl-none border border-white/5 hover:bg-white/[0.08] shadow-black/20"
+                    )}
+                    onPointerDown={() => handlePointerDown(msg.id)}
+                    onPointerUp={handlePointerUp}
+                    onPointerLeave={handlePointerUp}
+                    onContextMenu={(e) => { e.preventDefault(); setActiveMessageOptions(msg.id); }}
+                  >
                     {msg.decryptedContent?.includes('"type":"code_review_request"') || msg.content?.includes('"type":"code_review_request"') 
                       ? 'Requested a code review ↓'
                       : (msg.decryptedContent || msg.content)

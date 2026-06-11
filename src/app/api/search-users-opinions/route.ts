@@ -13,11 +13,11 @@ export async function GET(request: NextRequest) {
     const supabase = await createAdminClient()
     const searchTerm = `%${query.trim()}%`
 
-    // Search Users by full_name, username, profession, or about
+    // Search Users by full_name, username, profession, location, or about
     const { data: users, error: usersError } = await supabase
       .from('users')
-      .select('id, full_name, username, avatar_url, primary_profession, subscription_tier, is_verified, github_verified')
-      .or(`full_name.ilike.${searchTerm},username.ilike.${searchTerm},primary_profession.ilike.${searchTerm},about.ilike.${searchTerm}`)
+      .select('id, full_name, username, avatar_url, primary_profession, location, subscription_tier, is_verified, github_verified')
+      .or(`full_name.ilike.${searchTerm},username.ilike.${searchTerm},primary_profession.ilike.${searchTerm},location.ilike.${searchTerm},about.ilike.${searchTerm}`)
       .limit(10)
 
     if (usersError) {

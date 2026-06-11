@@ -51,6 +51,8 @@ interface TaskColumnProps {
   column: ColumnMeta
   tasks: WorkspaceTask[]
   workspaceId: string
+  currentUserId: string
+  currentUserRole: 'owner' | 'admin' | 'member' | 'observer'
   onTaskClick: (task: WorkspaceTask) => void
   onAddTask: (status: TaskStatus) => void
 }
@@ -59,6 +61,8 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
   column,
   tasks,
   workspaceId,
+  currentUserId,
+  currentUserRole,
   onTaskClick,
   onAddTask,
 }) => {
@@ -86,10 +90,10 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
       {/* Drop Zone */}
       <div
         ref={setNodeRef}
-        className={`flex-1 flex flex-col gap-3 min-h-[200px] overflow-y-auto custom-scrollbar rounded-2xl p-3 transition-all duration-200 ${
+        className={`flex-1 flex flex-col gap-3 min-h-[200px] overflow-y-auto custom-scrollbar rounded-2xl p-3 transition-all duration-300 relative ${
           isOver
-            ? 'bg-blue-500/[0.04] border border-blue-500/20 shadow-[inset_0_0_30px_rgba(59,130,246,0.05)]'
-            : 'bg-white/[0.01] border border-white/[0.04]'
+            ? 'bg-blue-500/[0.04] border border-blue-500/30 shadow-[inset_0_0_30px_rgba(59,130,246,0.1),0_8px_30px_rgba(0,0,0,0.6)]'
+            : 'bg-gradient-to-b from-white/[0.05] to-transparent bg-[#050505] border border-white/[0.08] shadow-[0_12px_24px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.15)]'
         }`}
       >
         <SortableContext items={taskIds} strategy={verticalListSortingStrategy}>
@@ -99,6 +103,8 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
                 key={task.task_id}
                 task={task}
                 workspaceId={workspaceId}
+                currentUserId={currentUserId}
+                currentUserRole={currentUserRole}
                 onClick={() => onTaskClick(task)}
               />
             ))}

@@ -9,12 +9,16 @@ import { TaskCard } from './TaskCard'
 interface SortableTaskCardProps {
   task: WorkspaceTask
   workspaceId: string
+  currentUserId: string
+  currentUserRole: 'owner' | 'admin' | 'member' | 'observer'
   onClick: () => void
 }
 
 export const SortableTaskCard: React.FC<SortableTaskCardProps> = ({
   task,
   workspaceId,
+  currentUserId,
+  currentUserRole,
   onClick,
 }) => {
   const {
@@ -38,6 +42,8 @@ export const SortableTaskCard: React.FC<SortableTaskCardProps> = ({
       <TaskCard
         task={task}
         workspaceId={workspaceId}
+        currentUserId={currentUserId}
+        currentUserRole={currentUserRole}
         onClick={onClick}
       />
     </div>

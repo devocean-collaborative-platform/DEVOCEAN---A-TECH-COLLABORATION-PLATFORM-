@@ -6,6 +6,7 @@ import type { Workspace } from '@/types/workspace.types'
 import { cn } from '@/lib/utils/cn'
 import { useRazorpay } from '@/hooks/useRazorpay'
 import { toast } from 'sonner'
+import WorkspacePlanModal from '@/components/subscription/WorkspacePlanModal'
 
 interface WorkspaceSettingsModalProps {
   isOpen: boolean
@@ -29,9 +30,8 @@ export function WorkspaceSettingsModal({
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [integrations, setIntegrations] = useState<{repo_url: string}[]>([])
-  const [isUpgrading, setIsUpgrading] = useState(false)
   const [isCancelling, setIsCancelling] = useState(false)
-  const { displayRazorpay } = useRazorpay()
+  const [showPlanModal, setShowPlanModal] = useState(false)
 
   // Fetch all connected integrations when modal opens
   React.useEffect(() => {
@@ -100,43 +100,6 @@ export function WorkspaceSettingsModal({
     }
   }
 
-  const handleUpgradeWorkspace = async () => {
-    try {
-      setIsUpgrading(true)
-      const res = await fetch('/api/payments/create-subscription', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan_key: 'workspace_plan', workspace_id: workspace.id })
-      })
-
-      const data = await res.json()
-      
-      if (!res.ok) throw new Error(data.error || 'Failed to initialize payment')
-
-      displayRazorpay({
-        subscription_id: data.subscription_id,
-        name: 'DEVOCEAN',
-        description: `Workspace Plan: ${workspace.name}`,
-        handler: async function (response) {
-          toast.success('Payment successful! Your workspace is now active.')
-          setTimeout(() => {
-            window.location.reload()
-          }, 2000)
-        },
-        prefill: {
-          name: data.user_name,
-          email: data.user_email,
-        },
-        theme: {
-          color: '#8B5CF6'
-        }
-      })
-    } catch (error: any) {
-      toast.error(error.message || 'Something went wrong')
-    } finally {
-      setIsUpgrading(false)
-    }
-  }
 
   const handleCancelWorkspace = async () => {
     const userInput = prompt('Type "CANCEL" to confirm cancelling the subscription for this workspace. Access will be revoked at the end of your billing cycle.')
@@ -323,13 +286,24 @@ export function WorkspaceSettingsModal({
                 workspace.subscription_status === 'trial' || workspace.subscription_status === 'blocked' ? (
                   <button
                     type="button"
-                    onClick={handleUpgradeWorkspace}
-                    disabled={isUpgrading}
+                    onClick={() => setShowPlanModal(true)}
                     className="w-full sm:w-auto px-4 py-2 rounded-lg bg-white text-black font-bold text-[12px] flex items-center justify-center gap-2 hover:bg-gray-200 transition-all shadow-[0_0_15px_rgba(255,255,255,0.15)] whitespace-nowrap"
                   >
-                    {isUpgrading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                    <Sparkles className="w-3.5 h-3.5" />
                     Upgrade to Active
                   </button>
+                ) : workspace.workspace_status === 'completed' ? (
+                  <div className="flex flex-col items-center sm:items-end w-full sm:w-auto">
+                    <div className="text-[12px] font-bold text-[#22C55E] bg-[#22C55E]/10 px-3 py-1.5 rounded-lg mb-2">This team has marked completed</div>
+                    <button
+                      type="button"
+                      onClick={() => setShowPlanModal(true)}
+                      className="w-full sm:w-auto px-4 py-2 rounded-lg bg-white/10 text-white font-bold text-[12px] flex items-center justify-center gap-2 hover:bg-white/20 transition-all border border-white/20 whitespace-nowrap"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Reactivate Team
+                    </button>
+                  </div>
                 ) : (
                   <div className="flex flex-col items-center sm:items-end w-full sm:w-auto">
                     <button
@@ -380,6 +354,12 @@ export function WorkspaceSettingsModal({
           )}
         </form>
       </div>
+
+      <WorkspacePlanModal 
+        isOpen={showPlanModal}
+        onClose={() => setShowPlanModal(false)}
+        workspaceId={workspace.id}
+      />
     </div>
   )
 }

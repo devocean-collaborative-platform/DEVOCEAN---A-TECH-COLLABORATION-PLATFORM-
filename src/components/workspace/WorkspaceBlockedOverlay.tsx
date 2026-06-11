@@ -3,17 +3,19 @@
 import React from 'react'
 
 interface WorkspaceBlockedOverlayProps {
-  isBlocked: boolean
-  children: React.ReactNode
+  isBlocked?: boolean
+  children?: React.ReactNode
   hideCompletely?: boolean
+  workspace?: any
 }
 
 export default function WorkspaceBlockedOverlay({ 
-  isBlocked, 
+  isBlocked = true, 
   children, 
-  hideCompletely = false 
+  hideCompletely = false,
+  workspace
 }: WorkspaceBlockedOverlayProps) {
-  if (!isBlocked) return <>{children}</>
+  if (!isBlocked) return children ? <>{children}</> : null
   
   if (hideCompletely) return null
 

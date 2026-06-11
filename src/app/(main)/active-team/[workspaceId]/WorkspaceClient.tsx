@@ -16,9 +16,11 @@ import { FilesPanel } from '@/components/active-team/FilesPanel'
 import { ProjectUpdatePanel } from '@/components/active-team/ProjectUpdatePanel'
 import { GitHubActivity } from '@/components/workspace/github/GitHubActivity'
 import { KanbanBoard } from '@/components/workspace/tasks/KanbanBoard'
+import { SuggestionBox } from '@/components/workspace/SuggestionBox'
 import WorkspaceBlockedBanner from '@/components/workspace/WorkspaceBlockedBanner'
 import WorkspaceBlockedOverlay from '@/components/workspace/WorkspaceBlockedOverlay'
 import WorkspaceWarningFlicker from '@/components/workspace/WorkspaceWarningFlicker'
+import WorkspacePlanModal from '@/components/subscription/WorkspacePlanModal'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { ShinyButton } from '@/components/ui/ShinyButton'
@@ -103,6 +105,8 @@ export function WorkspaceClient({
     payment_mode?: string
     warning_dismissed?: boolean
   } | null>(null)
+  
+  const [showPlanModal, setShowPlanModal] = useState(false)
 
   const {
     setActiveWorkspace,
@@ -429,12 +433,24 @@ export function WorkspaceClient({
         unreadCount={unreadCount}
         githubUnreadCount={githubUnreadCount}
       >
+        {/* Blocked Overlay overrides everything except navigation */}
+        {subLimits?.show_blocked_banner && currentUserRole !== 'owner' && currentUserRole !== 'admin' && (
+          <WorkspaceBlockedOverlay workspace={workspace} />
+        )}
+
+        <WorkspacePlanModal 
+          isOpen={showPlanModal}
+          onClose={() => setShowPlanModal(false)}
+          workspaceId={workspaceId}
+        />
+
         {/* ── Subscription Warning / Blocked Banners ── */}
         {subLimits?.show_blocked_banner && (
           <WorkspaceBlockedBanner
             workspaceId={workspaceId}
             status="blocked"
             userRole={currentUserRole as any}
+            onRenew={() => setShowPlanModal(true)}
           />
         )}
         {subLimits?.show_warning_banner && subLimits.billing_cycle_end && (
@@ -452,7 +468,7 @@ export function WorkspaceClient({
               setSubLimits(prev => prev ? { ...prev, show_warning_banner: false } : prev)
             }}
             onPayNow={() => {
-              router.push(`/active-team/${workspaceId}`)
+              setShowPlanModal(true)
             }}
           />
         )}
@@ -547,6 +563,24 @@ export function WorkspaceClient({
           </div>
         )}
 
+        {currentTab === 'suggestions' && (
+          <div className="flex-1 flex flex-col overflow-hidden relative">
+            <SuggestionBox
+              workspaceId={workspace.id}
+              currentUserId={currentUserId}
+              currentUserRole={currentUserRole}
+              members={liveMembers.map(m => ({
+                user_id: m.user_id,
+                id: m.id,
+                user: m.user ? {
+                  id: m.user.id,
+                  full_name: m.user.full_name || 'Member',
+                  avatar_url: m.user.avatar_url || null,
+                } : undefined,
+              }))}
+            />
+          </div>
+        )}
 
         {currentTab === 'team' && (
           <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar p-8">

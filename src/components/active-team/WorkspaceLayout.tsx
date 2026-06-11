@@ -228,7 +228,7 @@ export function WorkspaceLayout({
   
   let currentSidebarWidth = sidebarWidth
   if (isMobileOrTabletSmall) {
-    currentSidebarWidth = windowWidth < 768 ? window.innerWidth : 280
+    currentSidebarWidth = windowWidth < 768 ? windowWidth : 280
   } else if (isTablet12) {
     currentSidebarWidth = 240
   }
@@ -467,6 +467,7 @@ export function WorkspaceLayout({
                       { id: 'files', iconSrc: 'https://cdn.lordicon.com/nocovwne.json', label: 'Team Files' },
                       { id: 'team', iconSrc: 'https://cdn.lordicon.com/bhfjfgqz.json', label: 'Team' },
                       { id: 'chat', iconSrc: 'https://cdn.lordicon.com/kthelypq.json', label: 'Encrypted Chat' },
+                      { id: 'suggestions', iconSrc: 'https://cdn.lordicon.com/wmlleaaf.json', label: 'Suggestion Box', labelColor: 'text-yellow-400' },
                       { id: 'github', icon: <Github className="w-[22px] h-[22px] text-[#4ade80]" />, label: 'GitHub Activity', labelColor: 'text-[#4ade80]' },
                       { id: 'tasks', iconSrc: 'https://cdn.lordicon.com/aklfruoc.json', label: 'Task Board', labelColor: 'text-blue-400' },
                       { id: 'legal', iconSrc: 'https://cdn.lordicon.com/zpxybbhl.json', label: 'Resources & Legal' }

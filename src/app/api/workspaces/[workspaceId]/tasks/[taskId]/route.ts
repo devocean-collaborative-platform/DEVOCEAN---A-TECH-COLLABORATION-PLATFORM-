@@ -54,7 +54,7 @@ export async function PATCH(request: Request, { params }: Params) {
     // Snapshot current task for activity log
     const { data: current } = await (adminClient as any)
       .from('workspace_tasks')
-      .select('status, title')
+      .select('status, title, metadata')
       .eq('task_id', taskId)
       .single()
 
@@ -86,14 +86,35 @@ export async function PATCH(request: Request, { params }: Params) {
 
     // Log status transitions
     if (status && current && status !== current.status) {
-      void (adminClient as any).from('task_activity_log').insert({
+      await (adminClient as any).from('task_activities').insert({
+        workspace_id: workspaceId,
         task_id: taskId,
         user_id: supabaseUserId,
         action: 'moved',
-        from_status: current.status,
-        to_status: status,
-        details: { title: current.title },
+        from_value: current.status,
+        to_value: status,
+        details: { type: 'kanban_status', title: current.title },
       })
+    }
+
+    // Log internal state transitions
+    if (metadata && current && metadata.internal_state) {
+      const currentInternalState = current.metadata?.internal_state || 'normal'
+      if (metadata.internal_state !== currentInternalState) {
+        await (adminClient as any).from('task_activities').insert({
+          workspace_id: workspaceId,
+          task_id: taskId,
+          user_id: supabaseUserId,
+          action: 'internal_state_change',
+          from_value: currentInternalState,
+          to_value: metadata.internal_state,
+          details: { 
+            type: 'internal_state',
+            blocked_reason: metadata.blocked_reason,
+            waiting_on: metadata.waiting_on_member_id 
+          },
+        })
+      }
     }
 
     return NextResponse.json(task)

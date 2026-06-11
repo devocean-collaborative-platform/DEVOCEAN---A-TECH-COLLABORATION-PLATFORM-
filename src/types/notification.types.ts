@@ -18,6 +18,8 @@ export type NotificationType =
   | 'ownership_transferred'   // "Ownership of Workspace X transferred"
   | 'removal_scheduled'       // "You are scheduled to be removed"
   | 'workspace_completed'     // "Workspace X has been completed"
+  | 'workspace_reactivated'   // "Workspace X subscription reactivated"
+  | 'workspace_suspended'     // "Workspace X subscription suspended"
   | 'owner_inactive_warning'  // "Owner hasn't been active in X days"
   | 'legal_document_uploaded' // "A legal document was uploaded"
   // ── Opinions ──────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils/cn'
 import { X } from 'lucide-react'
@@ -15,6 +15,12 @@ export interface ModalProps {
 }
 
 export function Modal({ isOpen, onClose, title, children, className, width = 'md' }: ModalProps) {
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
   // Trap scroll when modal is open
   useEffect(() => {
     if (isOpen) {
@@ -36,10 +42,7 @@ export function Modal({ isOpen, onClose, title, children, className, width = 'md
     return () => window.removeEventListener('keydown', handleEscape)
   }, [onClose])
 
-  if (!isOpen) return null
-
-  // Ensure we mount into raw body purely client-side
-  if (typeof window === 'undefined') return null
+  if (!isOpen || !mounted) return null
 
   const widthClasses = {
     sm: 'max-w-sm',

@@ -372,6 +372,28 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         is_system_message: true,
         message_type: 'system'
       })
+
+      // 3. Instantly pause/cancel automatic payment
+      try {
+        const { data: wsSub } = await adminSupabase
+          .from('workspace_subscriptions')
+          .select('razorpay_subscription_id')
+          .eq('workspace_id', workspaceId)
+          .single()
+        
+        if (wsSub && wsSub.razorpay_subscription_id) {
+          const { razorpay } = await import('@/lib/razorpay')
+          // Pass false to cancel instantly (not at cycle end)
+          await razorpay.subscriptions.cancel(wsSub.razorpay_subscription_id, false)
+          
+          await adminSupabase
+            .from('workspace_subscriptions')
+            .update({ status: 'cancelled' })
+            .eq('workspace_id', workspaceId)
+        }
+      } catch (cancelErr) {
+        console.error('[workspaces/[id]] Failed to instantly cancel subscription:', cancelErr)
+      }
     }
 
     return Response.json({ workspace: updated }, { status: 200 })

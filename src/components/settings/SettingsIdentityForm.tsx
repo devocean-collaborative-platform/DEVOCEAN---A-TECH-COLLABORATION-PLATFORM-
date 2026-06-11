@@ -16,6 +16,7 @@ interface Profile {
   primary_domain: string | null
   current_status: string
   tagline: string | null
+  location: string | null
   avatar_url: string | null
 }
 
@@ -26,6 +27,7 @@ export default function SettingsIdentityForm({ profile }: { profile: Profile }) 
     primary_domain: profile.primary_domain || '',
     current_status: profile.current_status || 'open',
     tagline: profile.tagline || '',
+    location: profile.location || '',
     avatar_url: profile.avatar_url || '',
   })
   const [saving, setSaving] = useState(false)
@@ -226,6 +228,13 @@ export default function SettingsIdentityForm({ profile }: { profile: Profile }) 
                 <option key={d.id} value={d.id}>{d.icon} {d.name}</option>
               ))}
             </select>
+          </Field>
+          <Field label="Location" className="md:col-span-2">
+            <Input
+              value={form.location}
+              onChange={v => setForm({ ...form, location: v })}
+              placeholder="e.g. Delhi, Bangalore, San Francisco"
+            />
           </Field>
         </div>
       </div>

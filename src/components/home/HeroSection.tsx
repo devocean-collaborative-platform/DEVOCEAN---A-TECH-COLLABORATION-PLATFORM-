@@ -71,10 +71,10 @@ export function HeroSection({
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.8, ease: "easeOut" }}
-            className="relative text-[32px] sm:text-[52px] md:text-[76px] lg:text-[92px] font-lexend font-black leading-[1.1] sm:leading-[0.95] tracking-tight text-white mb-6 sm:mb-8"
+            className="relative text-[28px] xs:text-[36px] sm:text-[52px] md:text-[80px] lg:text-[92px] font-lexend font-black leading-[1.1] sm:leading-[0.95] tracking-tight text-white mb-6 sm:mb-8"
           >
             <span className="bg-clip-text text-transparent bg-gradient-to-b from-white to-zinc-500 block">Collaborate</span>
-            <span className="bg-clip-text text-transparent bg-gradient-to-b from-white to-zinc-500 block whitespace-nowrap">Innovate Accelerate</span>
+            <span className="bg-clip-text text-transparent bg-gradient-to-b from-white to-zinc-500 block">Innovate Accelerate</span>
           </motion.h1>
           
           <motion.p
@@ -88,10 +88,7 @@ export function HeroSection({
         </div>
 
         {/* Platform Preview Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 60 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.9, duration: 1 }}
+        <div
           className="order-3 md:order-4 relative w-full max-w-6xl mx-auto rounded-[20px] md:rounded-[40px] overflow-hidden border-[4px] md:border-[12px] border-white/5 shadow-2xl bg-[#0B0B10] scale-[1.02] sm:scale-100 mb-12 sm:mb-20 mt-4 md:mt-8"
         >
           <div className="absolute inset-0 bg-gradient-to-tr from-blue-900/10 to-transparent pointer-events-none z-0" />
@@ -104,7 +101,7 @@ export function HeroSection({
           </div>
           {/* Glass Overlay on Bottom */}
           <div className="absolute bottom-0 inset-x-0 h-1/4 bg-gradient-to-t from-[#0B0B10] via-[#0B0B10]/20 to-transparent z-10 pointer-events-none" />
-        </motion.div>
+        </div>
 
         {/* CTA Buttons */}
         <motion.div

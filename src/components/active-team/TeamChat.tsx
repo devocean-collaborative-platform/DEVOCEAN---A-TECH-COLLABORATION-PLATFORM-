@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
@@ -10,16 +10,17 @@ import {
   Paperclip, Smile, AtSign, Send, Lock,
   FileText, Download, Video, Play, X, MoreHorizontal, Settings, Archive, Trash, Edit2, MessageSquare, Share2, Plus,
   ExternalLink, Link2, Github, Film, Hash, Reply, Youtube, Search, Filter,
-  BarChart3, CalendarDays, ShieldAlert, Vote, Calendar, MoreVertical, Clock, GitPullRequest
+  BarChart3, CalendarDays, ShieldAlert, Vote, Calendar, MoreVertical, Clock, GitPullRequest, Copy, RefreshCw
 } from 'lucide-react'
 import { ActivityLogModal } from '../workspace/ActivityLogModal'
 import { CodeReviewRequestCard } from '../workspace/CodeReviewRequestCard'
 import { CreateCodeReviewModal } from '../workspace/CreateCodeReviewModal'
+import { RichLinkCard } from '../workspace/RichLinkCard'
 
 import { toast } from 'sonner'
 import { Avatar } from '@/components/ui/Avatar'
 import { ShinyButton } from '@/components/ui/ShinyButton'
-import { encryptMessage } from '@/lib/encryption/crypto'
+import { encryptMessage, decryptMessage } from '@/lib/encryption/crypto'
 import * as keyCache from '@/lib/encryption/keyCache'
 import { deriveTeamKey } from '@/lib/encryption/keyDerive'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
@@ -36,414 +37,17 @@ import { MeetingEventCard } from './MeetingEventCard'
 import { CreatePollModal } from './CreatePollModal'
 import { CreateEventModal } from './CreateEventModal'
 
-// ─── Link type detection ────────────────────────────────────────────────────
+// ─── Extracted utilities & constants ─────────────────────────────────────────
+import { classifyUrl } from '@/lib/chat/classifyUrl'
+import type { ValidLinkType } from '@/lib/chat/classifyUrl'
+import { enqueueOfflineMessage, flushOfflineQueue } from '@/lib/chat/offlineQueue'
+import { postMessageApi } from '@/lib/chat/postMessage'
+import type { PostMessagePayload } from '@/lib/chat/postMessage'
+import { EMOJI_CATEGORIES, EMOJIS_DATA } from '@/constants/emojis'
 
-type ValidLinkType =
-  | 'github_pr' | 'github_repo' | 'github' | 'figma'
-  | 'youtube'
-  | 'zoom' | 'meet' | 'teams' | 'whereby' | 'video_call'
-  | 'loom' | 'vercel' | 'meeting' | 'other' | 'generic'
 
-function classifyUrl(url: string): ValidLinkType {
-  if (/github\.com\/[^/\s]+\/[^/\s]+\/pull\/\d+/i.test(url)) return 'github_pr'
-  if (/github\.com\/[^/\s]+\/[^/\s]+/i.test(url)) return 'github_repo'
-  if (/github\.com/i.test(url)) return 'github'
-  if (/(youtube\.com|youtu\.be)/i.test(url)) return 'youtube'
-  if (/figma\.com/i.test(url)) return 'figma'
-  if (/zoom\.us/i.test(url)) return 'zoom'
-  if (/meet\.google\.com/i.test(url)) return 'meet'
-  if (/teams\.microsoft\.com/i.test(url)) return 'teams'
-  if (/whereby\.com/i.test(url)) return 'whereby'
-  if (/loom\.com\/share/i.test(url)) return 'loom'
-  if (/vercel\.app/i.test(url)) return 'vercel'
-  if (/(zoom\.us|meet\.google\.com|teams\.microsoft\.com|whereby\.com|video|call)/i.test(url)) return 'video_call'
-  return 'generic'
-}
 
-// ─── Offline queue ───────────────────────────────────────────────────────────
-// Messages sent while offline are persisted to localStorage and replayed
-// automatically when the browser regains connectivity.
 
-const OFFLINE_QUEUE_KEY = 'devocean:offline_msg_queue'
-
-type QueuedMessage = {
-  payload: Parameters<typeof postMessageApi>[0]
-  queuedAt: number
-}
-
-function enqueueOfflineMessage(payload: Parameters<typeof postMessageApi>[0]) {
-  try {
-    const raw = localStorage.getItem(OFFLINE_QUEUE_KEY)
-    const queue: QueuedMessage[] = raw ? JSON.parse(raw) : []
-    queue.push({ payload, queuedAt: Date.now() })
-    localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue))
-  } catch {
-    // localStorage unavailable (SSR / private mode) — silently skip
-  }
-}
-
-async function flushOfflineQueue() {
-  try {
-    const raw = localStorage.getItem(OFFLINE_QUEUE_KEY)
-    if (!raw) return
-    const queue: QueuedMessage[] = JSON.parse(raw)
-    if (!queue.length) return
-    localStorage.removeItem(OFFLINE_QUEUE_KEY)
-    for (const item of queue) {
-      // Discard messages older than 24 h to avoid ghost messages
-      if (Date.now() - item.queuedAt < 86_400_000) {
-        await postMessageApi(item.payload).catch(() => {})
-      }
-    }
-  } catch {
-    // Corrupt queue — clear it
-    localStorage.removeItem(OFFLINE_QUEUE_KEY)
-  }
-}
-
-// Replay queued messages whenever the tab comes back online
-if (typeof window !== 'undefined') {
-  window.addEventListener('online', flushOfflineQueue)
-}
-
-const EMOJI_CATEGORIES = [
-  { id: 'all', name: 'All' },
-  { id: 'smileys', name: 'Smileys' },
-  { id: 'gestures', name: 'Gestures' },
-  { id: 'tech', name: 'Tech' },
-  { id: 'symbols', name: 'Symbols' }
-]
-
-const EMOJIS_DATA = [
-  // Smileys & Emotion
-  { char: '😀', category: 'smileys', name: 'grinning smile happy laugh joy' },
-  { char: '😃', category: 'smileys', name: 'smile happy laugh joy' },
-  { char: '😄', category: 'smileys', name: 'smile happy laugh joy' },
-  { char: '😁', category: 'smileys', name: 'grin happy laugh joy' },
-  { char: '😆', category: 'smileys', name: 'laugh happy joy' },
-  { char: '😅', category: 'smileys', name: 'sweat smile happy' },
-  { char: '😂', category: 'smileys', name: 'joy tears laugh lol cry' },
-  { char: '🤣', category: 'smileys', name: 'rofl lol laugh' },
-  { char: '😊', category: 'smileys', name: 'blush smile happy' },
-  { char: '😇', category: 'smileys', name: 'angel innocent halo' },
-  { char: '🙂', category: 'smileys', name: 'slight smile' },
-  { char: '🙃', category: 'smileys', name: 'upside down' },
-  { char: '😉', category: 'smileys', name: 'wink' },
-  { char: '😌', category: 'smileys', name: 'relieved calm' },
-  { char: '😍', category: 'smileys', name: 'heart eyes love admire' },
-  { char: '🥰', category: 'smileys', name: 'hearts love warm' },
-  { char: '😘', category: 'smileys', name: 'kiss blow' },
-  { char: '😗', category: 'smileys', name: 'kiss' },
-  { char: '😙', category: 'smileys', name: 'kiss' },
-  { char: '😚', category: 'smileys', name: 'kiss closed eyes' },
-  { char: '😋', category: 'smileys', name: 'yum delicious food' },
-  { char: '😛', category: 'smileys', name: 'tongue' },
-  { char: '😝', category: 'smileys', name: 'tongue squint' },
-  { char: '😜', category: 'smileys', name: 'tongue wink crazy' },
-  { char: '🤪', category: 'smileys', name: 'crazy goofy zany' },
-  { char: '🤨', category: 'smileys', name: 'raised eyebrow skeptical' },
-  { char: '🧐', category: 'smileys', name: 'monocle smart investigate' },
-  { char: '🤓', category: 'smileys', name: 'nerd geek smart' },
-  { char: '😎', category: 'smileys', name: 'cool sunglasses' },
-  { char: '🤩', category: 'smileys', name: 'star struck amazed' },
-  { char: '🥳', category: 'smileys', name: 'party celebrate' },
-  { char: '😏', category: 'smileys', name: 'smirk' },
-  { char: '😒', category: 'smileys', name: 'unamused unhappy' },
-  { char: '😞', category: 'smileys', name: 'disappointed sad' },
-  { char: '😔', category: 'smileys', name: 'pensive sad thoughtful' },
-  { char: '😟', category: 'smileys', name: 'worried concern' },
-  { char: '😕', category: 'smileys', name: 'confused puzzle' },
-  { char: '🙁', category: 'smileys', name: 'slight frown' },
-  { char: '☹️', category: 'smileys', name: 'frown sad' },
-  { char: '😣', category: 'smileys', name: 'persevere struggle' },
-  { char: '😖', category: 'smileys', name: 'confounded' },
-  { char: '😫', category: 'smileys', name: 'tired weary' },
-  { char: '😩', category: 'smileys', name: 'weary tired' },
-  { char: '🥺', category: 'smileys', name: 'pleading beg cute eyes' },
-  { char: '😢', category: 'smileys', name: 'cry sad tear' },
-  { char: '😭', category: 'smileys', name: 'sob cry sad tears heavy' },
-  { char: '😤', category: 'smileys', name: 'triumph angry steam' },
-  { char: '😠', category: 'smileys', name: 'angry mad' },
-  { char: '😡', category: 'smileys', name: 'rage angry mad red' },
-  { char: '🤬', category: 'smileys', name: 'cursing swearing angry' },
-  { char: '🤯', category: 'smileys', name: 'mind blown explode shock' },
-  { char: '😳', category: 'smileys', name: 'flushed embarrassed shock' },
-  { char: '🥵', category: 'smileys', name: 'hot red sweat' },
-  { char: '🥶', category: 'smileys', name: 'cold blue freeze' },
-  { char: '😱', category: 'smileys', name: 'scream fear shock gasp' },
-  { char: '😨', category: 'smileys', name: 'fear scared' },
-  { char: '😰', category: 'smileys', name: 'anxious sweat blue' },
-  { char: '😥', category: 'smileys', name: 'sad relieved tear' },
-  { char: '😓', category: 'smileys', name: 'sweat worry stress' },
-  { char: '🤗', category: 'smileys', name: 'hugs warm' },
-  { char: '🤔', category: 'smileys', name: 'think wonder analyze' },
-  { char: '🤭', category: 'smileys', name: 'hand over mouth giggle' },
-  { char: '🤫', category: 'smileys', name: 'shh quiet silence' },
-  { char: '🤥', category: 'smileys', name: 'liar lie nose' },
-  { char: '😶', category: 'smileys', name: 'no mouth silent' },
-  { char: '😐', category: 'smileys', name: 'neutral blank face' },
-  { char: '😑', category: 'smileys', name: 'expressionless blank' },
-  { char: '😬', category: 'smileys', name: 'grimace awkward' },
-  { char: 'roll eyes meh', category: 'smileys', name: 'roll eyes meh' },
-  { char: '🙄', category: 'smileys', name: 'roll eyes meh' },
-  { char: '😯', category: 'smileys', name: 'hushed surprise' },
-  { char: '😦', category: 'smileys', name: 'frowning open mouth' },
-  { char: '😧', category: 'smileys', name: 'anguished' },
-  { char: '😮', category: 'smileys', name: 'gasp open mouth' },
-  { char: '😲', category: 'smileys', name: 'astonished amaze' },
-  { char: '🥱', category: 'smileys', name: 'yawn tired' },
-  { char: '😴', category: 'smileys', name: 'sleep tired zzz' },
-  { char: '🤤', category: 'smileys', name: 'drool delicious' },
-  { char: '😪', category: 'smileys', name: 'sleepy tear' },
-  { char: '😵', category: 'smileys', name: 'dizzy dead' },
-  { char: '🤐', category: 'smileys', name: 'zipper mouth secret silent' },
-  { char: '🥴', category: 'smileys', name: 'woozy drunk' },
-  { char: '🤢', category: 'smileys', name: 'nausea sick green' },
-  { char: '🤮', category: 'smileys', name: 'puke vomit sick' },
-  { char: '🤧', category: 'smileys', name: 'sneeze sick' },
-  { char: '😷', category: 'smileys', name: 'mask sick hospital' },
-  { char: '🤒', category: 'smileys', name: 'thermometer sick fever' },
-  { char: '🤕', category: 'smileys', name: 'bandage hurt head' },
-  { char: '🤑', category: 'smileys', name: 'money rich green' },
-  { char: '🤠', category: 'smileys', name: 'cowboy hat' },
-  { char: '😈', category: 'smileys', name: 'devil horn purple happy' },
-  { char: '👿', category: 'smileys', name: 'devil horn purple angry' },
-  { char: '👹', category: 'smileys', name: 'ogre monster red' },
-  { char: '👺', category: 'smileys', name: 'goblin red nose' },
-  { char: '🤡', category: 'smileys', name: 'clown party' },
-  { char: '💩', category: 'smileys', name: 'poop turd smile' },
-  { char: '👻', category: 'smileys', name: 'ghost spooky' },
-  { char: '💀', category: 'smileys', name: 'skull dead bones' },
-  { char: '☠️', category: 'smileys', name: 'danger poison skull' },
-  { char: '👽', category: 'smileys', name: 'alien space ufo' },
-  { char: '👾', category: 'smileys', name: 'space invader retro game' },
-  { char: '🤖', category: 'smileys', name: 'robot tech code AI' },
-  { char: '🎃', category: 'smileys', name: 'halloween pumpkin' },
-  { char: '😺', category: 'smileys', name: 'cat smile' },
-  { char: '😸', category: 'smileys', name: 'cat grin' },
-  { char: '😹', category: 'smileys', name: 'cat joy lol' },
-  { char: '😻', category: 'smileys', name: 'cat love' },
-  { char: '😼', category: 'smileys', name: 'cat smirk' },
-  { char: '😽', category: 'smileys', name: 'cat kiss' },
-  { char: '🙀', category: 'smileys', name: 'cat scream' },
-  { char: '😿', category: 'smileys', name: 'cat cry' },
-  { char: '😾', category: 'smileys', name: 'cat pout angry' },
-
-  // Gestures & People
-  { char: '👋', category: 'gestures', name: 'wave hello hi goodbye' },
-  { char: '🤚', category: 'gestures', name: 'raised back hand' },
-  { char: '🖐️', category: 'gestures', name: 'hand fingers spread' },
-  { char: '✋', category: 'gestures', name: 'stop hand high five' },
-  { char: '🖖', category: 'gestures', name: 'vulcan spock live long' },
-  { char: '👌', category: 'gestures', name: 'ok perfect fine good' },
-  { char: '🤌', category: 'gestures', name: 'italian hand chef request' },
-  { char: '🤏', category: 'gestures', name: 'pinch small little' },
-  { char: '✌️', category: 'gestures', name: 'victory peace two' },
-  { char: '🤞', category: 'gestures', name: 'fingers crossed luck' },
-  { char: '🤟', category: 'gestures', name: 'love you hand gesture' },
-  { char: '🤘', category: 'gestures', name: 'rock on metal heavy' },
-  { char: '🤙', category: 'gestures', name: 'call me phone' },
-  { char: '👈', category: 'gestures', name: 'point left' },
-  { char: '👉', category: 'gestures', name: 'point right' },
-  { char: '👆', category: 'gestures', name: 'point up' },
-  { char: '🖕', category: 'gestures', name: 'middle finger rude' },
-  { char: '👇', category: 'gestures', name: 'point down' },
-  { char: '☝️', category: 'gestures', name: 'point up index' },
-  { char: '👍', category: 'gestures', name: 'thumbs up like approve agree yes ok' },
-  { char: '👎', category: 'gestures', name: 'thumbs down dislike disapprove no' },
-  { char: '✊', category: 'gestures', name: 'fist power raise' },
-  { char: '👊', category: 'gestures', name: 'fist bump punch hit' },
-  { char: '🤛', category: 'gestures', name: 'fist left' },
-  { char: '🤜', category: 'gestures', name: 'fist right' },
-  { char: '👏', category: 'gestures', name: 'clap applaud praise' },
-  { char: '🙌', category: 'gestures', name: 'hooray celebrate hands' },
-  { char: '👐', category: 'gestures', name: 'open hands' },
-  { char: '🤲', category: 'gestures', name: 'palms together prayer' },
-  { char: '🤝', category: 'gestures', name: 'handshake deal agree partner' },
-  { char: '🙏', category: 'gestures', name: 'pray please thank you respect' },
-  { char: '✍️', category: 'gestures', name: 'write pen sign documentation' },
-  { char: '💅', category: 'gestures', name: 'nails polish manicure sassy' },
-  { char: '🤳', category: 'gestures', name: 'selfie camera photo' },
-  { char: '💪', category: 'gestures', name: 'muscle strong power gym work' },
-  { char: '🦾', category: 'gestures', name: 'bionic arm robot tech' },
-  { char: '🧠', category: 'gestures', name: 'brain smart intellectual think' },
-  { char: '🧡', category: 'gestures', name: 'heart orange' },
-  { char: '❤️', category: 'gestures', name: 'heart red love' },
-  { char: '🔥', category: 'gestures', name: 'fire hot lit awesome peak' },
-
-  // Tech & Work
-  { char: '💻', category: 'tech', name: 'laptop computer dev code programming' },
-  { char: '🖥️', category: 'tech', name: 'desktop screen monitor tech workspace' },
-  { char: '🖨️', category: 'tech', name: 'printer office paper' },
-  { char: '⌨️', category: 'tech', name: 'keyboard typing write' },
-  { char: '🖱️', category: 'tech', name: 'mouse click navigate' },
-  { char: '🖲️', category: 'tech', name: 'trackball mouse' },
-  { char: '💾', category: 'tech', name: 'floppy save disk retro' },
-  { char: '💿', category: 'tech', name: 'cd disc dvd' },
-  { char: '📀', category: 'tech', name: 'dvd gold disc' },
-  { char: '💡', category: 'tech', name: 'lightbulb idea bright smart solution' },
-  { char: '🚀', category: 'tech', name: 'rocket launch fast boost deploy' },
-  { char: '⚙️', category: 'tech', name: 'gear settings engine workspace configuration' },
-  { char: '🔨', category: 'tech', name: 'hammer build construct fix dev' },
-  { char: '🛠️', category: 'tech', name: 'tools hammer wrench repair dev' },
-  { char: '🔧', category: 'tech', name: 'wrench repair fix construct' },
-  { char: '🧱', category: 'tech', name: 'brick wall construct solid' },
-  { char: '⛓️', category: 'tech', name: 'chains link connection secure' },
-  { char: '🧲', category: 'tech', name: 'magnet attract pull force' },
-  { char: '🔌', category: 'tech', name: 'plug electric power connect' },
-  { char: '🔋', category: 'tech', name: 'battery power energy full charges' },
-  { char: '⚡', category: 'tech', name: 'lightning bolt electricity fast spark' },
-  { char: '📝', category: 'tech', name: 'memo notepad write text notes' },
-  { char: '📅', category: 'tech', name: 'calendar date schedule event' },
-  { char: '📊', category: 'tech', name: 'chart analytics graph growth data' },
-  { char: '📈', category: 'tech', name: 'chart up growth trend success' },
-  { char: '📉', category: 'tech', name: 'chart down loss trend' },
-  { char: '📋', category: 'tech', name: 'clipboard task checklist list' },
-  { char: '📁', category: 'tech', name: 'folder file document archive' },
-  { char: '📂', category: 'tech', name: 'folder open file archive' },
-  { char: '🔒', category: 'tech', name: 'lock secure safe key encrypt e2ee' },
-  { char: '🔓', category: 'tech', name: 'unlock open access secure decryption' },
-  { char: '🔑', category: 'tech', name: 'key access password decrypt' },
-  { char: '🛡️', category: 'tech', name: 'shield security protect safe admin owner' },
-  { char: '🔔', category: 'tech', name: 'bell notification alert sound' },
-  { char: '📢', category: 'tech', name: 'megaphone broadcast announce' },
-  { char: '🔍', category: 'tech', name: 'search find magnifying glass' },
-  { char: '🔎', category: 'tech', name: 'search find look' },
-  { char: '🎨', category: 'tech', name: 'art paint palette design ui custom' },
-  { char: '🎯', category: 'tech', name: 'bullseye target goal focus hit' },
-
-  // Symbols & Indicators
-  { char: '⭐', category: 'symbols', name: 'star gold rate favorite review' },
-  { char: '✨', category: 'symbols', name: 'sparkles shine glow clean premium magic' },
-  { char: '🎉', category: 'symbols', name: 'tada celebration party congrats' },
-  { char: '✅', category: 'symbols', name: 'checkmark green correct done completed success check' },
-  { char: '❌', category: 'symbols', name: 'cross red wrong incorrect close delete fail' },
-  { char: '💯', category: 'symbols', name: '100 perfect absolute best' },
-  { char: '⚠️', category: 'symbols', name: 'warning hazard alert caution danger' },
-  { char: '🚫', category: 'symbols', name: 'prohibited no stop forbidden' },
-  { char: '🏁', category: 'symbols', name: 'checkered flag finish start race' },
-  { char: '🚩', category: 'symbols', name: 'triangular flag milestone' },
-  { char: '🎈', category: 'symbols', name: 'balloon celebrate party' },
-  { char: '🔮', category: 'symbols', name: 'crystal ball magic future' },
-  { char: '🧿', category: 'symbols', name: 'nazar amulet evil eye' },
-  { char: '💔', category: 'symbols', name: 'broken heart sad' },
-  { char: '💘', category: 'symbols', name: 'heart arrow love' },
-  { char: '💖', category: 'symbols', name: 'sparkle heart love' },
-  { char: '💗', category: 'symbols', name: 'growing heart love' },
-  { char: '💓', category: 'symbols', name: 'beating heart love' },
-  { char: '💞', category: 'symbols', name: 'revolving hearts love' },
-  { char: '➡️', category: 'symbols', name: 'arrow right' },
-  { char: '⬅️', category: 'symbols', name: 'arrow left' },
-  { char: '⬆️', category: 'symbols', name: 'arrow up' },
-  { char: '⬇️', category: 'symbols', name: 'arrow down' },
-  { char: '↗️', category: 'symbols', name: 'arrow up right' },
-  { char: '↘️', category: 'symbols', name: 'arrow down right' },
-  { char: '🔄', category: 'symbols', name: 'arrows reload sync' },
-  { char: '🔁', category: 'symbols', name: 'arrows repeat loop' },
-  { char: '➕', category: 'symbols', name: 'plus add math' },
-  { char: '➖', category: 'symbols', name: 'minus subtract math' },
-  { char: '✖️', category: 'symbols', name: 'multiply math' },
-  { char: '➗', category: 'symbols', name: 'divide math' },
-  { char: '❓', category: 'symbols', name: 'question mark help query' },
-  { char: '❗', category: 'symbols', name: 'exclamation alert mark' },
-  { char: '⭕', category: 'symbols', name: 'circle red' },
-  { char: '🔴', category: 'symbols', name: 'red circle' },
-  { char: '🟢', category: 'symbols', name: 'green circle' },
-  { char: '🔵', category: 'symbols', name: 'blue circle' }
-]
-
-// ─── API helper (hardened) ───────────────────────────────────────────────────
-// ✅ AbortSignal timeout   → 10 s hard cap; prevents hanging requests
-// ✅ Exponential backoff   → 3 retries (400 ms / 800 ms / 1 600 ms)
-// ✅ Safe JSON parsing     → never throws on empty / malformed body
-// ✅ Offline queue         → persists to localStorage; replayed on reconnect
-
-type PostMessagePayload = {
-  workspace_id: string
-  content: string
-  link_url?: string
-  link_type?: ValidLinkType
-  message_type?: 'text' | 'link' | 'image' | 'file'
-  attachment_url?: string
-  attachment_name?: string
-  attachment_mime_type?: string
-  attachment_size?: number
-  reply_to_id?: string
-}
-
-async function postMessageApi(
-  payload: PostMessagePayload,
-  { maxRetries = 3, timeoutMs = 10_000 }: { maxRetries?: number; timeoutMs?: number } = {}
-): Promise<any> {
-  // If we are already offline, queue immediately and bail out
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    enqueueOfflineMessage(payload)
-    throw new Error('You appear to be offline. Your message will be sent when you reconnect.')
-  }
-
-  let lastError: Error = new Error('Unknown error')
-
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
-
-    try {
-      const response = await fetch('/api/messages/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      })
-
-      clearTimeout(timeoutId)
-
-      // Safe JSON parse — body may be empty on some error codes
-      const data = await response.json().catch(() => ({}))
-
-      if (!response.ok) {
-        // 4xx errors are client mistakes — do NOT retry
-        if (response.status >= 400 && response.status < 500) {
-          const msg = data.message || data.error || `Request failed (${response.status})`
-          console.error('[postMessageApi] 4xx — not retrying:', msg)
-          throw new Error(msg)
-        }
-        // 5xx — mark as retryable
-        throw new Error(data.message || data.error || `Server error (${response.status})`)
-      }
-
-      return data
-    } catch (err: any) {
-      clearTimeout(timeoutId)
-
-      const isAborted = err?.name === 'AbortError'
-      const isOffline = typeof navigator !== 'undefined' && !navigator.onLine
-
-      lastError = isAborted
-        ? new Error(`Request timed out after ${timeoutMs / 1000}s`)
-        : err
-
-      // Stop retrying for non-retryable client errors (already thrown above)
-      if (err.message?.match(/Request failed \(4\d\d\)/)) throw err
-
-      // If we went offline mid-request, queue and stop retrying
-      if (isOffline) {
-        enqueueOfflineMessage(payload)
-        throw new Error('Connection lost. Your message has been queued and will be sent when you reconnect.')
-      }
-
-      const isLastAttempt = attempt === maxRetries - 1
-      if (isLastAttempt) break
-
-      // Exponential backoff: 400 ms → 800 ms → 1 600 ms …
-      const delay = 400 * Math.pow(2, attempt)
-      console.warn(`[postMessageApi] Attempt ${attempt + 1} failed — retrying in ${delay}ms`, lastError.message)
-      await new Promise(resolve => setTimeout(resolve, delay))
-    }
-  }
-
-  console.error('[postMessageApi] All retries exhausted:', lastError)
-  throw lastError
-}
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -568,11 +172,16 @@ export function TeamChat({
     if (cached) setTeamKey(cached)
   }, [workspaceId])
 
-  const filteredEmojis = EMOJIS_DATA.filter(emoji => {
-    const matchesSearch = emojiSearch ? emoji.name.toLowerCase().includes(emojiSearch.toLowerCase()) : true
-    const matchesCategory = activeEmojiTab === 'all' ? true : emoji.category === activeEmojiTab
-    return matchesSearch && matchesCategory
-  })
+  const filteredEmojis = useMemo(() =>
+    EMOJIS_DATA.filter(emoji => {
+      const matchesSearch = emojiSearch
+        ? emoji.name.toLowerCase().includes(emojiSearch.toLowerCase())
+        : true
+      const matchesCategory = activeEmojiTab === 'all' ? true : emoji.category === activeEmojiTab
+      return matchesSearch && matchesCategory
+    }),
+    [emojiSearch, activeEmojiTab]
+  )
 
   const {
     messages: storeMessages,
@@ -592,12 +201,15 @@ export function TeamChat({
   // Messages come from the store (hydrated by WorkspaceClient) — fall back to props only if store is empty
   const currentMessages = storeMessages[workspaceId] ?? messages
 
-  const repliesByParent = currentMessages.filter((m: any) => m.reply_to_id).reduce((acc: any, m: any) => {
-    const pid = m.reply_to_id
-    if (!acc[pid]) acc[pid] = []
-    acc[pid].push(m)
-    return acc
-  }, {})
+  const repliesByParent = useMemo(() =>
+    currentMessages.filter((m: any) => m.reply_to_id).reduce((acc: any, m: any) => {
+      const pid = m.reply_to_id
+      if (!acc[pid]) acc[pid] = []
+      acc[pid].push(m)
+      return acc
+    }, {} as Record<string, any[]>),
+    [currentMessages]
+  )
 
   // --- Realtime Hooks (thread replies + polls) ---
   // NOTE: useTeamChat is intentionally NOT called here.
@@ -610,27 +222,36 @@ export function TeamChat({
   // --- User Role is derived from props (currentUserRole) ---
 
   const rawSharedLinks: SharedLink[] = storeLinks[workspaceId] ?? []
-  const currentSharedLinks = rawSharedLinks.filter(link => {
-    if (!searchQuery) return true
-    const q = searchQuery.toLowerCase()
-    return link.url.toLowerCase().includes(q) ||
-      (link.title?.toLowerCase().includes(q)) ||
-      (link.description?.toLowerCase().includes(q))
-  })
+  const currentSharedLinks = useMemo(() =>
+    rawSharedLinks.filter(link => {
+      if (!searchQuery) return true
+      const q = searchQuery.toLowerCase()
+      return link.url.toLowerCase().includes(q) ||
+        (link.title?.toLowerCase().includes(q)) ||
+        (link.description?.toLowerCase().includes(q))
+    }),
+    [rawSharedLinks, searchQuery]
+  )
 
   const rawThreads: DiscussionThread[] = (storeThreads[workspaceId] ?? threads)
-  const currentThreads = rawThreads.filter(t => {
-    if (!searchQuery) return true
-    const q = searchQuery.toLowerCase()
-    return t.title.toLowerCase().includes(q) || (t.body?.toLowerCase().includes(q))
-  })
+  const currentThreads = useMemo(() =>
+    rawThreads.filter(t => {
+      if (!searchQuery) return true
+      const q = searchQuery.toLowerCase()
+      return t.title.toLowerCase().includes(q) || (t.body?.toLowerCase().includes(q))
+    }),
+    [rawThreads, searchQuery]
+  )
 
   const currentPolls = storePolls[workspaceId] ?? []
   const currentEvents = storeEvents[workspaceId] ?? []
-  const currentReviews = currentMessages.filter(msg => 
-    msg.message_type === 'code_review' || 
-    msg.decryptedContent?.includes('"type":"code_review_request"') ||
-    msg.content?.includes('"type":"code_review_request"')
+  const currentReviews = useMemo(() =>
+    currentMessages.filter(msg =>
+      msg.message_type === 'code_review' ||
+      msg.decryptedContent?.includes('"type":"code_review_request"') ||
+      msg.content?.includes('"type":"code_review_request"')
+    ),
+    [currentMessages]
   )
 
   const pinnedThread = currentThreads.find(t => !t.is_resolved)
@@ -641,6 +262,113 @@ export function TeamChat({
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
     }
   }, [currentMessages, activeInnerTab])
+
+  // Flush offline queue when returning online
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const handleOnline = () => flushOfflineQueue(postMessageApi)
+      window.addEventListener('online', handleOnline)
+      return () => window.removeEventListener('online', handleOnline)
+    }
+  }, [])
+
+  // ── Handlers ──────────────────────────────────────────────────────────────
+
+  const [isRefreshing, setIsRefreshing] = useState(false)
+
+  const handleRefresh = useCallback(async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      const res = await fetch(`/api/messages/${workspaceId}?limit=50`);
+      if (!res.ok) throw new Error('Failed to fetch messages');
+      const data = await res.json();
+      
+      let key = keyCache.getKey(workspaceId);
+      if (!key) {
+        key = await deriveTeamKey(workspaceId);
+        keyCache.setKey(workspaceId, key);
+      }
+      
+      const decrypted = await Promise.all(
+        data.messages.map(async (m: any) => {
+          const isSystem = m.is_system_message === true;
+          const needsDecryption = m.is_encrypted && !isSystem;
+          let decryptedContent = m.content;
+          if (needsDecryption) {
+            try {
+              decryptedContent = await decryptMessage(m.content, key!);
+            } catch (e) {
+              console.warn("Could not decrypt message", m.id);
+            }
+          }
+
+          // ⚠️ FIX: The API returns sender info as `users` (Supabase join alias).
+          // Depending on Supabase version/schema, it might be an object or an array.
+          let rawUsers = m.users ?? m.sender ?? null;
+          let sender = Array.isArray(rawUsers) ? rawUsers[0] : rawUsers;
+
+          // Ultimate fallback: Look up sender in the team store members list
+          if (!sender || !sender.full_name) {
+            const members = useTeamStore.getState().members[workspaceId] || [];
+            const senderMember = members.find(mem => mem.user_id === m.sender_id);
+            if (senderMember) {
+              sender = {
+                id: m.sender_id,
+                full_name: senderMember.user?.full_name || 'Unknown',
+                avatar_url: senderMember.user?.avatar_url || null,
+              };
+            } else {
+              sender = { id: m.sender_id, full_name: 'Unknown', avatar_url: null };
+            }
+          }
+
+          // Also decrypt the reply_to message content if it's encrypted
+          let reply_to = m.reply_to ?? null;
+          if (reply_to) {
+            let replyRawUsers = reply_to.users ?? reply_to.sender ?? null;
+            let replySender = Array.isArray(replyRawUsers) ? replyRawUsers[0] : replyRawUsers;
+            
+            if (!replySender || !replySender.full_name) {
+              const members = useTeamStore.getState().members[workspaceId] || [];
+              const senderMember = members.find(mem => mem.user_id === reply_to.sender_id);
+              if (senderMember) {
+                replySender = {
+                  id: reply_to.sender_id,
+                  full_name: senderMember.user?.full_name || 'Unknown',
+                  avatar_url: senderMember.user?.avatar_url || null,
+                };
+              } else {
+                replySender = { id: reply_to.sender_id, full_name: 'Unknown', avatar_url: null };
+              }
+            }
+
+            let replyDecrypted = reply_to.content;
+            if (reply_to.is_encrypted && !isSystem && key) {
+              try { replyDecrypted = await decryptMessage(reply_to.content, key); } catch {}
+            }
+            reply_to = { ...reply_to, sender: replySender, decryptedContent: replyDecrypted };
+          }
+
+          return { ...m, sender, decryptedContent, reply_to };
+        })
+      );
+      
+      useTeamStore.getState().setMessages(workspaceId, decrypted);
+      toast.success('Chat refreshed');
+    } catch (err) {
+      toast.error('Failed to refresh chat');
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [isRefreshing, workspaceId]);
+
+  const handleCopyMessage = useCallback((msg: DecryptedMessage) => {
+    const textToCopy = msg.decryptedContent || msg.content;
+    navigator.clipboard.writeText(textToCopy)
+      .then(() => toast.success('Message copied to clipboard'))
+      .catch(() => toast.error('Failed to copy message'));
+  }, [])
 
   // ── Send message ──────────────────────────────────────────────────────────
 
@@ -693,6 +421,7 @@ export function TeamChat({
       const encryptedBase64 = await encryptMessage(rawText, key)
 
       // 5. Optimistic Push
+      const message_type = linkUrl ? 'link' : 'text';
       const optimisticMsg = {
         id: tempId,
         workspace_id: workspaceId,
@@ -700,6 +429,9 @@ export function TeamChat({
         content: encryptedBase64,
         decryptedContent: rawText,
         is_encrypted: true,
+        message_type,
+        link_url: linkUrl,
+        link_type: linkType,
         created_at: new Date().toISOString(),
         sender: {
           id: currentUserId,
@@ -709,42 +441,63 @@ export function TeamChat({
       } as any;
 
       useTeamStore.getState().appendMessage(workspaceId, optimisticMsg)
+      
+      // FREE UI INSTANTLY FOR "WHATSAPP-LIKE" SPEED
+      setIsSending(false)
 
-      // 6. Robust Server Action
-      const result = await sendMessageAction(workspaceId, encryptedBase64, {
+      // 6. Robust Server Action (Background Fire-and-Forget)
+      postMessageApi({
+        workspace_id: workspaceId,
+        content: encryptedBase64,
         link_url: linkUrl,
         link_type: linkType,
         reply_to_id: currentReply?.id,
-        message_type: linkUrl ? 'link' : 'text'
+        message_type
+      }).then(result => {
+        if (!result.message_id) {
+          throw new Error('The server rejected your message.')
+        }
+        // 7. Replace tempId with real ID to prevent duplicates when Realtime event arrives
+        useTeamStore.getState().updateMessage(workspaceId, tempId, { id: result.message_id });
+        
+        if (linkUrl) {
+          useTeamStore.getState().addSharedLink(workspaceId, {
+            id: `temp-link-${Date.now()}`,
+            workspace_id: workspaceId,
+            shared_by: currentUserId,
+            message_id: result.message_id,
+            url: linkUrl,
+            title: null,
+            link_type: linkType || 'generic',
+            created_at: new Date().toISOString()
+          } as any)
+        }
+
+        if (broadcastMessage) {
+          broadcastMessage({
+            ...optimisticMsg,
+            id: result.message_id,
+            created_at: result.created_at || optimisticMsg.created_at
+          } as any);
+        }
+      }).catch(err => {
+        console.error("[TeamChat] background send error:", err)
+        toast.error(err.message || "Failed to send message. Please try again.")
+        // Restore text if the user hasn't typed anything new
+        if (!useTeamStore.getState().messages[workspaceId]?.find(m => m.id === tempId)) return;
+        setInputText(prev => prev || rawText)
+        setAttachedFile(currentFile)
+        setReplyingToMessage(currentReply)
+        const currentMsgs = useTeamStore.getState().messages[workspaceId] || []
+        useTeamStore.getState().setMessages(workspaceId, currentMsgs.filter(m => m.id !== tempId))
       })
 
-      if (!result.success) {
-        throw new Error(result.error || 'The server rejected your message.')
-      }
-
-      // 7. FIX: Replace tempId with real ID to prevent duplicates when Realtime event arrives
-      if (result.messageId) {
-        // We update the message in the store. 
-        // When the real-time event arrives with the SAME real ID, 
-        // the useTeamChat hook will skip it because it's already in workspaceMessageIds.
-        useTeamStore.getState().updateMessage(workspaceId, tempId, { id: result.messageId });
-        
-        // Also broadcast for instant delivery to others (optional speedup)
-        if (broadcastMessage && result.message) {
-          broadcastMessage(result.message);
-        }
-      }
-
     } catch (err: any) {
-      console.error("[TeamChat] handleSend error:", err)
-      toast.error(err.message || "Failed to send message. Please try again.")
-      setInputText(rawText) // restore text
-      setAttachedFile(currentFile) // restore file
-      setReplyingToMessage(currentReply) // restore reply
-      // Remove optimistic message on failure
-      const currentMsgs = useTeamStore.getState().messages[workspaceId] || []
-      useTeamStore.getState().setMessages(workspaceId, currentMsgs.filter(m => m.id !== tempId))
-    } finally {
+      console.error("[TeamChat] encryption/setup error:", err)
+      toast.error(err.message || "Failed to process message.")
+      setInputText(rawText)
+      setAttachedFile(currentFile)
+      setReplyingToMessage(currentReply)
       setIsSending(false)
     }
   }
@@ -752,7 +505,7 @@ export function TeamChat({
 
   // ── Edit / Delete Message ────────────────────────────────────────────────
 
-  const handleDeleteMessage = async (messageId: string) => {
+  const handleDeleteMessage = useCallback(async (messageId: string) => {
     if (!confirm('Are you sure you want to delete this message?')) return
     try {
       const res = await fetch(`/api/messages/${workspaceId}/${messageId}`, {
@@ -776,9 +529,9 @@ export function TeamChat({
       console.error('[TeamChat] delete error:', err)
       toast.error(err.message || 'Failed to delete message')
     }
-  }
+  }, [workspaceId, deleteFromStore])
 
-  const handleToggleReaction = async (msgId: string, emoji: string) => {
+  const handleToggleReaction = useCallback(async (msgId: string, emoji: string) => {
     // Optimistic update
     const currentReactions = useTeamStore.getState().reactions[msgId] || [];
     const existing = currentReactions.find(r => r.emoji === emoji && r.user_id === currentUserId);
@@ -802,7 +555,7 @@ export function TeamChat({
       console.error("Failed to toggle reaction", err);
       // We could revert the store here, but for simple emoji toggles it's okay not to
     }
-  };
+  }, [currentUserId]);
 
   const handleStartEdit = (msg: DecryptedMessage) => {
     setEditingMessageId(msg.id)
@@ -975,7 +728,7 @@ export function TeamChat({
     }
   }
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
     
@@ -986,9 +739,9 @@ export function TeamChat({
     } else {
       setAttachedFile(file);
     }
-  }
+  }, [])
 
-  const handlePaste = async (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+  const handlePaste = useCallback(async (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const items = event.clipboardData?.items;
     if (!items) return;
 
@@ -1006,14 +759,14 @@ export function TeamChat({
     
     const newFile = new File([file], `screenshot-${Date.now()}.png`, { type: file.type });
     setAttachedFile(newFile);
-  }
+  }, [])
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       handleSend()
     }
-  }
+  }, [handleSend])
 
   const handleAtClick = () => {
     setInputText(prev => prev + '@')
@@ -1106,7 +859,7 @@ export function TeamChat({
     setActiveInnerTab('threads')
   }
 
-  const handleSendThreadReply = async () => {
+  const handleSendThreadReply = useCallback(async () => {
     if (!selectedThreadId || !threadMessage.trim() || threadIsSending) return
     setThreadIsSending(true)
 
@@ -1136,7 +889,7 @@ export function TeamChat({
     } finally {
       setThreadIsSending(false)
     }
-  }
+  }, [selectedThreadId, threadMessage, threadIsSending, workspaceId])
 
   // ── Share Link ────────────────────────────────────────────────────────────
 
@@ -1213,159 +966,7 @@ export function TeamChat({
     }
   }
 
-  // ── Rich Card Renderer ────────────────────────────────────────────────────
 
-  const renderRichCard = (msg: DecryptedMessage) => {
-    let linkUrl = msg.link_url
-    let linkType = msg.link_type as string | null
-
-    // Fallback classification if missing
-    if ((!linkType || linkType === 'generic') && linkUrl) {
-      linkType = classifyUrl(linkUrl)
-    }
-
-    if (!linkType || !linkUrl) return null
-
-    const getSafeHostname = (urlStr: string) => {
-      try {
-        return new URL(urlStr).hostname
-      } catch (e) {
-        return urlStr.replace(/^https?:\/\//i, '').split('/')[0] || 'link'
-      }
-    }
-
-    // Meeting / Video Call Cards
-    if (['zoom', 'meet', 'teams', 'whereby', 'video_call', 'video'].some(t => linkType!.includes(t))) {
-      const labels: Record<string, string> = {
-        zoom: 'Zoom Call',
-        meet: 'Google Meet',
-        teams: 'MS Teams',
-        whereby: 'Whereby',
-        video_call: 'Video Workspace',
-        video: 'Live Video'
-      }
-
-      return (
-        <div className="mt-2.5 bg-white/3 border border-white/5 rounded-lg p-2.5 md:p-3 group hover:bg-white/5 transition-all w-[220px] md:w-[260px] max-w-full">
-          <div className="flex items-center gap-2.5 mb-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#2D8CFF]/20 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
-              <Video className="w-4 h-4 text-[#2D8CFF]" />
-            </div>
-            <div className="min-w-0">
-              <h4 className="font-lexend font-bold text-[14px] text-white tracking-tight">{labels[linkType] ?? 'Video Call'}</h4>
-              <p className="font-mona text-[11px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
-            </div>
-          </div>
-          <a
-            href={linkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 w-full py-2 bg-[#2D8CFF] hover:bg-[#2D8CFF]/90 text-white rounded-lg font-lexend font-bold text-[12px] transition-all"
-          >
-            Join Now ↗
-          </a>
-        </div>
-      )
-    }
-
-    // GitHub Cards
-    if (['github_pr', 'github_repo', 'github'].includes(linkType)) {
-      const isPR = linkType === 'github_pr'
-      return (
-        <div className="mt-2.5 bg-white/3 border border-white/5 rounded-lg p-2.5 md:p-3 group hover:bg-white/5 transition-all w-[220px] md:w-[260px] max-w-full">
-          <div className="flex items-center gap-2.5 mb-2.5">
-            <div className="w-9 h-9 rounded-lg bg-white/10 text-white flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
-              <Github className="w-4 h-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h4 className="font-lexend font-bold text-[14px] text-white tracking-tight">
-                {isPR ? 'Pull Request' : 'GitHub Resource'}
-              </h4>
-              <p className="font-mona text-[11px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
-            </div>
-          </div>
-          <a
-            href={linkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 w-full py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg font-lexend font-bold text-[12px] transition-all border border-white/5"
-          >
-            Open Repository <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        </div>
-      )
-    }
-
-    // YouTube Cards
-    if (linkType === 'youtube') {
-      return (
-        <div className="mt-2.5 bg-white/3 border border-white/5 rounded-lg p-2.5 md:p-3 group hover:bg-white/5 transition-all w-[220px] md:w-[260px] max-w-full">
-          <div className="flex items-center gap-2.5 mb-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#FF0000]/20 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
-              <Youtube className="w-4 h-4 text-[#FF0000]" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h4 className="font-lexend font-bold text-[14px] text-white tracking-tight">YouTube Video</h4>
-              <p className="font-mona text-[11px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
-            </div>
-          </div>
-          <a
-            href={linkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 w-full py-2 bg-[#FF0000] hover:bg-[#FF0000]/90 text-white rounded-lg font-lexend font-bold text-[12px] transition-all"
-          >
-            Watch Video <Play className="w-3 h-3 fill-current" />
-          </a>
-        </div>
-      )
-    }
-
-    if (linkType === 'loom') {
-      return (
-        <div className="mt-2.5 bg-white/3 border border-white/5 rounded-lg p-2.5 md:p-3 group hover:bg-white/5 transition-all w-[220px] md:w-[260px] max-w-full">
-          <div className="flex items-center gap-2.5 mb-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#625df5]/20 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
-              <Play className="w-4 h-4 text-[#625df5] fill-current" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h4 className="font-lexend font-bold text-[14px] text-white tracking-tight">Loom Recap</h4>
-              <p className="font-mona text-[11px] text-white/40 truncate">{getSafeHostname(linkUrl)}</p>
-            </div>
-          </div>
-          <a
-            href={linkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-center gap-2 w-full py-2 bg-[#625df5] hover:bg-[#625df5]/90 text-white rounded-lg font-lexend font-bold text-[12px] transition-all"
-          >
-            Watch Space <ExternalLink className="w-3.5 h-3.5" />
-          </a>
-        </div>
-      )
-    }
-
-    const sharedLinkData = rawSharedLinks.find(sl => sl.url === linkUrl)
-    const displayTitle = sharedLinkData?.title || null
-
-    // Default Fallback
-    return (
-      <a href={linkUrl} target="_blank" rel="noopener noreferrer"
-        className="mt-2.5 inline-flex items-center gap-2.5 bg-white/3 border border-white/5 hover:border-white/10 rounded-lg px-3 py-2 group transition-all w-[220px] md:w-[260px] max-w-full"
-      >
-        <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center shrink-0">
-          <LinkIcon type={linkType} url={linkUrl} />
-        </div>
-        <div className="flex flex-col min-w-0 flex-1">
-          <span className="font-lexend font-semibold text-[12px] text-white/90 group-hover:text-white truncate">
-            {displayTitle || getSafeHostname(linkUrl)}
-          </span>
-          <span className="font-mona text-[10px] text-white/40 truncate">{linkUrl}</span>
-        </div>
-        <ExternalLink className="w-3.5 h-3.5 text-white/10 group-hover:text-white transition-colors shrink-0" />
-      </a>
-    )
-  }
 
   // ──────────────────────────────────────────────────────────────────────────
   // RENDER
@@ -1408,6 +1009,14 @@ export function TeamChat({
               >
                 <GitPullRequest className="w-3.5 h-3.5 text-[#22C55E]" />
                 <span className="hidden sm:inline">Review</span>
+              </button>
+              <button
+                onClick={handleRefresh}
+                disabled={isRefreshing}
+                className="h-7 px-2 flex items-center justify-center text-[10px] md:text-[13px] font-mona border border-white/10 bg-white/3 text-white/70 hover:text-white hover:bg-white/5 rounded-lg transition-all active:scale-95 disabled:opacity-50"
+                title="Refresh Chat"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-white/40 ${isRefreshing ? 'animate-spin' : ''}`} />
               </button>
 
               {currentUserRole === 'owner' && (
@@ -1625,6 +1234,9 @@ export function TeamChat({
                                       <DropdownMenu.Item onClick={() => setReplyingToMessage(msg)} className="flex items-center gap-2 px-2 py-1.5 text-[13px] font-mona text-white/70 hover:text-white hover:bg-white/10 rounded outline-none cursor-pointer">
                                         <Reply className="w-3.5 h-3.5" /> Reply
                                       </DropdownMenu.Item>
+                                      <DropdownMenu.Item onClick={() => handleCopyMessage(msg)} className="flex items-center gap-2 px-2 py-1.5 text-[13px] font-mona text-white/70 hover:text-white hover:bg-white/10 rounded outline-none cursor-pointer group">
+                                        <Copy className="w-3.5 h-3.5 group-hover:text-white transition-colors" /> Copy
+                                      </DropdownMenu.Item>
                                       {isOwn && (
                                         <DropdownMenu.Item onClick={() => handleStartEdit(msg)} className="flex items-center gap-2 px-2 py-1.5 text-[13px] font-mona text-white/70 hover:text-white hover:bg-white/10 rounded outline-none cursor-pointer group">
                                           <Edit2 className="w-3.5 h-3.5 group-hover:text-white transition-colors" /> Edit
@@ -1730,6 +1342,17 @@ export function TeamChat({
                                     >
                                       <Reply className="w-4 h-4 text-[#7B2FFF]" />
                                       <span>Reply</span>
+                                    </button>
+
+                                    <button 
+                                      onClick={() => { 
+                                        handleCopyMessage(msg); 
+                                        setMobileReactionMsgId(null); 
+                                      }} 
+                                      className="flex items-center gap-3 w-full px-3 py-2 text-[13.5px] font-lexend font-medium text-white/85 active:bg-white/10 rounded-xl transition-colors text-left"
+                                    >
+                                      <Copy className="w-4 h-4 text-[#7B2FFF]" />
+                                      <span>Copy</span>
                                     </button>
                                     
                                     {isOwn && (
@@ -2017,7 +1640,12 @@ export function TeamChat({
                                 )}
 
                                 {/* Rich Link Card */}
-                                {msg.link_type && msg.message_type !== 'poll' && msg.message_type !== 'event' && msg.message_type !== 'code_review' && renderRichCard(msg)}
+                                {msg.link_type && msg.message_type !== 'poll' && msg.message_type !== 'event' && msg.message_type !== 'code_review' && (
+                                  <RichLinkCard
+                                    msg={msg}
+                                    sharedLinkTitle={rawSharedLinks.find(sl => sl.url === msg.link_url)?.title || null}
+                                  />
+                                )}
 
                                 {/* Own message timestamp + edited tag */}
                                 {isOwn && editingMessageId !== msg.id && (

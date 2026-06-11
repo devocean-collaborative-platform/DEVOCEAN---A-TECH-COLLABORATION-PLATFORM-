@@ -2,75 +2,16 @@
 
 import React, { useState } from 'react'
 import { Lock, Loader2 } from 'lucide-react'
-import { useRazorpay } from '@/hooks/useRazorpay'
-import { toast } from 'sonner'
-import { useRouter } from 'next/navigation'
-
 interface WorkspaceBlockedBannerProps {
   workspaceId: string
   status: string
   userRole?: 'owner' | 'admin' | 'member' | 'client'
+  onRenew?: () => void
 }
 
-export default function WorkspaceBlockedBanner({ workspaceId, status, userRole }: WorkspaceBlockedBannerProps) {
-  const [isRenewing, setIsRenewing] = useState(false)
-  const { displayRazorpay } = useRazorpay()
-  const router = useRouter()
-
+export default function WorkspaceBlockedBanner({ workspaceId, status, userRole, onRenew }: WorkspaceBlockedBannerProps) {
   if (status !== 'blocked') {
     return null
-  }
-
-  const handleRenew = async () => {
-    try {
-      setIsRenewing(true)
-      const res = await fetch('/api/payments/workspace/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workspace_id: workspaceId, payment_mode: 'automatic' })
-      })
-
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.message || 'Failed to initialize payment')
-
-      displayRazorpay({
-        subscription_id: data.subscription_id,
-        name: 'DEVOCEAN',
-        description: 'Workspace Plan Renewal',
-        handler: async function (response: any) {
-          toast.success('Payment successful! Verifying...')
-          
-          const verifyRes = await fetch('/api/payments/workspace/verify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              workspace_id: workspaceId,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_subscription_id: response.razorpay_subscription_id,
-              razorpay_signature: response.razorpay_signature,
-            })
-          })
-          
-          if (verifyRes.ok) {
-            toast.success('Workspace restored successfully!')
-            router.refresh()
-          } else {
-            toast.error('Verification failed. Please contact support.')
-          }
-        },
-        prefill: {
-          name: data.user_name,
-          email: data.user_email,
-        },
-        theme: {
-          color: '#8B5CF6'
-        }
-      })
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to renew subscription')
-    } finally {
-      setIsRenewing(false)
-    }
   }
 
   return (
@@ -89,11 +30,9 @@ export default function WorkspaceBlockedBanner({ workspaceId, status, userRole }
       
       {(userRole === 'owner' || userRole === 'admin') && (
         <button
-          onClick={handleRenew}
-          disabled={isRenewing}
-          className="flex items-center justify-center gap-2 bg-brand-purple hover:bg-brand-purple/90 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors shadow-lg active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+          onClick={onRenew}
+          className="flex items-center justify-center gap-2 bg-brand-purple hover:bg-brand-purple/90 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors shadow-lg active:scale-95"
         >
-          {isRenewing && <Loader2 className="w-4 h-4 animate-spin" />}
           Renew — ₹399/month
         </button>
       )}

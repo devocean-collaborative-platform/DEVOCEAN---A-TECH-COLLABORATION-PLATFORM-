@@ -33,11 +33,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     if (u) uuidForLookup = u.id;
   }
 
-  const { data: userRaw } = (await adminClient
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const isUuid = uuidRegex.test(uuidForLookup);
+
+  let metaQuery = adminClient
     .from('users')
-    .select('full_name, tagline, primary_domain, primary_profession')
-    .eq('id', uuidForLookup)
-    .single()) as { data: any, error: any }
+    .select('full_name, tagline, primary_domain, primary_profession');
+
+  if (isUuid) {
+    metaQuery = metaQuery.eq('id', uuidForLookup);
+  } else {
+    metaQuery = metaQuery.eq('username', uuidForLookup);
+  }
+
+  const { data: userRaw } = (await metaQuery.single()) as { data: any, error: any };
 
   const user = userRaw as any;
 
@@ -89,20 +98,35 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     }
   }
 
-  const { data: profile } = await adminClient
+  // Determine if uuidForLookup is a valid UUID
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const isUuid = uuidRegex.test(uuidForLookup);
+
+  let profileQuery = adminClient
     .from('users')
     .select(`
       id, clerk_id, full_name, username, tagline, about, avatar_url, banner_url,
-      primary_domain, primary_profession, github_url, linkedin_url, 
+      primary_domain, primary_profession, location, github_url, linkedin_url, 
       portfolio_url, twitter_url, user_role, is_verified, 
       profile_views, search_appearances, last_active_at, created_at,
       subscription_tier, follower_count, active_workspace_count,
       github_stars, github_contributions, github_verified,
       is_profile_public, show_email_publicly, email,
       is_banned, is_suspended
-    `)
-    .eq('id', uuidForLookup)
-    .single()
+    `);
+
+  if (isUuid) {
+    profileQuery = profileQuery.eq('id', uuidForLookup);
+  } else {
+    profileQuery = profileQuery.eq('username', uuidForLookup);
+  }
+
+  const { data: profile } = await profileQuery.single();
+
+  // If we looked up by username, update uuidForLookup so the rest of the queries work
+  if (profile) {
+    uuidForLookup = profile.id;
+  }
 
   if (!profile) notFound()
   // --- PRIVACY CHECK ---

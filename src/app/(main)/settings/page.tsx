@@ -33,10 +33,10 @@ async function SettingsDataWrapper({ profile }: { profile: any }) {
     supabase.from('user_certificates').select('*').eq('user_id', profile.id).order('issued_at', { ascending: false }),
     supabase.from('user_experience').select('*').eq('user_id', profile.id).order('start_date', { ascending: false }),
     supabase.from('open_source_contributions').select('*').eq('user_id', profile.id).order('created_at', { ascending: false }),
-    supabase.from('user_subscriptions' as any).select('*').eq('user_id', profile.id).single(),
+    supabase.from('user_developer_subscriptions').select('*').eq('user_id', profile.id).eq('plan_key', 'developer_pro').single(),
   ])
 
-  const subscription = userSubData || { plan_name: 'free', status: 'active' }
+  const subscription = userSubData || { plan_key: 'free', status: 'active' }
 
   return (
     <SettingsClient

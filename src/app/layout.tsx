@@ -92,6 +92,26 @@ export default function RootLayout({
             }
           `}
         </Script>
+        <Script id="chunk-load-error-handler" strategy="beforeInteractive">
+          {`
+            window.addEventListener('error', function(event) {
+              if (event.message && (event.message.includes('Loading chunk') || event.message.includes('ChunkLoadError'))) {
+                if (!sessionStorage.getItem('chunk_load_error_reloaded')) {
+                  sessionStorage.setItem('chunk_load_error_reloaded', 'true');
+                  window.location.reload();
+                }
+              }
+            });
+            window.addEventListener('unhandledrejection', function(event) {
+              if (event.reason && (event.reason.name === 'ChunkLoadError' || (event.reason.message && event.reason.message.includes('Loading chunk')))) {
+                if (!sessionStorage.getItem('chunk_load_error_reloaded')) {
+                  sessionStorage.setItem('chunk_load_error_reloaded', 'true');
+                  window.location.reload();
+                }
+              }
+            });
+          `}
+        </Script>
       </head>
       <body
         className={`

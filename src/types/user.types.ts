@@ -14,6 +14,7 @@ export interface User {
   about: string | null
   primary_domain: string | null
   primary_profession: string | null
+  location: string | null
   current_status: 'student' | 'fresher' | 'experienced' | 'freelancer' | 'founder' | 'open_to_work'
   user_role: 'developer' | 'client' | 'admin' | null
   

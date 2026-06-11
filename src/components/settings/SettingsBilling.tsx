@@ -11,6 +11,7 @@ import { useAuth } from '@/hooks/useAuth'
 
 export default function SettingsBilling({ subscription }: { subscription: any }) {
   const [isCancelling, setIsCancelling] = useState(false)
+  const [hasCancelled, setHasCancelled] = useState(false)
   const [isUpgrading, setIsUpgrading] = useState(false)
   const router = useRouter()
   const { displayRazorpay } = useRazorpay()
@@ -58,7 +59,8 @@ export default function SettingsBilling({ subscription }: { subscription: any })
     }
   }
 
-  // Fallback to subscription object if profile is somehow missing
+  // isPro: active sub exists AND it's not cancelled (they keep Pro features till end of cycle though)
+  const isCancelledSub = subscription?.status === 'cancelled' || hasCancelled
   const isPro = profile?.developer_plan === 'developer_pro' || subscription?.plan_key === 'developer_pro'
 
   const handleCancelClick = async () => {
@@ -78,6 +80,7 @@ export default function SettingsBilling({ subscription }: { subscription: any })
       if (!res.ok) throw new Error(data.error || 'Cancellation failed')
       
       toast.success('Subscription cancelled successfully.')
+      setHasCancelled(true)
       refetchProfile()
     } catch (error: any) {
       toast.error(error.message || 'Cancellation failed')
@@ -135,19 +138,26 @@ export default function SettingsBilling({ subscription }: { subscription: any })
                   <button
                     onClick={subscribe}
                     disabled={isUpgrading}
-                    className="w-full md:w-auto px-8 py-3 rounded-xl bg-white text-black font-bold font-lexend hover:bg-gray-200 transition-all active:scale-[0.98] shadow-[0_0_20px_rgba(255,255,255,0.2)] flex items-center justify-center gap-2"
+                    className="w-full md:w-auto px-6 py-2.5 rounded-xl bg-white text-black font-bold font-lexend hover:bg-gray-200 transition-all active:scale-[0.98] shadow-[0_0_20px_rgba(255,255,255,0.2)] flex items-center justify-center gap-2 text-sm"
                   >
-                    {isUpgrading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                    Upgrade to Pro — ₹99/mo
+                    {isUpgrading ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <Sparkles className="w-4 h-4 shrink-0" />}
+                    <span>Upgrade to Pro &mdash; &#8377;99/mo</span>
                   </button>
+                ) : isCancelledSub ? (
+                  <div className="w-full md:w-auto px-4 py-2.5 rounded-xl bg-green-500/10 border border-green-500/20 flex items-center justify-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
+                    <span className="text-green-500 font-bold text-xs leading-tight text-center">
+                      Pro cancelled &mdash; active till cycle ends
+                    </span>
+                  </div>
                 ) : (
                   <button
                     onClick={handleCancelClick}
                     disabled={isCancelling}
-                    className="w-full md:w-auto px-6 py-2.5 rounded-xl bg-red-500/10 text-red-500 font-bold border border-red-500/20 hover:bg-red-500/20 transition-all flex items-center justify-center gap-2"
+                    className="w-full md:w-auto px-6 py-2.5 rounded-xl bg-red-500/10 text-red-500 font-bold border border-red-500/20 hover:bg-red-500/20 transition-all flex items-center justify-center gap-2 text-sm"
                   >
-                    {isCancelling ? <Loader2 className="w-4 h-4 animate-spin" /> : <AlertTriangle className="w-4 h-4" />}
-                    Cancel Pro Membership
+                    {isCancelling ? <Loader2 className="w-4 h-4 animate-spin shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
+                    <span>Cancel Pro Membership</span>
                   </button>
                 )}
               </div>
@@ -182,7 +192,9 @@ export default function SettingsBilling({ subscription }: { subscription: any })
                   </div>
                   <div>
                     <span className="text-[11px] font-lexend text-white/40 uppercase tracking-widest block mb-1">Status</span>
-                    <span className="text-sm font-medium text-green-400 capitalize">Auto-renewing</span>
+                    <span className={`text-sm font-medium capitalize ${isCancelledSub ? 'text-orange-400' : 'text-green-400'}`}>
+                      {isCancelledSub ? 'Cancelled (active till cycle end)' : 'Auto-renewing'}
+                    </span>
                   </div>
                   <div>
                     <span className="text-[11px] font-lexend text-white/40 uppercase tracking-widest block mb-1">Subscription ID</span>
