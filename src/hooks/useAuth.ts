@@ -61,6 +61,7 @@ export function useAuth(): UseAuthReturn {
     setProfileLoading,
     setProfileError,
     clearProfile,
+    resetProfile,
     isOnboarded,
     setAdminStatus,
     setHasFetchedProfile,
@@ -136,6 +137,10 @@ export function useAuth(): UseAuthReturn {
     }
 
     if (isSignedIn && clerkId) {
+      if (storedClerkId && storedClerkId !== clerkId) {
+        // We switched users! Reset the profile first.
+        resetProfile()
+      }
       setClerkId(clerkId)
 
       // FIX: Only fetch if we haven't successfully fetched for THIS clerkId yet.

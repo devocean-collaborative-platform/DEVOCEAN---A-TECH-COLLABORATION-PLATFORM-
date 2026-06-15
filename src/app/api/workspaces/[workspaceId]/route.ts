@@ -134,6 +134,18 @@ export async function GET(_request: NextRequest, { params }: Params) {
       )
     }
 
+    // ── Block access to pending projects until payment is made ────────────
+    if (workspace.workspace_status === 'pending') {
+      return Response.json(
+        { 
+          error: 'Payment Required', 
+          message: 'This workspace requires an active subscription. Please complete your payment.',
+          is_pending: true,
+        },
+        { status: 402 }
+      )
+    }
+
     // ── Fetch all active members with user profiles ────────────────────────
     const { data: members, error: membersError } = await adminSupabase
       .from('workspace_members')

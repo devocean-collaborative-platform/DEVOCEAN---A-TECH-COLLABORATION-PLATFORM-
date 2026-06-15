@@ -62,6 +62,7 @@ export async function GET(request: NextRequest) {
 
     const isVerified = caller?.is_verified === true
     const isAdmin = caller?.user_role === 'admin'
+    const isClient = caller?.user_role === 'client'
 
     // ── Parse query params ────────────────────────────────────────────────
     const { searchParams } = new URL(request.url)
@@ -92,7 +93,7 @@ export async function GET(request: NextRequest) {
       .limit(limit + 1) // fetch one extra to determine has_more
 
     // ── Visibility filter ─────────────────────────────────────────────────
-    if (!isAdmin) {
+    if (!isAdmin && !isClient) {
       if (!isVerified) {
         // Unverified users can see all_developers posts OR their own posts
         query = query.or(`visibility.eq.all_developers,owner_id.eq.${supabaseUserId}`)

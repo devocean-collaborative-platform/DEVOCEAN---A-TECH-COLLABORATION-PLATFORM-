@@ -74,7 +74,7 @@ export const ProposalCard: React.FC<ProposalCardProps> = React.memo(({
               {developerInfo?.primary_domain || 'Fullstack'}
             </span>
           </div>
-          <p className="text-[#A0A0A0] truncate" style={{ fontFamily: '"Mona Sans", sans-serif', fontSize: '12px' }}>
+          <p className="text-[#A0A0A0] truncate" style={{ fontFamily: 'Lexend, sans-serif', fontSize: '12px' }}>
             Applied for: {roleInfo?.role_title || 'Role'}
           </p>
         </div>
@@ -92,7 +92,7 @@ export const ProposalCard: React.FC<ProposalCardProps> = React.memo(({
           >
             {proposal.availability_hours} hrs/wk
           </span>
-          <span className="text-[#555555]" style={{ fontFamily: '"Mona Sans", sans-serif', fontSize: '11px' }}>
+          <span className="text-[#555555]" style={{ fontFamily: 'Lexend, sans-serif', fontSize: '11px' }}>
             {formatDistanceToNow(new Date(proposal.created_at), { addSuffix: true }).replace('about ', '')}
           </span>
         </div>
@@ -102,7 +102,7 @@ export const ProposalCard: React.FC<ProposalCardProps> = React.memo(({
       <div className="mb-4">
         <p 
           className={`text-[#C0C0C0] leading-[1.6] ${!isExpanded ? 'line-clamp-3' : ''} cursor-pointer`}
-          style={{ fontFamily: '"Mona Sans", sans-serif', fontSize: '14px' }}
+          style={{ fontFamily: 'Lexend, sans-serif', fontSize: '14px' }}
           onClick={() => setIsExpanded(!isExpanded)}
         >
           {proposal.expertise_summary}
@@ -111,12 +111,12 @@ export const ProposalCard: React.FC<ProposalCardProps> = React.memo(({
 
       {/* ─── HOW WILL CONTRIBUTE ─── */}
       <div className="mb-4 p-3 rounded-[8px]" style={{ background: 'rgba(255,255,255,0.02)' }}>
-        <p className="text-[#555555] mb-1" style={{ fontFamily: '"Mona Sans", sans-serif', fontSize: '12px' }}>
+        <p className="text-[#555555] mb-1" style={{ fontFamily: 'Lexend, sans-serif', fontSize: '12px' }}>
           What they'll build:
         </p>
         <p 
           className={`text-[#C0C0C0] ${!isExpanded ? 'line-clamp-3' : ''}`}
-          style={{ fontFamily: '"Mona Sans", sans-serif', fontSize: '13px' }}
+          style={{ fontFamily: 'Lexend, sans-serif', fontSize: '13px' }}
         >
           {proposal.how_i_will_contribute}
         </p>
@@ -187,7 +187,7 @@ export const ProposalCard: React.FC<ProposalCardProps> = React.memo(({
             <Check size={12} /> Joined Team
           </span>
           {proposal.joined_at && (
-            <span className="text-[#555]" style={{ fontFamily: '"Mona Sans", sans-serif', fontSize: '11px' }}>
+            <span className="text-[#555]" style={{ fontFamily: 'Lexend, sans-serif', fontSize: '11px' }}>
               Added {formatDistanceToNow(new Date(proposal.joined_at), { addSuffix: true })}
             </span>
           )}

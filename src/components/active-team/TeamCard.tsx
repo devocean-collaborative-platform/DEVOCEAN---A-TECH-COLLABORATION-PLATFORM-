@@ -525,11 +525,12 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
                   <div className={cn(
                     "w-2 h-2 rounded-full", 
                     workspace.workspace_status === 'completed' ? "bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.5)]" :
+                    workspace.workspace_status === 'pending' ? "bg-[#F59E0B] shadow-[0_0_8px_rgba(245,158,11,0.5)]" :
                     status === 'active' ? "bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.5)]" : 
                     status === 'pending' ? "bg-[#F59E0B]" : "bg-[#F43F5E]"
                   )} />
                   <span className="font-lexend text-[11px] sm:text-[13px] text-white/70 font-medium capitalize">
-                    {workspace.workspace_status === 'completed' ? 'Completed' : status}
+                    {workspace.workspace_status === 'completed' ? 'Completed' : workspace.workspace_status === 'pending' ? 'Payment Pending' : status}
                   </span>
                   {isOwner && (
                     <button 
@@ -572,14 +573,17 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
             <div className="mt-auto pt-6">
                {status === 'active' && (
                  <ShinyButton className="w-full h-11 transition-all" style={{ borderColor: `${typeColor}30`, backgroundColor: `${typeColor}10` }} onClick={() => {
-                   if (workspace.workspace_status === 'completed' && !isOwner) {
+                   if (workspace.workspace_status === 'pending' && isOwner) {
+                     setShowPlanModal(true);
+                   } else if (workspace.workspace_status === 'completed' && !isOwner) {
                      setActiveModal('view_completion');
                    } else {
                      router.push(`/active-team/${workspace.id}`);
                    }
                  }}>
                    <span className="text-[14px] font-lexend font-bold flex items-center justify-center gap-2 group-hover/btn:gap-3 transition-all" style={{ color: typeColor }}>
-                     {workspace.workspace_status === 'completed' ? 'View Archive' : 'Open Workspace'} <ArrowRight className="w-4 h-4" />
+                     {workspace.workspace_status === 'pending' && isOwner ? 'Complete Payment' :
+                      workspace.workspace_status === 'completed' ? 'View Archive' : 'Open Workspace'} <ArrowRight className="w-4 h-4" />
                    </span>
                  </ShinyButton>
                )}
@@ -622,6 +626,12 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
           </div>
         </BorderGlow>
       </motion.div>
+
+      <WorkspacePlanModal 
+        isOpen={showPlanModal}
+        onClose={() => setShowPlanModal(false)}
+        workspaceId={workspace.id}
+      />
 
       {/* MODALS */}
       <Dialog.Root open={!!activeModal} onOpenChange={(o) => !o && setActiveModal(null)}>

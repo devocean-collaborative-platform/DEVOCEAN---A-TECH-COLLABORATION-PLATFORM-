@@ -44,14 +44,14 @@ export const hubPostService = {
   },
 
   async updateHubPost(id: string, postData: Partial<HubPost>) {
-    const { data, error } = await (supabase as any)
-      .from('expertise_hub_posts')
-      .update(postData)
-      .eq('id', id)
-      .select()
-      .single();
-    if (error) throw error;
-    return data as HubPost;
+    const res = await fetch(`/api/expertise-hub/posts/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(postData)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to update post');
+    return data.post as HubPost;
   },
 
   async hardDeleteHubPost(id: string) {

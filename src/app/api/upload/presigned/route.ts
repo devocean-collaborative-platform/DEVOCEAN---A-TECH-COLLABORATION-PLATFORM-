@@ -72,7 +72,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const ext = finalFilename.includes('.') ? finalFilename.split('.').pop()?.toLowerCase() ?? 'bin' : 'bin'
+    const MIME_TO_EXT: Record<string, string> = {
+      'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+      'image/gif': 'gif', 'application/pdf': 'pdf', 'text/plain': 'txt',
+      'application/msword': 'doc',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx'
+    }
+    const ext = MIME_TO_EXT[finalContentType] ?? 'bin'
     const key = `${endpointKey}/${userId}/${uuidv4()}.${ext}`
 
     console.log(`[/api/upload/presigned] Generating URL for key: ${key}, type: ${finalContentType}`)
@@ -80,14 +86,12 @@ export async function POST(req: NextRequest) {
     const command = new PutObjectCommand({
       Bucket: BUCKET_NAME,
       Key: key,
-      // We don't sign ContentType here to be more flexible with browser headers, 
-      // but we still return it in the response for the client to use.
-      // ContentType: contentType, 
+      ContentType: finalContentType, 
     })
 
     const s3 = getS3Client()
     const presignedUrl = await getSignedUrl(s3, command, { 
-      expiresIn: 3600,
+      expiresIn: 300,
     })
 
     const publicUrl = `${PUBLIC_URL}/${key}`

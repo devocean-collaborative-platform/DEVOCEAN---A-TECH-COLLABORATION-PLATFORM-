@@ -3,7 +3,7 @@ import React, { useMemo, useState, useRef, useCallback, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Heart, FileText, Clock, BadgeCheck, Trash2,
-  ChevronDown, Edit2, MoreVertical, MessageSquare, X
+  ChevronDown, Edit2, MoreVertical, MessageSquare, X, Plus, CheckCircle2, Undo2, Loader2
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
@@ -11,6 +11,8 @@ import { HubPost, HubRole, RoleStatus } from '../types';
 import { RolePill } from './RolePill';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { proposalService } from '../services/proposalService';
+import { useUserStore } from '@/store/useUserStore';
 
 interface HubPostCardProps {
   post: HubPost;
@@ -20,6 +22,8 @@ interface HubPostCardProps {
   onViewFullBuild: (post: HubPost) => void;
   onToggleInterest: (post: HubPost) => void;
   onDelete?: (post: HubPost) => void;
+  onEdit?: (post: HubPost) => void;
+  onAddRole?: (post: HubPost) => void;
 }
 
 const getDomainColor = (domain: string) => {
@@ -48,10 +52,14 @@ export const HubPostCard: React.FC<HubPostCardProps> = React.memo(({
   onViewFullBuild,
   onToggleInterest,
   onDelete,
+  onEdit,
+  onAddRole,
 }) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  const { profile } = useUserStore();
+  const isClientRole = profile?.user_role === 'client';
 
   // ── Local UI state ────────────────────────────────────────────────────────
   const [isExpanded, setIsExpanded] = useState(false);
@@ -81,6 +89,41 @@ export const HubPostCard: React.FC<HubPostCardProps> = React.memo(({
   const filledRolesCount = roles.length - openRolesCount;
   const visibleRoles = isExpanded ? roles : roles.slice(0, 3);
   const hiddenRolesCount = Math.max(0, roles.length - 3);
+  // Feature 1 — smart proposal-status-aware blocking
+  const myProposals = useMemo(() => (post.my_proposals || []) as any[], [post.my_proposals]);
+
+  // Permanently blocked: already accepted onto the team
+  const isAcceptedOnCard = !isOwner && myProposals.some((p: any) => p.status === 'ACCEPTED');
+  // Temporarily blocked: proposal is still being reviewed
+  const hasPendingOnCard = !isOwner && myProposals.some((p: any) => ['PENDING', 'UNDER_REVIEW'].includes(p.status));
+  // Set of role IDs the developer was rejected from (cannot re-apply to these)
+  const rejectedRoleIds = useMemo(
+    () => new Set(myProposals.filter((p: any) => p.status === 'REJECTED').map((p: any) => p.role_id)),
+    [myProposals]
+  );
+  // Badge shown when all Apply buttons are hidden
+  const hasApplied = isAcceptedOnCard || hasPendingOnCard;
+  // ID of the active pending/under-review proposal (needed to call withdraw)
+  const pendingProposal = myProposals.find((p: any) => ['PENDING', 'UNDER_REVIEW'].includes(p.status));
+
+  // ── Withdraw handler ───────────────────────────────────────────────────────
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
+
+  const handleWithdraw = useCallback(async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!pendingProposal?.id || isWithdrawing) return;
+    if (!confirm('Withdraw your proposal for this build card?\n\nYou will be able to apply for other open roles on this card after withdrawing.')) return;
+    setIsWithdrawing(true);
+    try {
+      await proposalService.withdrawProposal(pendingProposal.id);
+      toast.success('Proposal withdrawn. You can now apply for other roles on this card.');
+      queryClient.invalidateQueries({ queryKey: ['hub-posts'], exact: false });
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to withdraw proposal.');
+    } finally {
+      setIsWithdrawing(false);
+    }
+  }, [pendingProposal, isWithdrawing, queryClient]);
 
   // ── Sync like state when post data refreshes from server ─────────────────
   useEffect(() => {
@@ -342,7 +385,7 @@ export const HubPostCard: React.FC<HubPostCardProps> = React.memo(({
                         onClick={(e) => {
                           e.stopPropagation();
                           setShowOwnerMenu(false);
-                          toast.info('Edit functionality coming soon');
+                          if (onEdit) onEdit(post);
                         }}
                         className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-white hover:bg-white/[0.06] transition-colors"
                         style={{ fontFamily: 'Lexend, sans-serif' }}
@@ -444,12 +487,62 @@ export const HubPostCard: React.FC<HubPostCardProps> = React.memo(({
             >
               OPEN ROLES
             </span>
-            <span
-              className="text-[#555555]"
-              style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: '11px' }}
-            >
-              {openRolesCount} open · {filledRolesCount} filled
-            </span>
+            <div className="flex items-center gap-3">
+              {/* Feature 3: Add Role button — owner only */}
+              {isOwner && onAddRole && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); onAddRole(post); }}
+                  className="flex items-center gap-1 transition-colors hover:opacity-80"
+                  style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: '10px', color: '#00D4FF' }}
+                >
+                  <Plus size={11} /> Add Role
+                </button>
+              )}
+              {/* Feature 1: status-aware badge — non-owners only */}
+              {isAcceptedOnCard && (
+                <span
+                  className="flex items-center gap-1"
+                  style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: '10px', color: '#22C55E' }}
+                >
+                  <CheckCircle2 size={11} /> In Team
+                </span>
+              )}
+              {hasPendingOnCard && !isAcceptedOnCard && (
+                <div className="flex items-center gap-2">
+                  {/* Pending badge */}
+                  <span
+                    className="flex items-center gap-1"
+                    style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: '10px', color: '#F59E0B' }}
+                  >
+                    <CheckCircle2 size={11} /> Pending Review
+                  </span>
+                  {/* Withdraw button */}
+                  <button
+                    onClick={handleWithdraw}
+                    disabled={isWithdrawing}
+                    className="flex items-center gap-1 px-2 py-0.5 rounded-[5px] transition-all hover:bg-red-500/10 disabled:opacity-50"
+                    style={{
+                      fontFamily: '"JetBrains Mono", monospace',
+                      fontSize: '10px',
+                      color: '#EF4444',
+                      border: '1px solid rgba(239,68,68,0.25)',
+                    }}
+                    title="Withdraw your proposal"
+                  >
+                    {isWithdrawing
+                      ? <><Loader2 size={10} className="animate-spin" /> Withdrawing...</>
+                      : <><Undo2 size={10} /> Withdraw</>
+                    }
+                  </button>
+                </div>
+              )}
+              <span
+                className="text-[#555555]"
+                style={{ fontFamily: '"JetBrains Mono", monospace', fontSize: '11px' }}
+              >
+                {openRolesCount} open · {filledRolesCount} filled
+              </span>
+            </div>
           </div>
 
           <div className="space-y-0">
@@ -465,7 +558,12 @@ export const HubPostCard: React.FC<HubPostCardProps> = React.memo(({
                     role={role}
                     isOwner={isOwner}
                     currentUserId={currentUserId}
-                    onApply={(r) => onApply(post, r)}
+                    // Smart per-role Apply guard based on proposal status
+                    onApply={
+                      isClientRole || isAcceptedOnCard || hasPendingOnCard || rejectedRoleIds.has(role.id)
+                        ? undefined
+                        : (r) => onApply(post, r)
+                    }
                     onCloseRole={handleCloseRole}
                   />
                 </motion.div>

@@ -67,7 +67,8 @@ export async function GET(
     // Moved up earlier
 
     const scopes = ['repo', 'read:user'].join(' ')
-    const statePayload = JSON.stringify({ workspaceId, userId: supabaseUserId })
+    const nonce = crypto.randomUUID()
+    const statePayload = JSON.stringify({ workspaceId, userId: supabaseUserId, nonce })
     const state = Buffer.from(statePayload).toString('base64')
 
     const githubAuthUrl =
@@ -78,7 +79,16 @@ export async function GET(
 
     console.log(`[github/auth-url] Generated URL for workspace=${workspaceId}, user=${supabaseUserId}`)
 
-    return NextResponse.json({ url: githubAuthUrl })
+    const response = NextResponse.json({ url: githubAuthUrl })
+    // Set HttpOnly cookie for CSRF protection (expires in 10 minutes)
+    response.cookies.set('github_oauth_nonce', nonce, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 600, // 10 minutes
+    })
+    return response
   } catch (err: any) {
     console.error('[github/auth-url] Unexpected error:', err)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

@@ -173,7 +173,7 @@ export async function PATCH(
       )
     }
 
-    if (!['owner', 'team_admin'].includes(ownerMembership.role as string)) {
+    if (!['owner', 'admin'].includes(ownerMembership.role as string)) {
       return Response.json(
         { error: 'INSUFFICIENT_ROLE', message: 'Only workspace owners or admins can add members.' },
         { status: 403 }
@@ -186,6 +186,25 @@ export async function PATCH(
       .select('id, name')
       .eq('id', workspace_id)
       .single()
+
+    // ── Pre-check: is developer already an active member? ─────────────────
+    const { data: existingMember } = await adminClient
+      .from('workspace_members')
+      .select('id, status')
+      .eq('workspace_id', workspace_id)
+      .eq('user_id', p.developer_id)
+      .maybeSingle()
+
+    if (existingMember && existingMember.status === 'active') {
+      return Response.json(
+        {
+          success: false,
+          error: 'ALREADY_MEMBER',
+          message: `${p.developer?.full_name ?? 'This developer'} is already an active member of this workspace.`,
+        },
+        { status: 200 }
+      )
+    }
 
     // ── 1. Update proposal ────────────────────────────────────────────────
     const { error: proposalUpdateErr } = await (adminClient as any)
@@ -207,7 +226,10 @@ export async function PATCH(
 
     // ── Update role if close_role is true ─────────────────────────────────
     if (close_role && p.role_id) {
-      await (adminClient as any).from('expertise_hub_roles').update({ status: 'filled' }).eq('id', p.role_id)
+      const { error: roleUpdateErr } = await (adminClient as any).from('expertise_hub_roles').update({ status: 'closed' }).eq('id', p.role_id)
+      if (roleUpdateErr) {
+        console.error('[hub/respond] role update error:', roleUpdateErr)
+      }
       
       // Reject all other pending proposals for this role
       await (adminClient as any)
@@ -218,24 +240,15 @@ export async function PATCH(
         .neq('id', proposalId)
     }
 
-    // ── 2. Add or Update workspace_members ───────────────────────────────
-    const { data: existingMember } = await adminClient
-      .from('workspace_members')
-      .select('id, status')
-      .eq('workspace_id', workspace_id)
-      .eq('user_id', p.developer_id)
-      .maybeSingle()
-
     let memberError = null;
 
     if (existingMember) {
-      if (existingMember.status !== 'active') {
-        const { error } = await adminClient
-          .from('workspace_members')
-          .update({ status: 'active', role: 'member', project_role: p.role?.role_title ?? null })
-          .eq('id', existingMember.id)
-        memberError = error
-      }
+      // Re-activate a previously removed member
+      const { error } = await adminClient
+        .from('workspace_members')
+        .update({ status: 'active', role: 'member', project_role: p.role?.role_title ?? null })
+        .eq('id', existingMember.id)
+      memberError = error
     } else {
       const { error } = await adminClient
         .from('workspace_members')

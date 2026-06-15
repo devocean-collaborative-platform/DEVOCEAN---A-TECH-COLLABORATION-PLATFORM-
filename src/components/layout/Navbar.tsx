@@ -118,9 +118,10 @@ export function Navbar() {
       navigation = [
         ...base,
         { name: 'Client Portal', href: '/client-portal' },
+        { name: 'Expertise Hub', href: '/expertise-hub' },
         { name: 'Client Profile', href: '/profile' },
       ]
-    } else {
+    } else if (profile?.user_role === 'developer') {
       // Developer navigation
       navigation = [
         ...base,
@@ -128,10 +129,6 @@ export function Navbar() {
         { name: 'Expertise Hub', href: '/expertise-hub' },
         { name: 'Profile', href: '/profile' },
       ]
-    }
-
-    if (isAdmin) {
-      navigation.splice(1, 0, { name: 'Admin Portal', href: '/admin' })
     }
 
     return navigation
@@ -154,7 +151,7 @@ export function Navbar() {
           
           {/* LEFT SIDE: LOGO */}
           <div className="flex-1 flex justify-start">
-            <Link href="/" className="flex items-center gap-2 group relative z-50 -translate-x-2 sm:-translate-x-3 lg:-translate-x-8 xl:-translate-x-12">
+            <Link href="/" className="flex items-center gap-2 group relative z-50 -translate-x-4 sm:-translate-x-6 lg:-translate-x-10 xl:-translate-x-16">
                <Logo size="md" />
             </Link>
           </div>
@@ -241,7 +238,7 @@ export function Navbar() {
           )}
 
           {/* RIGHT SIDE ACTIONS */}
-          <div className="flex-1 flex items-center justify-end gap-4 sm:gap-6 lg:translate-x-4 xl:translate-x-6">
+          <div className="flex-1 flex items-center justify-end gap-4 sm:gap-6">
             
             {/* Search - Desktop vs Tablet/Mobile */}
             {/* Desktop Search */}

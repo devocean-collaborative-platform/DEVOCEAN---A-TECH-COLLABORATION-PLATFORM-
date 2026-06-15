@@ -50,7 +50,7 @@ export function LegalDocumentsPanel({
       formData.append('workspace_id', workspaceId)
       formData.append('file', selectedFile)
 
-      const uploadRes = await fetch('/api/upload/message-attachment', {
+      const uploadRes = await fetch('/api/media/message-attachment', {
         method: 'POST',
         body: formData,
       })

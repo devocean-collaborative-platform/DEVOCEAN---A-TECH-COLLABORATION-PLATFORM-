@@ -57,6 +57,10 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'avatars.githubusercontent.com',
       },
+      {
+        protocol: 'https',
+        hostname: 'cdn.jsdelivr.net',
+      },
     ],
   },
   async headers() {
@@ -64,10 +68,27 @@ const nextConfig: NextConfig = {
       {
         source: '/(.*)',
         headers: [
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'accelerometer=*' },
           {
-            key: 'Permissions-Policy',
-            // Allow accelerometer for Razorpay (fraud detection/biometrics)
-            value: 'accelerometer=*',
+            key: 'Content-Security-Policy',
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://clerk.dev https://*.clerk.accounts.dev https://checkout.razorpay.com https://cdn.lordicon.com",
+              "worker-src 'self' blob:",
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+              "font-src 'self' https://fonts.gstatic.com",
+              "img-src 'self' data: blob: https://img.clerk.com https://images.clerk.dev https://*.r2.dev https://*.supabase.co https://avatars.githubusercontent.com https://api.dicebear.com https://cdn.jsdelivr.net https://*.razorpay.com",
+              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://clerk.dev https://*.clerk.accounts.dev https://cdn.lordicon.com https://*.razorpay.com",
+              "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com",
+              "frame-ancestors 'none'",
+            ].join('; ')
+          },
+          {
+            key: 'Strict-Transport-Security',
+            value: 'max-age=63072000; includeSubDomains; preload'
           },
         ],
       },

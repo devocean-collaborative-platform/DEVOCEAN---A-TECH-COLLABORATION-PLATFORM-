@@ -108,6 +108,14 @@ export async function POST(request: Request) {
       return Response.json({ error: 'USER_NOT_FOUND', message: 'User record not found.' }, { status: 404 })
     }
 
+    // Fetch members to determine if this is a reactivation and to notify them later
+    const { data: members, error: membersError } = await supabase
+      .from('workspace_members')
+      .select('user_id')
+      .eq('workspace_id', workspace_id)
+      .eq('status', 'active')
+      .neq('user_id', user.id)
+
     // ── Detect reactivation BEFORE making any changes ────────────────────
     // A reactivation is when the workspace was previously marked as 'completed'
     // by the owner, or the subscription was blocked/cancelled.
@@ -128,9 +136,9 @@ export async function POST(request: Request) {
     const teamName        = existingWs?.name || 'the team'
 
     // isReactivation = workspace was 'completed' OR subscription was 'cancelled'/'blocked'
-    const isReactivation  = prevWsStatus === 'completed'
-                          || prevSubStatus === 'cancelled'
-                          || prevSubStatus === 'blocked'
+    // FIX: restore/route.ts sets workspace_status to 'active' before payment, so prevWsStatus check fails.
+    // Also, if a team has members and they are paying, it must be a reactivation (since ALREADY_ACTIVE blocks early renewals).
+    const isReactivation  = members && members.length > 0
 
     console.log('[workspace/verify] Reactivation check:', {
       prevWsStatus,
@@ -216,13 +224,7 @@ export async function POST(request: Request) {
     }
 
     // ── STEP 6: Notify all active workspace members in real-time ──────────
-    // Fetch every member EXCEPT the owner — they already know, they paid.
-    const { data: members, error: membersError } = await supabase
-      .from('workspace_members')
-      .select('user_id')
-      .eq('workspace_id', workspace_id)
-      .eq('status', 'active')
-      .neq('user_id', user.id)
+    // We already fetched members earlier.
 
     console.log('[workspace/verify] Members to notify:', members?.length ?? 0, membersError ? `(fetch error: ${JSON.stringify(membersError)})` : '')
 

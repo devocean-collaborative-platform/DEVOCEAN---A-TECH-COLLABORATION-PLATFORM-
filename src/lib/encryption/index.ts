@@ -22,11 +22,11 @@ export { encryptMessage, decryptMessage } from './crypto'
 /**
  * Resolve (or derive + cache) the CryptoKey for a workspace.
  */
-async function resolveKey(workspaceId: string): Promise<CryptoKey> {
+async function resolveKey(workspaceId: string, providedSalt?: string): Promise<CryptoKey> {
   const cached = getKey(workspaceId)
   if (cached) return cached
 
-  const key = await deriveTeamKey(workspaceId)
+  const key = await deriveTeamKey(workspaceId, providedSalt)
   setKey(workspaceId, key)
   return key
 }
@@ -49,8 +49,9 @@ async function resolveKey(workspaceId: string): Promise<CryptoKey> {
 export async function encryptForWorkspace(
   plaintext: string,
   workspaceId: string,
+  providedSalt?: string
 ): Promise<string> {
-  const key = await resolveKey(workspaceId)
+  const key = await resolveKey(workspaceId, providedSalt)
   return encryptMessage(plaintext, key)
 }
 
@@ -75,9 +76,10 @@ export async function encryptForWorkspace(
 export async function decryptForWorkspace(
   base64: string,
   workspaceId: string,
+  providedSalt?: string
 ): Promise<string | null> {
   try {
-    const key = await resolveKey(workspaceId)
+    const key = await resolveKey(workspaceId, providedSalt)
     return decryptMessage(base64, key)
   } catch {
     // Key derivation failure (missing env var, etc.)

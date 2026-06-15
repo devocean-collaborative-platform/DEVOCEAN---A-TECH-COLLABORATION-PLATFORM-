@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react'
 import { useTeamStore } from '@/store/useTeamStore'
 import { deriveTeamKey } from '@/lib/encryption/keyDerive'
+import { getEncryptionSalt } from '@/app/actions/encryption'
 import { decryptMessage } from '@/lib/encryption/crypto'
 import * as keyCache from '@/lib/encryption/keyCache'
 import { useTeamChat } from '@/lib/realtime/useTeamChat'
@@ -207,7 +208,8 @@ export function WorkspaceClient({
         let key = keyCache.getKey(workspaceId)
 
         if (!key) {
-          key = await deriveTeamKey(workspaceId)
+          const salt = await getEncryptionSalt()
+          key = await deriveTeamKey(workspaceId, salt)
           keyCache.setKey(workspaceId, key)
         }
 
@@ -241,7 +243,7 @@ export function WorkspaceClient({
         console.error('[WorkspaceClient] Key derivation / decryption failed:', err)
         if (!cancelled) {
           setDecryptionError(
-            'Failed to derive encryption key. Check that NEXT_PUBLIC_ENCRYPTION_SALT is set.',
+            'Failed to derive encryption key. Check that the server encryption salt is configured properly.',
           )
         }
       } finally {

@@ -25,46 +25,31 @@ async function uploadFileToR2(
   file: File,
   endpoint: string
 ): Promise<UploadResult> {
-  // Step 1: Get presigned URL from our API
-  const res = await fetch('/api/upload/presigned', {
+  console.log(`[uploadFileToR2] Starting direct upload via API...`)
+  
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('endpoint', endpoint)
+
+  const res = await fetch('/api/media/direct', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      filename: file.name,
-      contentType: file.type,
-      endpoint,
-      fileSize: file.size,
-    }),
+    body: formData,
   })
 
   if (!res.ok) {
-    let msg = `Failed to get upload URL (${res.status})`
+    let msg = `Failed to upload file (${res.status})`
     try {
       const data = await res.json()
       if (data?.error) msg = data.error
     } catch {}
+    console.error('[uploadFileToR2] Server error:', msg)
     throw new Error(msg)
   }
 
-  const { presignedUrl, url, key } = await res.json()
+  const { url, key } = await res.json()
 
-  if (!presignedUrl || !url) {
-    throw new Error('Server returned invalid upload URL')
-  }
-
-  // Step 2: PUT file directly to R2 using the presigned URL
-  console.log(`[uploadFileToR2] Starting upload to R2...`)
-  const uploadRes = await fetch(presignedUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': file.type || 'application/octet-stream' },
-    body: file,
-    mode: 'cors',
-  })
-
-  if (!uploadRes.ok) {
-    const errorText = await uploadRes.text().catch(() => 'Unknown error')
-    console.error('[uploadFileToR2] Storage error:', errorText)
-    throw new Error(`Upload to storage failed (${uploadRes.status}). ${errorText.includes('CORS') ? 'Check R2 CORS settings.' : ''}`)
+  if (!url || !key) {
+    throw new Error('Server returned invalid upload response')
   }
 
   return { url, key, name: file.name, size: file.size }

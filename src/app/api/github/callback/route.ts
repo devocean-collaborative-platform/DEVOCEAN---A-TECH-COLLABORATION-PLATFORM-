@@ -21,6 +21,7 @@ export async function GET(request: NextRequest) {
     const state = searchParams.get('state')
     
     let supabaseUserId = ''
+    let stateNonce = ''
 
     if (!state) {
       console.error('[github/callback] Missing state parameter')
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest) {
       const decodedState = JSON.parse(Buffer.from(state, 'base64').toString('utf-8'))
       workspaceId = decodedState.workspaceId
       supabaseUserId = decodedState.userId
+      stateNonce = decodedState.nonce
       console.log(`[github/callback] Decoded state: workspace=${workspaceId}, user=${supabaseUserId}`)
     } catch (e) {
       console.warn('[github/callback] State decode failed, trying legacy fallback:', state)
@@ -52,6 +54,13 @@ export async function GET(request: NextRequest) {
     // supabaseUserId passed through the state payload.
     if (!supabaseUserId) {
       return Response.json({ error: 'User not found in state payload' }, { status: 404 })
+    }
+
+    // CSRF Protection: Verify Nonce
+    const cookieNonce = request.cookies.get('github_oauth_nonce')?.value
+    if (!cookieNonce || cookieNonce !== stateNonce) {
+      console.error('[github/callback] CSRF nonce mismatch or missing')
+      return NextResponse.redirect(new URL(`/workspace/${workspaceId}?error=csrf_validation_failed`, request.url))
     }
 
     // 3. Exchange code for access token
@@ -107,7 +116,10 @@ export async function GET(request: NextRequest) {
 
     // Redirect back to workspace settings to select repository
     // We use a relative redirect here to be safer with different domains/environments
-    return NextResponse.redirect(new URL(`/workspace/${workspaceId}?github_connected=true`, request.url))
+    const response = NextResponse.redirect(new URL(`/workspace/${workspaceId}?github_connected=true`, request.url))
+    // Clear the nonce cookie
+    response.cookies.delete('github_oauth_nonce')
+    return response
   } catch (err: any) {
     console.error('[github/callback] Unexpected error:', err)
     

@@ -18,6 +18,8 @@ import { PostHubModal } from './PostHubModal';
 import { ProposalModal } from './ProposalModal';
 import { OwnerProposalPanel } from './OwnerProposalPanel';
 import { JoinTeamModal } from './JoinTeamModal';
+import { AddRoleModal } from './AddRoleModal';
+import { EditBuildModal } from './EditBuildModal';
 
 // Full-build detail modal (inline, simple)
 const FullBuildModal: React.FC<{ post: HubPost; onClose: () => void }> = ({ post, onClose }) => {
@@ -147,7 +149,7 @@ export const ExpertiseHubPage: React.FC = () => {
       .then(r => r.json())
       .then(d => {
         if (d.workspaces) {
-          const myWorkspaces = d.workspaces.filter((ws: any) => ws.my_role === 'owner' || ws.my_role === 'team_admin');
+          const myWorkspaces = d.workspaces.filter((ws: any) => ws.my_role === 'owner' || ws.my_role === 'admin');
           setOwnedWorkspaces(myWorkspaces.map((ws: any) => ({
              id: ws.id, 
              name: ws.name, 
@@ -217,7 +219,20 @@ export const ExpertiseHubPage: React.FC = () => {
   const { filters, updateFilters } = useHubFilters();
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useHubPosts(filters);
   const allPosts = useMemo(() => data?.pages.flatMap(page => page) || [], [data]);
-  const { results: displayPosts } = useHubSearch(allPosts, 'project_title');
+  const { results: displayPosts } = useHubSearch(allPosts, (post: HubPost, term: string) => {
+    const t = term.toLowerCase();
+    return (
+      (post.project_title?.toLowerCase() || '').includes(t) ||
+      (post.short_description?.toLowerCase() || '').includes(t) ||
+      (post.full_description?.toLowerCase() || '').includes(t) ||
+      (post.tech_domain?.toLowerCase() || '').includes(t) ||
+      (post.tech_stack || []).some(tech => tech.toLowerCase().includes(t)) ||
+      (post.roles || []).some(r => 
+        (r.role_title?.toLowerCase() || '').includes(t) || 
+        (r.key_requirement?.toLowerCase() || '').includes(t)
+      )
+    );
+  });
 
   // Sync stats with actual returned posts
   useEffect(() => {
@@ -236,6 +251,8 @@ export const ExpertiseHubPage: React.FC = () => {
   const [selectedPostForPanel, setSelectedPostForPanel] = useState<HubPost | null>(null);
   const [selectedPostForView, setSelectedPostForView] = useState<HubPost | null>(null);
   const [selectedProposalToJoin, setSelectedProposalToJoin] = useState<HubProposal | null>(null);
+  const [addRoleTargetPost, setAddRoleTargetPost] = useState<HubPost | null>(null);
+  const [editingPost, setEditingPost] = useState<HubPost | null>(null);
 
   const { mutateAsync: joinTeam } = useJoinTeam(selectedPostForPanel?.id || '');
 
@@ -274,9 +291,10 @@ export const ExpertiseHubPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['proposals', selectedPostForPanel?.id] });
       return true;
     } catch (err: any) {
-      console.error(err);
-      toast.error(err.message || 'Failed to add developer to team');
-      return false;
+      if (!err.message?.includes('already an active member')) {
+        console.error(err);
+      }
+      return err.message || 'Failed to add developer to team';
     }
   }, [selectedProposalToJoin, joinTeam, selectedPostForPanel, queryClient]);
 
@@ -320,6 +338,8 @@ export const ExpertiseHubPage: React.FC = () => {
         onViewFullBuild={setSelectedPostForView}
         onToggleInterest={handleToggleInterest}
         onDelete={handleDeletePost}
+        onEdit={setEditingPost}
+        onAddRole={setAddRoleTargetPost}
       />
 
       {/* Modals */}
@@ -364,6 +384,23 @@ export const ExpertiseHubPage: React.FC = () => {
           workspaces={ownedWorkspaces}
           developerInfo={(selectedProposalToJoin as any).developer}
           roleInfo={(selectedProposalToJoin as any).role}
+        />
+      )}
+
+      {/* Feature 3: Add Role Modal — owner only */}
+      {addRoleTargetPost && (
+        <AddRoleModal
+          isOpen={true}
+          onClose={() => setAddRoleTargetPost(null)}
+          post={addRoleTargetPost}
+        />
+      )}
+
+      {editingPost && (
+        <EditBuildModal
+          isOpen={true}
+          onClose={() => setEditingPost(null)}
+          post={editingPost}
         />
       )}
     </div>

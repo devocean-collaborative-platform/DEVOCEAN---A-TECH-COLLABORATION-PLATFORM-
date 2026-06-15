@@ -89,7 +89,7 @@ export function ProfessionDropdown({ isOpen, onMouseEnter, onMouseLeave }: Profe
               <h3 className="font-lexend font-semibold text-sm text-white/80 tracking-wide uppercase">Domains</h3>
             </div>
             
-            <div className="overflow-y-auto flex-1 p-2 custom-scrollbar">
+            <div data-lenis-prevent="true" className="overflow-y-auto flex-1 p-2 custom-scrollbar">
               {DOMAINS.map((domain) => (
                 <Link
                   key={domain.id}

@@ -35,18 +35,22 @@ const KEY_LENGTH_BITS = 256
  * @returns A CryptoKey suitable for AES-GCM encrypt/decrypt operations.
  * @throws If the ENCRYPTION_SALT env var is missing.
  */
-export async function deriveTeamKey(workspaceId: string): Promise<CryptoKey> {
-  // ── 1. Read the salt from env ───────────────────────────────────────────────
-  const saltString = process.env.NEXT_PUBLIC_ENCRYPTION_SALT
+export async function deriveTeamKey(workspaceId: string, providedSalt?: string): Promise<CryptoKey> {
+  // ── 1. Read the salt ───────────────────────────────────────────────
+  // If we're on the server, we can read directly from env.
+  // If we're on the client, the caller MUST provide the salt (fetched securely via Server Action).
+  const isServer = typeof window === 'undefined'
+  const saltString = providedSalt || (isServer ? (process.env.ENCRYPTION_SALT || process.env.NEXT_PUBLIC_ENCRYPTION_SALT) : null)
+  
   if (!saltString) {
     throw new Error(
-      '[deriveTeamKey] Missing NEXT_PUBLIC_ENCRYPTION_SALT environment variable. ' +
-      'Set it in .env.local to a random string of at least 32 characters.',
+      '[deriveTeamKey] Missing ENCRYPTION_SALT. If calling from the client, you must provide it securely via Server Action.',
     )
   }
 
   const encoder = new TextEncoder()
-  const salt = encoder.encode(saltString)
+  const cleanSaltString = saltString.replace(/\\r|\\n|\r|\n/g, '').trim()
+  const salt = encoder.encode(cleanSaltString)
   const inputKeyMaterial = encoder.encode(workspaceId)
 
   // ── 2. Import the workspace ID as raw PBKDF2 key material ───────────────────

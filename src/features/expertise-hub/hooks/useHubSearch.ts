@@ -1,7 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
 import { DEBOUNCE_DELAY } from '../constants';
 
-export const useHubSearch = <T>(items: T[], searchKey: keyof T, searchFn?: (term: string) => Promise<T[]>) => {
+export const useHubSearch = <T>(
+  items: T[], 
+  matchFnOrKey: keyof T | ((item: T, term: string) => boolean), 
+  searchFn?: (term: string) => Promise<T[]>
+) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedTerm, setDebouncedTerm] = useState('');
   const [serverResults, setServerResults] = useState<T[] | null>(null);
@@ -26,10 +30,13 @@ export const useHubSearch = <T>(items: T[], searchKey: keyof T, searchFn?: (term
     if (serverResults) return serverResults;
 
     return items.filter((item) => {
-      const val = item[searchKey];
+      if (typeof matchFnOrKey === 'function') {
+        return matchFnOrKey(item, debouncedTerm);
+      }
+      const val = item[matchFnOrKey];
       return String(val).toLowerCase().includes(debouncedTerm.toLowerCase());
     });
-  }, [debouncedTerm, items, searchKey, serverResults]);
+  }, [debouncedTerm, items, matchFnOrKey, serverResults]);
 
   return { searchTerm, setSearchTerm, results };
 };

@@ -8,7 +8,7 @@ interface JoinTeamModalProps {
   proposal: HubProposal;
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: (workspaceId: string, closeRole: boolean) => Promise<boolean | void>;
+  onConfirm: (workspaceId: string, closeRole: boolean) => Promise<boolean | string | void>;
   workspaces: Array<{ id: string; name: string; memberCount?: number; domainColor?: string }>;
   developerInfo?: {
     full_name?: string;
@@ -41,17 +41,21 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
   }, [isOpen]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const handleConfirm = async () => {
     if (!selectedWorkspace || isSubmitting) return;
     setIsSubmitting(true);
+    setErrorMsg('');
     try {
-      const success = await onConfirm(selectedWorkspace, closeRole);
-      if (success !== false) {
+      const result = await onConfirm(selectedWorkspace, closeRole);
+      if (result === true || result === undefined) {
         setIsSuccess(true);
         setTimeout(() => {
           onClose();
         }, 2500);
+      } else if (typeof result === 'string') {
+        setErrorMsg(result);
       }
     } finally {
       setIsSubmitting(false);
@@ -110,7 +114,7 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
                 <motion.div
                   initial={{ scale: 0 }}
                   animate={{ scale: [0, 1.2, 1] }}
-                  transition={{ type: 'spring', damping: 10, stiffness: 100 }}
+                  transition={{ type: 'tween', duration: 0.4, ease: 'easeOut' }}
                 >
                   <CheckCircle2 size={64} color="#22C55E" className="mb-6" />
                 </motion.div>
@@ -211,7 +215,7 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
                   {/* Role Close Toggle */}
                   <div className="flex items-center justify-between">
                     <span className="text-white" style={{ fontFamily: '"Mona Sans", sans-serif', fontSize: '13px' }}>
-                      Close the {roleTitle} role after adding
+                      Close this role after accepting this proposal
                     </span>
                     <button
                       type="button"
@@ -221,6 +225,13 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
                       <span className={`pointer-events-none inline-block h-[20px] w-[20px] transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${closeRole ? 'translate-x-[20px]' : 'translate-x-0'}`} />
                     </button>
                   </div>
+
+                  {/* Error Message */}
+                  {errorMsg && (
+                    <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm" style={{ fontFamily: '"Mona Sans", sans-serif' }}>
+                      {errorMsg}
+                    </div>
+                  )}
 
                   {/* Submit */}
                   <button

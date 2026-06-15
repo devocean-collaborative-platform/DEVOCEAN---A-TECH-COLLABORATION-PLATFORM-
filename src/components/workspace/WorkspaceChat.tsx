@@ -4,6 +4,8 @@ import React, { useEffect, useState, useRef } from 'react'
 
 import { decryptForWorkspace, encryptForWorkspace } from '@/lib/encryption'
 import { deriveTeamKey } from '@/lib/encryption/keyDerive'
+import { decryptMessage } from '@/lib/encryption/crypto'
+import { getEncryptionSalt } from '@/app/actions/encryption'
 import { useTeamStore } from '@/store/useTeamStore'
 import { Send, Image as ImageIcon, CheckCircle2, Bot, Lock, BarChart3, CalendarPlus, Reply, X, Copy, MoreHorizontal, Edit2, Trash2 } from 'lucide-react'
 import type { WorkspaceChatProps } from './types'
@@ -32,6 +34,8 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const longPressTimerRef = useRef<NodeJS.Timeout | null>(null)
   const [teamKey, setTeamKey] = useState<CryptoKey | null>(null)
+  const [encryptionSalt, setEncryptionSalt] = useState<string | null>(null)
+  const attemptedDecryptionRefs = useRef<Set<string>>(new Set())
 
   const handlePointerDown = (msgId: string) => {
     longPressTimerRef.current = setTimeout(() => {
@@ -48,7 +52,9 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
   useEffect(() => {
     async function initKey() {
       try {
-        const key = await deriveTeamKey(workspace.id)
+        const salt = await getEncryptionSalt()
+        setEncryptionSalt(salt)
+        const key = await deriveTeamKey(workspace.id, salt)
         setTeamKey(key)
       } catch (err) {
         console.error('Failed to derive team key:', err)
@@ -93,6 +99,44 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
     return () => { active = false }
   }, [workspace.id, setMessages])
 
+  // 2b. Decrypt loaded history when key is available
+  useEffect(() => {
+    if (!teamKey || !workspace.id || !messages[workspace.id]) return
+
+    let active = true
+    const decryptHistory = async () => {
+      const msgs = messages[workspace.id]
+      const toDecrypt = msgs.filter(m => 
+        m.is_encrypted && 
+        !m.decryptedContent && 
+        !m.is_system_message && 
+        !attemptedDecryptionRefs.current.has(m.id)
+      )
+      
+      if (toDecrypt.length === 0) return
+
+      toDecrypt.forEach(m => attemptedDecryptionRefs.current.add(m.id))
+
+      const updatedMsgs = await Promise.all(
+        msgs.map(async (m) => {
+          if (toDecrypt.some(d => d.id === m.id)) {
+            const plaintext = await decryptMessage(m.content, teamKey)
+            return { ...m, decryptedContent: plaintext || "[Decryption Failed]" }
+          }
+          return m
+        })
+      )
+
+      if (active) {
+        setMessages(workspace.id, updatedMsgs)
+      }
+    }
+
+    decryptHistory()
+    return () => { active = false }
+  }, [teamKey, messages, workspace.id, setMessages])
+
+
   const handleSend = async (e: React.FormEvent, overrideReplyId?: string) => {
     e.preventDefault()
     
@@ -128,9 +172,10 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
       // 2. Encryption
       let ciphertext: string
       try {
-        ciphertext = await encryptForWorkspace(text, workspace.id)
+        if (!encryptionSalt) throw new Error('Encryption salt not loaded')
+        ciphertext = await encryptForWorkspace(text, workspace.id, encryptionSalt)
       } catch (encErr: any) {
-        throw new Error(`Encryption failed: ${encErr.message || 'Check NEXT_PUBLIC_ENCRYPTION_SALT in Vercel'}`)
+        throw new Error(`Encryption failed: ${encErr.message || 'Check Server Configuration'}`)
       }
 
       // 3. Server Action
@@ -138,15 +183,26 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
         reply_to_id: replyTarget
       })
       
-      if (!result.success) {
+      if (!result.success || !result.message) {
         throw new Error(result.error || 'The server rejected your message.')
       }
 
-      // 4. Broadcast for instant delivery (Real-time Fallback)
-      // This bypasses postgres_changes latency for a "WhatsApp-like" feel
-      if (result.message) {
-         broadcastMessage(result.message);
+      // 4. Replace temp message with real message ID to prevent duplicates
+      const currentMsgs = useTeamStore.getState().messages[workspace.id] || []
+      const alreadyExists = currentMsgs.some(m => m.id === result.message!.id)
+      
+      if (alreadyExists) {
+        setMessages(workspace.id, currentMsgs.filter(m => m.id !== tempId))
+      } else {
+        setMessages(
+          workspace.id,
+          currentMsgs.map(m => m.id === tempId ? { ...m, id: result.message!.id, created_at: result.message!.created_at } : m)
+        )
       }
+
+      // 5. Broadcast for instant delivery (Real-time Fallback)
+      // This bypasses postgres_changes latency for a "WhatsApp-like" feel
+      broadcastMessage(result.message);
 
     } catch (err: any) {
       console.error('[Chat] Failed to send:', err)

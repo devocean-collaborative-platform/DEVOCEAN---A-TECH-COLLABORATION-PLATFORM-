@@ -17,14 +17,22 @@ export async function POST(
     const { workspaceId } = await params
     const adminSupabase = await createAdminClient()
 
-    // 1. Verify ownership
+    // 1. Verify ownership and check status
     const { data: workspace } = await adminSupabase
       .from('workspaces')
-      .select('id, name, created_by')
+      .select('id, name, created_by, workspace_status')
       .eq('id', workspaceId)
       .single()
 
     if (!workspace) return Response.json({ error: 'Workspace not found' }, { status: 404 })
+    
+    if (workspace.workspace_status === 'completed') {
+      return Response.json({ 
+        error: 'Forbidden', 
+        message: "Completed projects must be reactivated with a new subscription payment. Please use the 'Reactivate Team' option in the UI." 
+      }, { status: 403 })
+    }
+
     if (workspace.created_by !== supabaseUserId) {
       return Response.json({ error: 'Forbidden', message: 'Only the owner can restore the team.' }, { status: 403 })
     }

@@ -17,6 +17,8 @@ interface HubPostGridProps {
   onViewFullBuild: (post: HubPost) => void;
   onToggleInterest: (post: HubPost) => void;
   onDelete?: (post: HubPost) => void;
+  onEdit?: (post: HubPost) => void;
+  onAddRole?: (post: HubPost) => void;
 }
 
 const containerVariants: Variants = {
@@ -46,6 +48,8 @@ export const HubPostGrid: React.FC<HubPostGridProps> = React.memo(({
   onViewFullBuild,
   onToggleInterest,
   onDelete,
+  onEdit,
+  onAddRole,
 }) => {
   const loaderRef = useRef<HTMLDivElement>(null);
 
@@ -98,6 +102,8 @@ export const HubPostGrid: React.FC<HubPostGridProps> = React.memo(({
               onViewFullBuild={onViewFullBuild}
               onToggleInterest={onToggleInterest}
               onDelete={onDelete}
+              onEdit={onEdit}
+              onAddRole={onAddRole}
             />
           </motion.div>
         ))}

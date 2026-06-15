@@ -63,19 +63,20 @@ const LINK_PATTERNS: ReadonlyArray<{ type: LinkType; pattern: RegExp }> = [
   { type: 'github_pr',   pattern: /https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/\d+/i },
   { type: 'github_repo', pattern: /https:\/\/github\.com\/[^/\s]+\/[^/\s]+(?!\/pull\/)/i },
   { type: 'github',      pattern: /https:\/\/github\.com/i },
-  { type: 'figma',       pattern: /https:\/\/([\w-]+\.)?figma\.com\/[^\s]+/i },
+  { type: 'figma',       pattern: /https:\/\/(?:[\w-]+\.)?figma\.com\/[^\s]{1,500}/i },
   { type: 'zoom',        pattern: /https:\/\/[\w-]*\.?zoom\.us\/[^\s]+/i },
   { type: 'meet',        pattern: /https:\/\/meet\.google\.com\/[^\s]+/i },
   { type: 'teams',       pattern: /https:\/\/teams\.microsoft\.com\/[^\s]+/i },
   { type: 'whereby',     pattern: /https:\/\/(app\.)?whereby\.com\/[^\s]+/i },
   { type: 'loom',        pattern: /https:\/\/(www\.)?loom\.com\/share\/[^\s]+/i },
-  { type: 'vercel',      pattern: /https:\/\/[^\s]+-[^\s]+\.vercel\.app[^\s]*/i },
+  { type: 'vercel',      pattern: /https:\/\/[a-z0-9][\w-]*\.vercel\.app(?:\/[^\s]*)?/i },
   { type: 'youtube',     pattern: /(youtube\.com|youtu\.be)/i },
   { type: 'jira',        pattern: /\.atlassian\.net\/browse\//i },
   { type: 'docs',        pattern: /(docs\.google\.com|notion\.so|confluence)/i },
 ]
 
 function classifyUrl(url: string): LinkType {
+  if (url.length > 2048) return 'generic'
   for (const { type, pattern } of LINK_PATTERNS) {
     if (pattern.test(url)) return type
   }
@@ -318,31 +319,46 @@ export async function POST(request: NextRequest) {
     // DB trigger fn_workspace_link_count fires → workspaces.link_count++
     // ═══════════════════════════════════════════════════════════════════════
 
+// Utility to prevent SSRF
+function isSafeUrl(urlStr: string): boolean {
+  try {
+    const url = new URL(urlStr)
+    if (!['http:', 'https:'].includes(url.protocol)) return false
+    const hostname = url.hostname.toLowerCase()
+    const blocked = ['localhost', '127.', '10.', '192.168.', '172.16.', '169.254.', '::1', '[::1]', '0.0.0.0']
+    return !blocked.some(b => hostname.startsWith(b) || hostname === b)
+  } catch { 
+    return false 
+  }
+}
+
     if (link_url) {
       let ogTitle = null
       let ogImage = null
       let ogDescription = result.data.description ?? null
       
       try {
-        const ogRes = await fetch(link_url, {
-          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; DEVOCEANBot/1.0)' },
-          signal: AbortSignal.timeout(2000)
-        })
-        
-        if (ogRes.ok) {
-          const html = await ogRes.text()
-          const getMetaTag = (property: string, metaName = 'property') => {
-            const regex = new RegExp(`<meta[^>]*${metaName}=["']${property}["'][^>]*content=["']([^"']+)["'][^>]*>`, 'i')
-            const match = html.match(regex)
-            if (match) return match[1]
-            const regexReverse = new RegExp(`<meta[^>]*content=["']([^"']+)["'][^>]*${metaName}=["']${property}["'][^>]*>`, 'i')
-            const matchReverse = html.match(regexReverse)
-            return matchReverse ? matchReverse[1] : null
-          }
-          ogTitle = getMetaTag('og:title') || html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || null
-          ogImage = getMetaTag('og:image') || null
-          if (!ogDescription) {
-            ogDescription = getMetaTag('og:description') || getMetaTag('description', 'name') || null
+        if (isSafeUrl(link_url)) {
+          const ogRes = await fetch(link_url, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (compatible; DEVOCEANBot/1.0)' },
+            signal: AbortSignal.timeout(2000)
+          })
+          
+          if (ogRes.ok) {
+            const html = await ogRes.text()
+            const getMetaTag = (property: string, metaName = 'property') => {
+              const regex = new RegExp(`<meta[^>]*${metaName}=["']${property}["'][^>]*content=["']([^"']+)["'][^>]*>`, 'i')
+              const match = html.match(regex)
+              if (match) return match[1]
+              const regexReverse = new RegExp(`<meta[^>]*content=["']([^"']+)["'][^>]*${metaName}=["']${property}["'][^>]*>`, 'i')
+              const matchReverse = html.match(regexReverse)
+              return matchReverse ? matchReverse[1] : null
+            }
+            ogTitle = getMetaTag('og:title') || html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || null
+            ogImage = getMetaTag('og:image') || null
+            if (!ogDescription) {
+              ogDescription = getMetaTag('og:description') || getMetaTag('description', 'name') || null
+            }
           }
         }
       } catch (e) {

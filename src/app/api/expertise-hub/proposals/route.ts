@@ -122,18 +122,60 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // ── Duplicate proposal guard ──────────────────────────────────────────
-    const { data: existingProposal } = await (adminClient as any)
+    // ── Guard 1: Already ACCEPTED on this card → permanently blocked ─────────
+    const { data: acceptedProposal } = await (adminClient as any)
+      .from('expertise_hub_proposals')
+      .select('id')
+      .eq('post_id', post_id)
+      .eq('developer_id', supabaseUserId)
+      .eq('status', 'ACCEPTED')
+      .maybeSingle()
+
+    if (acceptedProposal) {
+      return Response.json(
+        {
+          error: 'ALREADY_ACCEPTED',
+          message: 'Your proposal was already accepted for this build card. You are now part of this team and cannot apply for additional roles.',
+        },
+        { status: 409 }
+      )
+    }
+
+    // ── Guard 2: Has PENDING or UNDER_REVIEW proposal on this card → wait ────
+    const { data: activeProposal } = await (adminClient as any)
+      .from('expertise_hub_proposals')
+      .select('id')
+      .eq('post_id', post_id)
+      .eq('developer_id', supabaseUserId)
+      .in('status', ['PENDING', 'UNDER_REVIEW'])
+      .maybeSingle()
+
+    if (activeProposal) {
+      return Response.json(
+        {
+          error: 'PROPOSAL_PENDING',
+          message: 'You already have a proposal under review for this build card. Please wait for the owner to respond before applying to another role.',
+        },
+        { status: 409 }
+      )
+    }
+
+    // ── Guard 3: Already REJECTED for THIS specific role → cannot re-apply ───
+    const { data: rejectedForThisRole } = await (adminClient as any)
       .from('expertise_hub_proposals')
       .select('id')
       .eq('post_id', post_id)
       .eq('role_id', role_id)
       .eq('developer_id', supabaseUserId)
+      .eq('status', 'REJECTED')
       .maybeSingle()
 
-    if (existingProposal) {
+    if (rejectedForThisRole) {
       return Response.json(
-        { error: 'DUPLICATE_PROPOSAL', message: 'You have already submitted a proposal for this role.' },
+        {
+          error: 'ALREADY_REJECTED_FOR_ROLE',
+          message: 'Your proposal for this specific role was already reviewed and not selected. You may apply for other open roles on this build card.',
+        },
         { status: 409 }
       )
     }

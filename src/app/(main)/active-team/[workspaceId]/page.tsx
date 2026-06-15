@@ -61,6 +61,10 @@ export default async function WorkspacePage({ params }: PageProps) {
     redirect('/active-team?error=workspace_not_found')
   }
 
+  if (workspace.workspace_status === 'pending') {
+    redirect('/active-team?error=payment_required')
+  }
+
   // ── 3. Verify membership ──────────────────────────────────────────────────
   const { data: membership, error: membershipError } = await supabase
     .from('workspace_members')

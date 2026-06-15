@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { cn } from "@/lib/utils/cn"
 import { OpinionsFeed } from '@/components/opinions/OpinionsFeed'
+import { OpinionsRightSidebar } from '@/components/opinions/OpinionsRightSidebar'
 import dynamic from 'next/dynamic'
 import { motion, AnimatePresence } from 'framer-motion'
 
@@ -241,6 +242,11 @@ export default function OpinionsFeedView() {
           })}
         </div>
       </div>
+
+      {/* ── Mobile/Tablet Only: Right Sidebar Content ── */}
+      <div className="xl:hidden w-full">
+        <OpinionsRightSidebar />
+      </div>
     </div>
   )
 
@@ -312,7 +318,7 @@ export default function OpinionsFeedView() {
         {/* ── Main Feed ── */}
         <main 
           className={cn(
-            "flex-1 min-w-0 transition-all duration-500 relative pt-[130px] xl:pt-4",
+            "flex-1 min-w-0 transition-all duration-500 relative pt-[130px] xl:pt-4 max-w-[700px] 2xl:max-w-[750px]",
             isSidebarOpen && "blur-sm pointer-events-none 2xl:blur-0 2xl:pointer-events-auto"
           )}
         >
@@ -368,6 +374,15 @@ export default function OpinionsFeedView() {
             />
           </div>
         </main>
+
+        {/* ── Right Sidebar ── */}
+        <aside 
+          data-lenis-prevent
+          className="hidden xl:flex flex-col w-[300px] 2xl:w-[350px] shrink-0 sticky top-[72px] h-[calc(100vh-72px)] overflow-y-auto scroll-hide pb-8 pt-4"
+        >
+          <OpinionsRightSidebar />
+        </aside>
+
       </div>
     </div>
   )

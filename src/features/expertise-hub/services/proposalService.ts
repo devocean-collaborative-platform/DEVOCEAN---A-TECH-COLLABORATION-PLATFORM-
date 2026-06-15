@@ -71,6 +71,10 @@ export const proposalService = {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.message || err.error || 'Failed to accept proposal');
     }
+    const data = await res.json();
+    if (res.ok && data.success === false) {
+      throw new Error(data.message || data.error || 'Failed to accept proposal');
+    }
     return { id: proposalId, status: ProposalStatus.ACCEPTED } as HubProposal;
   }
 };

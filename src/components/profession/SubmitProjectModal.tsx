@@ -156,7 +156,7 @@ export default function SubmitProjectModal({ isOpen, onClose, onSuccess, userId,
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm overflow-y-auto">
+    <div data-lenis-prevent="true" className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm overflow-y-auto">
       <div className="relative w-full max-w-[900px] bg-[#0c0c0e] border border-white/5 rounded-[24px] shadow-2xl my-auto animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header */}

@@ -23,6 +23,7 @@ import { ShinyButton } from '@/components/ui/ShinyButton'
 import { encryptMessage, decryptMessage } from '@/lib/encryption/crypto'
 import * as keyCache from '@/lib/encryption/keyCache'
 import { deriveTeamKey } from '@/lib/encryption/keyDerive'
+import { getEncryptionSalt } from '@/app/actions/encryption'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 import type { Workspace, WorkspaceMember, MemberWithUser } from '@/types/workspace.types'
 import type { DecryptedMessage, DiscussionThread, SharedLink, TypingUser } from '@/types/message.types'
@@ -286,7 +287,8 @@ export function TeamChat({
       
       let key = keyCache.getKey(workspaceId);
       if (!key) {
-        key = await deriveTeamKey(workspaceId);
+        const salt = await getEncryptionSalt()
+        key = await deriveTeamKey(workspaceId, salt);
         keyCache.setKey(workspaceId, key);
       }
       
@@ -401,7 +403,8 @@ export function TeamChat({
       // 2. Encryption Key
       let key = keyCache.getKey(workspaceId)
       if (!key) {
-        key = await deriveTeamKey(workspaceId)
+        const salt = await getEncryptionSalt()
+        key = await deriveTeamKey(workspaceId, salt)
         keyCache.setKey(workspaceId, key)
       }
 
@@ -573,7 +576,8 @@ export function TeamChat({
     try {
       let key = keyCache.getKey(workspaceId)
       if (!key) {
-        key = await deriveTeamKey(workspaceId)
+        const salt = await getEncryptionSalt()
+        key = await deriveTeamKey(workspaceId, salt)
         keyCache.setKey(workspaceId, key)
       }
 
@@ -630,7 +634,8 @@ export function TeamChat({
       // 1. Get or derive encryption key
       let key = keyCache.getKey(workspaceId)
       if (!key) {
-        key = await deriveTeamKey(workspaceId)
+        const salt = await getEncryptionSalt()
+        key = await deriveTeamKey(workspaceId, salt)
         keyCache.setKey(workspaceId, key)
       }
 
@@ -664,7 +669,7 @@ export function TeamChat({
       formData.append('workspace_id', workspaceId);
       formData.append('file', file);
 
-      const res = await fetch('/api/upload/message-attachment', {
+      const res = await fetch('/api/media/message-attachment', {
         method: 'POST',
         body: formData,
       });
@@ -901,7 +906,8 @@ export function TeamChat({
       // 1. Get or derive team key
       let key = keyCache.getKey(workspaceId)
       if (!key) {
-        key = await deriveTeamKey(workspaceId)
+        const salt = await getEncryptionSalt()
+        key = await deriveTeamKey(workspaceId, salt)
         keyCache.setKey(workspaceId, key)
       }
 

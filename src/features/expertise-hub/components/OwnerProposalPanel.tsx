@@ -111,7 +111,7 @@ export const OwnerProposalPanel: React.FC<OwnerProposalPanelProps> = ({
             </div>
 
             {/* Content */}
-            <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-3">
+            <div data-lenis-prevent className="flex-1 overflow-y-auto p-4 md:p-6 space-y-3">
               {isLoading ? (
                 <div className="flex justify-center py-12">
                   <div className="w-8 h-8 border-4 border-[#7B2FFF]/30 border-t-[#7B2FFF] rounded-full animate-spin"></div>

@@ -66,8 +66,10 @@ export default clerkMiddleware(async (auth, request) => {
 
   // 3. Rate Limit API Routes
   if (request.nextUrl.pathname.startsWith('/api/')) {
-    // Determine the IP. For Vercel Edge, x-forwarded-for works.
-    const ip = request.headers.get('x-forwarded-for') ?? '127.0.0.1'
+    // Determine the IP. Prioritize x-real-ip (guaranteed by Vercel), fallback to securely parsed x-forwarded-for
+    const xRealIp = request.headers.get('x-real-ip')
+    const xForwardedFor = request.headers.get('x-forwarded-for')
+    const ip = xRealIp ?? (xForwardedFor ? xForwardedFor.split(',')[0].trim() : '127.0.0.1')
     const { success } = await checkRateLimit(ip)
 
     if (!success) {
