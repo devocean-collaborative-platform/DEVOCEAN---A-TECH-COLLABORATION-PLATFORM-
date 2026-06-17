@@ -508,7 +508,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               }}
             >
               <p className={cn(
-                "text-[16px] leading-[1.75] tracking-[0.01em] whitespace-pre-wrap break-words",
+                "text-[14px] leading-[1.7] tracking-[0.01em] whitespace-pre-wrap break-words",
                 "font-[system-ui,'Segoe_UI',Roboto,'Helvetica_Neue',Arial,sans-serif]",
                 "[word-spacing:0.04em]",
                 isDayMode ? "text-black/85 font-normal" : "text-white/85 font-light"
