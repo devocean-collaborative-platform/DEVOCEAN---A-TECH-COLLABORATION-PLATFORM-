@@ -28,6 +28,7 @@ export function FilteredProposalsList({ proposals, post, selectedFilters }: Filt
   const [ownedWorkspaces, setOwnedWorkspaces] = useState<any[]>([]);
   const [proposalToJoin, setProposalToJoin] = useState<any | null>(null);
   const [isApproving, setIsApproving] = useState<string | null>(null);
+  const [joinedProposalIds, setJoinedProposalIds] = useState<Set<string>>(new Set());
 
   React.useEffect(() => {
     fetch('/api/workspaces')
@@ -68,6 +69,8 @@ export function FilteredProposalsList({ proposals, post, selectedFilters }: Filt
       return res.error;
     }
     toast.success(`${proposalToJoin.developer.full_name} has been added to the workspace!`);
+    // Mark this proposal as joined so the button turns red/disabled
+    setJoinedProposalIds(prev => new Set(prev).add(proposalToJoin.id));
     return true;
   };
 
@@ -241,12 +244,21 @@ export function FilteredProposalsList({ proposals, post, selectedFilters }: Filt
                   View Proposal
                 </button>
                 {proposal.status === 'approved' ? (
+                  joinedProposalIds.has(proposal.id) ? (
+                    <button
+                      disabled
+                      className="flex-1 h-10 rounded-xl bg-red-900/30 text-red-400 border border-red-500/40 font-lexend font-black text-[10px] uppercase tracking-widest cursor-not-allowed opacity-80"
+                    >
+                      Already Joined
+                    </button>
+                  ) : (
                   <button 
                     onClick={() => setProposalToJoin(proposal)}
                     className="flex-1 h-10 rounded-xl bg-brand-green/20 text-brand-green border border-brand-green/30 font-lexend font-black text-[10px] uppercase tracking-widest hover:bg-brand-green/30 transition-all"
                   >
                     Make Him Join
                   </button>
+                  )
                 ) : (
                   <button 
                     onClick={() => handleApprove(proposal.id, proposal.developer.id)}

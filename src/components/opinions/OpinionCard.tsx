@@ -45,10 +45,10 @@ function parseBodyText(text: string, isDayMode?: boolean) {
 function ImageGrid({ urls, onImageClick }: { urls: string[], onImageClick: (url: string) => void }) {
   if (urls.length === 0) return null
   
-  const baseClasses = "rounded-xl object-cover cursor-pointer transition-opacity"
+  const baseClasses = "rounded-none object-cover cursor-pointer transition-opacity"
 
     return (
-      <div className="mt-3 relative w-full h-48 sm:h-64 md:h-96 overflow-hidden rounded-xl">
+      <div className="mt-3 relative w-full h-48 sm:h-64 md:h-96 overflow-hidden rounded-none">
         <Image src={urls[0]} alt="" fill sizes="(max-width: 768px) 100vw, 800px" className={cn(baseClasses)} onClick={() => onImageClick(urls[0])} />
       </div>
     )
@@ -500,16 +500,18 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
           <div className="relative">
             <motion.div 
               initial={false}
-              animate={{ height: !isLongText || isReadMore ? 'auto' : '110px' }}
+              animate={{ height: !isLongText || isReadMore ? 'auto' : '130px' }}
               className="overflow-hidden"
               style={{
-                WebkitMaskImage: !isReadMore && isLongText ? 'linear-gradient(to bottom, black 40%, transparent 100%)' : 'none',
-                maskImage: !isReadMore && isLongText ? 'linear-gradient(to bottom, black 40%, transparent 100%)' : 'none',
+                WebkitMaskImage: !isReadMore && isLongText ? 'linear-gradient(to bottom, black 50%, transparent 100%)' : 'none',
+                maskImage: !isReadMore && isLongText ? 'linear-gradient(to bottom, black 50%, transparent 100%)' : 'none',
               }}
             >
               <p className={cn(
-                "font-sans text-[12px] sm:text-[13px] leading-relaxed whitespace-pre-wrap break-words",
-                isDayMode ? "text-black/70 font-medium" : "text-foreground/80"
+                "text-[16px] leading-[1.75] tracking-[0.01em] whitespace-pre-wrap break-words",
+                "font-[system-ui,'Segoe_UI',Roboto,'Helvetica_Neue',Arial,sans-serif]",
+                "[word-spacing:0.04em]",
+                isDayMode ? "text-black/85 font-normal" : "text-white/85 font-light"
               )}>
                 {parseBodyText(opinion.body, isDayMode)}
               </p>
@@ -519,11 +521,11 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               <button 
                 onClick={() => setIsReadMore(!isReadMore)}
                 className={cn(
-                  "text-sm font-bold mt-2",
+                  "text-[15px] font-semibold mt-2",
                   isDayMode ? "text-purple-600 hover:text-purple-700" : "text-purple-400 hover:text-purple-300"
                 )}
               >
-                {isReadMore ? 'Show less' : 'Read more'}
+                {isReadMore ? 'Show less' : '...see more'}
               </button>
             )}
           </div>

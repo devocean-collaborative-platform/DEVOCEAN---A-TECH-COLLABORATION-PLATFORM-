@@ -190,9 +190,12 @@ export default function OpinionsFeedView() {
                 <Plus className="w-4 h-4 text-purple-400" /> Share Opinion
               </button>
             ) : user ? (
-              <div className="w-full py-3 bg-white/5 text-white/40 rounded-xl font-bold flex items-center justify-center gap-2 border border-white/5 text-[10px] tracking-widest uppercase h-11 cursor-default">
-                Developer Exclusive
-              </div>
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="mx-auto px-5 py-2.5 bg-gradient-to-b from-[#333] to-[#000] hover:from-[#444] hover:to-[#111] text-white font-bold flex items-center justify-center gap-2 border border-white/15 text-[10px] tracking-widest uppercase h-10 transition-all rounded-[4px] shadow-[0_5px_14px_rgba(0,0,0,0.8),0_1px_0_rgba(255,255,255,0.12)_inset,0_-2px_0_rgba(0,0,0,0.6)_inset] active:translate-y-[1px] active:shadow-[0_2px_6px_rgba(0,0,0,0.7),0_1px_0_rgba(255,255,255,0.06)_inset] whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5 text-white/70" /> Share Your Thoughts
+              </button>
             ) : (
               <SignInButton mode="modal">
                 <button suppressHydrationWarning className="w-full py-3 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold flex items-center justify-center gap-2 border border-white/5 text-[10px] tracking-widest h-11 transition-colors">
@@ -277,7 +280,7 @@ export default function OpinionsFeedView() {
         </button>
       </div>
 
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 relative flex gap-8 lg:gap-10 items-start pt-[72px]">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 relative flex gap-8 lg:gap-10 items-start pt-[72px] justify-center 2xl:justify-start">
         
         {/* ── Overlay for Mobile Sidebar ── */}
         <AnimatePresence>

@@ -151,7 +151,7 @@ export function Navbar() {
           
           {/* LEFT SIDE: LOGO */}
           <div className="flex-1 flex justify-start">
-            <Link href="/" className="flex items-center gap-2 group relative z-50 -translate-x-4 sm:-translate-x-6 lg:-translate-x-10 xl:-translate-x-16">
+            <Link href="/" className="flex items-center gap-2 group relative z-50">
                <Logo size="md" />
             </Link>
           </div>
