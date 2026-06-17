@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { X, CheckCircle2, Loader2, Zap } from 'lucide-react'
+import { X, CheckCircle2, Loader2, Zap, Clock } from 'lucide-react'
 import { useRazorpay } from '@/hooks/useRazorpay'
 import { useAuth } from '@/hooks/useAuth'
 import { toast } from 'sonner'
@@ -36,14 +36,17 @@ const getHeaderForTrigger = (trigger: ProTriggerType) => {
 }
 
 export default function DeveloperProUpgradeModal({ isOpen, onClose, trigger }: DeveloperProUpgradeModalProps) {
-  const [isUpgrading, setIsUpgrading] = useState(false)
+  const [isUpgradingAuto, setIsUpgradingAuto] = useState(false)
+  const [isUpgradingManual, setIsUpgradingManual] = useState(false)
   const { displayRazorpay } = useRazorpay()
   const { refetchProfile } = useAuth()
   const router = useRouter()
 
-  const handleUpgrade = async () => {
+  const isUpgrading = isUpgradingAuto || isUpgradingManual
+
+  const handleUpgradeAuto = async () => {
     try {
-      setIsUpgrading(true)
+      setIsUpgradingAuto(true)
       const res = await fetch('/api/payments/developer-pro/subscribe', {
         method: 'POST',
       })
@@ -55,8 +58,8 @@ export default function DeveloperProUpgradeModal({ isOpen, onClose, trigger }: D
       displayRazorpay({
         subscription_id: data.subscription_id,
         name: 'DEVOCEAN',
-        description: 'Developer Pro Subscription',
-        handler: async function () {
+        description: 'Developer Pro Subscription (Auto-Renew)',
+        handler: async function (response: any) {
           toast.success('Payment successful! Upgrading your account...')
           setTimeout(() => {
             refetchProfile()
@@ -77,7 +80,66 @@ export default function DeveloperProUpgradeModal({ isOpen, onClose, trigger }: D
     } catch (error: any) {
       toast.error(error.message || 'Something went wrong')
     } finally {
-      setIsUpgrading(false)
+      setIsUpgradingAuto(false)
+    }
+  }
+
+  const handleUpgradeManual = async () => {
+    try {
+      setIsUpgradingManual(true)
+      const res = await fetch('/api/payments/developer-pro/manual-checkout', {
+        method: 'POST',
+      })
+
+      const data = await res.json()
+      
+      if (!res.ok) throw new Error(data.message || data.error || 'Failed to initialize payment')
+
+      displayRazorpay({
+        // @ts-expect-error order_id is required for manual checkout
+        order_id: data.order_id,
+        name: 'DEVOCEAN',
+        description: 'Developer Pro (1-Month Pass)',
+        handler: async function (response: any) {
+          toast.success('Payment successful! Verifying...')
+          
+          try {
+            const verifyRes = await fetch('/api/payments/developer-pro/manual-verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_signature: response.razorpay_signature,
+              }),
+            })
+            
+            if (!verifyRes.ok) {
+              const verifyData = await verifyRes.json()
+              throw new Error(verifyData.message || 'Verification failed')
+            }
+            
+            refetchProfile()
+            toast.success('Welcome to Developer Pro!')
+            router.refresh()
+            onClose()
+          } catch (verifyErr: any) {
+            toast.error(verifyErr.message || 'Verification failed. Please contact support.')
+          }
+        },
+        prefill: {
+          name: data.user_name,
+          email: data.user_email,
+        },
+        theme: {
+          color: '#8B5CF6'
+        }
+      })
+
+    } catch (error: any) {
+      toast.error(error.message || 'Something went wrong')
+    } finally {
+      setIsUpgradingManual(false)
     }
   }
 
@@ -146,23 +208,39 @@ export default function DeveloperProUpgradeModal({ isOpen, onClose, trigger }: D
 
                 <div className="flex flex-col gap-3">
                   <button
-                    onClick={handleUpgrade}
+                    onClick={handleUpgradeAuto}
                     disabled={isUpgrading}
                     className="w-full h-12 rounded-xl bg-brand-purple hover:bg-brand-purple/90 text-white font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-[0_0_20px_rgba(139,92,246,0.2)] disabled:opacity-70 disabled:cursor-not-allowed group relative overflow-hidden"
                   >
-                    {isUpgrading ? (
+                    {isUpgradingAuto ? (
                       <Loader2 className="w-5 h-5 animate-spin" />
                     ) : (
                       <>
                         <Zap className="w-5 h-5 fill-white group-hover:scale-110 transition-transform" />
-                        Upgrade to Pro — ₹99/month
+                        Subscribe (Auto-Renew)
                       </>
                     )}
                   </button>
+                  
+                  <button
+                    onClick={handleUpgradeManual}
+                    disabled={isUpgrading}
+                    className="w-full h-12 rounded-xl bg-[#111] hover:bg-[#1a1a1a] border border-white/10 text-white font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-[0_0_20px_rgba(0,0,0,0.5)] disabled:opacity-70 disabled:cursor-not-allowed group relative overflow-hidden"
+                  >
+                    {isUpgradingManual ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <>
+                        <Clock className="w-5 h-5 text-gray-400 group-hover:text-white transition-colors" />
+                        Pay Once Manually (1 Month)
+                      </>
+                    )}
+                  </button>
+
                   <button
                     onClick={onClose}
                     disabled={isUpgrading}
-                    className="w-full h-10 flex items-center justify-center text-sm font-medium text-white/40 hover:text-white/70 transition-colors rounded-lg"
+                    className="w-full h-10 mt-2 flex items-center justify-center text-sm font-medium text-white/40 hover:text-white/70 transition-colors rounded-lg"
                   >
                     Maybe later
                   </button>

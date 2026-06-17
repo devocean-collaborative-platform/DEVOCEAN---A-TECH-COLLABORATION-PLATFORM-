@@ -51,12 +51,18 @@ export async function PATCH(request: Request, { params }: Params) {
       }
     }
 
-    // Snapshot current task for activity log
+    // Snapshot current task for activity log — scoped to workspaceId to prevent IDOR
     const { data: current } = await (adminClient as any)
       .from('workspace_tasks')
       .select('status, title, metadata')
       .eq('task_id', taskId)
+      .eq('workspace_id', workspaceId)
       .single()
+
+    // Guard: task must belong to this workspace
+    if (!current) {
+      return Response.json({ error: 'Task not found in this workspace' }, { status: 404 })
+    }
 
     // Build partial update object
     const update: Record<string, any> = { updated_at: new Date().toISOString() }
@@ -79,6 +85,7 @@ export async function PATCH(request: Request, { params }: Params) {
       .from('workspace_tasks')
       .update(update)
       .eq('task_id', taskId)
+      .eq('workspace_id', workspaceId) // IDOR fix: scope update to the correct workspace
       .select()
       .single()
 
@@ -148,11 +155,12 @@ export async function DELETE(_request: Request, { params }: Params) {
 
     if (!member) return Response.json({ error: 'Forbidden' }, { status: 403 })
 
-    // Check task ownership/permission
+    // Check task ownership/permission — scoped to workspaceId to prevent IDOR
     const { data: taskToDelete } = await adminClient
       .from('workspace_tasks')
       .select('created_by')
       .eq('task_id', taskId)
+      .eq('workspace_id', workspaceId)
       .maybeSingle()
 
     if (!taskToDelete) return Response.json({ error: 'Task not found' }, { status: 404 })
@@ -166,6 +174,7 @@ export async function DELETE(_request: Request, { params }: Params) {
       .from('workspace_tasks')
       .delete()
       .eq('task_id', taskId)
+      .eq('workspace_id', workspaceId) // IDOR fix: scope delete to the correct workspace
 
     if (error) throw error
     return new NextResponse(null, { status: 204 })

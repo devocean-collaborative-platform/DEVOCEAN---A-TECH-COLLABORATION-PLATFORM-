@@ -283,13 +283,18 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   };
 
   // Fetch active hiring posts (using UUID)
-  const { data: activePostsData } = await adminClient
+  let postsQuery = adminClient
     .from('hiring_posts')
     .select('*')
     .eq('client_id', uuidForLookup)
-    .eq('status', 'open')
     .order('created_at', { ascending: false })
     .limit(3);
+
+  if (!isOwner) {
+    postsQuery = postsQuery.in('status', ['open', 'approved', 'expired']);
+  }
+
+  const { data: activePostsData } = await postsQuery;
 
   const activeHiringPosts = (activePostsData || []).map(post => ({
     id: post.id,

@@ -14,6 +14,7 @@ import { createClient } from "@/lib/supabase/client";
 import { formatDistanceToNow, differenceInDays } from "date-fns";
 import { RoleGuard } from "@/components/providers/RoleGuard";
 import { toggleHiringPostLike, incrementHiringPostViews } from "@/app/actions/hiring-posts";
+import { fetchHiringPostForUser } from "@/app/actions/fetch-hiring-post";
 import { toast } from "sonner";
 
 // --- MOCK DATA FOR UI DEMONSTRATION ---
@@ -80,16 +81,12 @@ export default function ClientReachDetailPage() {
 
     const fetchPostData = async () => {
       try {
-        // 1. Fetch Post Data
-        const { data: postDataRaw, error: postError } = await supabase
-          .from("hiring_posts")
-          .select("*")
-          .eq("id", postId)
-          .single();
+        // 1. Fetch Post Data securely using Server Action to bypass RLS mismatches
+        const postRes = await fetchHiringPostForUser(postId);
+        
+        if (postRes.error || !postRes.data) throw new Error(postRes.error || "Post not found");
 
-        if (postError) throw postError;
-
-        const postData = postDataRaw as any;
+        const postData = postRes.data as any;
 
         if (isMounted && postData) {
           // Determine if client_id is UUID or Clerk ID
@@ -468,7 +465,25 @@ export default function ClientReachDetailPage() {
                   </div>
                 </div>
 
-              /* Case 3: Post is closed/not accepting – developer hasn't submitted */
+              /* Case 3: Owner viewing their own post */
+              ) : post.client_id === profile?.id ? (
+                <div className="bg-shiny-card border border-brand-cyan/30 rounded-[16px] p-6 text-center shadow-[0_0_20px_rgba(0,212,255,0.1)]">
+                  <div className="w-12 h-12 rounded-full bg-brand-cyan/20 mx-auto flex items-center justify-center mb-4">
+                    <Briefcase className="w-6 h-6 text-brand-cyan" />
+                  </div>
+                  <h3 className="font-lexend font-bold text-[18px] text-white mb-2">Manage Your Post</h3>
+                  <p className="font-mona text-[14px] text-[#A0A0A0] mb-6">
+                    You have received {post.proposal_count} proposal{post.proposal_count !== 1 && 's'} so far. Review and select the best candidate.
+                  </p>
+                  <Link 
+                    href={`/client-portal/filtered-proposals/${post.id}`}
+                    className="flex w-full h-[52px] items-center justify-center rounded-xl bg-brand-cyan hover:bg-brand-cyan/90 text-black font-lexend font-bold text-[15px] transition-all transform hover:scale-[1.02] shadow-[0_0_20px_rgba(0,212,255,0.3)]"
+                  >
+                    View Developer Proposals
+                  </Link>
+                </div>
+
+              /* Case 4: Post is closed/not accepting – developer hasn't submitted */
               ) : post.status !== 'open' || post.proposal_count >= 50 ? (
                 <div className="bg-shiny-card border border-brand-red/20 rounded-[16px] p-6 text-center">
                   <div className="w-12 h-12 rounded-full bg-brand-red/10 mx-auto flex items-center justify-center mb-4">

@@ -328,7 +328,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
         className={cn(
           "relative overflow-hidden group scroll-mt-24 transition-all duration-500",
           isDayMode 
-            ? "bg-white border border-black/5 shadow-[0_8px_30px_rgba(0,0,0,0.04)] rounded-[1.5rem] sm:rounded-[2.5rem] p-4 sm:p-8" 
+            ? "bg-white border-b border-black/5 p-4 sm:p-8 last:border-b-0" 
             : "neumorphic-container rounded-[1.5rem] p-4 sm:p-6"
         )}
       >
@@ -409,7 +409,9 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               onClick={() => setShowOptions(!showOptions)}
               className={cn(
                 "w-8 h-8 rounded-full flex items-center justify-center transition-colors shrink-0",
-                showOptions ? "text-foreground bg-foreground/10" : "text-muted-foreground hover:text-foreground hover:bg-foreground/5"
+                showOptions 
+                  ? (isDayMode ? "text-black bg-black/10" : "text-foreground bg-foreground/10") 
+                  : (isDayMode ? "text-black/40 hover:text-black hover:bg-black/5" : "text-muted-foreground hover:text-foreground hover:bg-foreground/5")
               )}
             >
               <MoreHorizontal className="w-5 h-5" />
@@ -506,7 +508,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               }}
             >
               <p className={cn(
-                "text-[12px] sm:text-[13px] leading-relaxed whitespace-pre-wrap break-words",
+                "font-sans text-[12px] sm:text-[13px] leading-relaxed whitespace-pre-wrap break-words",
                 isDayMode ? "text-black/70 font-medium" : "text-foreground/80"
               )}>
                 {parseBodyText(opinion.body, isDayMode)}

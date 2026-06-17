@@ -86,25 +86,9 @@ export function ClientRealtimeStats({
         // keep initialReviews (server-rendered) if refresh fails
       }
 
-      // 3. Fetch Active Posts (hiring_posts RLS allows SELECT for relevant rows)
-      const { data: activePostsData } = await supabase
-        .from('hiring_posts')
-        .select('*')
-        .eq('client_id', userId)
-        .eq('status', 'open')
-        .order('created_at', { ascending: false })
-        .limit(3)
-
-      if (activePostsData) {
-        setActivePosts((activePostsData as any[]).map(post => ({
-          id: post.id,
-          title: post.title,
-          summary: post.short_summary,
-          skills: post.required_skills || [],
-          budget: post.budget_max ? `${post.budget_currency} ${post.budget_min}-${post.budget_max}` : (post.budget_type || "Negotiable"),
-          posted_at: new Date(post.created_at).toLocaleDateString()
-        })))
-      }
+      // 3. Fetch Active Posts is intentionally skipped here because the Supabase client-side fetch 
+      // fails RLS policies for closed posts due to UUID/Clerk ID mismatches.
+      // We rely on the initialActivePosts from the server (which uses adminClient).
 
       // 4. Fetch Completed Projects via server API (uses adminClient → bypasses RLS)
       try {
@@ -184,9 +168,9 @@ export function ClientRealtimeStats({
       <div className="w-full mt-6 md:mt-8">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
-            <h2 className="font-lexend font-bold text-[20px] text-white">Active Hiring</h2>
+            <h2 className="font-lexend font-bold text-[20px] text-white">Hiring Posts</h2>
             <span className="px-2 py-0.5 rounded-full bg-brand-amber/20 text-brand-amber font-mono text-[10px] uppercase font-bold tracking-wider">
-              {activePosts.length} Open
+              {activePosts.length} Posts
             </span>
           </div>
           {activePosts.length > 3 && (

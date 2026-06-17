@@ -29,14 +29,12 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
   roleInfo
 }) => {
   const [selectedWorkspace, setSelectedWorkspace] = useState<string>('');
-  const [closeRole, setCloseRole] = useState(true);
   const [isSuccess, setIsSuccess] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setIsSuccess(false);
       setSelectedWorkspace('');
-      setCloseRole(true);
     }
   }, [isOpen]);
 
@@ -48,7 +46,7 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
     setIsSubmitting(true);
     setErrorMsg('');
     try {
-      const result = await onConfirm(selectedWorkspace, closeRole);
+      const result = await onConfirm(selectedWorkspace, false);
       if (result === true || result === undefined) {
         setIsSuccess(true);
         setTimeout(() => {
@@ -210,20 +208,6 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
                         </div>
                       )}
                     </div>
-                  </div>
-
-                  {/* Role Close Toggle */}
-                  <div className="flex items-center justify-between">
-                    <span className="text-white" style={{ fontFamily: '"Mona Sans", sans-serif', fontSize: '13px' }}>
-                      Close this role after accepting this proposal
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setCloseRole(!closeRole)}
-                      className={`relative inline-flex h-[24px] w-[44px] shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${closeRole ? 'bg-[#22C55E]' : 'bg-white/[0.1]'}`}
-                    >
-                      <span className={`pointer-events-none inline-block h-[20px] w-[20px] transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${closeRole ? 'translate-x-[20px]' : 'translate-x-0'}`} />
-                    </button>
                   </div>
 
                   {/* Error Message */}

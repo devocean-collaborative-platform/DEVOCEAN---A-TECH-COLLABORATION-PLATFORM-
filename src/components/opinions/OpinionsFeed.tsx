@@ -290,12 +290,12 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
       ) : (status === 'error' || isUnauthenticated) ? (
         <LoginRequiredCard />
       ) : (
-        <div className="flex flex-col gap-5">
+        <div className={cn("flex flex-col", isDayMode ? "bg-white rounded-3xl overflow-hidden shadow-[0_8px_30px_rgba(0,0,0,0.04)] border border-black/5" : "gap-5")}>
           {opinions.map((opinion) => (
             <OpinionCard key={opinion.id} opinion={opinion} isDayMode={isDayMode} isAdmin={isAdmin} />
           ))}
           
-          <div id="feed-sentinel" className="h-10 w-full mb-10 text-center flex items-center justify-center mt-4 text-[11px] font-bold tracking-wider uppercase text-white/20">
+          <div id="feed-sentinel" className={cn("h-10 w-full mb-10 text-center flex items-center justify-center mt-4 text-[11px] font-bold tracking-wider uppercase", isDayMode ? "text-black/40" : "text-white/20")}>
             {isFetchingNextPage ? (
               <span className="w-6 h-6 border-2 border-brand-purple/20 border-t-brand-purple rounded-full animate-spin" />
             ) : hasNextPage ? (

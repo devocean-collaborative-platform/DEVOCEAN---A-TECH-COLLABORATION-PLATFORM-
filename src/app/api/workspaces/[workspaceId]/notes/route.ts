@@ -3,7 +3,7 @@ import { auth } from '@clerk/nextjs/server'
 import { getSupabaseUserId } from '@/lib/auth'
 import { NextRequest, NextResponse } from 'next/server'
 
-export async function GET(
+export async function GET( 
   req: NextRequest,
   { params }: { params: Promise<{ workspaceId: string }> }
 ) {

@@ -7,6 +7,9 @@ import { Avatar } from "@/components/ui/Avatar";
 import { formatDistanceToNow } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
+import { toast } from "sonner";
+import { acceptProposal, addDeveloperToWorkspace } from "@/app/actions/proposals";
+import { JoinTeamModal } from "@/features/expertise-hub/components/JoinTeamModal";
 
 interface FilteredProposalsListProps {
   proposals: any[];
@@ -21,6 +24,52 @@ export function FilteredProposalsList({ proposals, post, selectedFilters }: Filt
   const MotionAnimatePresence = AnimatePresence as any;
   const MotionDiv = (motion as any).div;
   const SafeMarkdown = ReactMarkdown as any;
+
+  const [ownedWorkspaces, setOwnedWorkspaces] = useState<any[]>([]);
+  const [proposalToJoin, setProposalToJoin] = useState<any | null>(null);
+  const [isApproving, setIsApproving] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    fetch('/api/workspaces')
+      .then(r => r.json())
+      .then(d => {
+        if (d.workspaces) {
+          const myWorkspaces = d.workspaces.filter((ws: any) => ws.my_role === 'owner' || ws.my_role === 'admin');
+          setOwnedWorkspaces(myWorkspaces.map((ws: any) => ({
+             id: ws.id, 
+             name: ws.name, 
+             memberCount: ws.member_count, 
+             domainColor: ({ Frontend:'#00D4FF', Backend:'#22C55E', Fullstack:'#7B2FFF', Mobile:'#F59E0B', 'AI/ML':'#EC4899' } as any)[ws.tech_domain] || '#A0A0A0'
+          })));
+        }
+      }).catch(console.error);
+  }, []);
+
+  const handleApprove = async (proposalId: string, developerId: string) => {
+    setIsApproving(proposalId);
+    try {
+      const res = await acceptProposal(proposalId, post.id, developerId);
+      if (res.error) {
+        toast.error(res.error);
+      } else {
+        toast.success("Proposal approved successfully!");
+      }
+    } catch (err: any) {
+      toast.error("An error occurred while approving");
+    } finally {
+      setIsApproving(null);
+    }
+  };
+
+  const handleJoinTeamConfirm = async (workspaceId: string, closeRole: boolean) => {
+    if (!proposalToJoin) return false;
+    const res = await addDeveloperToWorkspace(proposalToJoin.developer.id, workspaceId);
+    if (res.error) {
+      return res.error;
+    }
+    toast.success(`${proposalToJoin.developer.full_name} has been added to the workspace!`);
+    return true;
+  };
 
   return (
     <>
@@ -191,6 +240,22 @@ export function FilteredProposalsList({ proposals, post, selectedFilters }: Filt
                 >
                   View Proposal
                 </button>
+                {proposal.status === 'approved' ? (
+                  <button 
+                    onClick={() => setProposalToJoin(proposal)}
+                    className="flex-1 h-10 rounded-xl bg-brand-green/20 text-brand-green border border-brand-green/30 font-lexend font-black text-[10px] uppercase tracking-widest hover:bg-brand-green/30 transition-all"
+                  >
+                    Make Him Join
+                  </button>
+                ) : (
+                  <button 
+                    onClick={() => handleApprove(proposal.id, proposal.developer.id)}
+                    disabled={isApproving === proposal.id}
+                    className="flex-1 h-10 rounded-xl bg-white/10 text-white font-lexend font-black text-[10px] uppercase tracking-widest hover:bg-white/20 transition-all disabled:opacity-50"
+                  >
+                    {isApproving === proposal.id ? 'Approving...' : 'Approve Proposal'}
+                  </button>
+                )}
                 <Link 
                   href={`/profile/${proposal.developer.id}`}
                   className="w-10 h-10 rounded-xl bg-brand-green/10 hover:bg-brand-green/20 text-brand-green flex items-center justify-center transition-all group/link border border-brand-green/20"
@@ -283,6 +348,18 @@ export function FilteredProposalsList({ proposals, post, selectedFilters }: Filt
             </div>
           )}
         </MotionAnimatePresence>
+
+        {proposalToJoin && (
+          <JoinTeamModal
+            isOpen={true}
+            onClose={() => setProposalToJoin(null)}
+            proposal={proposalToJoin as any}
+            onConfirm={handleJoinTeamConfirm}
+            workspaces={ownedWorkspaces}
+            developerInfo={proposalToJoin.developer}
+            roleInfo={{ role_title: post.title }}
+          />
+        )}
       </>
   );
 }

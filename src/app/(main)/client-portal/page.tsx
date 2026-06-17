@@ -22,7 +22,7 @@ import { AnimatedIcon } from "@/components/ui/AnimatedIcon";
 export default function ClientPortalPage() {
   const { user, isLoaded } = useUser();
   const { profile } = useUserStore();
-  const { posts, isLoading } = useHiringPosts({ clientId: profile?.id });
+  const { posts, isLoading } = useHiringPosts({ clientId: profile?.id, openOnly: true });
   
   const [expandedPostId, setExpandedPostId] = useState<string | null>(null);
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
@@ -245,8 +245,7 @@ export default function ClientPortalPage() {
                 {/* Actions Footer */}
                 <div className="flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-white/5">
                     <div className="flex flex-wrap items-center gap-3">
-                      {post.status === 'open' && (
-                        <>
+                      <>
                           <div className="relative">
                             <button 
                               onClick={() => setFilterDropdownId(filterDropdownId === post.id ? null : post.id)}
@@ -307,7 +306,6 @@ export default function ClientPortalPage() {
                             {expandedPostId === post.id ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                           </button>
                         </>
-                      )}
                     </div>
 
                   {post.status === 'open' && (
@@ -322,7 +320,7 @@ export default function ClientPortalPage() {
 
                 {/* Expanded Section */}
                 <AnimatePresence>
-                  {expandedPostId === post.id && post.status === 'open' && (
+                  {expandedPostId === post.id && (
                     <motion.div 
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: "auto", opacity: 1 }}

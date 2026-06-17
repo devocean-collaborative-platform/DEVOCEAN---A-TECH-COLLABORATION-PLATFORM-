@@ -120,7 +120,7 @@ export async function submitProposal(params: SubmitProposalParams) {
     .from("developer_proposals")
     .insert({
       post_id: params.post_id,
-      developer_id: clerkId,
+      developer_id: dbUserId,
       expertise_summary: params.expertise_summary,
       what_i_will_build: params.what_i_will_build,
       relevant_experience: params.relevant_experience || null,
@@ -268,19 +268,20 @@ export async function acceptProposal(proposalId: string, postId: string, develop
       return { error: "Unauthorized: You do not own this post." };
   }
 
-  if (post.status !== 'open') return { error: "This post is already closed or has an accepted proposal." };
+  // Check removed: allow approving proposals even if post is closed/expired.
 
-  // 2. Resolve the Developer's internal UUID (Fixes the Foreign Key error)
+  // 2. Resolve the Developer's full record — need both id (UUID) and clerk_id (TEXT).
+  //    approved_developer_id column in hiring_posts is TEXT with FK → users.clerk_id,
+  //    so we must store clerk_id there, not the internal UUID.
   const { data: devRow } = await supabase
     .from('users')
-    .select('id')
+    .select('id, clerk_id')
     .or(`clerk_id.eq.${developerId},id.eq.${developerId}`)
     .maybeSingle();
 
   if (!devRow) return { error: "Developer profile not found in database." };
 
-  // 3. Perform Atomic Update
-  // Update proposal status to 'approved'
+  // 3. Update proposal status to 'approved'
   const { error: propUpdateErr } = await supabase
     .from('developer_proposals')
     .update({ status: 'approved' })
@@ -288,19 +289,18 @@ export async function acceptProposal(proposalId: string, postId: string, develop
 
   if (propUpdateErr) return { error: `Failed to approve proposal: ${propUpdateErr.message}` };
 
-  // 4. Update post status to 'closed' and set approved developer
-  const { error: postUpdateErr } = await supabase
-    .from('hiring_posts')
-    .update({ 
-      status: 'closed',
-      approved_developer_id: devRow.id
-    })
-    .eq('id', postId);
+  // 4. Update post status to 'approved' only if it is currently 'open'.
+  if (post.status === 'open') {
+    const { error: postUpdateErr } = await supabase
+      .from('hiring_posts')
+      .update({ status: 'approved' })
+      .eq('id', postId);
 
-  if (postUpdateErr) {
-    // Rollback proposal status if post update fails
-    await supabase.from('developer_proposals').update({ status: 'submitted' }).eq('id', proposalId);
-    return { error: `Failed to close hiring post: ${postUpdateErr.message}` };
+    if (postUpdateErr) {
+      // Rollback proposal status if post update fails
+      await supabase.from('developer_proposals').update({ status: 'submitted' }).eq('id', proposalId);
+      return { error: `Failed to close hiring post: ${postUpdateErr.message}` };
+    }
   }
 
   // 5. Create notification for the developer
@@ -324,3 +324,76 @@ export async function acceptProposal(proposalId: string, postId: string, develop
 
   return { success: true };
 }
+
+/**
+ * Adds a developer directly to a workspace.
+ */
+export async function addDeveloperToWorkspace(developerId: string, workspaceId: string) {
+  const { userId } = await auth();
+  if (!userId) return { error: "Unauthorized" };
+
+  const dbUserId = await getServerUserId();
+  const supabase = await createAdminClient();
+
+  // 1. Verify owner is in workspace as owner/admin
+  const { data: membership } = await supabase
+    .from('workspace_members')
+    .select('role')
+    .eq('workspace_id', workspaceId)
+    .eq('user_id', dbUserId)
+    .single();
+
+  if (!membership || !['owner', 'admin'].includes(membership.role)) {
+    return { error: "You don't have permission to add members to this workspace." };
+  }
+
+  // 2. Resolve Developer ID
+  const { data: devRow } = await supabase
+    .from('users')
+    .select('id, full_name')
+    .or(`clerk_id.eq.${developerId},id.eq.${developerId}`)
+    .maybeSingle();
+
+  if (!devRow) return { error: "Developer profile not found." };
+
+  // 3. Check if already member
+  const { data: existingMember } = await supabase
+    .from('workspace_members')
+    .select('id, status')
+    .eq('workspace_id', workspaceId)
+    .eq('user_id', devRow.id)
+    .maybeSingle();
+
+  if (existingMember && existingMember.status === 'active') {
+    return { error: "Developer is already an active member of this workspace." };
+  }
+
+  let memberError = null;
+  if (existingMember) {
+      const { error } = await supabase.from('workspace_members').update({ status: 'active', role: 'member' }).eq('id', existingMember.id);
+      memberError = error;
+  } else {
+      const { error } = await supabase.from('workspace_members').insert({
+        workspace_id: workspaceId,
+        user_id: devRow.id,
+        role: 'member',
+        status: 'active'
+      });
+      memberError = error;
+  }
+
+  if (memberError) {
+      return { error: `Failed to add member: ${memberError.message}` };
+  }
+
+  // 4. System message
+  await supabase.from('messages').insert({
+    workspace_id: workspaceId,
+    sender_id: dbUserId,
+    content: `${devRow.full_name || 'A developer'} joined the team.`,
+    is_system_message: true,
+  });
+
+  return { success: true };
+}
+

@@ -31,17 +31,18 @@ export function HeroSection({
       {/* Background LaserFlow Effect */}
       <div className="absolute inset-0 z-0 bg-[#0B0B10] pointer-events-none overflow-hidden flex justify-center">
         <div className="w-full max-w-[1400px] h-full relative">
-          <div className="absolute inset-0 translate-y-12 sm:-translate-y-24 md:-translate-y-48 lg:-translate-y-48 xl:translate-y-0">
+          <div className="absolute inset-0 -translate-y-36 sm:-translate-y-44 md:-translate-y-56 lg:-translate-y-56 xl:-translate-y-44">
             <LaserFlow 
-              color="#22d3ee" // Cyan/Aqua
+              color="#22d3ee"
               horizontalBeamOffset={0}
-              verticalBeamOffset={-0.02} // Shifted very slightly upward
-              horizontalSizing={0.9} // Reduced horizontal space
+              verticalBeamOffset={-0.18}
+              verticalSizing={4.5}
+              horizontalSizing={0.9}
               wispDensity={1.5}
               fogIntensity={0.6}
               flowSpeed={-0.4}
               wispSpeed={-15.0}
-              style={{ opacity: 0.8 }}
+              style={{ opacity: 0.85 }}
             />
           </div>
         </div>
@@ -76,7 +77,7 @@ export function HeroSection({
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.8, ease: "easeOut" }}
-            className="relative text-[28px] xs:text-[32px] sm:text-[60px] md:text-[80px] lg:text-[100px] xl:text-[80px] font-lexend font-black leading-[1.1] sm:leading-[0.95] tracking-tight text-white mb-6 sm:mb-8"
+            className="relative text-[28px] xs:text-[32px] sm:text-[60px] md:text-[80px] lg:text-[105px] xl:text-[95px] 2xl:text-[110px] font-lexend font-black leading-[1.1] sm:leading-[0.95] tracking-tight text-white mb-6 sm:mb-8"
           >
             <span className="bg-clip-text text-transparent bg-gradient-to-b from-white to-zinc-500 block">Collaborate</span>
             <span className="bg-clip-text text-transparent bg-gradient-to-b from-white to-zinc-500 block whitespace-nowrap">Innovate Accelerate</span>
@@ -94,7 +95,7 @@ export function HeroSection({
 
         {/* Platform Preview Card */}
         <div
-          className="order-3 md:order-4 relative w-full max-w-6xl mx-auto rounded-[20px] md:rounded-[40px] overflow-hidden border-[4px] md:border-[12px] border-white/5 shadow-2xl bg-[#0B0B10] scale-[1.02] sm:scale-100 mb-12 sm:mb-20 mt-4 md:mt-8"
+          className="order-3 md:order-4 relative z-20 w-full max-w-6xl mx-auto rounded-[20px] md:rounded-[40px] overflow-hidden border-[4px] md:border-[12px] border-white/5 shadow-2xl bg-[#0B0B10] scale-[1.02] sm:scale-100 mb-12 sm:mb-20 mt-12 sm:mt-16 md:mt-24 translate-y-2 sm:translate-y-0"
         >
           <div className="absolute inset-0 bg-gradient-to-tr from-blue-900/10 to-transparent pointer-events-none z-0" />
           <div className="relative w-full h-full">
