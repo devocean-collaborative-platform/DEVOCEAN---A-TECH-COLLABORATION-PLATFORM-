@@ -239,6 +239,64 @@ export function WorkspaceClient({
 
         if (cancelled) return
         setMessages(workspaceId, decrypted)
+
+        // ── Decrypt initial polls ──────────────────────────────────────────
+        // Server returns encrypted poll text — we must decrypt with the teamKey.
+        const decryptedPolls = await Promise.all(
+          initialPolls.map(async (poll) => {
+            try {
+              const decryptedQuestion = await decryptMessage(poll.question, key!)
+              return { ...poll, question: decryptedQuestion ?? poll.question }
+            } catch {
+              return poll // Return as-is if decryption fails (may already be plaintext)
+            }
+          })
+        )
+        if (!cancelled) setPolls(workspaceId, decryptedPolls)
+
+        // ── Decrypt initial poll options ───────────────────────────────────
+        const decryptedOptionsMap: Record<string, PollOption[]> = {}
+        await Promise.all(
+          Object.entries(initialPollOptions).map(async ([pollId, opts]) => {
+            decryptedOptionsMap[pollId] = await Promise.all(
+              opts.map(async (opt) => {
+                try {
+                  const decryptedText = await decryptMessage(opt.option_text, key!)
+                  return { ...opt, option_text: decryptedText ?? opt.option_text }
+                } catch {
+                  return opt
+                }
+              })
+            )
+          })
+        )
+        if (!cancelled) {
+          Object.entries(decryptedOptionsMap).forEach(([pollId, options]) => {
+            setPollOptions(pollId, options)
+          })
+        }
+
+        // ── Decrypt initial events ─────────────────────────────────────────
+        const decryptedEvents = await Promise.all(
+          initialEvents.map(async (event) => {
+            try {
+              const decryptedTitle = await decryptMessage(event.title, key!)
+              let decryptedDesc = event.description
+              if (event.description) {
+                decryptedDesc = await decryptMessage(event.description, key!) ?? event.description
+              }
+              return {
+                ...event,
+                title: decryptedTitle ?? event.title,
+                description: decryptedDesc,
+              }
+            } catch {
+              return event
+            }
+          })
+        )
+        if (!cancelled) setEvents(workspaceId, decryptedEvents)
+
       } catch (err) {
         console.error('[WorkspaceClient] Key derivation / decryption failed:', err)
         if (!cancelled) {
@@ -256,7 +314,7 @@ export function WorkspaceClient({
     return () => {
       cancelled = true
     }
-  }, [workspaceId, initialMessages, setMessages])
+  }, [workspaceId, initialMessages, setMessages, initialPolls, initialPollOptions, initialEvents, setPolls, setPollOptions, setEvents])
 
   // ── 3. Realtime subscriptions ───────────────────────────────────────────────
 

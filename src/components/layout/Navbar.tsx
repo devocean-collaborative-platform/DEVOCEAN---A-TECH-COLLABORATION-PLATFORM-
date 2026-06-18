@@ -147,7 +147,7 @@ export function Navbar() {
             : 'bg-black/20 backdrop-blur-md h-[64px] md:h-[80px] border-white/5'
         )}
       >
-        <div className="max-w-7xl mx-auto h-full px-2 sm:px-4 flex items-center">
+        <div className="max-w-[1536px] mx-auto h-full px-4 md:px-8 flex items-center">
           
           {/* LEFT SIDE: LOGO */}
           <div className="flex-1 flex justify-start">
@@ -238,93 +238,99 @@ export function Navbar() {
           )}
 
           {/* RIGHT SIDE ACTIONS */}
-          <div className="flex-1 flex items-center justify-end gap-4 sm:gap-6">
-            
-            {/* Search - Desktop vs Tablet/Mobile */}
-            {/* Desktop Search */}
+          <div className="flex-1 flex items-center justify-end">
+
+            {/* Desktop Search — fixed wrapper prevents icons from shifting when search expands */}
             {isSignedIn && (
-              <div className="hidden xl:block">
-                <SearchBar onFocusChange={setIsSearchFocused} />
+              <div className="hidden xl:block relative w-40 h-10 mr-3 shrink-0">
+                <div className="absolute right-0 top-1/2 -translate-y-1/2 z-[100]">
+                  <SearchBar onFocusChange={setIsSearchFocused} />
+                </div>
               </div>
             )}
 
-            {/* Mobile Search Toggle */}
-            {isSignedIn && (
-              <button 
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsSearchExpanded(true);
-                }}
-                className="xl:hidden p-2 transition-colors relative z-[60] text-zinc-400 hover:text-white"
-                aria-label="Toggle Search"
-              >
-                <Search className="w-5 h-5" />
-              </button>
-            )}
+            {/* ALL ICONS — shrink-0 so they NEVER move when search expands */}
+            <div className="flex shrink-0 items-center gap-3 sm:gap-4">
 
-            {/* Notification Bell */}
-            {isSignedIn && (
-              <NotificationBell notifications={notifications} />
-            )}
+              {/* Mobile Search Toggle */}
+              {isSignedIn && (
+                <button 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsSearchExpanded(true);
+                  }}
+                  className="xl:hidden p-2 transition-colors relative z-[60] text-zinc-400 hover:text-white"
+                  aria-label="Toggle Search"
+                >
+                  <Search className="w-5 h-5" />
+                </button>
+              )}
 
-            {/* Feedback & Report Issue (Desktop only) */}
-            {(isHydrated && !isAdmin && isSignedIn) && (
-              <button 
-                onClick={() => setIsFeedbackModalOpen(true)}
-                className="hidden xl:flex p-2 text-zinc-400 hover:text-white transition-all"
-                title="Feedback & Report Issue"
-              >
-                <Flag className="w-5 h-5" />
-              </button>
-            )}
+              {/* Notification Bell */}
+              {isSignedIn && (
+                <NotificationBell notifications={notifications} />
+              )}
 
-            {/* Admin (Desktop/Tablet 12" only) */}
-            {(isHydrated && isAdmin) && (
-              <Link
-                href="/admin"
-                className="hidden lg:flex items-center justify-center p-2 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 hover:bg-blue-500/20 transition-all"
-              >
-                <ShieldAlert className="w-5 h-5" />
-              </Link>
-            )}
+              {/* Feedback & Report Issue (Desktop only) */}
+              {(isHydrated && !isAdmin && isSignedIn) && (
+                <button 
+                  onClick={() => setIsFeedbackModalOpen(true)}
+                  className="hidden xl:flex p-2 text-zinc-400 hover:text-white transition-all"
+                  title="Feedback & Report Issue"
+                >
+                  <Flag className="w-5 h-5" />
+                </button>
+              )}
 
-            {/* Settings (Desktop only) */}
-            {isSignedIn && (
-              <Link 
-                href="/settings"
-                className="hidden xl:flex p-2 text-zinc-400 hover:text-white transition-all"
-              >
-                <Settings className="w-5 h-5" />
-              </Link>
-            )}
-
-            {/* User Button (Avatar) or Login Button */}
-            <div className={cn("items-center gap-4", isSignedIn ? "hidden xl:flex" : "flex")}>
-              {isSignedIn ? (
-                <div className="w-9 h-9 relative rounded-full">
-                  <UserButton />
-                </div>
-              ) : (
-                <Link href="/sign-in" className="ml-4">
-                  <button suppressHydrationWarning className="relative px-3 py-1.5 text-[11px] font-bold font-lexend text-white rounded-[6px] overflow-hidden flex items-center gap-2 transition-all duration-200 active:translate-y-[1px] group whitespace-nowrap bg-gradient-to-b from-[#2563eb] to-[#1e40af] shadow-[0_4px_12px_rgba(37,99,235,0.4),0_1px_0_rgba(255,255,255,0.1)_inset,0_-1px_0_rgba(0,0,0,0.3)_inset] border border-blue-400/20 hover:shadow-[0_6px_16px_rgba(37,99,235,0.6),0_1px_0_rgba(255,255,255,0.2)_inset] hover:from-[#3b82f6] hover:to-[#2563eb]">
-                    {/* top sheen */}
-                    <span className="absolute inset-x-0 top-0 h-[40%] bg-gradient-to-b from-white/10 to-transparent rounded-t-[6px] pointer-events-none" />
-                    <LogIn className="w-3 h-3 opacity-90 relative z-10" />
-                    <span className="relative z-10">Log In</span>
-                  </button>
+              {/* Admin (Desktop/Tablet 12" only) */}
+              {(isHydrated && isAdmin) && (
+                <Link
+                  href="/admin"
+                  className="hidden lg:flex items-center justify-center p-2 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 hover:bg-blue-500/20 transition-all"
+                >
+                  <ShieldAlert className="w-5 h-5" />
                 </Link>
               )}
-            </div>
 
-            {/* Hamburger Button - Below 1280px */}
-            {isSignedIn && (
-              <button 
-                className="xl:hidden p-2 text-zinc-400 hover:text-white z-50 ml-1"
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              >
-                {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-              </button>
-            )}
+              {/* Settings (Desktop only) */}
+              {isSignedIn && (
+                <Link 
+                  href="/settings"
+                  className="hidden xl:flex p-2 text-zinc-400 hover:text-white transition-all"
+                >
+                  <Settings className="w-5 h-5" />
+                </Link>
+              )}
+
+              {/* User Button (Avatar) or Login Button */}
+              <div className={cn("items-center gap-4", isSignedIn ? "hidden xl:flex" : "flex")}>
+                {isSignedIn ? (
+                  <div className="w-9 h-9 relative rounded-full">
+                    <UserButton />
+                  </div>
+                ) : (
+                  <Link href="/sign-in" className="ml-4">
+                    <button suppressHydrationWarning className="relative px-3 py-1.5 text-[11px] font-bold font-lexend text-white rounded-[6px] overflow-hidden flex items-center gap-2 transition-all duration-200 active:translate-y-[1px] group whitespace-nowrap bg-gradient-to-b from-[#2563eb] to-[#1e40af] shadow-[0_4px_12px_rgba(37,99,235,0.4),0_1px_0_rgba(255,255,255,0.1)_inset,0_-1px_0_rgba(0,0,0,0.3)_inset] border border-blue-400/20 hover:shadow-[0_6px_16px_rgba(37,99,235,0.6),0_1px_0_rgba(255,255,255,0.2)_inset] hover:from-[#3b82f6] hover:to-[#2563eb]">
+                      {/* top sheen */}
+                      <span className="absolute inset-x-0 top-0 h-[40%] bg-gradient-to-b from-white/10 to-transparent rounded-t-[6px] pointer-events-none" />
+                      <LogIn className="w-3 h-3 opacity-90 relative z-10" />
+                      <span className="relative z-10">Log In</span>
+                    </button>
+                  </Link>
+                )}
+              </div>
+
+              {/* Hamburger Button - Below 1280px */}
+              {isSignedIn && (
+                <button 
+                  className="xl:hidden p-2 text-zinc-400 hover:text-white z-50"
+                  onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                >
+                  {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+                </button>
+              )}
+
+            </div>{/* end shrink-0 icons */}
           </div>
         </div>
       </header>

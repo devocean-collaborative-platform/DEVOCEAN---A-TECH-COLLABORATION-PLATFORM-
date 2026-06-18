@@ -32,7 +32,6 @@ export async function GET(_request: Request, { params }: Params) {
       .from('workspace_tasks')
       .select('*')
       .eq('workspace_id', workspaceId)
-      .eq('is_archived', false)
       .order('order_index', { ascending: true })
 
     if (error) {

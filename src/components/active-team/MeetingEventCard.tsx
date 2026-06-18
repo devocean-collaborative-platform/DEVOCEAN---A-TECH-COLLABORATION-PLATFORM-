@@ -3,7 +3,6 @@
 import React from 'react'
 import { Calendar, Clock, MapPin, Video, Bell } from 'lucide-react'
 import { format } from 'date-fns'
-import { decryptForWorkspace } from '@/lib/encryption'
 
 interface MeetingEventCardProps {
   title: string
@@ -15,21 +14,12 @@ interface MeetingEventCardProps {
 }
 
 export function MeetingEventCard({ title, description, startTime, endTime, location, workspaceId }: MeetingEventCardProps) {
-  const [decryptedTitle, setDecryptedTitle] = React.useState<string>('Decrypting...')
-  const [decryptedDesc, setDecryptedDesc] = React.useState<string | null>(null)
-  
-  React.useEffect(() => {
-    async function decrypt() {
-      const dTitle = await decryptForWorkspace(title, workspaceId)
-      setDecryptedTitle(dTitle || 'Unable to decrypt title')
-      
-      if (description) {
-        const dDesc = await decryptForWorkspace(description, workspaceId)
-        setDecryptedDesc(dDesc)
-      }
-    }
-    decrypt()
-  }, [title, description, workspaceId])
+  // Title and description are pre-decrypted by TeamChat before being passed here.
+  // The caller (TeamChat) resolves: event?.title || msg.decryptedContent || 'Encrypted Event'
+  // usePollsEvents also decrypts via decryptMessage before storing in the team store.
+  // So we NEVER try to decrypt again here — doing so on plaintext always fails.
+  const displayTitle = title || 'Team Event'
+  const displayDesc = description || null
 
   const start = new Date(startTime)
   const end = endTime ? new Date(endTime) : null
@@ -48,7 +38,7 @@ export function MeetingEventCard({ title, description, startTime, endTime, locat
             <div>
               <span className="font-jetbrains text-[8px] md:text-[9px] text-white/30 uppercase tracking-[0.2em]">Team Schedule</span>
               <h4 className="font-lexend font-bold text-[15px] md:text-[17px] text-white leading-tight mt-0.5">
-                {decryptedTitle}
+                {displayTitle}
               </h4>
             </div>
           </div>
@@ -59,9 +49,9 @@ export function MeetingEventCard({ title, description, startTime, endTime, locat
           </div>
         </div>
 
-        {decryptedDesc && (
+        {displayDesc && (
           <p className="font-mona text-[12px] md:text-[13px] text-white/50 leading-relaxed mb-4 md:mb-5 bg-white/[0.01] p-3 rounded-xl border border-white/[0.04]">
-            {decryptedDesc}
+            {displayDesc}
           </p>
         )}
 
@@ -103,4 +93,3 @@ export function MeetingEventCard({ title, description, startTime, endTime, locat
     </div>
   )
 }
-

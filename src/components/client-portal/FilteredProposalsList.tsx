@@ -42,9 +42,27 @@ export function FilteredProposalsList({ proposals, post, selectedFilters }: Filt
              memberCount: ws.member_count, 
              domainColor: ({ Frontend:'#00D4FF', Backend:'#22C55E', Fullstack:'#7B2FFF', Mobile:'#F59E0B', 'AI/ML':'#EC4899' } as any)[ws.tech_domain] || '#A0A0A0'
           })));
+
+          // Track which developers are already in the client's workspaces
+          const joinedDeveloperIds = new Set<string>();
+          myWorkspaces.forEach((ws: any) => {
+            if (ws.members) {
+              ws.members.forEach((m: any) => joinedDeveloperIds.add(m.user_id));
+            }
+          });
+          
+          setJoinedProposalIds(prev => {
+            const next = new Set(prev);
+            proposals.forEach(p => {
+               if (joinedDeveloperIds.has(p.developer.id)) {
+                  next.add(p.id);
+               }
+            });
+            return next;
+          });
         }
       }).catch(console.error);
-  }, []);
+  }, [proposals]);
 
   const handleApprove = async (proposalId: string, developerId: string) => {
     setIsApproving(proposalId);
@@ -247,7 +265,7 @@ export function FilteredProposalsList({ proposals, post, selectedFilters }: Filt
                   joinedProposalIds.has(proposal.id) ? (
                     <button
                       disabled
-                      className="flex-1 h-10 rounded-xl bg-red-900/30 text-red-400 border border-red-500/40 font-lexend font-black text-[10px] uppercase tracking-widest cursor-not-allowed opacity-80"
+                      className="flex-1 h-10 rounded-xl bg-red-600 text-white border border-red-700 font-lexend font-black text-[10px] uppercase tracking-widest cursor-not-allowed opacity-90"
                     >
                       Already Joined
                     </button>

@@ -34,66 +34,82 @@ export function CreateEventModal({ isOpen, onClose, workspaceId, teamKey, curren
 
     setIsSubmitting(true)
     try {
-      // Create combined ISO strings
+      const messageId = crypto.randomUUID()
+      const eventId = crypto.randomUUID()
       const startDateTime = new Date(`${date}T${startTime}`).toISOString()
+      const store = useTeamStore.getState()
 
+      // Optimistic Update
+      const newEvent: MeetingEvent = {
+        id: eventId,
+        message_id: messageId,
+        workspace_id: workspaceId,
+        title: title,
+        description: description,
+        starts_at: startDateTime,
+        ends_at: null,
+        location: location || null,
+        created_by: currentUserId,
+        created_at: new Date().toISOString()
+      }
+      store.addEvent(workspaceId, newEvent)
+
+      const newMessage: DecryptedMessage = {
+        id: messageId,
+        workspace_id: workspaceId,
+        sender_id: currentUserId,
+        content: '',
+        message_type: 'event',
+        decryptedContent: title,
+        is_encrypted: true,
+        created_at: new Date().toISOString(),
+        sender: {
+          id: currentUserId,
+          full_name: 'You',
+          avatar_url: null
+        }
+      } as any;
+      store.appendMessage(workspaceId, newMessage)
+
+      // INSTANT UI RESPONSE
+      toast.success('Event scheduling...')
+      onClose()
+      setTitle('')
+      setDescription('')
+      setDate('')
+      setStartTime('')
+      setLocation('')
+
+      // Background Processing
       // Encrypt sensitive fields
       const encryptedTitle = await encryptMessage(title, teamKey)
       const encryptedDesc = description ? await encryptMessage(description, teamKey) : null
 
-      const res = await fetch('/api/messages/event', {
+      fetch('/api/messages/event', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          message_id: messageId,
           workspace_id: workspaceId,
           title: encryptedTitle,
           description: encryptedDesc,
           starts_at: startDateTime,
           location: location || null
         })
+      }).then(async res => {
+        if (!res.ok) {
+          const errorData = await res.json()
+          throw new Error(errorData.message || errorData.error || 'API Error')
+        }
+        toast.success('Event scheduled!')
+      }).catch(err => {
+        console.error(err)
+        toast.error('Failed to finalize event scheduling.')
+        // Rollback optimistic update
+        const currentMsgs = store.messages[workspaceId] || [];
+        store.setMessages(workspaceId, currentMsgs.filter(m => m.id !== messageId));
       })
 
-      if (!res.ok) {
-        const errorData = await res.json()
-        throw new Error(errorData.message || errorData.error || 'API Error')
-      }
-      const data = await res.json()
-
-      // Optimistic Update / Sync
-      const store = useTeamStore.getState()
-
-      // 1. Add the message
-      if (data?.message) {
-        const newMessage: DecryptedMessage = {
-          ...data.message,
-          decryptedContent: title, // Use plaintext for local view
-          sender: {
-            id: currentUserId,
-            full_name: 'You',
-            avatar_url: null
-          }
-        }
-        store.appendMessage(workspaceId, newMessage)
-      }
-
-      // 2. Add the event
-      if (data?.event) {
-        const newEvent: MeetingEvent = {
-          ...data.event,
-          title: title, // Use plaintext
-          description: description // Use plaintext
-        }
-        store.addEvent(workspaceId, newEvent)
-      }
-
-      toast.success('Event scheduled!')
-      onClose()
-      // Reset form
-      setTitle('')
-      setDescription('')
-      setDate('')
-      setStartTime('')
-      setLocation('')
     } catch (err: any) {
       console.error(err)
       toast.error(err.message || 'Failed to schedule event.')

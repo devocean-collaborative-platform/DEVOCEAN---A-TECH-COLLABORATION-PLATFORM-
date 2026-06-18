@@ -575,11 +575,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 <div>
                   <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">Management</label>
                   <button
-                    onClick={() => { onUpdate(task.task_id, { is_archived: true }); onClose() }}
+                    onClick={() => { onUpdate(task.task_id, { is_archived: !task.is_archived }); onClose() }}
                     className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/[0.03] border border-white/[0.08] text-white/50 hover:text-white hover:bg-white/[0.06] transition-all text-xs font-mona"
                   >
                     <Clock className="w-3.5 h-3.5" />
-                    Archive Task
+                    {task.is_archived ? 'Unarchive Task' : 'Archive Task'}
                   </button>
                 </div>
               )}

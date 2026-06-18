@@ -1,6 +1,7 @@
 import * as z from 'zod';
 
 export const SendMessageSchema = z.object({
+  id: z.string().uuid().optional(),
   workspace_id: z.string().uuid(),
   content: z.string().min(1, 'Message cannot be empty'),
   message_type: z.enum(['text', 'image', 'file', 'link']).default('text'),
@@ -24,6 +25,7 @@ export const SendMessageSchema = z.object({
 });
 
 export const PollSchema = z.object({
+  message_id: z.string().uuid().optional(),
   workspace_id: z.string().uuid(),
   question: z.string().min(1), // Encrypted
   options: z.array(z.string().min(1)).min(2).max(10), // Encrypted
@@ -32,6 +34,7 @@ export const PollSchema = z.object({
 });
 
 export const EventSchema = z.object({
+  message_id: z.string().uuid().optional(),
   workspace_id: z.string().uuid(),
   title: z.string().min(1), // Encrypted
   description: z.string().optional().nullable(), // Encrypted

@@ -41,13 +41,14 @@ export async function POST(request: NextRequest) {
     const { data: newMessage, error: msgError } = await adminClient
       .from('messages')
       .insert({
+        id: result.data.message_id ?? undefined,
         workspace_id,
         sender_id: supabaseUserId,
         content: question, // Base64 Ciphertext
         is_encrypted: true,
         message_type: 'poll'
       } as never)
-      .select('id')
+      .select('id, workspace_id, sender_id, content, is_encrypted, message_type, created_at')
       .single()
 
     if (msgError || !newMessage) return Response.json({ error: 'Failed to create poll message' }, { status: 500 })
@@ -58,12 +59,11 @@ export async function POST(request: NextRequest) {
       .insert({
         message_id: newMessage.id,
         workspace_id,
-        question, // Included for searchability if needed, though strictly we could keep it in message content. 
-        // Note: The migration uses a NOT NULL constraint on question.
+        question,
         expires_at,
         allow_multiple
       } as never)
-      .select('id')
+      .select('id, message_id, workspace_id, question, expires_at, allow_multiple, created_at')
       .single()
 
     if (pollError || !poll) {

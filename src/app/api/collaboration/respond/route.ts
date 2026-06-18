@@ -531,15 +531,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // 4.6 Log activity
-    await adminClient.rpc('fn_log_workspace_activity' as any, {
-      p_workspace_id: workspace_id,
-      p_user_id:      user.id,
-      p_type:         'joined',
-      p_user_name:    user.full_name || 'A user',
-      p_user_avatar:  user.avatar_url,
-      p_metadata:     {}
-    })
+    // 4.6 Activity logging is handled automatically by the DB trigger
+    // fn_log_member_activity which fires on INSERT INTO workspace_members
+    // when status='active'. Calling fn_log_workspace_activity here was
+    // causing duplicate "joined" entries in the activity log.
 
     // ── 2b. Safety net: manually activate workspace ────────────────────────
     // The fn_lock_compensation_terms trigger handles this automatically, but

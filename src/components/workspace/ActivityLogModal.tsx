@@ -154,7 +154,11 @@ export function ActivityLogModal({ isOpen, onClose, workspaceId, workspaceName }
                 )}
 
                 <div className="space-y-3">
-                  {data.events.map((e) => {
+                  {data.events.filter((e, index, self) =>
+                    index === self.findIndex((t) => (
+                      t.user_name === e.user_name && t.type === e.type
+                    ))
+                  ).map((e) => {
                     const meta = EVENT_META[e.type] ?? EVENT_META.joined
                     const Icon = meta.icon
                     return (

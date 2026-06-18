@@ -16,7 +16,7 @@ import {
 } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, LayoutGrid, Loader2, RefreshCw } from 'lucide-react'
+import { Plus, LayoutGrid, Loader2, RefreshCw, Archive, ArchiveRestore } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { COLUMNS, TaskColumn } from './TaskColumn'
@@ -47,6 +47,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   const [activeTask, setActiveTask] = useState<WorkspaceTask | null>(null) // drag overlay
   const [selectedTask, setSelectedTask] = useState<WorkspaceTask | null>(null) // detail modal
   const [createStatus, setCreateStatus] = useState<TaskStatus | null>(null) // create modal
+  const [showArchived, setShowArchived] = useState(false)
 
   // Subscribe to real-time changes
   useTasks({ workspaceId, teamKey })
@@ -110,7 +111,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   const getTasksByStatus = (status: TaskStatus) =>
     tasks
-      .filter(t => t.status === status && !t.is_archived && !t.parent_task_id)
+      .filter(t => t.status === status && (showArchived ? true : !t.is_archived) && !t.parent_task_id)
       .sort((a, b) => a.order_index - b.order_index)
 
   const isAuthority = currentUserRole === 'owner' || currentUserRole === 'admin'
@@ -294,6 +295,19 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {isAuthority && (
+            <button
+              onClick={() => setShowArchived(!showArchived)}
+              className={`p-2.5 rounded-xl border transition-all group ${
+                showArchived
+                  ? 'bg-blue-600/20 border-blue-500/50 text-blue-400'
+                  : 'bg-white/[0.03] border-white/[0.07] text-white/30 hover:text-white hover:border-white/20'
+              }`}
+              title={showArchived ? "Hide Archived Tasks" : "Show Archived Tasks"}
+            >
+              {showArchived ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
+            </button>
+          )}
           <button
             onClick={fetchTasks}
             className="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07] text-white/30 hover:text-white hover:border-white/20 transition-all group"

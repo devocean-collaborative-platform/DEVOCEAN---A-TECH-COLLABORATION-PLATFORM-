@@ -95,7 +95,7 @@ export function HeroSection({
 
         {/* Platform Preview Card */}
         <div
-          className="order-3 md:order-4 relative z-20 w-full max-w-6xl mx-auto rounded-[20px] md:rounded-[40px] overflow-hidden border-[4px] md:border-[12px] border-white/5 shadow-2xl bg-[#0B0B10] scale-[1.02] sm:scale-100 mb-12 sm:mb-20 mt-12 sm:mt-16 md:mt-24 translate-y-2 sm:translate-y-0"
+          className="order-3 md:order-4 relative z-20 w-full max-w-6xl mx-auto rounded-[20px] md:rounded-[40px] overflow-hidden border-[4px] md:border-[12px] border-white/5 shadow-2xl bg-[#0B0B10] scale-[1.02] sm:scale-100 mb-12 sm:mb-20 mt-12 sm:mt-16 md:mt-24 -translate-y-5 lg:translate-y-0"
         >
           <div className="absolute inset-0 bg-gradient-to-tr from-blue-900/10 to-transparent pointer-events-none z-0" />
           <div className="relative w-full h-full">

@@ -50,6 +50,7 @@ export async function POST(request: NextRequest) {
     const { data: newMessage, error: msgError } = await adminClient
       .from('messages')
       .insert({
+        id: result.data.message_id ?? undefined,
         workspace_id,
         sender_id: supabaseUserId,
         content: title, // Base64 Ciphertext

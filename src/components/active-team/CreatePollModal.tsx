@@ -54,69 +54,86 @@ export function CreatePollModal({ isOpen, onClose, workspaceId, teamKey, current
     }
 
     setIsSubmitting(true)
+    
     try {
+      const messageId = crypto.randomUUID()
+      const pollId = crypto.randomUUID()
+      const store = useTeamStore.getState()
+
+      // Optimistic Update
+      const newPoll: Poll = {
+        id: pollId,
+        message_id: messageId,
+        workspace_id: workspaceId,
+        question: question,
+        allow_multiple: false,
+        expires_at: null,
+        created_by: currentUserId,
+        created_at: new Date().toISOString()
+      }
+      store.addPoll(workspaceId, newPoll)
+
+      const newOptions: PollOption[] = filteredOptions.map(opt => ({
+        id: crypto.randomUUID(),
+        poll_id: pollId,
+        option_text: opt
+      }))
+      store.setPollOptions(pollId, newOptions)
+
+      const newMessage: DecryptedMessage = {
+        id: messageId,
+        workspace_id: workspaceId,
+        sender_id: currentUserId,
+        content: '',
+        message_type: 'poll',
+        decryptedContent: `Launched a team poll: ${question}`,
+        is_encrypted: true,
+        created_at: new Date().toISOString(),
+        sender: {
+          id: currentUserId,
+          full_name: 'You',
+          avatar_url: null
+        }
+      } as any;
+      store.appendMessage(workspaceId, newMessage)
+
+      // INSTANT UI RESPONSE
+      toast.success('Poll creating...')
+      onClose()
+      setQuestion('')
+      setOptions(['', ''])
+
+      // Background Processing
       // Encrypt everything
       const encryptedQuestion = await encryptMessage(question, teamKey)
       const encryptedOptions = await Promise.all(
         filteredOptions.map(opt => encryptMessage(opt, teamKey))
       )
 
-      const res = await fetch('/api/messages/poll', {
+      fetch('/api/messages/poll', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          message_id: messageId,
           workspace_id: workspaceId,
           question: encryptedQuestion,
           options: encryptedOptions,
           allow_multiple: false
         })
+      }).then(async res => {
+        if (!res.ok) {
+          const errorData = await res.json()
+          throw new Error(errorData.message || errorData.error || 'API Error')
+        }
+        toast.success('Poll created successfully!')
+      }).catch(err => {
+        console.error(err)
+        toast.error('Failed to finalize poll creation.')
+        // Rollback optimistic update
+        const currentMsgs = store.messages[workspaceId] || [];
+        store.setMessages(workspaceId, currentMsgs.filter(m => m.id !== messageId));
       })
 
-      if (!res.ok) {
-        const errorData = await res.json()
-        throw new Error(errorData.message || errorData.error || 'API Error')
-      }
-      const data = await res.json()
-
-      // Optimistic Update / Sync
-      const store = useTeamStore.getState()
-      
-      // 1. Add the message
-      if (data?.message) {
-        const newMessage: DecryptedMessage = {
-          ...data.message,
-          decryptedContent: question, // Use plaintext for local view
-          sender: {
-            id: currentUserId,
-            full_name: 'You',
-            avatar_url: null
-          }
-        }
-        store.appendMessage(workspaceId, newMessage)
-      }
-
-      // 2. Add the poll
-      if (data?.poll) {
-        const newPoll: Poll = {
-          ...data.poll,
-          question: question // Use plaintext
-        }
-        store.addPoll(workspaceId, newPoll)
-
-        // 3. Add the options
-        if (data.options) {
-          const newOptions: PollOption[] = data.options.map((opt: any, index: number) => ({
-            ...opt,
-            option_text: filteredOptions[index] // Use plaintext
-          }))
-          store.setPollOptions(data.poll.id, newOptions)
-        }
-      }
-
-      toast.success('Poll created successfully!')
-      onClose()
-      setQuestion('')
-      setOptions(['', ''])
     } catch (err: any) {
       console.error(err)
       toast.error(err.message || 'Failed to create poll.')

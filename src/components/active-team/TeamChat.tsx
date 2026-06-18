@@ -383,7 +383,7 @@ export function TeamChat({
     const currentReply = replyingToMessage
 
     // 1. Optimistic Setup
-    const tempId = `temp-${Date.now()}`
+    const messageId = crypto.randomUUID()
     setIsSending(true)
     setInputText('')
     setAttachedFile(null)
@@ -423,10 +423,10 @@ export function TeamChat({
       // 4. Encrypt
       const encryptedBase64 = await encryptMessage(rawText, key)
 
-      // 5. Optimistic Push
+      // 5. Optimistic Push & Instant Broadcast
       const message_type = linkUrl ? 'link' : 'text';
       const optimisticMsg = {
-        id: tempId,
+        id: messageId,
         workspace_id: workspaceId,
         sender_id: currentUserId,
         content: encryptedBase64,
@@ -445,11 +445,16 @@ export function TeamChat({
 
       useTeamStore.getState().appendMessage(workspaceId, optimisticMsg)
       
+      if (broadcastMessage) {
+        broadcastMessage(optimisticMsg)
+      }
+      
       // FREE UI INSTANTLY FOR "WHATSAPP-LIKE" SPEED
       setIsSending(false)
 
       // 6. Robust Server Action (Background Fire-and-Forget)
       postMessageApi({
+        id: messageId,
         workspace_id: workspaceId,
         content: encryptedBase64,
         link_url: linkUrl,
@@ -460,8 +465,6 @@ export function TeamChat({
         if (!result.message_id) {
           throw new Error('The server rejected your message.')
         }
-        // 7. Replace tempId with real ID to prevent duplicates when Realtime event arrives
-        useTeamStore.getState().updateMessage(workspaceId, tempId, { id: result.message_id });
         
         if (linkUrl) {
           useTeamStore.getState().addSharedLink(workspaceId, {
@@ -476,23 +479,16 @@ export function TeamChat({
           } as any)
         }
 
-        if (broadcastMessage) {
-          broadcastMessage({
-            ...optimisticMsg,
-            id: result.message_id,
-            created_at: result.created_at || optimisticMsg.created_at
-          } as any);
-        }
       }).catch(err => {
         console.error("[TeamChat] background send error:", err)
         toast.error(err.message || "Failed to send message. Please try again.")
         // Restore text if the user hasn't typed anything new
-        if (!useTeamStore.getState().messages[workspaceId]?.find(m => m.id === tempId)) return;
+        if (!useTeamStore.getState().messages[workspaceId]?.find(m => m.id === messageId)) return;
         setInputText(prev => prev || rawText)
         setAttachedFile(currentFile)
         setReplyingToMessage(currentReply)
         const currentMsgs = useTeamStore.getState().messages[workspaceId] || []
-        useTeamStore.getState().setMessages(workspaceId, currentMsgs.filter(m => m.id !== tempId))
+        useTeamStore.getState().setMessages(workspaceId, currentMsgs.filter(m => m.id !== messageId))
       })
 
     } catch (err: any) {

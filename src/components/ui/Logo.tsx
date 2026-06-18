@@ -25,7 +25,7 @@ export const Logo: React.FC<LogoProps> = ({ className, size = 'md' }) => {
   const { w, h } = dimensions[size];
 
   return (
-    <div className={cn("flex items-center gap-2", className)}>
+    <div className={cn("flex items-center gap-1.5 -ml-1", className)}>
       <img 
         src="/logo-original.png" 
         alt="DEVOCEAN Logo" 

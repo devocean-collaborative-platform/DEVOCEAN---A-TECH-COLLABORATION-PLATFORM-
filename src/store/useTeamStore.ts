@@ -135,6 +135,20 @@ export const useTeamStore = create<TeamState>((set, get) => ({
   appendMessage: (workspaceId, message) => set((state) => {
     const current = state.messages[workspaceId] || [];
     if (current.some(m => m.id === message.id)) return state;
+
+    // Race condition heuristic: Replace optimistic 'temp-' messages with incoming realtime messages
+    const tempIndex = current.findIndex(m => 
+      m.id.startsWith('temp-') && 
+      m.sender_id === message.sender_id && 
+      m.decryptedContent === message.decryptedContent
+    );
+
+    if (tempIndex !== -1) {
+      const next = [...current];
+      next[tempIndex] = message;
+      return { messages: { ...state.messages, [workspaceId]: next } };
+    }
+
     return { messages: { ...state.messages, [workspaceId]: [...current, message] } };
   }),
   updateMessage: (workspaceId, messageId, updates) => set((state) => ({

@@ -277,6 +277,7 @@ export async function POST(request: NextRequest) {
     // ═══════════════════════════════════════════════════════════════════════
 
     const messagePayload = {
+      id:                   result.data.id ?? undefined,
       workspace_id,
       sender_id:            currentUser.id,
       content,                                   // pre-encrypted Base64 ciphertext

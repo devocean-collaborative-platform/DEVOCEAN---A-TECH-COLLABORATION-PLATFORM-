@@ -166,19 +166,31 @@ export const ExpertiseHubPage: React.FC = () => {
 
   useEffect(() => {
     let startY = 0;
+    let pulling = false;
     
     const handleTouchStart = (e: TouchEvent) => {
+      // Only begin tracking if window (and touch target's parents) are at top
       if (window.scrollY <= 0) {
         startY = e.touches[0].clientY;
+        pulling = true;
+      } else {
+        startY = 0;
+        pulling = false;
       }
     };
     
     const handleTouchMove = (e: TouchEvent) => {
-      if (window.scrollY <= 0 && startY > 0) {
+      // Cancel if the user or their container has scrolled away from top
+      if (window.scrollY > 0) {
+        pulling = false;
+        startY = 0;
+        return;
+      }
+      if (pulling && startY > 0) {
         const currentY = e.touches[0].clientY;
         if (currentY - startY > 100 && !isRefreshing) {
+          pulling = false;
           setIsRefreshing(true);
-          // Trigger refresh
           queryClient.invalidateQueries({ queryKey: ['hub-posts'] }).then(() => {
             setTimeout(() => setIsRefreshing(false), 1000);
           });
@@ -186,11 +198,18 @@ export const ExpertiseHubPage: React.FC = () => {
       }
     };
     
+    const handleTouchEnd = () => {
+      startY = 0;
+      pulling = false;
+    };
+    
     window.addEventListener('touchstart', handleTouchStart, { passive: true });
     window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    window.addEventListener('touchend', handleTouchEnd, { passive: true });
     return () => {
       window.removeEventListener('touchstart', handleTouchStart);
       window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleTouchEnd);
     };
   }, [queryClient, isRefreshing]);
 
