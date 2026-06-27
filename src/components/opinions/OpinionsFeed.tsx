@@ -186,10 +186,10 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
 
       {/* Share Opinion Trigger */}
       <div className={cn(
-        "p-4 rounded-3xl border transition-all duration-500",
+        "p-4 border transition-all duration-500",
         isDayMode 
-          ? "bg-white border-black/5 shadow-[2px_2px_10px_rgba(0,0,0,0.05)]" 
-          : "bg-white/[0.02] border-white/5 shadow-inner"
+          ? "bg-white border-gray-200 rounded-lg shadow-sm" 
+          : "rounded-3xl bg-white/[0.02] border-white/5 shadow-inner"
       )}>
         <div className="flex gap-4 items-center">
           {userId ? (
@@ -200,16 +200,16 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
                 fill
                 sizes="48px"
                 className={cn(
-                  "rounded-full object-cover hover:opacity-80 transition-opacity cursor-pointer p-[1px]",
-                  isDayMode ? "bg-black/10" : "bubble-glow"
+                  "rounded-full object-cover hover:opacity-80 transition-opacity cursor-pointer",
+                  !isDayMode && "p-[1px] bubble-glow"
                 )}
               />
             </Link>
           ) : (
             <SignInButton mode="modal">
               <div className={cn(
-                "relative w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80 p-[1px]",
-                isDayMode ? "bg-black/10" : "bg-white/10"
+                "relative w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80",
+                !isDayMode && "p-[1px] bg-white/10"
               )}>
                 <Image 
                   src="https://www.gravatar.com/avatar/?d=mp" 
@@ -228,7 +228,7 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
               className={cn(
                 "flex-1 transition-colors text-left text-xs sm:text-sm px-5 py-3.5 rounded-full truncate",
                 isDayMode 
-                  ? "bg-black/5 hover:bg-black/10 text-black/40" 
+                  ? "bg-white border border-gray-300 hover:bg-gray-50 text-gray-500" 
                   : "bg-white/5 hover:bg-white/10 text-white/40 shadow-inner border border-white/[0.05]"
               )}
             >
@@ -241,7 +241,7 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
                 className={cn(
                   "flex-1 transition-colors text-left text-xs sm:text-sm px-5 py-3.5 rounded-full truncate",
                   isDayMode 
-                    ? "bg-black/5 hover:bg-black/10 text-black/40" 
+                    ? "bg-white border border-gray-300 hover:bg-gray-50 text-gray-500" 
                     : "bg-white/5 hover:bg-white/10 text-white/40 shadow-inner border border-white/[0.05]"
                 )}
               >
@@ -257,7 +257,7 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
               className={cn(
                 "w-10 h-10 flex items-center justify-center rounded-full transition-colors",
                 isDayMode 
-                  ? "bg-purple-600 text-white hover:bg-purple-500 shadow-md" 
+                  ? "bg-[#0A66C2] text-white hover:bg-[#004182] shadow-sm" 
                   : "bg-purple-500/10 text-purple-400 hover:bg-purple-500/20"
               )}
             >
@@ -269,7 +269,7 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
                 className={cn(
                   "w-10 h-10 flex items-center justify-center rounded-full transition-colors",
                   isDayMode 
-                    ? "bg-purple-600 text-white hover:bg-purple-500 shadow-md" 
+                    ? "bg-[#0A66C2] text-white hover:bg-[#004182] shadow-sm" 
                     : "bg-purple-500/10 text-purple-400 hover:bg-purple-500/20"
                 )}
               >
@@ -282,7 +282,7 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
 
       {/* ── Feed List ──────────────────────────────────────────────────────── */}
       {(status === 'pending' && userId) ? (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col sm:gap-4">
            {[1, 2, 3].map(i => (
              <OpinionSkeleton key={i} isDayMode={isDayMode} />
            ))}
@@ -290,12 +290,12 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
       ) : (status === 'error' || isUnauthenticated) ? (
         <LoginRequiredCard />
       ) : (
-        <div className={cn("flex flex-col", isDayMode ? "bg-white rounded-3xl overflow-hidden shadow-[0_8px_30px_rgba(0,0,0,0.04)] border border-black/5" : "gap-5")}>
+        <div className={cn("flex flex-col", isDayMode ? "sm:gap-3" : "sm:gap-5")}>
           {opinions.map((opinion) => (
             <OpinionCard key={opinion.id} opinion={opinion} isDayMode={isDayMode} isAdmin={isAdmin} />
           ))}
           
-          <div id="feed-sentinel" className={cn("h-10 w-full mb-10 text-center flex items-center justify-center mt-4 text-[11px] font-bold tracking-wider uppercase", isDayMode ? "text-black/40" : "text-white/20")}>
+          <div id="feed-sentinel" className={cn("h-10 w-full mb-10 text-center flex items-center justify-center mt-4 text-[11px] font-bold tracking-wider uppercase", isDayMode ? "text-gray-400" : "text-white/20")}>
             {isFetchingNextPage ? (
               <span className="w-6 h-6 border-2 border-brand-purple/20 border-t-brand-purple rounded-full animate-spin" />
             ) : hasNextPage ? (

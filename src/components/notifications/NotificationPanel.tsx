@@ -6,7 +6,7 @@ import {
   Heart, MessageCircle, FileText, Search, Loader2, CheckCircle, 
   UserPlus, UserCheck, Bell, Trash2, ChevronDown, UserMinus, 
   Zap, Rocket, MessageSquare, Shield, Activity, Sparkles, X, 
-  ChevronRight, ArrowUpRight
+  ChevronRight, ArrowUpRight, CheckCheck, Calendar
 } from 'lucide-react'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { Avatar } from '@/components/ui/Avatar'
@@ -41,6 +41,7 @@ export type EnrichedNotificationType =
   | 'removal_scheduled'
   | 'new_follower'
   | 'workspace_reactivated'
+  | 'event_reminder'
 
 export interface EnrichedNotification {
   id: string
@@ -88,6 +89,7 @@ export function NotificationPanel({ notifications, onClose }: NotificationPanelP
   const followerCount = (notifications || []).filter(n => n.type === 'new_follower').length
   const { setNotifications } = useNotificationStore()
   const [isClearing, setIsClearing] = useState(false)
+  const [isMarkingRead, setIsMarkingRead] = useState(false)
   const [activeTab, setActiveTab] = useState<'unread' | 'following'>('unread')
 
   const filteredNotifications = (notifications || []).filter(n => {
@@ -96,11 +98,33 @@ export function NotificationPanel({ notifications, onClose }: NotificationPanelP
     return true
   })
 
-  const handleMarkAllRead = async () => {
+  const handleMarkAllAsRead = async () => {
+    if (unreadCount === 0) return
+    setIsMarkingRead(true)
+
+    const { markAllRead } = useNotificationStore.getState()
+    markAllRead()
+
+    try {
+      const res = await fetch('/api/notifications/mark-read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ all: true }),
+      })
+      if (!res.ok) throw new Error('Failed to mark as read')
+      toast.success('All notifications marked as read')
+    } catch {
+      window.dispatchEvent(new CustomEvent('DEVOCEAN:notifications:refresh'))
+      toast.error('Failed to mark notifications as read')
+    } finally {
+      setIsMarkingRead(false)
+    }
+  }
+
+  const handleDeleteAll = async () => {
     if (notifications.length === 0) return
     setIsClearing(true)
     
-    // Optimistically update store
     const { clearNotifications } = useNotificationStore.getState()
     clearNotifications()
 
@@ -135,11 +159,29 @@ export function NotificationPanel({ notifications, onClose }: NotificationPanelP
         </div>
         <div className="flex items-center gap-1">
            <button 
-            onClick={handleMarkAllRead}
-            disabled={isClearing || notifications.length === 0}
-            className="p-2 rounded-lg text-gray-400 hover:text-black hover:bg-gray-50 transition-all disabled:opacity-30 group"
+            onClick={handleMarkAllAsRead}
+            disabled={isMarkingRead || unreadCount === 0}
+            title="Mark all as read"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-gray-500 hover:text-black hover:bg-gray-50 transition-all disabled:opacity-30 group text-[12px] font-medium"
           >
-            <Trash2 className="w-4 h-4" />
+            {isMarkingRead ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <CheckCheck className="w-4 h-4" />
+            )}
+            Mark all read
+          </button>
+           <button 
+            onClick={handleDeleteAll}
+            disabled={isClearing || notifications.length === 0}
+            title="Delete all notifications"
+            className="p-2 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all disabled:opacity-30 group"
+          >
+            {isClearing ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Trash2 className="w-4 h-4" />
+            )}
           </button>
           <button 
             onClick={onClose}
@@ -229,6 +271,7 @@ export function NotificationPanel({ notifications, onClose }: NotificationPanelP
 
 function NotificationItem({ notification }: { notification: EnrichedNotification }) {
   const { type, sender, title, content, message, timestampStr, is_read, request_id, workspace_id, workspace_name, workspace_role, action_data } = notification
+  const isEventReminder = type === 'event_reminder' || action_data?.is_event_reminder === true
   const router = useRouter()
   const [isActioning, setIsActioning] = useState(false)
   const [localState, setLocalState] = useState<'pending' | 'accepted' | 'rejected'>('pending')
@@ -469,16 +512,28 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
       data-notif-type={type}
       className={cn(
         "p-3.5 rounded-xl border transition-all relative group",
-        is_read 
-          ? "bg-white border-transparent" 
-          : "bg-blue-50/30 border-blue-100/50"
+        isEventReminder
+          ? is_read
+            ? "bg-red-50/40 border-red-100"
+            : "bg-red-50 border-red-200 shadow-sm"
+          : is_read 
+            ? "bg-white border-transparent" 
+            : "bg-blue-50/30 border-blue-100/50"
       )}
     >
-      {!is_read && (
+      {!is_read && !isEventReminder && (
         <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-blue-500 rounded-r-full" />
+      )}
+      {!is_read && isEventReminder && (
+        <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-red-500 rounded-r-full" />
       )}
 
       <div className="flex gap-3 relative z-10">
+        {isEventReminder ? (
+          <div className="w-10 h-10 rounded-full bg-red-100 border border-red-200 flex items-center justify-center shrink-0">
+            <Calendar className="w-5 h-5 text-red-600" />
+          </div>
+        ) : (
         <div 
           id={`notif-avatar-${notification.id}`}
           className="cursor-pointer transition-transform hover:scale-105 active:scale-95 shrink-0"
@@ -495,6 +550,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
             className="w-10 h-10 rounded-full border border-gray-100" 
           />
         </div>
+        )}
 
         <div className="flex-1 min-w-0">
           <div className="flex justify-between items-start gap-2">
@@ -597,7 +653,24 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
                   <span className="text-gray-600">{message || content}</span>
                 </div>
               )}
-              {!['collab_request', 'new_follower', 'project_liked', 'opinion_liked', 'opinion_commented', 'comment_replied', 'direct_message', 'team_member_joined', 'workspace_reactivated'].includes(type) && (
+              {isEventReminder && (
+                <div 
+                  className="cursor-pointer"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const targetId = action_data?.workspace_id || workspace_id;
+                    if (targetId) router.push(`/active-team/${targetId}`);
+                  }}
+                >
+                  <p className="font-lexend font-bold text-[13px] text-red-600 uppercase tracking-wide leading-snug">
+                    THE EVENT WILL START IN 1 HOUR
+                  </p>
+                  <p className="font-lexend text-[12px] text-red-700/80 mt-1 leading-relaxed">
+                    {message || content || `"${action_data?.event_title || title || 'Team event'}" is starting soon.`}
+                  </p>
+                </div>
+              )}
+              {!['collab_request', 'new_follower', 'project_liked', 'opinion_liked', 'opinion_commented', 'comment_replied', 'direct_message', 'team_member_joined', 'workspace_reactivated', 'event_reminder'].includes(type) && !isEventReminder && (
                 <span>{message || content || 'System update'}</span>
               )}
             </div>
@@ -614,7 +687,33 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
           )}
 
           {/* Action Area */}
-          <div className="flex gap-2 mt-3">
+          <div className="flex flex-wrap gap-2 mt-3">
+            {!is_read && (
+              <button 
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  setIsActioning(true);
+                  try {
+                    const res = await fetch('/api/notifications/mark-read', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ ids: [notification.id] }),
+                    });
+                    if (!res.ok) throw new Error('Failed to mark as read');
+                    const { markRead } = useNotificationStore.getState();
+                    markRead(notification.id);
+                  } catch {
+                    toast.error('Failed to mark as read');
+                  } finally {
+                    setIsActioning(false);
+                  }
+                }}
+                disabled={isActioning}
+                className="px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 font-lexend font-bold text-[11px] hover:bg-gray-50 transition-all flex items-center gap-1"
+              >
+                <CheckCheck className="w-3 h-3" /> Mark read
+              </button>
+            )}
             {type === 'collab_request' && (
               <>
                 <button 

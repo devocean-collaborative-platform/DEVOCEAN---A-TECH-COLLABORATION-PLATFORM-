@@ -3,9 +3,9 @@ import { Skeleton } from '@/components/ui/Skeleton'
 
 export function TeamCardSkeleton() {
   return (
-    <div className="w-full h-full bg-[#050505] rounded-[24px] border border-white/10 p-6 flex flex-col relative overflow-hidden">
+    <div className="w-full h-full bg-[#0A0A0A] rounded-[24px] border border-white/[0.06] p-6 flex flex-col relative overflow-hidden">
       {/* Subtle Inner Glow simulation */}
-      <div className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white/5 to-transparent pointer-events-none" />
+      <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/5 to-transparent pointer-events-none" />
 
       {/* ROW 1: Header */}
       <div className="flex items-start justify-between mb-1.5">

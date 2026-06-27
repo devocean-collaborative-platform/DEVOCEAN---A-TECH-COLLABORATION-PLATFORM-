@@ -9,6 +9,7 @@
 import { enqueueOfflineMessage } from './offlineQueue'
 
 export type PostMessagePayload = {
+  id?: string
   workspace_id: string
   content: string
   link_url?: string

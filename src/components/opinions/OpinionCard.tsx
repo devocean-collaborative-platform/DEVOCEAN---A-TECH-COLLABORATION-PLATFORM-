@@ -31,7 +31,7 @@ function parseBodyText(text: string, isDayMode?: boolean) {
       return (
         <span key={i} className={cn(
           "hover:underline cursor-pointer transition-colors font-bold",
-          isDayMode ? "text-purple-600 hover:text-purple-700" : "text-purple-400 hover:text-purple-300"
+          isDayMode ? "text-[#0A66C2] hover:text-[#004182]" : "text-purple-400 hover:text-purple-300"
         )}>
           {part}
         </span>
@@ -328,8 +328,8 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
         className={cn(
           "relative overflow-hidden group scroll-mt-24 transition-all duration-500",
           isDayMode 
-            ? "bg-white border-b border-black/5 p-4 sm:p-8 last:border-b-0" 
-            : "neumorphic-container rounded-[1.5rem] p-4 sm:p-6"
+            ? "bg-white border-b border-gray-200 sm:rounded-lg sm:border sm:shadow-sm p-4 sm:p-5" 
+            : "neumorphic-container sm:rounded-[1.5rem] p-4 sm:p-6"
         )}
       >
         {/* Subtle top-left light source reflection (Dark Mode Only) */}
@@ -370,17 +370,13 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                     isVerified={opinion.user.is_verified}
                     size="sm" 
                   />
-                  <span className={cn(
-                    "font-normal text-xs ml-1",
-                    isDayMode ? "text-black/40" : "text-muted-foreground"
-                  )}>@{opinion.user.username}</span>
                 </h4>
               </Link>
               <div className="flex items-center gap-2 mt-0.5">
                 {opinion.user.primary_domain && (
                   <span className={cn(
                     "text-[11px] font-bold tracking-wider uppercase truncate max-w-[120px]",
-                    isDayMode ? "text-purple-600" : "text-purple-400/90"
+                    isDayMode ? "text-[#0A66C2]" : "text-purple-400/90"
                   )}>
                     {opinion.user.primary_domain}
                   </span>
@@ -405,6 +401,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
           </div>
           
           <div className="relative">
+            {(opinion.is_owner || isAdmin) && (
             <button 
               onClick={() => setShowOptions(!showOptions)}
               className={cn(
@@ -416,6 +413,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
             >
               <MoreHorizontal className="w-5 h-5" />
             </button>
+            )}
             
             <AnimatePresence>
               {showOptions && opinion.is_owner && (
@@ -508,10 +506,10 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               }}
             >
               <p className={cn(
-                "text-[13px] sm:text-[14px] leading-[1.7] tracking-[0.01em] whitespace-pre-wrap break-words",
+                "text-[12px] sm:text-[14px] leading-[1.7] tracking-[0.01em] whitespace-pre-wrap break-words",
                 "font-[system-ui,'Segoe_UI',Roboto,'Helvetica_Neue',Arial,sans-serif]",
                 "[word-spacing:0.04em]",
-                isDayMode ? "text-black/85 font-normal" : "text-white/85 font-light"
+                isDayMode ? "text-black font-normal" : "text-white font-light"
               )}>
                 {parseBodyText(opinion.body, isDayMode)}
               </p>
@@ -522,7 +520,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                 onClick={() => setIsReadMore(!isReadMore)}
                 className={cn(
                   "text-[15px] font-semibold mt-2",
-                  isDayMode ? "text-purple-600 hover:text-purple-700" : "text-purple-400 hover:text-purple-300"
+                  isDayMode ? "text-[#0A66C2] hover:text-[#004182]" : "text-purple-400 hover:text-purple-300"
                 )}
               >
                 {isReadMore ? 'Show less' : '...see more'}
@@ -756,12 +754,6 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                               )}>
                                 {comment.user?.full_name || 'Member'}
                               </Link>
-                              <span className={cn(
-                                "text-[9px] uppercase tracking-wider font-bold opacity-40",
-                                isDayMode ? "text-black" : "text-white"
-                              )}>
-                                @{comment.user?.username}
-                              </span>
                             </div>
                             <span className={cn("text-[9px] font-medium opacity-30", isDayMode ? "text-black" : "text-white")}>
                               {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}

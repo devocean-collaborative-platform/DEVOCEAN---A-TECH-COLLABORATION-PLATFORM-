@@ -43,7 +43,7 @@ export default async function OnboardingPage() {
   return (
     <div className="w-full bg-[#080808] border border-white/5 rounded-2xl md:rounded-3xl p-6 md:p-10 shadow-2xl">
       <div className="text-center mb-6 md:mb-10">
-        <h1 className="text-2xl md:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-white/60 mb-2 md:mb-3">
+        <h1 className="text-2xl md:text-4xl font-bold bg-clip-text text-transparent bg-linear-to-r from-white to-white/60 mb-2 md:mb-3">
           Welcome to DEVOCEAN
         </h1>
         <p className="text-gray-400 text-xs md:text-sm lg:text-base max-w-md mx-auto">

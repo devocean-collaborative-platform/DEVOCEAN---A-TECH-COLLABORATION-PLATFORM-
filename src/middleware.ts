@@ -41,6 +41,8 @@ const isProtectedApiRoute = createRouteMatcher([
   '/api/messages(.*)',        // Send workspace messages
   '/api/workspaces(.*)',      // Create / manage workspaces
   '/api/notifications(.*)',   // Mark notifications as read
+  '/api/event-reminders(.*)', // Process scheduled event reminders
+  '/api/events(.*)',          // Event reminders enable/status
   '/api/reviews(.*)',         // Submit collaboration reviews
   '/api/opinions(.*)',        // Create / edit opinions
   '/api/profile(.*)',         // Update user profile

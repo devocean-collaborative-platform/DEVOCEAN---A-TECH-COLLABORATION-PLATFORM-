@@ -8,6 +8,7 @@ const OFFLINE_QUEUE_KEY = 'devocean:offline_msg_queue'
 
 export type QueuedMessage = {
   payload: {
+    id?: string
     workspace_id: string
     content: string
     link_url?: string

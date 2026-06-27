@@ -91,8 +91,14 @@ export async function GET(request: Request) {
     // Feature Flags & Banner triggers
     const showWarningBanner = status === 'warning' && !sub.warning_dismissed
     const showGraceBanner = status === 'grace_period'
-    const showBlockedBanner = status === 'blocked'
-    const canWriteMessages = status !== 'blocked'
+    
+    // If they cancelled but the month hasn't ended yet, they should NOT be blocked
+    const billingCycleEnd = sub.billing_cycle_end ? new Date(sub.billing_cycle_end) : new Date(0)
+    const isPastBillingEnd = new Date() > billingCycleEnd
+    const isEffectivelyBlocked = status === 'blocked' || (status === 'cancelled' && isPastBillingEnd)
+
+    const showBlockedBanner = isEffectivelyBlocked || status === 'cancelled' // the banner component itself renders the yellow UI for cancelled
+    const canWriteMessages = !isEffectivelyBlocked
 
     return Response.json({
       workspace_id,
@@ -116,6 +122,7 @@ export async function GET(request: Request) {
         show_warning_banner: showWarningBanner,
         show_grace_banner:   showGraceBanner,
         show_blocked_banner: showBlockedBanner,
+        is_effectively_blocked: isEffectivelyBlocked,
         is_owner:            isOwner,
       },
     }, { status: 200 })

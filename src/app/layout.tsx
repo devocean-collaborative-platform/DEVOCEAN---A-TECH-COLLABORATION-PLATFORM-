@@ -61,13 +61,13 @@ export const metadata: Metadata = {
   description: 'Connect with developers, AI engineers, designers, and every type of tech professional to build the future together.',
   icons: {
     icon: [
-      { url: '/favicon.png', sizes: '32x32', type: 'image/png' },
-      { url: '/favicon.png', sizes: '96x96', type: 'image/png' },
-      { url: '/favicon.png', sizes: '256x256', type: 'image/png' },
-      { url: '/favicon.png', sizes: '512x512', type: 'image/png' },
+      { url: '/logo-original.png', sizes: '32x32', type: 'image/png' },
+      { url: '/logo-original.png', sizes: '96x96', type: 'image/png' },
+      { url: '/logo-original.png', sizes: '256x256', type: 'image/png' },
+      { url: '/logo-original.png', sizes: '512x512', type: 'image/png' },
     ],
     apple: [
-      { url: '/favicon.png', sizes: '180x180', type: 'image/png' },
+      { url: '/logo-original.png', sizes: '180x180', type: 'image/png' },
     ],
   },
 }

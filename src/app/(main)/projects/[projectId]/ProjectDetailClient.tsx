@@ -358,15 +358,15 @@ export default function ProjectDetailClient({ project, otherProjects, currentUse
       {/* More from Author */}
       {creator && otherProjects && otherProjects.length > 0 && (
         <div className="mt-20 pt-10 border-t border-white/10">
-          <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center justify-between mb-6">
             <h2 className="text-2xl font-black font-lexend text-white">More from {creator.full_name}</h2>
             <Link href={`/profile/${creator.id}`}>
               <button className="text-sm font-bold text-[#b490ff] hover:text-[#d8b4ff] transition-colors">See all</button>
             </Link>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
              {otherProjects.map(p => (
-               <ProjectCard key={p.id} project={p} currentUserId={currentUserId} />
+               <ProjectCard key={p.id} project={p} currentUserId={currentUserId} compact={true} />
              ))}
           </div>
         </div>

@@ -33,6 +33,7 @@ import type {
   PollResponse,
   MeetingEvent,
 } from '@/types/polls_events.types'
+import { processDueEventReminders } from '@/lib/events/processDueEventReminders'
 
 // ─── Params ───────────────────────────────────────────────────────────────────
 
@@ -78,6 +79,9 @@ export default async function WorkspacePage({ params }: PageProps) {
     // Not a member — 403 redirect
     redirect('/active-team?error=forbidden')
   }
+
+  // Fire due event reminders when any member opens the workspace (1-hour window)
+  void processDueEventReminders(workspaceId).catch(() => {})
 
   // ── 2.5. Calculate unread count for current user ──────────────────────────
   const { count: unreadCount } = await supabase
@@ -294,6 +298,8 @@ export default async function WorkspacePage({ params }: PageProps) {
     location: row.location,
     created_by: row.created_by,
     created_at: row.created_at || new Date().toISOString(),
+    reminders_enabled_at: row.reminders_enabled_at ?? null,
+    reminder_sent_at: row.reminder_sent_at ?? null,
   }))
 
   // ── Fetch reactions for messages ──────────────────────────────────────────

@@ -12,6 +12,7 @@ import { useLegalDocs } from '@/lib/realtime/useLegalDocs'
 
 import { WorkspaceLayout } from '@/components/active-team/WorkspaceLayout'
 import { TeamChat } from '@/components/active-team/TeamChat'
+import { CodeReviewsPanel } from '@/components/active-team/CodeReviewsPanel'
 import { LegalDocumentsPanel } from '@/components/active-team/LegalDocumentsPanel'
 import { FilesPanel } from '@/components/active-team/FilesPanel'
 import { ProjectUpdatePanel } from '@/components/active-team/ProjectUpdatePanel'
@@ -102,6 +103,7 @@ export function WorkspaceClient({
     show_warning_banner: boolean
     show_blocked_banner: boolean
     show_grace_banner: boolean
+    is_effectively_blocked?: boolean
     billing_cycle_end?: string
     payment_mode?: string
     warning_dismissed?: boolean
@@ -129,10 +131,43 @@ export function WorkspaceClient({
 
   // ── Fetch subscription limits ─────────────────────────────────────────────
   useEffect(() => {
-    fetch(`/api/payments/workspace/limits?workspace_id=${workspaceId}`)
+    fetch(`/api/payments/workspace/limits?workspace_id=${workspaceId}`, { cache: 'no-store' })
       .then(r => { if (!r.ok) throw new Error('no limits'); return r.json() })
-      .then(d => setSubLimits(d))
+      .then(d => {
+        setSubLimits({
+          status: d.status,
+          can_write_messages: d.features?.can_write_messages ?? true,
+          show_warning_banner: d.features?.show_warning_banner ?? false,
+          show_blocked_banner: d.features?.show_blocked_banner ?? false,
+          show_grace_banner: d.features?.show_grace_banner ?? false,
+          is_effectively_blocked: d.features?.is_effectively_blocked ?? false,
+          billing_cycle_end: d.billing_cycle_end,
+          payment_mode: d.payment_mode,
+          warning_dismissed: d.warning_dismissed,
+        })
+      })
       .catch(() => {}) // fail silently — free/trial workspaces don't have records
+  }, [workspaceId])
+
+  // ── Process due event reminders while workspace is open ─────────────────────
+  useEffect(() => {
+    const processReminders = () => {
+      if (document.visibilityState !== 'visible') return
+      fetch(`/api/workspaces/${workspaceId}/process-reminders`, { method: 'POST' }).catch(() => {})
+    }
+
+    processReminders()
+    const interval = setInterval(processReminders, 60 * 1000)
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') processReminders()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
   }, [workspaceId])
 
   // ── 1. Hydrate store with server-prefetched data ────────────────────────────
@@ -493,8 +528,8 @@ export function WorkspaceClient({
         unreadCount={unreadCount}
         githubUnreadCount={githubUnreadCount}
       >
-        {/* Blocked Overlay overrides everything except navigation */}
-        {subLimits?.show_blocked_banner && currentUserRole !== 'owner' && currentUserRole !== 'admin' && (
+        {/* Blocked Overlay overrides everything except navigation and chat */}
+        {subLimits?.is_effectively_blocked && currentUserRole !== 'owner' && currentUserRole !== 'admin' && currentTab !== 'chat' && (
           <WorkspaceBlockedOverlay workspace={workspace} />
         )}
 
@@ -508,7 +543,7 @@ export function WorkspaceClient({
         {subLimits?.show_blocked_banner && (
           <WorkspaceBlockedBanner
             workspaceId={workspaceId}
-            status="blocked"
+            status={subLimits.status}
             userRole={currentUserRole as any}
             onRenew={() => setShowPlanModal(true)}
           />
@@ -567,7 +602,18 @@ export function WorkspaceClient({
              typingUsers={typingUsers}
              sendTypingIndicator={sendTypingIndicator}
              broadcastMessage={broadcastMessage}
+             isConnected={chatConnected}
+             canWriteMessages={subLimits?.can_write_messages ?? true}
            />
+        )}
+
+        {currentTab === 'reviews' && (
+          <CodeReviewsPanel
+            workspace={workspace}
+            currentUserId={currentUserId}
+            members={liveMembers}
+            messages={currentMessages}
+          />
         )}
 
         {currentTab === 'dashboard' && (

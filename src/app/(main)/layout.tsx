@@ -78,6 +78,29 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
 
   }, [isLoaded, userId])
 
+  // ── Global event reminder processor (any logged-in page) ─────────────────
+  useEffect(() => {
+    if (!isLoaded || !userId) return
+
+    const processReminders = () => {
+      if (document.visibilityState !== 'visible') return
+      fetch('/api/event-reminders/process', { method: 'POST' }).catch(() => {})
+    }
+
+    processReminders()
+    const interval = setInterval(processReminders, 60 * 1000)
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') processReminders()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [isLoaded, userId])
+
   return (
     <div className="flex flex-col min-h-screen">
       {!shouldHideNavbar && <Navbar />}

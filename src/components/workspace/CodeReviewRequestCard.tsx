@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
-import { GitPullRequest, CheckCircle2, XCircle, MessageSquare, ExternalLink, ChevronDown, ChevronUp, Clock } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { GitPullRequest, CheckCircle2, XCircle, MessageSquare, ExternalLink, ChevronDown, ChevronUp, Clock, Send, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@clerk/nextjs'
@@ -16,6 +17,15 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
   const { getToken } = useAuth()
   const [isExpanded, setIsExpanded] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [showComments, setShowComments] = useState(false)
+  const [comments, setComments] = useState<any[]>([])
+  const [newComment, setNewComment] = useState('')
+  const [isPosting, setIsPosting] = useState(false)
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   // Parse the code review data from message content
   let reviewData: any = null
@@ -27,11 +37,23 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
 
   if (reviewData.type !== 'code_review_request') return null
 
-  const { title, prNumber, branch, githubPrUrl, description, reviewerIds, status: initialStatus, approvalStatus: initialApprovalStatus } = reviewData.payload || {}
+  const { title, prNumber, branch, githubPrUrl, description, reviewerIds, requestedBy, status: initialStatus, approvalStatus: initialApprovalStatus } = reviewData.payload || {}
   
   // Use state for optimistic updates and real-time syncing
   const [status, setStatus] = useState(initialStatus || 'pending')
   const [approvalStatus, setApprovalStatus] = useState<Record<string, string>>(initialApprovalStatus || {})
+
+  const creatorId = requestedBy || message.user_id || message.sender_id || message.senderId;
+  const isCreator = currentUserId === creatorId;
+  const isReviewer = reviewerIds?.includes(currentUserId);
+  const currentUserMember = members.find(m => 
+    (m?.user?.id === currentUserId) || 
+    (m?.users?.id === currentUserId) || 
+    (m?.user_id === currentUserId) || 
+    (m?.id === currentUserId)
+  );
+  const isWorkspaceAdminOrOwner = currentUserMember?.role === 'admin' || currentUserMember?.role === 'owner';
+  const canComment = isReviewer || isCreator || isWorkspaceAdminOrOwner;
 
   // Fetch the latest state from the database and enable real-time syncing
   useEffect(() => {
@@ -159,11 +181,65 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
     }
   }
 
-  const isReviewer = reviewerIds?.includes(currentUserId)
+  const fetchComments = async () => {
+    try {
+      const res = await fetch(`/api/code-review/comment?reviewId=${reviewData.payload.reviewId}`)
+      if (res.ok) {
+        const data = await res.json()
+        setComments(data.comments || [])
+      }
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  useEffect(() => {
+    if (showComments) {
+      fetchComments()
+    }
+  }, [showComments, reviewData.payload.reviewId])
+
+  const handlePostComment = async () => {
+    if (!newComment.trim()) return
+    setIsPosting(true)
+    try {
+      const res = await fetch('/api/code-review/comment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reviewId: reviewData.payload.reviewId,
+          workspaceId,
+          text: newComment.trim()
+        })
+      })
+      if (res.ok) {
+        setNewComment('')
+        fetchComments()
+      }
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setIsPosting(false)
+    }
+  }
+
+  const handleDeleteComment = async (commentId: string) => {
+    try {
+      const res = await fetch(`/api/code-review/comment?commentId=${commentId}`, {
+        method: 'DELETE',
+      })
+      if (res.ok) {
+        fetchComments()
+      }
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
   const myStatus = approvalStatus[currentUserId]
 
   return (
-    <div className="group relative w-full max-w-[280px] sm:max-w-lg md:max-w-xl lg:max-w-2xl bg-[#0A0A0A]/90 backdrop-blur-2xl border border-white/10 rounded-2xl overflow-hidden mt-2 shadow-2xl transition-all duration-500 hover:scale-[1.01] hover:shadow-[0_25px_60px_rgba(0,0,0,0.6)] hover:border-[#625DF5]/40 group/card perspective-1000 animate-in fade-in slide-in-from-bottom-4">
+    <div className="group relative w-full max-w-[280px] min-[400px]:max-w-[340px] sm:max-w-[480px] md:max-w-[640px] lg:max-w-3xl bg-[#0A0A0A]/90 backdrop-blur-2xl border border-white/10 rounded-md overflow-hidden mt-2 shadow-2xl transition-all duration-500 hover:scale-[1.01] hover:shadow-[0_25px_60px_rgba(0,0,0,0.6)] hover:border-[#625DF5]/40 group/card perspective-1000 animate-in fade-in slide-in-from-bottom-4">
       {/* Dynamic Shine Layer */}
       <div className="absolute inset-0 bg-gradient-to-br from-white/5 via-transparent to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-1000 pointer-events-none" />
       
@@ -234,7 +310,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
               </button>
             </div>
             <div className={cn(
-              "font-mono text-[8px] sm:text-[10px] lg:text-[11px] text-white/60 whitespace-pre-wrap overflow-hidden relative leading-[1.4] sm:leading-[1.6] px-1.5 py-0.5 border-l border-[#625DF5]/20",
+              "font-mono text-[8px] sm:text-[10px] lg:text-[11px] text-white/60 whitespace-pre-wrap break-all sm:break-words overflow-hidden relative leading-[1.4] sm:leading-[1.6] px-1.5 py-0.5 border-l border-[#625DF5]/20",
               isExpanded ? "" : "min-h-[120px] max-h-[140px] sm:min-h-0 sm:max-h-[100px]"
             )}>
               {description}
@@ -293,42 +369,199 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
 
       {/* Integrated Action Bar */}
       <div className="p-2 sm:p-2.5 bg-gradient-to-t from-white/[0.02] to-transparent backdrop-blur-xl flex items-center justify-between gap-2">
-        <a 
-          href={githubPrUrl || '#'} 
-          target={githubPrUrl ? "_blank" : undefined}
-          rel={githubPrUrl ? "noopener noreferrer" : undefined}
-          className={cn(
-            "flex items-center gap-1 px-2 py-1 rounded-lg text-[6px] sm:text-[8px] font-mona font-bold transition-all border shadow-2xl relative group/github w-auto justify-center",
-            githubPrUrl 
-              ? "text-white/40 hover:text-[#625DF5] hover:bg-[#625DF5]/10 border-white/5 hover:border-[#625DF5]/30" 
-              : "text-white/10 pointer-events-none border-transparent"
-          )}
-        >
-          <ExternalLink className="w-2.5 h-2.5 sm:w-3 sm:h-3 group-hover/github:rotate-12 transition-transform" />
-          <span className="tracking-[0.1em]">GITHUB_SOURCE</span>
-        </a>
+        <div className="flex items-center gap-2 flex-wrap">
+          <a 
+            href={githubPrUrl || '#'} 
+            target={githubPrUrl ? "_blank" : undefined}
+            rel={githubPrUrl ? "noopener noreferrer" : undefined}
+            className={cn(
+              "flex items-center gap-1 px-2 py-1 rounded-lg text-[6px] sm:text-[8px] font-mona font-bold transition-all border shadow-2xl relative group/github w-auto justify-center",
+              githubPrUrl 
+                ? "text-white/40 hover:text-[#625DF5] hover:bg-[#625DF5]/10 border-white/5 hover:border-[#625DF5]/30" 
+                : "text-white/10 pointer-events-none border-transparent"
+            )}
+          >
+            <ExternalLink className="w-2.5 h-2.5 sm:w-3 sm:h-3 group-hover/github:rotate-12 transition-transform" />
+            <span className="tracking-[0.1em]">GITHUB_SOURCE</span>
+          </a>
+        </div>
         
-        {isReviewer && status !== 'approved' && (
-          <div className="flex items-center gap-1.5 w-auto shrink-0">
+        <div className="flex items-center gap-1.5 w-auto shrink-0">
+          {canComment ? (
             <button 
-              onClick={() => handleAction('request_changes')}
-              disabled={isSubmitting || myStatus === 'changes_requested'}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-[6px] sm:text-[8px] font-mona font-bold text-red-400/80 hover:text-red-400 hover:bg-red-400/10 transition-all border border-red-400/20 hover:border-red-400/40 disabled:opacity-50 active:scale-95 uppercase tracking-widest"
+              onClick={() => setShowComments(!showComments)}
+              className="flex items-center justify-center p-1.5 sm:p-2 rounded-lg transition-all border shadow-2xl relative text-green-500/80 hover:text-green-400 hover:bg-green-400/10 border-green-500/20 hover:border-green-400/40 mr-1"
+              title="Comments"
             >
-              <XCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-              REVISE
+              <MessageSquare className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </button>
+          ) : (
             <button 
-              onClick={() => handleAction('approve')}
-              disabled={isSubmitting || myStatus === 'approved'}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[6px] sm:text-[8px] font-mona font-bold text-white bg-gradient-to-br from-[#625DF5] to-[#4F46E5] hover:from-[#706CF6] hover:to-[#5A52E7] transition-all shadow-[0_4px_15px_rgba(98,93,245,0.3)] disabled:opacity-50 ring-1 ring-white/10 active:scale-95 uppercase tracking-widest"
+              onClick={() => setShowComments(true)}
+              className="flex items-center justify-center p-1.5 sm:p-2 rounded-lg transition-all border shadow-2xl relative text-white/30 hover:text-white/50 hover:bg-white/5 border-white/10 mr-1"
+              title="Comments (Restricted)"
             >
-              <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-              APPROVE
+              <MessageSquare className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </button>
-          </div>
-        )}
+          )}
+
+          {isReviewer && status !== 'approved' && (
+            <>
+              <button 
+                onClick={() => handleAction('request_changes')}
+                disabled={isSubmitting || myStatus === 'changes_requested'}
+                className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-[6px] sm:text-[8px] font-mona font-bold text-red-400/80 hover:text-red-400 hover:bg-red-400/10 transition-all border border-red-400/20 hover:border-red-400/40 disabled:opacity-50 active:scale-95 uppercase tracking-widest"
+              >
+                <XCircle className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                REVISE
+              </button>
+              <button 
+                onClick={() => handleAction('approve')}
+                disabled={isSubmitting || myStatus === 'approved'}
+                className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[6px] sm:text-[8px] font-mona font-bold text-white bg-gradient-to-br from-[#625DF5] to-[#4F46E5] hover:from-[#706CF6] hover:to-[#5A52E7] transition-all shadow-[0_4px_15px_rgba(98,93,245,0.3)] disabled:opacity-50 ring-1 ring-white/10 active:scale-95 uppercase tracking-widest"
+              >
+                <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                APPROVE
+              </button>
+            </>
+          )}
+        </div>
       </div>
+
+      {showComments && mounted && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in" onMouseDown={() => setShowComments(false)}>
+          {!canComment ? (
+            <div 
+              className="w-full max-w-[400px] bg-[#0d0d0d] border border-white/10 rounded-2xl shadow-[0_0_60px_rgba(0,0,0,0.8)] flex flex-col p-8 items-center text-center relative overflow-hidden"
+              onMouseDown={e => e.stopPropagation()}
+            >
+              <button onClick={() => setShowComments(false)} className="absolute top-4 right-4 text-white/30 hover:text-white transition-colors">
+                <XCircle className="w-5 h-5" />
+              </button>
+              <div className="w-14 h-14 rounded-2xl bg-green-500/10 border border-green-500/20 flex items-center justify-center mb-6">
+                <MessageSquare className="w-6 h-6 text-green-500" />
+              </div>
+              <h3 className="text-lg font-lexend font-bold text-white mb-3">Comments Restricted</h3>
+              <p className="text-sm font-mona text-white/50 leading-relaxed mb-6">
+                You can view comments here only if you are the task owner, an admin, or an assigned member.
+              </p>
+              <div className="w-full py-3 bg-white/[0.02] border-t border-white/5 mt-auto">
+                <p className="text-[10px] font-mona text-white/30">Only assigned members and admins can comment.</p>
+              </div>
+            </div>
+          ) : (
+            <div 
+              className="relative w-full max-w-md bg-[#0d0d0d] border border-white/10 rounded-2xl shadow-[0_0_60px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden max-h-[70vh]"
+              onMouseDown={e => e.stopPropagation()}
+            >
+              <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-green-500/50 to-transparent" />
+              
+              <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06] shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-green-500/10 border border-green-500/20 flex items-center justify-center shrink-0">
+                    <MessageSquare className="w-4 h-4 text-green-400" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-lexend font-bold text-white">Comments</h3>
+                    <p className="text-[10px] font-mona text-white/30 truncate max-w-[220px]">Code review discussion</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {comments.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-green-500/15 border border-green-500/25 text-green-400 text-[10px] font-jetbrains font-bold">
+                      {comments.length}
+                    </span>
+                  )}
+                  <button onClick={() => setShowComments(false)} className="p-1.5 rounded-lg bg-white/[0.04] border border-white/[0.06] text-white/40 hover:text-white hover:border-white/20 transition-all">
+                    <XCircle className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+              
+              <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 custom-scrollbar min-h-0">
+                {comments.map((comment: any) => {
+                  const member = members.find(m => 
+                    (m?.user?.id === comment.user_id) || 
+                    (m?.users?.id === comment.user_id) || 
+                    (m?.user_id === comment.user_id) || 
+                    (m?.id === comment.user_id)
+                  )
+                  const u = member?.user || member?.users || member
+                  const avatarUrl = u?.avatar_url
+                  const fullName = u?.full_name || 'Member'
+                  const isOwner = comment.user_id === currentUserId
+                  const isAdmin = currentUserMember?.role === 'admin' || currentUserMember?.role === 'owner'
+
+                  return (
+                    <div key={comment.activity_id} className="flex gap-3">
+                      <div className="w-7 h-7 rounded-full overflow-hidden shrink-0 bg-white/[0.05] border border-white/[0.08]">
+                        {avatarUrl ? (
+                          <img src={avatarUrl} className="w-full h-full object-cover" alt="" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[10px] text-white/40 font-bold bg-gradient-to-br from-green-500/20 to-emerald-500/20">
+                            {fullName.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-baseline justify-between mb-1.5">
+                          <span className="text-[11px] font-lexend font-bold text-white/80">
+                            {fullName}
+                            {isOwner && <span className="ml-1.5 text-[9px] text-green-400/60 font-normal">(you)</span>}
+                          </span>
+                        </div>
+                        <div className="relative bg-white/[0.04] border border-white/[0.06] rounded-xl rounded-tl-sm px-3 py-2 pr-8">
+                          <p className="text-xs font-mona text-white/65 leading-relaxed whitespace-pre-wrap break-words">
+                            {comment.details?.text}
+                          </p>
+                          {(isOwner || isAdmin) && (
+                            <button 
+                              onClick={() => handleDeleteComment(comment.activity_id)}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-red-400/50 hover:text-red-400 hover:bg-red-500/10 transition-all"
+                              title="Delete comment"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+                {comments.length === 0 && (
+                  <div className="flex flex-col items-center justify-center py-12 gap-3">
+                    <div className="w-12 h-12 rounded-2xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-center">
+                      <MessageSquare className="w-5 h-5 text-white/20" />
+                    </div>
+                    <p className="text-xs font-mona text-white/30">No comments yet.</p>
+                    <p className="text-[10px] font-mona text-white/20">Type a comment and press Enter!</p>
+                  </div>
+                )}
+              </div>
+              
+              <div className="shrink-0 px-4 py-3 border-t border-white/[0.06] flex items-center gap-2">
+                <input 
+                  type="text" 
+                  value={newComment}
+                  onChange={e => setNewComment(e.target.value)}
+                  placeholder="Write a comment… (Enter to send)"
+                  className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2.5 text-xs font-mona text-white placeholder-white/20 focus:outline-none focus:border-green-500/40 transition-colors"
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') handlePostComment()
+                  }}
+                />
+                <button 
+                  onClick={handlePostComment}
+                  disabled={isPosting || !newComment.trim()}
+                  className="shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-green-500/20 border border-green-500/30 text-green-400 hover:bg-green-500/30 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      , document.body)}
     </div>
   )
 }

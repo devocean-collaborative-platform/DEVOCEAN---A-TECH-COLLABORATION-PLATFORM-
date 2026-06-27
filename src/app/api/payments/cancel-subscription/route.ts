@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       subscriptionId = wsSub.razorpay_subscription_id
     }
 
-    // 2. Call Razorpay API to cancel at the end of the billing cycle
+    // 2. Cancel at end of current billing cycle — workspace stays active until then, only next renewal is stopped
     await razorpay.subscriptions.cancel(subscriptionId, true)
 
     // 3. Immediately update the database to reflect the cancellation intent so UI updates properly on refresh
@@ -67,10 +67,15 @@ export async function POST(request: Request) {
         .update({ status: 'cancelled' })
         .eq('razorpay_subscription_id', subscriptionId)
     } else {
-      await supabase
+      // Update workspace_subscriptions — this is the source of truth read by /api/payments/workspace/limits
+      const { error: updateError } = await supabase
         .from('workspace_subscriptions')
         .update({ status: 'cancelled' })
         .eq('razorpay_subscription_id', subscriptionId)
+        
+      if (updateError) {
+        throw new Error('Failed to update subscription status in database: ' + updateError.message)
+      }
     }
 
     return Response.json({ success: true })

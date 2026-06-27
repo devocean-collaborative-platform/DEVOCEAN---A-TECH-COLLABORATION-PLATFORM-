@@ -874,7 +874,7 @@ export default function ProfileHeader({
               <div className="w-full flex items-center justify-center px-4 py-2.5 rounded-full border border-white/5 bg-white/[0.02] mt-2 shadow-inner">
                 <div className="flex items-center gap-2">
                   <span className="text-white/60 text-[10px] font-lexend font-bold tracking-widest uppercase text-center">
-                    📍 LOCATED IN{" "}<span className="text-emerald-400">{profile.location}</span>
+                    📍 Belongs To {" "}<span className="text-emerald-400">{profile.location}</span>
                   </span>
                 </div>
               </div>

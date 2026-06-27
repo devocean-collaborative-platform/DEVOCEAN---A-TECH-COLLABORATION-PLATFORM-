@@ -9,7 +9,7 @@ import {
   UserMinus, Crown, MessageCircle, Settings, Archive,
   Save, FileText, ClipboardList, Search,
   PanelLeftClose, PanelLeftOpen, X, Video, ExternalLink, ArrowUpRight,
-  Target, Settings2, LogOut, AlertTriangle, ShieldAlert, Github
+  Target, Settings2, LogOut, AlertTriangle, ShieldAlert, Github, GitPullRequest
 } from 'lucide-react'
 import { WorkspaceSettingsModal } from '../workspace/WorkspaceSettingsModal'
 import { LeaveWorkspaceModal } from './LeaveWorkspaceModal'
@@ -467,6 +467,7 @@ export function WorkspaceLayout({
                       { id: 'files', iconSrc: 'https://cdn.lordicon.com/nocovwne.json', label: 'Team Files' },
                       { id: 'team', iconSrc: 'https://cdn.lordicon.com/bhfjfgqz.json', label: 'Team' },
                       { id: 'chat', iconSrc: 'https://cdn.lordicon.com/kthelypq.json', label: 'Encrypted Chat' },
+                      { id: 'reviews', icon: <GitPullRequest className="w-[22px] h-[22px] text-[#22C55E]" />, label: 'Review Code', labelColor: 'text-[#22C55E]' },
                       { id: 'suggestions', iconSrc: 'https://cdn.lordicon.com/wmlleaaf.json', label: 'Suggestion Box', labelColor: 'text-yellow-400' },
                       { id: 'github', icon: <Github className="w-[22px] h-[22px] text-[#4ade80]" />, label: 'GitHub Activity', labelColor: 'text-[#4ade80]' },
                       { id: 'tasks', iconSrc: 'https://cdn.lordicon.com/aklfruoc.json', label: 'Task Board', labelColor: 'text-blue-400' },

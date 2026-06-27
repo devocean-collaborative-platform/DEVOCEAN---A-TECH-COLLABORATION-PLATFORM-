@@ -114,20 +114,22 @@ export default function ProjectCard({ project, currentUserId, isLiked = false, c
     <>
     <div className={cn(
       "group flex flex-col bg-[#1b1b20] border border-white/5 rounded-2xl shadow-[4px_4px_12px_rgba(0,0,0,0.4)] overflow-hidden transition-all duration-300", 
-      "w-[360px] min-w-[360px] max-w-[360px]",
+      compact
+        ? "w-full"
+        : "w-[316px] min-w-[316px] max-w-[316px]",
       className
     )}>
       
-      {/* Container: Image (Substantially Taller for Visibility) */}
+      {/* Container: Image (16:9 ratio in compact, fixed height otherwise) */}
       <div className={cn(
         "relative w-full bg-[#0a0a0c] overflow-hidden shrink-0 border-b border-white/5",
-        compact ? "h-[190px] md:h-[260px]" : "h-[210px] md:h-[290px]"
+        compact ? "aspect-video" : "h-[180px] md:h-[240px]"
       )}>
         <Image
           src={project.image_url || '/placeholder-project.jpg'}
           alt={project.title}
           fill
-          className="object-cover object-top transition-transform duration-700 group-hover:scale-105"
+          className="object-cover object-center transition-transform duration-700 group-hover:scale-105"
         />
         {/* Optional subtle gradient to prevent bright image from washing out bounds */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60" />
@@ -168,21 +170,21 @@ export default function ProjectCard({ project, currentUserId, isLiked = false, c
 
       {/* Container: Content */}
       <div className={cn(
-        "flex-1 flex flex-col gap-4",
-        compact ? "p-5" : "p-8"
+        "flex-1 flex flex-col gap-3",
+        compact ? "p-3 gap-2" : "p-6"
       )}>
         
         {/* Title & Desc */}
         <div>
           <h3 className={cn(
-            "font-lexend font-bold text-white tracking-wide mb-1.5 line-clamp-1 transition-colors",
-            compact ? "text-[15px] md:text-[17px]" : "text-[18px] md:text-[22px]"
+            "font-lexend font-bold text-white tracking-wide mb-1 line-clamp-1 transition-colors",
+            compact ? "text-[13px]" : "text-[18px] md:text-[22px]"
           )}>
             {project.title}
           </h3>
           <p className={cn(
             "text-gray-400 line-clamp-2 leading-relaxed font-light",
-            compact ? "text-[11px] md:text-[12px]" : "text-[13px] md:text-[15px]"
+            compact ? "text-[11px]" : "text-[13px] md:text-[15px]"
           )}>
             {project.description}
           </p>
@@ -211,18 +213,19 @@ export default function ProjectCard({ project, currentUserId, isLiked = false, c
 
         {/* Action Buttons Row */}
         <div className={cn(
-          "flex flex-col gap-1.5 mt-2",
+          "flex flex-col mt-1",
           compact ? "gap-1.5" : "gap-3"
         )}>
           <div className="grid grid-cols-3 gap-1.5 md:gap-2">
-            <Link href={`/projects/${project.id}`}>
-              <button className={cn(
+            <button
+              onClick={() => router.push(`/projects/${project.id}`)}
+              className={cn(
                 "w-full flex items-center justify-center font-bold tracking-wider text-white bg-[#1b1b20] border border-white/5 rounded-lg md:rounded-xl shadow-[2px_2px_4px_rgba(0,0,0,0.5)] hover:bg-white/5 transition-all relative overflow-hidden group/btn px-1",
-                compact ? "h-[28px] md:h-[32px] text-[9px] md:text-[10px]" : "h-[36px] md:h-[44px] text-[11px] md:text-[13px]"
-              )}>
-                <span className="truncate relative z-10 w-full">Details</span>
-              </button>
-            </Link>
+                compact ? "h-[26px] text-[9px]" : "h-[36px] md:h-[44px] text-[11px] md:text-[13px]"
+              )}
+            >
+              <span className="truncate relative z-10 w-full">Details</span>
+            </button>
             
             <a href={normalizeUrl(project.live_url)} target="_blank" rel="noopener noreferrer" className={`w-full ${!project.live_url ? 'pointer-events-none opacity-50' : ''}`}>
               <button className={cn(
@@ -244,14 +247,15 @@ export default function ProjectCard({ project, currentUserId, isLiked = false, c
             </a>
           </div>
           
-          <Link href={`/profile/${creator?.id || '#'}`} className="w-full">
-            <button className={cn(
+          <button
+            onClick={() => router.push(`/profile/${creator?.id || '#'}`)}
+            className={cn(
               "w-full flex items-center justify-center font-bold tracking-wider text-[#0a0a0c] bg-[#00E5FF] shadow-[0_0_10px_rgba(0,229,255,0.2)] rounded-lg transition-all hover:bg-white",
-              compact ? "h-[30px] text-[10px]" : "h-[40px] text-[12px] md:text-[13px]"
-            )}>
-              Collaborate
-            </button>
-          </Link>
+              compact ? "h-[28px] text-[9px]" : "h-[40px] text-[12px] md:text-[13px]"
+            )}
+          >
+            Collaborate
+          </button>
         </div>
       </div>
 

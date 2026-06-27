@@ -76,7 +76,8 @@ export function CreatePollModal({ isOpen, onClose, workspaceId, teamKey, current
       const newOptions: PollOption[] = filteredOptions.map(opt => ({
         id: crypto.randomUUID(),
         poll_id: pollId,
-        option_text: opt
+        option_text: opt,
+        created_at: null,
       }))
       store.setPollOptions(pollId, newOptions)
 

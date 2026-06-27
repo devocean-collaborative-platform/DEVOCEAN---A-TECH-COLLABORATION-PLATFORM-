@@ -32,10 +32,20 @@ export function WorkspaceSettingsModal({
   const [integrations, setIntegrations] = useState<{repo_url: string}[]>([])
   const [isCancelling, setIsCancelling] = useState(false)
   const [showPlanModal, setShowPlanModal] = useState(false)
+  // True if subscription is cancelled — seeded from workspace prop, refreshed from DB on open
+  const [isCancelled, setIsCancelled] = useState(workspace.subscription_status === 'cancelled')
 
-  // Fetch all connected integrations when modal opens
+  // Fetch all connected integrations AND real subscription status when modal opens
   React.useEffect(() => {
     if (isOpen) {
+      // Always fetch the live subscription status from DB so refreshing the page shows correct state
+      fetch(`/api/payments/workspace/limits?workspace_id=${workspace.id}`, { cache: 'no-store' })
+        .then(res => res.ok ? res.json() : null)
+        .then(data => {
+          if (data?.status === 'cancelled') setIsCancelled(true)
+        })
+        .catch(() => {})
+
       fetch(`/api/workspaces/${workspace.id}/github/activity`)
         .then(res => {
           if (!res.ok) throw new Error('Failed to fetch integrations')
@@ -118,9 +128,10 @@ export function WorkspaceSettingsModal({
       const data = await res.json()
       
       if (!res.ok) throw new Error(data.error || 'Cancellation failed')
-      
-      toast.success('Workspace subscription cancelled successfully.')
-      setTimeout(() => window.location.reload(), 2000)
+
+      // Flip local state immediately — UI updates right away without reload
+      setIsCancelled(true)
+      toast.success('Subscription cancelled. Workspace stays active until end of billing cycle.')
     } catch (error: any) {
       toast.error(error.message || 'Cancellation failed')
     } finally {
@@ -283,7 +294,17 @@ export function WorkspaceSettingsModal({
               </div>
               
               {isOwner ? (
-                workspace.subscription_status === 'trial' || workspace.subscription_status === 'blocked' ? (
+                isCancelled ? (
+                  /* ── Cancelled: show yellow success message immediately ── */
+                  <div className="flex flex-col items-center sm:items-end w-full sm:w-auto">
+                    <div className="text-[12px] font-bold text-[#EAB308] bg-[#EAB308]/10 px-3 py-1.5 rounded-lg mb-2 flex items-center gap-2 border border-[#EAB308]/20">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Subscription successfully cancelled
+                    </div>
+                    <p className="text-[10px] text-[#EAB308]/80 font-mona mt-2 text-center sm:text-right max-w-[250px]">
+                      Auto-renewal stopped. Workspace is active until end of billing cycle. Upgrade anytime to continue.
+                    </p>
+                  </div>
+                ) : workspace.subscription_status === 'trial' || workspace.subscription_status === 'blocked' ? (
                   <button
                     type="button"
                     onClick={() => setShowPlanModal(true)}
@@ -316,7 +337,7 @@ export function WorkspaceSettingsModal({
                       Cancel Subscription
                     </button>
                     <p className="text-[10px] text-red-400/60 font-mona mt-2 text-center sm:text-right max-w-[200px]">
-                      This action will block your team activity when the month ends.
+                      This action will stop the next billing cycle.
                     </p>
                   </div>
                 )

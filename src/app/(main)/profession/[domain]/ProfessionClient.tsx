@@ -396,7 +396,7 @@ export default function ProfessionClient({ domain, initialProjects, users, stats
               <p className="text-gray-400 max-w-md">Try adjusting your filters or search terms.</p>
             </div>
           ) : (
-            <div className="flex flex-wrap justify-start gap-5 md:gap-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 md:gap-8">
               {displayProjects.map((project) => (
                 <ProjectCard 
                   key={project.id}

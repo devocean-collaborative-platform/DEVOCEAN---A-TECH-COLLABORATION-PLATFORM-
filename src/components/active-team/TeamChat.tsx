@@ -10,11 +10,10 @@ import {
   Paperclip, Smile, AtSign, Send, Lock,
   FileText, Download, Video, Play, X, MoreHorizontal, Settings, Archive, Trash, Edit2, MessageSquare, Share2, Plus,
   ExternalLink, Link2, Github, Film, Hash, Reply, Youtube, Search, Filter,
-  BarChart3, CalendarDays, ShieldAlert, Vote, Calendar, MoreVertical, Clock, GitPullRequest, Copy, RefreshCw
+  BarChart3, CalendarDays, ShieldAlert, Vote, Calendar, MoreVertical, Clock, Copy, RefreshCw
 } from 'lucide-react'
 import { ActivityLogModal } from '../workspace/ActivityLogModal'
 import { CodeReviewRequestCard } from '../workspace/CodeReviewRequestCard'
-import { CreateCodeReviewModal } from '../workspace/CreateCodeReviewModal'
 import { RichLinkCard } from '../workspace/RichLinkCard'
 
 import { toast } from 'sonner'
@@ -60,8 +59,11 @@ interface TeamChatProps {
   messages: DecryptedMessage[]
   threads: DiscussionThread[]
   typingUsers?: TypingUser[]
-  sendTypingIndicator?: (name: string) => void
+  sendTypingIndicator?: (payload: { name: string; avatar_url?: string | null; is_typing?: boolean }) => void
   broadcastMessage?: (message: any) => void
+  /** Whether the Supabase Realtime channel is currently SUBSCRIBED */
+  isConnected?: boolean
+  canWriteMessages?: boolean
 }
 
 // ─── Link icon helper ────────────────────────────────────────────────────────
@@ -115,7 +117,9 @@ export function TeamChat({
   threads,
   typingUsers = [],
   sendTypingIndicator,
-  broadcastMessage
+  broadcastMessage,
+  isConnected = true,
+  canWriteMessages = true,
 }: TeamChatProps) {
   const isOwner = currentUserRole === 'owner'
   const isAdmin = currentUserRole === 'admin'
@@ -125,8 +129,7 @@ export function TeamChat({
   const [inputText, setInputText] = useState('')
   const [isSending, setIsSending] = useState(false)
   const [lightboxImg, setLightboxImg] = useState<string | null>(null)
-  const [activeInnerTab, setActiveInnerTab] = useState<'chat' | 'threads' | 'links' | 'polls' | 'events' | 'reviews'>('chat')
-  const [isCreateCodeReviewOpen, setIsCreateCodeReviewOpen] = useState(false)
+  const [activeInnerTab, setActiveInnerTab] = useState<'chat' | 'threads' | 'links' | 'polls' | 'events'>('chat')
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [isNewThreadOpen, setIsNewThreadOpen] = useState(false)
@@ -149,6 +152,69 @@ export function TeamChat({
   const [emojiSearch, setEmojiSearch] = useState('')
   const [activeEmojiTab, setActiveEmojiTab] = useState<string>('all')
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
+  const typingDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastTypingSentRef = useRef(0)
+
+  // Pre-warm encryption key for instant sends
+  useEffect(() => {
+    let cancelled = false
+    async function warmupKey() {
+      if (keyCache.getKey(workspaceId)) {
+        setTeamKey(keyCache.getKey(workspaceId)!)
+        return
+      }
+      try {
+        const salt = await getEncryptionSalt()
+        const key = await deriveTeamKey(workspaceId, salt)
+        if (!cancelled) {
+          keyCache.setKey(workspaceId, key)
+          setTeamKey(key)
+        }
+      } catch {
+        // key will be derived on first send as fallback
+      }
+    }
+    void warmupKey()
+    return () => { cancelled = true }
+  }, [workspaceId])
+
+  const emitTyping = useCallback((isTyping: boolean) => {
+    if (!sendTypingIndicator) return
+    const me = members?.find(m => m.user_id === currentUserId)
+    sendTypingIndicator({
+      name: me?.user?.full_name || 'Someone',
+      avatar_url: me?.user?.avatar_url ?? null,
+      is_typing: isTyping,
+    })
+  }, [sendTypingIndicator, members, currentUserId])
+
+  const handleInputChange = useCallback((value: string) => {
+    setInputText(value)
+    if (!sendTypingIndicator) return
+
+    if (!value.trim()) {
+      if (typingDebounceRef.current) clearTimeout(typingDebounceRef.current)
+      emitTyping(false)
+      return
+    }
+
+    const now = Date.now()
+    if (now - lastTypingSentRef.current > 400) {
+      lastTypingSentRef.current = now
+      emitTyping(true)
+    } else if (!typingDebounceRef.current) {
+      typingDebounceRef.current = setTimeout(() => {
+        typingDebounceRef.current = null
+        lastTypingSentRef.current = Date.now()
+        emitTyping(true)
+      }, 400)
+    }
+  }, [sendTypingIndicator, emitTyping])
+
+  const visibleTypingUsers = useMemo(
+    () => typingUsers.filter(u => u.user_id !== currentUserId),
+    [typingUsers, currentUserId]
+  )
 
   // --- Threads & Links State ---
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null)
@@ -246,14 +312,6 @@ export function TeamChat({
 
   const currentPolls = storePolls[workspaceId] ?? []
   const currentEvents = storeEvents[workspaceId] ?? []
-  const currentReviews = useMemo(() =>
-    currentMessages.filter(msg =>
-      msg.message_type === 'code_review' ||
-      msg.decryptedContent?.includes('"type":"code_review_request"') ||
-      msg.content?.includes('"type":"code_review_request"')
-    ),
-    [currentMessages]
-  )
 
   const pinnedThread = currentThreads.find(t => !t.is_resolved)
 
@@ -357,13 +415,122 @@ export function TeamChat({
       );
       
       useTeamStore.getState().setMessages(workspaceId, decrypted);
+
+      // ── Hard-refresh polls, poll votes, and events via Supabase ──────────
+      try {
+        const supabase = createClient();
+
+        // 1. Fetch all polls for this workspace
+        const { data: pollsRaw } = await supabase
+          .from('polls')
+          .select('*')
+          .eq('workspace_id', workspaceId)
+          .order('created_at', { ascending: false });
+
+        const freshPolls = pollsRaw ?? [];
+
+        if (freshPolls.length > 0) {
+          // Decrypt poll questions
+          const decryptedPolls = await Promise.all(
+            freshPolls.map(async (p: any) => {
+              if (key && p.question) {
+                try {
+                  const dq = await decryptMessage(p.question, key!);
+                  return { ...p, question: dq || p.question };
+                } catch { return p; }
+              }
+              return p;
+            })
+          );
+          useTeamStore.getState().setPolls(workspaceId, decryptedPolls as any[]);
+
+          // 2. Fetch poll options for all polls
+          const pollIds = freshPolls.map((p: any) => p.id);
+          const { data: optionsRaw } = await supabase
+            .from('poll_options')
+            .select('*')
+            .in('poll_id', pollIds);
+
+          if (optionsRaw) {
+            // Decrypt option texts and group by poll
+            const grouped: Record<string, any[]> = {};
+            await Promise.all(
+              optionsRaw.map(async (opt: any) => {
+                let optionText = opt.option_text;
+                if (key && optionText) {
+                  try { optionText = (await decryptMessage(optionText, key!)) || optionText; } catch {}
+                }
+                const decryptedOpt = { ...opt, option_text: optionText };
+                if (!grouped[opt.poll_id]) grouped[opt.poll_id] = [];
+                grouped[opt.poll_id].push(decryptedOpt);
+              })
+            );
+            Object.entries(grouped).forEach(([pollId, opts]) => {
+              useTeamStore.getState().setPollOptions(pollId, opts);
+            });
+          }
+
+          // 3. Fetch poll responses (votes) for all polls — this is the key fix
+          //    so that votes cast by other members appear without a page reload
+          const { data: responsesRaw } = await supabase
+            .from('poll_responses')
+            .select('*')
+            .in('poll_id', pollIds);
+
+          if (responsesRaw) {
+            const groupedResponses: Record<string, any[]> = {};
+            responsesRaw.forEach((r: any) => {
+              if (!groupedResponses[r.poll_id]) groupedResponses[r.poll_id] = [];
+              groupedResponses[r.poll_id].push(r);
+            });
+            // Set responses for all polls (including ones that now have 0 votes)
+            pollIds.forEach((pollId: string) => {
+              useTeamStore.getState().setPollResponses(pollId, groupedResponses[pollId] ?? []);
+            });
+          }
+        }
+
+        // 4. Fetch meeting events
+        const { data: eventsRaw } = await supabase
+          .from('meeting_events')
+          .select('*')
+          .eq('workspace_id', workspaceId)
+          .order('starts_at', { ascending: true });
+
+        if (eventsRaw && eventsRaw.length > 0) {
+          const decryptedEvents = await Promise.all(
+            eventsRaw.map(async (ev: any) => {
+              let title = ev.title;
+              let description = ev.description;
+              if (key) {
+                try { title = (await decryptMessage(ev.title, key!)) || ev.title; } catch {}
+                if (ev.description) {
+                  try { description = (await decryptMessage(ev.description, key!)) || ev.description; } catch {}
+                }
+              }
+              return { ...ev, title, description };
+            })
+          );
+          useTeamStore.getState().setEvents(workspaceId, decryptedEvents as any[]);
+        }
+      } catch (pollEventErr) {
+        console.warn('[handleRefresh] Failed to refresh polls/events:', pollEventErr);
+        // Non-fatal — message refresh already succeeded above
+      }
+
       toast.success('Chat refreshed');
+
+      // If the realtime channel is disconnected, trigger a Next.js router refresh
+      // so that WorkspaceClient re-establishes the Supabase channel from scratch.
+      if (!isConnected) {
+        router.refresh()
+      }
     } catch (err) {
       toast.error('Failed to refresh chat');
     } finally {
       setIsRefreshing(false);
     }
-  }, [isRefreshing, workspaceId]);
+  }, [isRefreshing, workspaceId, isConnected, router]);
 
   const handleCopyMessage = useCallback((msg: DecryptedMessage) => {
     const textToCopy = msg.decryptedContent || msg.content;
@@ -425,6 +592,7 @@ export function TeamChat({
 
       // 5. Optimistic Push & Instant Broadcast
       const message_type = linkUrl ? 'link' : 'text';
+      const me = members?.find(m => m.user_id === currentUserId)
       const optimisticMsg = {
         id: messageId,
         workspace_id: workspaceId,
@@ -438,8 +606,8 @@ export function TeamChat({
         created_at: new Date().toISOString(),
         sender: {
           id: currentUserId,
-          full_name: 'You',
-          avatar_url: null
+          full_name: me?.user?.full_name || 'You',
+          avatar_url: me?.user?.avatar_url ?? null
         }
       } as any;
 
@@ -448,6 +616,8 @@ export function TeamChat({
       if (broadcastMessage) {
         broadcastMessage(optimisticMsg)
       }
+
+      emitTyping(false)
       
       // FREE UI INSTANTLY FOR "WHATSAPP-LIKE" SPEED
       setIsSending(false)
@@ -984,9 +1154,20 @@ export function TeamChat({
           <div className="flex items-center justify-between">
             <div className="min-w-0 pr-4">
               <div className="flex items-center gap-2">
-                <div className="w-1.5 h-1.5 rounded-full bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.6)]" />
+                {/* Dynamic connection status dot */}
+                <div
+                  title={isConnected ? 'Live — realtime connected' : 'Reconnecting…'}
+                  className={`w-1.5 h-1.5 rounded-full transition-colors duration-500 ${
+                    isConnected
+                      ? 'bg-[#22C55E] shadow-[0_0_8px_rgba(34,197,94,0.6)]'
+                      : 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)] animate-pulse'
+                  }`}
+                />
                 <span className="font-mona text-[10px] md:text-[11px] text-[#A0A0A0] truncate">
                   {currentMessages.length} messages
+                  {!isConnected && (
+                    <span className="ml-1 text-amber-400/70">· reconnecting</span>
+                  )}
                 </span>
               </div>
             </div>
@@ -1006,19 +1187,16 @@ export function TeamChat({
                 <span className="hidden sm:inline">Share</span>
               </button>
               <button
-                className="h-7 px-2.5 flex items-center gap-1.5 text-[10px] md:text-[13px] font-mona border border-white/10 bg-white/3 text-white/70 hover:text-white hover:bg-white/5 rounded-lg transition-all active:scale-95"
-                onClick={() => setIsCreateCodeReviewOpen(true)}
-              >
-                <GitPullRequest className="w-3.5 h-3.5 text-[#22C55E]" />
-                <span className="hidden sm:inline">Review</span>
-              </button>
-              <button
                 onClick={handleRefresh}
                 disabled={isRefreshing}
-                className="h-7 px-2 flex items-center justify-center text-[10px] md:text-[13px] font-mona border border-white/10 bg-white/3 text-white/70 hover:text-white hover:bg-white/5 rounded-lg transition-all active:scale-95 disabled:opacity-50"
-                title="Refresh Chat"
+                className={`h-7 px-2 flex items-center justify-center text-[10px] md:text-[13px] font-mona border rounded-lg transition-all active:scale-95 disabled:opacity-50 ${
+                  !isConnected
+                    ? 'border-amber-400/40 bg-amber-400/10 text-amber-300 hover:bg-amber-400/20'
+                    : 'border-white/10 bg-white/3 text-white/70 hover:text-white hover:bg-white/5'
+                }`}
+                title={isConnected ? 'Refresh chat' : 'Reconnect & refresh'}
               >
-                <RefreshCw className={`w-3.5 h-3.5 text-white/40 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''} ${!isConnected ? 'text-amber-300' : 'text-white/40'}`} />
               </button>
 
               {currentUserRole === 'owner' && (
@@ -1070,8 +1248,7 @@ export function TeamChat({
               { id: 'threads', label: 'Threads', icon: Hash, count: currentThreads.length },
               { id: 'links', label: 'Links', icon: Link2, count: rawSharedLinks.length },
               { id: 'polls', label: 'Polls', icon: Vote, count: currentPolls.length },
-              { id: 'events', label: 'Events', icon: Calendar, count: currentEvents.length },
-              { id: 'reviews', label: 'Reviews', icon: GitPullRequest, count: currentReviews.length }
+              { id: 'events', label: 'Events', icon: Calendar, count: currentEvents.length }
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -1618,12 +1795,15 @@ export function TeamChat({
                                   return (
                                     <div className="mt-3">
                                       <MeetingEventCard
+                                        eventId={event?.id}
                                         title={event?.title || msg.decryptedContent || 'Encrypted Event'}
                                         description={event?.description}
                                         startTime={event?.starts_at || msg.created_at || new Date().toISOString()}
                                         endTime={event?.ends_at}
                                         location={event?.location}
                                         workspaceId={workspace.id}
+                                        remindersEnabledAt={event?.reminders_enabled_at}
+                                        reminderSentAt={event?.reminder_sent_at}
                                       />
                                     </div>
                                   )
@@ -1674,20 +1854,52 @@ export function TeamChat({
             </div>
 
             {/* ── BOTTOM INPUT AREA ── */}
-            <div className="shrink-0 bg-[#000000]">
+            {canWriteMessages ? (
+              <div className="shrink-0 bg-[#000000] relative">
 
-
-              {/* Typing Indicator */}
-              {typingUsers.length > 0 && (
-                <div className="px-6 pb-2 pt-1 flex items-center gap-1.5 text-[#666666] font-mona text-[13px] italic">
-                  <span>{typingUsers.join(', ')} {typingUsers.length === 1 ? 'is' : 'are'} typing</span>
-                  <span className="flex gap-0.5 mt-1">
-                    <motion.span animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1.4, repeat: Infinity, delay: 0 }} className="w-1 h-1 rounded-full bg-[#666]" />
-                    <motion.span animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1.4, repeat: Infinity, delay: 0.2 }} className="w-1 h-1 rounded-full bg-[#666]" />
-                    <motion.span animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1.4, repeat: Infinity, delay: 0.4 }} className="w-1 h-1 rounded-full bg-[#666]" />
-                  </span>
-                </div>
-              )}
+              {/* Floating typing badge */}
+              <AnimatePresence>
+                {visibleTypingUsers.length > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.95 }}
+                    transition={{ duration: 0.2 }}
+                    className="absolute -top-12 left-4 lg:left-6 z-20 flex items-center gap-2"
+                  >
+                    {visibleTypingUsers.slice(0, 3).map(user => (
+                      <div
+                        key={user.user_id}
+                        className="flex items-center gap-2 pl-1 pr-3 py-1.5 rounded-full bg-[#0A0A0A]/95 border border-emerald-500/40 shadow-[0_4px_20px_rgba(16,185,129,0.25)] backdrop-blur-md"
+                      >
+                        <Avatar
+                          src={user.avatar_url || undefined}
+                          fallback={user.name?.[0] || '?'}
+                          className="w-7 h-7 ring-2 ring-emerald-400/80"
+                        />
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-lexend text-[11px] font-semibold text-emerald-400 truncate max-w-[120px]">
+                            {user.name}
+                          </span>
+                          <span className="font-lexend text-[10px] text-emerald-500/70 flex items-center gap-1">
+                            typing
+                            <span className="flex gap-0.5">
+                              <motion.span animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1.2, repeat: Infinity, delay: 0 }} className="w-1 h-1 rounded-full bg-emerald-400" />
+                              <motion.span animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1.2, repeat: Infinity, delay: 0.2 }} className="w-1 h-1 rounded-full bg-emerald-400" />
+                              <motion.span animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 1.2, repeat: Infinity, delay: 0.4 }} className="w-1 h-1 rounded-full bg-emerald-400" />
+                            </span>
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                    {visibleTypingUsers.length > 3 && (
+                      <div className="px-3 py-1.5 rounded-full bg-[#0A0A0A]/95 border border-emerald-500/40 font-lexend text-[11px] text-emerald-400">
+                        +{visibleTypingUsers.length - 3} more
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               {/* Reply Banner */}
               <AnimatePresence>
@@ -1739,30 +1951,8 @@ export function TeamChat({
                 )}
               </AnimatePresence>
 
-              {/* Typing indicators */}
-              <AnimatePresence>
-                {typingUsers.length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 5 }}
-                    className="px-6 py-1 flex items-center gap-2"
-                  >
-                    <div className="flex gap-1 items-center">
-                      <span className="w-1 h-1 bg-brand-purple rounded-full animate-bounce [animation-delay:-0.3s]" />
-                      <span className="w-1 h-1 bg-brand-purple rounded-full animate-bounce [animation-delay:-0.15s]" />
-                      <span className="w-1 h-1 bg-brand-purple rounded-full animate-bounce" />
-                    </div>
-                    <span className="font-mona text-[11px] text-white/40 italic">
-                      {typingUsers.length === 1
-                        ? `${typingUsers[0].name} is typing...`
-                        : `${typingUsers.length} teammates are typing...`}
-                    </span>
-                  </motion.div>
-                )}
-              </AnimatePresence>
 
-              {/* Input Container */}
+              {/* Reply Banner */}
               <div className="border-t border-white/8 p-2 lg:p-3 px-2 lg:px-6 flex items-end gap-1.5 lg:gap-3 mt-1 pb-4 lg:pb-3">
                 <div className="flex-1 min-h-[44px] lg:min-h-12.5 bg-white/5 lg:bg-[#0A0A0A] border border-white/8 rounded-[20px] px-1 lg:px-2 py-1 flex items-end focus-within:border-white/20 focus-within:bg-[#111111] transition-colors relative">
                   {/* Attachment Popover */}
@@ -1863,13 +2053,8 @@ export function TeamChat({
                     <textarea
                       ref={chatInputRef}
                       value={inputText}
-                      onChange={e => {
-                        setInputText(e.target.value);
-                        if (sendTypingIndicator) {
-                          const me = members?.find(m => m.user_id === currentUserId);
-                          sendTypingIndicator(me?.user?.full_name || 'Someone');
-                        }
-                      }}
+                      onChange={e => handleInputChange(e.target.value)}
+                      onBlur={() => emitTyping(false)}
                       onKeyDown={handleKeyDown}
                       onPaste={handlePaste}
                       placeholder="Type a message..."
@@ -1983,8 +2168,13 @@ export function TeamChat({
                 </span>
               </div>
             </div>
-          </div>
-        )}
+            ) : (
+              <div className="shrink-0 bg-red-500/10 border-t border-red-500/20 p-4 text-center">
+                <p className="font-lexend text-red-500 font-medium text-sm">
+                  Team subscription is suspended. You cannot send messages until it is renewed.
+                </p>
+              </div>
+            )}
 
         {/* ── THREADS TAB ── */}
         {activeInnerTab === 'threads' && (
@@ -2214,12 +2404,15 @@ export function TeamChat({
                 {currentEvents.map(event => (
                   <MeetingEventCard
                     key={event.id}
+                    eventId={event.id}
                     title={event.title}
                     description={event.description}
                     startTime={event.starts_at}
                     endTime={event.ends_at}
                     location={event.location}
                     workspaceId={workspace.id}
+                    remindersEnabledAt={event.reminders_enabled_at}
+                    reminderSentAt={event.reminder_sent_at}
                   />
                 ))}
               </div>
@@ -2227,45 +2420,6 @@ export function TeamChat({
           </div>
         )}
  
-        {/* ── REVIEWS TAB ── */}
-        {activeInnerTab === 'reviews' && (
-          <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h3 className="font-lexend font-bold text-[18px] md:text-[22px] text-white tracking-tight">Code Reviews</h3>
-                <p className="font-mona text-[11px] md:text-[13px] text-[#A0A0A0]">Track and manage team code reviews</p>
-              </div>
-              <button
-                onClick={() => setIsCreateCodeReviewOpen(true)}
-                className="flex items-center gap-2 h-9 px-4 bg-[#22C55E] hover:bg-[#1eb054] text-white font-lexend font-bold text-[13px] rounded-lg transition-all shadow-lg shadow-[#22C55E]/10"
-              >
-                <GitPullRequest className="w-4 h-4" /> Request Review
-              </button>
-            </div>
- 
-            {currentReviews.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-20 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-4 text-[#22C55E]/50">
-                  <GitPullRequest className="w-7 h-7" />
-                </div>
-                <p className="font-lexend font-medium text-white/60 mb-1">No active reviews</p>
-                <p className="font-mona text-[13px] text-white/30">Submit a pull request or code snippet for the team to review.</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {currentReviews.map(msg => (
-                  <CodeReviewRequestCard
-                    key={msg.id}
-                    message={msg}
-                    currentUserId={currentUserId}
-                    members={members}
-                    workspaceId={workspace.id}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
       {/* ── Lightbox ── */}
@@ -2619,13 +2773,6 @@ export function TeamChat({
         workspaceId={workspaceId}
         teamKey={teamKey}
         currentUserId={currentUserId}
-      />
-      <CreateCodeReviewModal
-        isOpen={isCreateCodeReviewOpen}
-        onClose={() => setIsCreateCodeReviewOpen(false)}
-        workspaceId={workspaceId}
-        currentUserId={currentUserId}
-        members={members}
       />
       <ActivityLogModal
         isOpen={isActivityLogOpen}

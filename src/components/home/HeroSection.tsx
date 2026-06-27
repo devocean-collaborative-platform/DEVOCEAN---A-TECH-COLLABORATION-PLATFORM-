@@ -26,7 +26,7 @@ export function HeroSection({
   const router = useRouter()
 
   return (
-    <section ref={containerRef} className="relative min-h-screen w-full flex flex-col items-center justify-center pt-32 pb-20 px-6 bg-[#0B0B10] overflow-hidden">
+    <section ref={containerRef} className="relative min-h-screen w-full flex flex-col items-center justify-center pt-20 pb-20 px-6 bg-[#0B0B10] overflow-hidden">
       {/* Background Laser Glow Effect */}
       {/* Background LaserFlow Effect */}
       <div className="absolute inset-0 z-0 bg-[#0B0B10] pointer-events-none overflow-hidden flex justify-center">
@@ -60,7 +60,7 @@ export function HeroSection({
         <div className="absolute bottom-0 inset-x-0 h-40 bg-gradient-to-t from-[#0B0B10] to-transparent z-10" />
       </div>
 
-      <div className="w-full relative z-10 flex flex-col items-center">
+      <div className="w-full relative z-10 flex flex-col items-center pt-8 sm:pt-12">
         {/* Badge */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}

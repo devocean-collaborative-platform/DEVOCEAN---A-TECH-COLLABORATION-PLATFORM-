@@ -49,6 +49,8 @@ export interface MeetingEvent {
   location: string | null
   created_by: string
   created_at: string | null
+  reminders_enabled_at?: string | null
+  reminder_sent_at?: string | null
 }
 
 export interface EventResponse {

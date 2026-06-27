@@ -59,7 +59,7 @@ export function NotificationBell({ notifications = [] }: NotificationBellProps) 
             }}
             className="absolute -top-0.5 -right-0.5 box-content min-w-[18px] min-h-[18px] h-[18px] rounded-full bg-[#7B2FFF] border-2 border-[#000000] flex items-center justify-center px-1 shadow-lg"
           >
-            <span className="font-lexend font-bold text-[11px] text-white leading-none mt-[1px]">
+            <span className="font-lexend font-bold text-[11px] text-white leading-none mt-1px">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           </motion.div>

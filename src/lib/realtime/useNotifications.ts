@@ -220,6 +220,20 @@ export function useNotifications({
         displayMessage = `${sender} replied to your comment`
       }
 
+      if (type === 'event_reminder' || a.is_event_reminder) {
+        toast.error('THE EVENT WILL START IN 1 HOUR', {
+          description: message,
+          duration: 10000,
+          action: a.workspace_id
+            ? {
+                label: 'Open Team',
+                onClick: () => router.push(`/active-team/${a.workspace_id}`),
+              }
+            : { label: 'View', onClick: () => setOpen(true) },
+        })
+        return
+      }
+
       switch (type as NotificationType) {
         case 'collab_request':
           toast(displayMessage, {

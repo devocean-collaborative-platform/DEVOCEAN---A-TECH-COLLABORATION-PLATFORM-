@@ -10,8 +10,7 @@ import { ShinyButton } from '@/components/ui/ShinyButton'
 import { Badge } from '@/components/ui/Badge'
 import { useUser } from '@clerk/nextjs'
 import { toast } from 'sonner'
-import { CreateWorkspaceModal } from '@/components/active-team/CreateWorkspaceModal'
-import { WorkspaceGuidanceModal } from '@/components/active-team/WorkspaceGuidanceModal'
+import WorkspacePlanModal from '@/components/subscription/WorkspacePlanModal'
 import { useUserStore } from '@/store/useUserStore'
 import { AnimatedIcon } from '@/components/ui/AnimatedIcon'
 
@@ -313,7 +312,7 @@ export default function ActiveTeamPage() {
 
           <ShinyButton 
             variant="primary" 
-            onClick={() => setIsGuidanceModalOpen(true)}
+            onClick={() => setIsCreateModalOpen(true)}
             className="w-full sm:w-auto shrink-0"
           >
             <Plus className="w-4 h-4 mr-2" />
@@ -439,12 +438,7 @@ export default function ActiveTeamPage() {
         </div>
       </div>
 
-      <WorkspaceGuidanceModal
-        isOpen={isGuidanceModalOpen}
-        onClose={() => setIsGuidanceModalOpen(false)}
-      />
-
-      <CreateWorkspaceModal 
+      <WorkspacePlanModal 
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         onSuccess={() => fetchData()}

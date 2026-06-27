@@ -11,9 +11,9 @@ interface OpinionSkeletonProps {
 export function OpinionSkeleton({ isDayMode }: OpinionSkeletonProps) {
   return (
     <div className={cn(
-      "relative overflow-hidden group rounded-2xl p-6 transition-all duration-500",
+      "relative overflow-hidden group rounded-lg p-6 transition-all duration-500",
       isDayMode 
-        ? "bg-white border border-black/5 shadow-[0_8px_30px_rgba(0,0,0,0.01)]" 
+        ? "bg-white border border-gray-200 shadow-sm" 
         : "bg-white/[0.02] border border-white/5"
     )}>
       {/* Header */}

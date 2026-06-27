@@ -107,6 +107,7 @@ export interface MessageReaction {
 export interface TypingUser {
   user_id: string
   name: string
+  avatar_url?: string | null
 }
 
 // Legal document uploaded to a workspace

@@ -282,7 +282,7 @@ export default function SubmitProjectModal({ isOpen, onClose, onSuccess, userId,
               </div>
               {/* Project Links */}
               <div className="space-y-4">
-                <label className="text-xs font-bold text-[#b490ff] tracking-[0.1em] uppercase">Project Links</label>
+                <label className="text-xs font-bold text-[#b490ff] tracking-[0.1em] uppercase flex flex-col sm:flex-row sm:items-baseline gap-1">Project Links <span className="text-gray-500 normal-case tracking-normal font-normal text-[10px] sm:text-xs">Optional (Recommended to fill to build trust)</span></label>
                 <div className="flex flex-col gap-3">
                   <input 
                     type="text"
@@ -333,7 +333,7 @@ export default function SubmitProjectModal({ isOpen, onClose, onSuccess, userId,
               {/* Relevant Resources Section */}
               <div className="space-y-4 pt-4 border-t border-white/5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-[#b490ff] tracking-[0.1em] uppercase">Relevant Resources</label>
+                  <label className="text-xs font-bold text-[#b490ff] tracking-[0.1em] uppercase flex flex-col sm:flex-row sm:items-baseline gap-1">Relevant Resources <span className="text-gray-500 normal-case tracking-normal font-normal text-[10px] sm:text-xs">Optional (Recommended to fill to build trust)</span></label>
                   <button 
                     type="button" 
                     onClick={handleAddResource}
@@ -415,9 +415,8 @@ export default function SubmitProjectModal({ isOpen, onClose, onSuccess, userId,
 
               {/* What I Learned */}
               <div className="space-y-3">
-                <label className="text-xs font-bold text-[#b490ff] tracking-[0.1em] uppercase">What I learned</label>
+                <label className="text-xs font-bold text-[#b490ff] tracking-[0.1em] uppercase flex flex-col sm:flex-row sm:items-baseline gap-1">What I learned <span className="text-gray-500 normal-case tracking-normal font-normal text-[10px] sm:text-xs">Optional (Recommended to fill to build trust)</span></label>
                 <textarea 
-                  required
                   rows={3}
                   placeholder="Growth and breakthroughs..."
                   value={formData.what_i_learned}
@@ -430,7 +429,7 @@ export default function SubmitProjectModal({ isOpen, onClose, onSuccess, userId,
 
           {/* Experience to Share (Full width bottom) */}
           <div className="space-y-3">
-            <label className="text-xs font-bold text-[#b490ff] tracking-[0.1em] uppercase">Experience to share</label>
+            <label className="text-xs font-bold text-[#b490ff] tracking-[0.1em] uppercase flex flex-col sm:flex-row sm:items-baseline gap-1">Experience to share <span className="text-gray-500 normal-case tracking-normal font-normal text-[10px] sm:text-xs">Optional (Recommended to fill to build trust)</span></label>
             <textarea 
               rows={3}
               placeholder="Advice for others attempting a similar project..."

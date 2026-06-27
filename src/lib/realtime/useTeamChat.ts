@@ -51,6 +51,8 @@ interface ReactionRow {
 interface TypingPayload {
   user_id: string
   name: string
+  avatar_url?: string | null
+  is_typing?: boolean
 }
 
 // ─── Map MessageRow → DecryptedMessage (pre-decryption stub) ──────────────────
@@ -98,7 +100,7 @@ interface UseTeamChatOptions {
 
 interface UseTeamChatReturn {
   isConnected: boolean
-  sendTypingIndicator: (name: string) => void
+  sendTypingIndicator: (payload: { name: string; avatar_url?: string | null; is_typing?: boolean } | string) => void
   broadcastMessage: (row: MessageRow) => void
 }
 
@@ -425,7 +427,16 @@ export function useTeamChat({
         .on<TypingPayload>('broadcast', { event: 'typing' }, (payload: any) => {
           if (!payload.payload || payload.payload.user_id === currentUserId) return
 
-          const typingUser: TypingUser = { user_id: payload.payload.user_id, name: payload.payload.name }
+          if (payload.payload.is_typing === false) {
+            useTeamStore.getState().removeTypingUser(workspaceId, payload.payload.user_id)
+            return
+          }
+
+          const typingUser: TypingUser = {
+            user_id: payload.payload.user_id,
+            name: payload.payload.name,
+            avatar_url: payload.payload.avatar_url ?? null,
+          }
           useTeamStore.getState().addTypingUser(workspaceId, typingUser)
         })
 
@@ -501,15 +512,29 @@ export function useTeamChat({
   // ── Expose typing indicator sender ────────────────────────────────────────
 
   const sendTypingIndicator = useCallback(
-    (name: string) => {
-      if (!channelRef.current || !currentUserId) return
+    (input: { name: string; avatar_url?: string | null; is_typing?: boolean } | string) => {
+      if (!channelRef.current || !currentUserId || !workspaceId) return
+
+      const payload: TypingPayload = typeof input === 'string'
+        ? { user_id: currentUserId, name: input, is_typing: !!input }
+        : {
+            user_id: currentUserId,
+            name: input.name,
+            avatar_url: input.avatar_url,
+            is_typing: input.is_typing,
+          }
+
+      if (typeof input !== 'string' && input.is_typing === false) {
+        useTeamStore.getState().removeTypingUser(workspaceId, currentUserId)
+      }
+
       void channelRef.current.send({
         type: 'broadcast',
         event: 'typing',
-        payload: { user_id: currentUserId, name } satisfies TypingPayload,
+        payload,
       })
     },
-    [currentUserId],
+    [currentUserId, workspaceId],
   )
 
   const broadcastMessage = useCallback(

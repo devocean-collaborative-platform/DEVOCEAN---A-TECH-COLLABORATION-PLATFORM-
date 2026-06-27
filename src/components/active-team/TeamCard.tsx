@@ -307,18 +307,18 @@ export function TeamCard({ team, onAccept, onReject, onCancel, onDeleteWorkspace
       >
         <BorderGlow
           borderRadius={24}
-          backgroundColor="#373740" // Lighter metallic gray
+          backgroundColor="#0A0A0A"
           colors={[typeColor, '#FFFFFF', '#A1A1AA']}
           glowColor="0 0 100"
           glowRadius={80}
-          glowIntensity={3.0}
-          fillOpacity={0.25}
-          className={cn("h-full w-full transition-all duration-500", status === 'rejected' && "grayscale opacity-50")}
+          glowIntensity={1.5}
+          fillOpacity={0.12}
+          className={cn("h-full w-full transition-all duration-500 border border-white/[0.06]", status === 'rejected' && "grayscale opacity-50")}
         >
-          <div className="p-[14px] sm:p-6 h-full flex flex-col relative" style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(200,200,210,0.1) 40%, rgba(255,255,255,0.25) 100%)', boxShadow: 'inset 0 0 20px rgba(255,255,255,0.1)' }}>
+          <div className="p-[14px] sm:p-6 h-full flex flex-col relative bg-white/[0.02]" style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 45%, rgba(255,255,255,0.03) 100%)' }}>
             {/* Shiny highlight top-left */}
-            <div className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none z-20" />
-            <div className="absolute top-0 left-0 w-1/2 h-1/2 bg-gradient-to-br from-white/[0.04] to-transparent rounded-tl-3xl pointer-events-none z-10" />
+            <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/10 to-transparent pointer-events-none z-20" />
+            <div className="absolute top-0 left-0 w-1/2 h-1/2 bg-gradient-to-br from-white/[0.02] to-transparent rounded-tl-3xl pointer-events-none z-10" />
 
             {/* ROW 1: Header */}
             <div className="flex items-start justify-between mb-1.5 relative z-10">

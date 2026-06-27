@@ -143,8 +143,8 @@ export function Navbar() {
         className={cn(
           'fixed top-0 left-0 right-0 z-50 transition-all duration-500 border-b',
           isScrolled 
-            ? 'bg-black/40 backdrop-blur-xl h-[60px] md:h-[72px] border-white/10 shadow-lg' 
-            : 'bg-black/20 backdrop-blur-md h-[64px] md:h-[80px] border-white/5'
+            ? 'bg-black h-[60px] md:h-[72px] border-white/10 shadow-lg' 
+            : 'bg-black h-[64px] md:h-[80px] border-white/5'
         )}
       >
         <div className="max-w-[1536px] mx-auto h-full px-4 md:px-8 flex items-center">
