@@ -93,8 +93,8 @@ export async function GET(request: Request) {
     const showGraceBanner = status === 'grace_period'
     
     // If they cancelled but the month hasn't ended yet, they should NOT be blocked
-    const billingCycleEnd = sub.billing_cycle_end ? new Date(sub.billing_cycle_end) : new Date(0)
-    const isPastBillingEnd = new Date() > billingCycleEnd
+    const billingCycleEnd = sub.billing_cycle_end ? new Date(sub.billing_cycle_end) : null
+    const isPastBillingEnd = billingCycleEnd ? new Date() > billingCycleEnd : false
     const isEffectivelyBlocked = status === 'blocked' || (status === 'cancelled' && isPastBillingEnd)
 
     const showBlockedBanner = isEffectivelyBlocked || status === 'cancelled' // the banner component itself renders the yellow UI for cancelled

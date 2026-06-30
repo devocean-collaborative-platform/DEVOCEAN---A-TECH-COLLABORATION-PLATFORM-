@@ -2,10 +2,13 @@ import { auth } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { getSupabaseUserId, unauthorizedResponse, checkAccountStatus } from '@/lib/auth'
 import { checkRateLimit, ratelimit } from '@/lib/rate-limit'
+import { getCachedData, invalidateCacheByPrefix } from '@/lib/redis'
 import { z } from 'zod'
 import type { NextRequest } from 'next/server'
 
-export const dynamic = 'force-dynamic'
+// Cache TTL: 45 seconds for the public post list
+const HUB_FEED_TTL = 45
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Validation Schemas
@@ -116,11 +119,29 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const { data: postsRaw, error: postsError } = await query
+    // ── Cache-aside: cache the base post list per filter combination ──────────
+    // Skip caching for search queries (personalised/dynamic)
+    const isCacheable = !search
+    const cacheKey = `hub:posts:${status}:${domain ?? 'all'}:${limit}:${cursor ?? 'start'}`
 
-    if (postsError) {
-      console.error('[hub/posts] GET error:', postsError)
-      return Response.json({ error: postsError.message }, { status: 500 })
+    let postsRaw: any[]
+    if (isCacheable) {
+      postsRaw = await getCachedData(
+        cacheKey,
+        async () => {
+          const { data, error } = await query
+          if (error) throw error
+          return data ?? []
+        },
+        HUB_FEED_TTL
+      )
+    } else {
+      const { data, error: postsError } = await query
+      if (postsError) {
+        console.error('[hub/posts] GET error:', postsError)
+        return Response.json({ error: postsError.message }, { status: 500 })
+      }
+      postsRaw = data ?? []
     }
 
     const allPosts = (postsRaw ?? []) as any[]
@@ -266,6 +287,9 @@ export async function POST(request: NextRequest) {
       metadata: { project_title: post.project_title, role_count: roles.length },
     })
 
+    // Invalidate hub posts cache
+    await invalidateCacheByPrefix('hub:posts:')
+
     return Response.json({ post: { ...post, roles: createdRoles } }, { status: 201 })
   } catch (err: any) {
     console.error('[hub/posts] Unexpected POST error:', err)
@@ -319,11 +343,14 @@ export async function DELETE(request: NextRequest) {
       .eq('id', postId)
 
     if (deleteError) {
-      console.error('[hub/posts] DELETE error:', deleteError)
-      return Response.json({ error: 'Failed to delete post' }, { status: 500 })
+      console.error('[hub/posts] DELETE post error:', deleteError)
+      return Response.json({ error: deleteError.message }, { status: 500 })
     }
 
-    return Response.json({ success: true, deleted: true }, { status: 200 })
+    // Invalidate hub posts cache
+    await invalidateCacheByPrefix('hub:posts:')
+
+    return Response.json({ success: true, message: 'Post deleted successfully' }, { status: 200 })
   } catch (err: any) {
     console.error('[hub/posts] Unexpected DELETE error:', err)
     return Response.json({ error: 'Internal server error' }, { status: 500 })

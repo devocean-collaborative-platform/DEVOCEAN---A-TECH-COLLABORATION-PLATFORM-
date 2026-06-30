@@ -19,6 +19,8 @@ export interface WorkspaceChatProps {
   workspace: Workspace
   currentUserId: string
   members: WorkspaceMemberInfo[]
+  /** When true, all message inputs are hidden and a lock overlay is shown */
+  isBlocked?: boolean
 }
 
 export interface MyMembershipInfo {

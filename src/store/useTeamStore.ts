@@ -44,6 +44,7 @@ interface TeamState {
   removeMember: (workspaceId: string, memberId: string) => void;
 
   setMessages: (workspaceId: string, messages: DecryptedMessage[]) => void;
+  prependMessages: (workspaceId: string, messages: DecryptedMessage[]) => void;
   appendMessage: (workspaceId: string, message: DecryptedMessage) => void;
   updateMessage: (workspaceId: string, messageId: string, updates: Partial<DecryptedMessage>) => void;
   deleteMessage: (workspaceId: string, messageId: string) => void;
@@ -132,6 +133,11 @@ export const useTeamStore = create<TeamState>((set, get) => ({
   setMessages: (workspaceId, messages) => set((state) => ({
     messages: { ...state.messages, [workspaceId]: messages }
   })),
+  prependMessages: (workspaceId, messages) => set((state) => {
+    const current = state.messages[workspaceId] || [];
+    const newMessages = messages.filter(m => !current.some(cm => cm.id === m.id));
+    return { messages: { ...state.messages, [workspaceId]: [...newMessages, ...current] } };
+  }),
   appendMessage: (workspaceId, message) => set((state) => {
     const current = state.messages[workspaceId] || [];
     if (current.some(m => m.id === message.id)) return state;

@@ -8,7 +8,7 @@ export async function processDueEventReminders(workspaceId?: string): Promise<nu
 
   let query = adminClient
     .from('meeting_events')
-    .select('id, workspace_id, title, starts_at, created_by')
+    .select('id, workspace_id, title, starts_at')
     .not('reminders_enabled_at', 'is', null)
     .is('reminder_sent_at', null)
     .gt('starts_at', nowIso)
@@ -31,7 +31,7 @@ export async function processDueEventReminders(workspaceId?: string): Promise<nu
     const result = await sendEventReminderToAllMembers(
       adminClient,
       event,
-      event.created_by || '',
+      undefined,
     )
 
     if (result.ok) {

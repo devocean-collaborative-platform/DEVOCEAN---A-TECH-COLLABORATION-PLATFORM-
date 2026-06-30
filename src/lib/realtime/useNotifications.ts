@@ -79,6 +79,7 @@ interface NotificationActionData {
   direct_message?: string
   workspace_role?: string
   button_text?: string
+  is_event_reminder?: boolean
 }
 
 // ─── Parse action_data safely ─────────────────────────────────────────────────

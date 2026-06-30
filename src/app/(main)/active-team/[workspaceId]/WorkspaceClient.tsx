@@ -613,6 +613,7 @@ export function WorkspaceClient({
             currentUserId={currentUserId}
             members={liveMembers}
             messages={currentMessages}
+            canWriteMessages={subLimits?.can_write_messages ?? true}
           />
         )}
 
@@ -634,7 +635,7 @@ export function WorkspaceClient({
 
         {currentTab === 'github' && (
           <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative">
-            {subLimits?.show_blocked_banner ? (
+            {subLimits?.is_effectively_blocked ? (
               <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
                 <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mb-6">
                   <span className="text-3xl">🔒</span>
@@ -650,7 +651,7 @@ export function WorkspaceClient({
 
         {currentTab === 'tasks' && (
           <div className="flex-1 flex flex-col overflow-hidden relative">
-            {subLimits?.show_blocked_banner ? (
+            {subLimits?.is_effectively_blocked ? (
               <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
                 <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mb-6">
                   <span className="text-3xl">🔒</span>
@@ -684,6 +685,7 @@ export function WorkspaceClient({
                   avatar_url: m.user.avatar_url || null,
                 } : undefined,
               }))}
+              canWriteMessages={subLimits?.can_write_messages ?? true}
             />
           </div>
         )}

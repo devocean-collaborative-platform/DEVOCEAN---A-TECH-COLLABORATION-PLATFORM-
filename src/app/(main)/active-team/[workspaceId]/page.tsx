@@ -154,10 +154,12 @@ export default async function WorkspacePage({ params }: PageProps) {
     `)
     .eq('workspace_id', workspaceId)
     .eq('is_deleted', false)
-    .order('created_at', { ascending: true })
+    .order('created_at', { ascending: false })
     .limit(50)
 
-  const messages: MessageWithSender[] = (messagesRaw ?? []).map((row: Record<string, unknown>) => {
+  const sortedMessagesRaw = [...(messagesRaw ?? [])].reverse()
+
+  const messages: MessageWithSender[] = sortedMessagesRaw.map((row: Record<string, unknown>) => {
     const sender = row.sender as MessageWithSender['sender']
     return {
       id: row.id as string,

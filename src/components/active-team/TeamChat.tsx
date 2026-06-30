@@ -44,6 +44,7 @@ import { enqueueOfflineMessage, flushOfflineQueue } from '@/lib/chat/offlineQueu
 import { postMessageApi } from '@/lib/chat/postMessage'
 import type { PostMessagePayload } from '@/lib/chat/postMessage'
 import { EMOJI_CATEGORIES, EMOJIS_DATA } from '@/constants/emojis'
+import { fetchUserById, seedUserCache } from '@/lib/userCache'
 
 
 
@@ -152,6 +153,11 @@ export function TeamChat({
   const [emojiSearch, setEmojiSearch] = useState('')
   const [activeEmojiTab, setActiveEmojiTab] = useState<string>('all')
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
+
+  // Infinite Scroll State
+  const [hasMoreMessages, setHasMoreMessages] = useState(true)
+  const [isLoadingMore, setIsLoadingMore] = useState(false)
+  const chatScrollRef = useRef<HTMLDivElement>(null)
   const typingDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastTypingSentRef = useRef(0)
 
@@ -363,23 +369,19 @@ export function TeamChat({
             }
           }
 
-          // ⚠️ FIX: The API returns sender info as `users` (Supabase join alias).
-          // Depending on Supabase version/schema, it might be an object or an array.
+          // Resolve sender: trust the API join first, then members store, then fetch by ID
           let rawUsers = m.users ?? m.sender ?? null;
           let sender = Array.isArray(rawUsers) ? rawUsers[0] : rawUsers;
 
-          // Ultimate fallback: Look up sender in the team store members list
           if (!sender || !sender.full_name) {
-            const members = useTeamStore.getState().members[workspaceId] || [];
-            const senderMember = members.find(mem => mem.user_id === m.sender_id);
-            if (senderMember) {
-              sender = {
-                id: m.sender_id,
-                full_name: senderMember.user?.full_name || 'Unknown',
-                avatar_url: senderMember.user?.avatar_url || null,
-              };
+            const storeMembers = useTeamStore.getState().members[workspaceId] || [];
+            const storeMatch = storeMembers.find(mem => mem.user_id === m.sender_id);
+            if (storeMatch?.user?.full_name) {
+              sender = { id: m.sender_id, full_name: storeMatch.user.full_name, avatar_url: storeMatch.user.avatar_url || null };
             } else {
-              sender = { id: m.sender_id, full_name: 'Unknown', avatar_url: null };
+              // Ex-member: fetch from users table
+              const fetched = await fetchUserById(m.sender_id);
+              sender = fetched ?? { id: m.sender_id, full_name: 'Former Member', avatar_url: null };
             }
           }
 
@@ -390,16 +392,13 @@ export function TeamChat({
             let replySender = Array.isArray(replyRawUsers) ? replyRawUsers[0] : replyRawUsers;
             
             if (!replySender || !replySender.full_name) {
-              const members = useTeamStore.getState().members[workspaceId] || [];
-              const senderMember = members.find(mem => mem.user_id === reply_to.sender_id);
-              if (senderMember) {
-                replySender = {
-                  id: reply_to.sender_id,
-                  full_name: senderMember.user?.full_name || 'Unknown',
-                  avatar_url: senderMember.user?.avatar_url || null,
-                };
+              const storeMembers = useTeamStore.getState().members[workspaceId] || [];
+              const storeMatch = storeMembers.find(mem => mem.user_id === reply_to.sender_id);
+              if (storeMatch?.user?.full_name) {
+                replySender = { id: reply_to.sender_id, full_name: storeMatch.user.full_name, avatar_url: storeMatch.user.avatar_url || null };
               } else {
-                replySender = { id: reply_to.sender_id, full_name: 'Unknown', avatar_url: null };
+                const fetched = await fetchUserById(reply_to.sender_id);
+                replySender = fetched ?? { id: reply_to.sender_id, full_name: 'Former Member', avatar_url: null };
               }
             }
 
@@ -531,6 +530,112 @@ export function TeamChat({
       setIsRefreshing(false);
     }
   }, [isRefreshing, workspaceId, isConnected, router]);
+
+  const handleLoadMore = useCallback(async () => {
+    if (isLoadingMore || !hasMoreMessages || currentMessages.length === 0) return;
+    setIsLoadingMore(true);
+
+    const prevScrollHeight = chatScrollRef.current?.scrollHeight || 0;
+    const oldestMsgId = currentMessages[0].id;
+
+    try {
+      const res = await fetch(`/api/messages/${workspaceId}?limit=50&before=${oldestMsgId}`);
+      if (!res.ok) throw new Error('Failed to fetch messages');
+      const data = await res.json();
+
+      if (!data.pagination.has_more) {
+        setHasMoreMessages(false);
+      }
+
+      if (data.messages && data.messages.length > 0) {
+        let key = keyCache.getKey(workspaceId);
+        if (!key) {
+          const salt = await getEncryptionSalt()
+          key = await deriveTeamKey(workspaceId, salt);
+          keyCache.setKey(workspaceId, key);
+        }
+
+        const decrypted = await Promise.all(
+          data.messages.map(async (m: any) => {
+            const isSystem = m.is_system_message === true;
+            const needsDecryption = m.is_encrypted && !isSystem;
+            let decryptedContent = m.content;
+            if (needsDecryption) {
+              try {
+                decryptedContent = await decryptMessage(m.content, key!);
+              } catch (e) {
+                console.warn("Could not decrypt message", m.id);
+              }
+            }
+
+            let rawUsers = m.users ?? m.sender ?? null;
+            let sender = Array.isArray(rawUsers) ? rawUsers[0] : rawUsers;
+            if (!sender || !sender.full_name) {
+              const storeMembers = useTeamStore.getState().members[workspaceId] || [];
+              const storeMatch = storeMembers.find(mem => mem.user_id === m.sender_id);
+              if (storeMatch?.user?.full_name) {
+                sender = { id: m.sender_id, full_name: storeMatch.user.full_name, avatar_url: storeMatch.user.avatar_url || null };
+              } else {
+                const fetched = await fetchUserById(m.sender_id);
+                sender = fetched ?? { id: m.sender_id, full_name: 'Former Member', avatar_url: null };
+              }
+            }
+
+            let reply_to = m.reply_to ?? null;
+            if (reply_to) {
+              let replyRawUsers = reply_to.users ?? reply_to.sender ?? null;
+              let replySender = Array.isArray(replyRawUsers) ? replyRawUsers[0] : replyRawUsers;
+              if (!replySender || !replySender.full_name) {
+                const storeMembers = useTeamStore.getState().members[workspaceId] || [];
+                const storeMatch = storeMembers.find(mem => mem.user_id === reply_to.sender_id);
+                if (storeMatch?.user?.full_name) {
+                  replySender = { id: reply_to.sender_id, full_name: storeMatch.user.full_name, avatar_url: storeMatch.user.avatar_url || null };
+                } else {
+                  const fetched = await fetchUserById(reply_to.sender_id);
+                  replySender = fetched ?? { id: reply_to.sender_id, full_name: 'Former Member', avatar_url: null };
+                }
+              }
+              let decryptedReplyContent = reply_to.content;
+              if (reply_to.is_encrypted) {
+                try { decryptedReplyContent = await decryptMessage(reply_to.content, key!); } catch {}
+              }
+              reply_to = { ...reply_to, content: decryptedReplyContent, sender: replySender };
+            }
+
+            return {
+              ...m,
+              content: m.content,
+              decryptedContent,
+              sender,
+              reply_to
+            } as DecryptedMessage;
+          })
+        );
+
+        useTeamStore.getState().prependMessages(workspaceId, decrypted);
+
+        requestAnimationFrame(() => {
+          if (chatScrollRef.current) {
+            const newScrollHeight = chatScrollRef.current.scrollHeight;
+            chatScrollRef.current.scrollTop = newScrollHeight - prevScrollHeight;
+          }
+        });
+      } else {
+        setHasMoreMessages(false);
+      }
+    } catch (err) {
+      toast.error('Failed to load older messages');
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [isLoadingMore, hasMoreMessages, currentMessages, workspaceId]);
+
+  const handleScroll = useCallback(() => {
+    if (!chatScrollRef.current) return;
+    if (chatScrollRef.current.scrollTop === 0 && hasMoreMessages && !isLoadingMore) {
+      handleLoadMore();
+    }
+  }, [hasMoreMessages, isLoadingMore, handleLoadMore]);
 
   const handleCopyMessage = useCallback((msg: DecryptedMessage) => {
     const textToCopy = msg.decryptedContent || msg.content;
@@ -1275,7 +1380,11 @@ export function TeamChat({
         {activeInnerTab === 'chat' && (
           <div className="flex flex-col flex-1 overflow-hidden">
             {/* Messages scroll area */}
-            <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 lg:px-6 py-4 flex flex-col gap-2 lg:gap-6 relative custom-scrollbar">
+            <div 
+              ref={chatScrollRef}
+              onScroll={handleScroll}
+              className="flex-1 overflow-y-auto overflow-x-hidden px-3 lg:px-6 py-4 flex flex-col gap-2 lg:gap-6 relative custom-scrollbar"
+            >
 
               {/* Pinned Thread Banner */}
               {pinnedThread && (
@@ -1300,6 +1409,13 @@ export function TeamChat({
                       View
                     </button>
                   </div>
+                </div>
+              )}
+
+              {/* Infinite Scroll Loading Spinner */}
+              {isLoadingMore && (
+                <div className="flex justify-center py-4">
+                  <div className="w-5 h-5 rounded-full border-2 border-indigo-500/30 border-t-indigo-500 animate-spin" />
                 </div>
               )}
 
@@ -2175,6 +2291,8 @@ export function TeamChat({
                 </p>
               </div>
             )}
+          </div>
+        )}
 
         {/* ── THREADS TAB ── */}
         {activeInnerTab === 'threads' && (

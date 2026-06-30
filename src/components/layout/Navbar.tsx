@@ -113,15 +113,16 @@ export function Navbar() {
     if (!isHydrated) return base
 
     let navigation = [...base]
+    const role = profile?.user_role || user?.publicMetadata?.role
 
-    if (profile?.user_role === 'client') {
+    if (role === 'client') {
       navigation = [
         ...base,
         { name: 'Client Portal', href: '/client-portal' },
         { name: 'Expertise Hub', href: '/expertise-hub' },
         { name: 'Client Profile', href: '/profile' },
       ]
-    } else if (profile?.user_role === 'developer') {
+    } else if (role === 'developer') {
       // Developer navigation
       navigation = [
         ...base,

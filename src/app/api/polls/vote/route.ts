@@ -20,24 +20,29 @@ export async function POST(request: NextRequest) {
 
     const { poll_id, option_id } = result.data
 
-    const supabase = await createClient()
     const adminClient = await createAdminClient()
 
     // 1. Resolve User
     const supabaseUserId = await getSupabaseUserId(clerkId)
     if (!supabaseUserId) return Response.json({ error: 'User not found' }, { status: 404 })
 
-    // 2. Clear existing responses if allow_multiple is false (simplification for v1)
-    // The UNIQUE constraint in DB (poll_id, option_id, user_id) allows one vote per option.
-    // To implement "one vote per poll total", we delete others from this poll_id for this user.
-    
+    // 2. Verify the poll exists and get workspace_id (needed for broadcast channel)
+    const { data: poll } = await adminClient
+      .from('polls')
+      .select('id, workspace_id')
+      .eq('id', poll_id)
+      .maybeSingle()
+
+    if (!poll) return Response.json({ error: 'Poll not found' }, { status: 404 })
+
+    // 3. Clear existing vote for this user on this poll (one vote per poll)
     await adminClient
       .from('poll_responses')
       .delete()
       .eq('poll_id', poll_id)
       .eq('user_id', supabaseUserId)
 
-    // 3. Insert new response
+    // 4. Insert the new vote
     const { data: vote, error: voteError } = await adminClient
       .from('poll_responses')
       .insert({
@@ -45,10 +50,43 @@ export async function POST(request: NextRequest) {
         option_id,
         user_id: supabaseUserId
       } as never)
-      .select('id')
+      .select('id, poll_id, option_id, user_id, created_at')
       .single()
 
     if (voteError) return Response.json({ error: 'Failed to cast vote' }, { status: 500 })
+
+    // 5. Fetch ALL current responses for this poll (the full updated snapshot)
+    const { data: allResponses } = await adminClient
+      .from('poll_responses')
+      .select('id, poll_id, option_id, user_id, created_at')
+      .eq('poll_id', poll_id)
+
+    // 6. Broadcast the full updated responses snapshot to all members in real time
+    try {
+      const broadcastClient = await createAdminClient()
+      await new Promise((resolve) => {
+        const channel = broadcastClient.channel(`polls-events:${poll.workspace_id}`)
+        channel.subscribe(async (status) => {
+          if (status === 'SUBSCRIBED') {
+            await channel.send({
+              type: 'broadcast',
+              event: 'poll_vote_update',
+              payload: {
+                poll_id,
+                workspace_id: poll.workspace_id,
+                responses: allResponses ?? [],
+              },
+            })
+            await broadcastClient.removeChannel(channel)
+            resolve(true)
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            resolve(false)
+          }
+        })
+      })
+    } catch (broadcastErr) {
+      console.warn('[poll/vote] Broadcast failed (non-fatal):', broadcastErr)
+    }
 
     return Response.json({ success: true, vote_id: vote.id }, { status: 200 })
   } catch (err) {
@@ -56,4 +94,3 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
-

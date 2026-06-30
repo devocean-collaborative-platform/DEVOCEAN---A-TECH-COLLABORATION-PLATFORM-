@@ -124,8 +124,8 @@ export async function GET(request: NextRequest, { params }: Params) {
     let cursorTimestamp: string | null = null
 
     if (before) {
-      // Resolve cursor message's created_at
-      const { data: cursorMsg } = await supabase
+      // Resolve cursor message's created_at — use adminClient so RLS doesn't block
+      const { data: cursorMsg } = await adminClient
         .from('messages')
         .select('created_at')
         .eq('id', before)
@@ -136,7 +136,9 @@ export async function GET(request: NextRequest, { params }: Params) {
     }
 
     // ── Main query ────────────────────────────────────────────────────────
-    let query = supabase
+    // Use adminClient so the users join resolves for ex-members (RLS on users
+    // table would block the regular client from reading non-member user rows).
+    let query = adminClient
       .from('messages')
       .select(
         `

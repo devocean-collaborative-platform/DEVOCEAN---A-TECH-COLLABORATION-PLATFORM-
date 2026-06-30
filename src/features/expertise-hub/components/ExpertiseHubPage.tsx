@@ -403,6 +403,7 @@ export const ExpertiseHubPage: React.FC = () => {
           workspaces={ownedWorkspaces}
           developerInfo={(selectedProposalToJoin as any).developer}
           roleInfo={(selectedProposalToJoin as any).role}
+          showCloseRoleToggle={true}
         />
       )}
 

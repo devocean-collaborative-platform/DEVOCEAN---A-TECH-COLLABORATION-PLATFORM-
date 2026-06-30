@@ -91,28 +91,18 @@ export function usePollsEvents({ workspaceId, teamKey }: UsePollsEventsOptions) 
           }
         )
 
-        // ── 3. Vote Recorded (INSERT) ───────────────────────────────────────
+        // ── 3. Vote Update (Broadcast) ──────────────────────────────────────────
+        // The API now broadcasts the full list of responses for a poll whenever
+        // a user votes (this bypasses RLS/REPLICA IDENTITY limitations).
         .on(
-          'postgres_changes',
-          { event: 'INSERT', schema: 'public', table: 'poll_responses' },
+          'broadcast',
+          { event: 'poll_vote_update' },
           (payload: any) => {
-            // addPollResponse already handles "one vote per user" deduplication
-            useTeamStore.getState().addPollResponse(payload.new.poll_id, payload.new)
-          }
-        )
-
-        // ── 4. Vote Removed (DELETE) ────────────────────────────────────────
-        .on(
-          'postgres_changes',
-          { event: 'DELETE', schema: 'public', table: 'poll_responses' },
-          (payload: any) => {
-            if (!payload.old?.poll_id) return
-            const store = useTeamStore.getState()
-            const current = store.pollResponses[payload.old.poll_id] || []
-            store.setPollResponses(
-              payload.old.poll_id,
-              current.filter((r: any) => r.id !== payload.old.id)
-            )
+            const data = payload.payload
+            if (!data?.poll_id || !data?.responses) return
+            
+            // Instantly sync the store with the exact responses returned by the API
+            useTeamStore.getState().setPollResponses(data.poll_id, data.responses)
           }
         )
 

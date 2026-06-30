@@ -17,6 +17,7 @@ interface JoinTeamModalProps {
   roleInfo?: {
     role_title?: string;
   };
+  showCloseRoleToggle?: boolean;
 }
 
 export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
@@ -26,10 +27,12 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
   onConfirm,
   workspaces,
   developerInfo,
-  roleInfo
+  roleInfo,
+  showCloseRoleToggle
 }) => {
   const [selectedWorkspace, setSelectedWorkspace] = useState<string>('');
   const [isSuccess, setIsSuccess] = useState(false);
+  const [closeRole, setCloseRole] = useState(true);
 
   useEffect(() => {
     if (isOpen) {
@@ -46,7 +49,7 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
     setIsSubmitting(true);
     setErrorMsg('');
     try {
-      const result = await onConfirm(selectedWorkspace, false);
+      const result = await onConfirm(selectedWorkspace, showCloseRoleToggle ? closeRole : false);
       if (result === true || result === undefined) {
         setIsSuccess(true);
         setTimeout(() => {
@@ -209,6 +212,21 @@ export const JoinTeamModal: React.FC<JoinTeamModalProps> = ({
                       )}
                     </div>
                   </div>
+
+                  {/* Optional Toggle */}
+                  {showCloseRoleToggle && (
+                    <div className="flex items-center justify-between p-2">
+                      <span className="text-white text-sm font-lexend">Close this role after accepting this proposal</span>
+                      <button
+                        onClick={() => setCloseRole(!closeRole)}
+                        className={`w-11 h-6 rounded-full transition-colors relative ${closeRole ? 'bg-green-500' : 'bg-white/20'}`}
+                      >
+                        <div 
+                          className={`w-5 h-5 bg-white rounded-full absolute top-0.5 transition-transform ${closeRole ? 'translate-x-[22px]' : 'translate-x-0.5'}`}
+                        />
+                      </button>
+                    </div>
+                  )}
 
                   {/* Error Message */}
                   {errorMsg && (

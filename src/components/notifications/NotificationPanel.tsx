@@ -90,10 +90,11 @@ export function NotificationPanel({ notifications, onClose }: NotificationPanelP
   const { setNotifications } = useNotificationStore()
   const [isClearing, setIsClearing] = useState(false)
   const [isMarkingRead, setIsMarkingRead] = useState(false)
-  const [activeTab, setActiveTab] = useState<'unread' | 'following'>('unread')
+  const [activeTab, setActiveTab] = useState<'unread' | 'read' | 'following'>('unread')
 
   const filteredNotifications = (notifications || []).filter(n => {
     if (activeTab === 'unread') return !n.is_read
+    if (activeTab === 'read') return n.is_read
     if (activeTab === 'following') return n.type === 'new_follower'
     return true
   })
@@ -209,6 +210,17 @@ export function NotificationPanel({ notifications, onClose }: NotificationPanelP
               {unreadCount}
             </span>
           )}
+        </button>
+        <button 
+          onClick={() => setActiveTab('read')}
+          className={cn(
+            "px-4 py-1.5 rounded-full text-[13px] font-medium transition-all flex items-center gap-2",
+            activeTab === 'read' 
+              ? "bg-black text-white" 
+              : "text-gray-500 hover:text-black hover:bg-gray-50"
+          )}
+        >
+          Read
         </button>
         <button 
           onClick={() => setActiveTab('following')}
@@ -653,23 +665,37 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
                   <span className="text-gray-600">{message || content}</span>
                 </div>
               )}
-              {isEventReminder && (
-                <div 
-                  className="cursor-pointer"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const targetId = action_data?.workspace_id || workspace_id;
-                    if (targetId) router.push(`/active-team/${targetId}`);
-                  }}
-                >
-                  <p className="font-lexend font-bold text-[13px] text-red-600 uppercase tracking-wide leading-snug">
-                    THE EVENT WILL START IN 1 HOUR
-                  </p>
-                  <p className="font-lexend text-[12px] text-red-700/80 mt-1 leading-relaxed">
-                    {message || content || `"${action_data?.event_title || title || 'Team event'}" is starting soon.`}
-                  </p>
-                </div>
-              )}
+              {isEventReminder && (() => {
+                // Build a clean readable message — never show raw encrypted DB data
+                const wsName = action_data?.workspace_name || workspace_name || 'your team'
+                const startsAt = action_data?.starts_at
+                const timeLabel = startsAt
+                  ? new Date(startsAt).toLocaleString('en-IN', {
+                      weekday: 'short', month: 'short', day: 'numeric',
+                      hour: '2-digit', minute: '2-digit', hour12: true,
+                    })
+                  : null
+                const cleanMessage = timeLabel
+                  ? `📅 An upcoming team event in ${wsName} starts at ${timeLabel}. Make sure to attend.`
+                  : `📅 A team event in ${wsName} is starting soon. Make sure to attend.`
+                return (
+                  <div
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const targetId = action_data?.workspace_id || workspace_id;
+                      if (targetId) router.push(`/active-team/${targetId}`);
+                    }}
+                  >
+                    <p className="font-lexend font-bold text-[13px] text-red-600 uppercase tracking-wide leading-snug">
+                      THE EVENT WILL START IN 1 HOUR
+                    </p>
+                    <p className="font-lexend text-[12px] text-red-700/80 mt-1 leading-relaxed break-words">
+                      {cleanMessage}
+                    </p>
+                  </div>
+                )
+              })()}
               {!['collab_request', 'new_follower', 'project_liked', 'opinion_liked', 'opinion_commented', 'comment_replied', 'direct_message', 'team_member_joined', 'workspace_reactivated', 'event_reminder'].includes(type) && !isEventReminder && (
                 <span>{message || content || 'System update'}</span>
               )}
@@ -680,7 +706,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
             <span className="text-[11px] text-gray-400">{timestampStr}</span>
           </div>
 
-          {content && type !== 'new_follower' && (
+          {content && type !== 'new_follower' && !isEventReminder && (
             <div className="text-[12px] text-gray-500 mt-2 line-clamp-2">
               {content}
             </div>

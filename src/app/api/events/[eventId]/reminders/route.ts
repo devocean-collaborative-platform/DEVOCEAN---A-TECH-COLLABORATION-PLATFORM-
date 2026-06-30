@@ -78,7 +78,7 @@ export async function POST(_request: NextRequest, { params }: Params) {
 
     const { data: event, error: eventError } = await adminClient
       .from('meeting_events')
-      .select('id, workspace_id, title, starts_at, reminders_enabled_at, reminder_sent_at, created_by')
+      .select('id, workspace_id, title, starts_at, reminders_enabled_at, reminder_sent_at')
       .eq('id', eventId)
       .single()
 

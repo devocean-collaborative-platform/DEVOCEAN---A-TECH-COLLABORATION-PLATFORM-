@@ -76,13 +76,13 @@ const nextConfig: NextConfig = {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://clerk.dev https://*.clerk.accounts.dev https://checkout.razorpay.com https://cdn.razorpay.com https://cdn.lordicon.com",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://clerk.dev https://*.clerk.accounts.dev https://checkout.razorpay.com https://cdn.razorpay.com https://cdn.lordicon.com https://challenges.cloudflare.com https://*.clerk.com",
               "worker-src 'self' blob:",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' https://fonts.gstatic.com",
               "img-src 'self' data: blob: https://img.clerk.com https://images.clerk.dev https://*.r2.dev https://*.supabase.co https://avatars.githubusercontent.com https://api.dicebear.com https://cdn.jsdelivr.net https://*.razorpay.com",
-              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://clerk.dev https://*.clerk.accounts.dev https://cdn.lordicon.com https://*.razorpay.com",
-              "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com",
+              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://clerk.dev https://*.clerk.accounts.dev https://cdn.lordicon.com https://*.razorpay.com https://*.clerk.com https://challenges.cloudflare.com",
+              "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com https://*.clerk.com",
               "frame-ancestors 'none'",
             ].join('; ')
           },

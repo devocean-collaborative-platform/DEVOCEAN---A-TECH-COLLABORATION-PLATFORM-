@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { getCachedData, invalidateCacheByPrefix } from '@/lib/redis'
+
+// Cache TTL for opinions feed: 30 seconds for popular sorts, 10 for search
+const OPINIONS_CACHE_TTL = 30
 
 export async function GET(req: Request) {
   try {
@@ -93,9 +97,26 @@ export async function GET(req: Request) {
       query = query.order('created_at', { ascending: false })
     }
 
-    const { data: opinionsData, error: opinionsError } = await query
+    // ── Redis cache for the base feed (skip for saved/search – personalised) ──
+    const isCacheable = sort !== 'saved' && !search
+    const cacheKey = `opinions:feed:${sort}:${category ?? 'all'}:${pageParam}:${limit}`
 
-    if (opinionsError) throw opinionsError
+    let opinionsData: any[]
+    if (isCacheable) {
+      opinionsData = await getCachedData(
+        cacheKey,
+        async () => {
+          const { data, error } = await query
+          if (error) throw error
+          return data ?? []
+        },
+        OPINIONS_CACHE_TTL
+      )
+    } else {
+      const { data, error: opinionsError } = await query
+      if (opinionsError) throw opinionsError
+      opinionsData = data ?? []
+    }
 
     // Map the hashtags directly into a flat array of strings
     const feedItems = (opinionsData ?? []).map((op: any) => ({
@@ -220,6 +241,9 @@ export async function POST(req: Request) {
        }
     }
 
+    // Invalidate opinions feed cache
+    await invalidateCacheByPrefix('opinions:feed:')
+
     return NextResponse.json(opinion)
     
   } catch (error: any) {
@@ -297,19 +321,22 @@ export async function DELETE(req: Request) {
               s3.send(command).catch(err => {
                 console.error('Failed to delete opinion image from R2:', err);
               });
-            } catch(e) {
-              console.warn('Could not parse image URL for deletion', imageUrl);
+            } catch (innerErr) {
+              console.error('Inner error while deleting opinion image from R2:', innerErr);
             }
           });
         });
       });
     }
 
+    // Invalidate opinions feed cache
+    await invalidateCacheByPrefix('opinions:feed:')
+
     return NextResponse.json({ success: true })
   } catch (error: any) {
     console.error('Opinions DELETE Error:', error)
     return NextResponse.json({ error: error.message }, { status: 500 })
   }
+
+
 }
-
-

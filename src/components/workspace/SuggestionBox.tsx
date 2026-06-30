@@ -51,6 +51,8 @@ interface SuggestionBoxProps {
   currentUserId: string
   currentUserRole: 'owner' | 'admin' | 'member' | 'observer'
   members: Array<{ user_id?: string; id?: string; user?: { id: string; full_name: string; avatar_url: string | null } }>
+  canWriteMessages?: boolean
+  isBlocked?: boolean
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -242,6 +244,7 @@ function SuggestionDetailModal({
   currentUserId,
   currentUserRole,
   members,
+  isBlocked,
   onClose,
   onUpdate,
 }: {
@@ -250,6 +253,7 @@ function SuggestionDetailModal({
   currentUserId: string
   currentUserRole: SuggestionBoxProps['currentUserRole']
   members: SuggestionBoxProps['members']
+  isBlocked?: boolean
   onClose: () => void
   onUpdate: (updated: Suggestion) => void
 }) {
@@ -427,20 +431,22 @@ function SuggestionDetailModal({
             {/* Voting */}
             <div className="px-5 py-4 border-b border-white/[0.04] flex items-center gap-4">
               <button
+                disabled={isBlocked}
                 onClick={() => handleVote('up')}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-sm font-mona font-bold transition-all ${myVote === 'up' ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-400' : 'bg-white/[0.04] border-white/[0.08] text-white/40 hover:text-emerald-400 hover:border-emerald-500/20'}`}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-sm font-mona font-bold transition-all disabled:opacity-50 ${myVote === 'up' ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-400' : 'bg-white/[0.04] border-white/[0.08] text-white/40 hover:text-emerald-400 hover:border-emerald-500/20'}`}
               >
                 <ThumbsUp className="w-3.5 h-3.5" /> {upvotes}
               </button>
               <button
+                disabled={isBlocked}
                 onClick={() => handleVote('down')}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-sm font-mona font-bold transition-all ${myVote === 'down' ? 'bg-red-500/20 border-red-500/30 text-red-400' : 'bg-white/[0.04] border-white/[0.08] text-white/40 hover:text-red-400 hover:border-red-500/20'}`}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-sm font-mona font-bold transition-all disabled:opacity-50 ${myVote === 'down' ? 'bg-red-500/20 border-red-500/30 text-red-400' : 'bg-white/[0.04] border-white/[0.08] text-white/40 hover:text-red-400 hover:border-red-500/20'}`}
               >
                 <ThumbsDown className="w-3.5 h-3.5" /> {downvotes}
               </button>
 
               {/* Status Actions — only creator, assignee, or authority */}
-              {canChangeStatus && (
+              {canChangeStatus && !isBlocked && (
                 <div className="ml-auto flex items-center gap-2 flex-wrap">
                   {!isAuthority && (
                     <span className="text-[9px] font-mona text-white/25 italic mr-1">
@@ -516,6 +522,7 @@ function SuggestionDetailModal({
           </div>
 
           {/* Comment Input */}
+          {!isBlocked && (
           <div className="shrink-0 px-5 py-3 border-t border-white/[0.06] flex items-center gap-2">
             <input
               type="text"
@@ -533,6 +540,7 @@ function SuggestionDetailModal({
               {sendingComment ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
             </button>
           </div>
+          )}
         </motion.div>
       </motion.div>
     </AnimatePresence>,
@@ -663,7 +671,7 @@ function SuggestionCard({
 
 // ─── Main SuggestionBox ───────────────────────────────────────────────────────
 
-export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, members }: SuggestionBoxProps) {
+export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, members, canWriteMessages = true, isBlocked = false }: SuggestionBoxProps) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -750,12 +758,14 @@ export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, mem
           >
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : 'group-hover:rotate-180 transition-transform duration-500'}`} />
           </button>
-          <button
-            onClick={() => setShowCreate(true)}
-            className="flex items-center gap-1.5 md:gap-2 px-3 py-1.5 md:px-4 md:py-2 rounded-xl bg-yellow-500/15 border border-yellow-500/25 text-yellow-400 text-xs md:text-sm font-mona font-bold hover:bg-yellow-500/25 transition-all active:scale-95"
-          >
-            <Plus className="w-3 h-3 md:w-3.5 md:h-3.5" /> New Suggestion
-          </button>
+          {canWriteMessages && !isBlocked && (
+            <button
+              onClick={() => setShowCreate(true)}
+              className="flex items-center gap-1.5 md:gap-2 px-3 py-1.5 md:px-4 md:py-2 rounded-xl bg-yellow-500/15 border border-yellow-500/25 text-yellow-400 text-xs md:text-sm font-mona font-bold hover:bg-yellow-500/25 transition-all active:scale-95"
+            >
+              <Plus className="w-3 h-3 md:w-3.5 md:h-3.5" /> New Suggestion
+            </button>
+          )}
         </div>
       </div>
 
@@ -821,12 +831,14 @@ export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, mem
               <p className="font-lexend font-bold text-white/30 text-sm">No suggestions yet</p>
               <p className="font-mona text-white/20 text-xs mt-1">Be the first to share an idea with the team!</p>
             </div>
-            <button
-              onClick={() => setShowCreate(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-yellow-500/10 border border-yellow-500/20 text-yellow-400 text-xs font-mona font-bold hover:bg-yellow-500/15 transition-all"
-            >
-              <Plus className="w-3.5 h-3.5" /> Create Suggestion
-            </button>
+            {canWriteMessages && !isBlocked && (
+              <button
+                onClick={() => setShowCreate(true)}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-yellow-500/10 border border-yellow-500/20 text-yellow-400 text-xs font-mona font-bold hover:bg-yellow-500/15 transition-all"
+              >
+                <Plus className="w-3.5 h-3.5" /> Create Suggestion
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -864,6 +876,7 @@ export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, mem
           currentUserId={currentUserId}
           currentUserRole={currentUserRole}
           members={members}
+          isBlocked={isBlocked}
           onClose={() => setSelectedSuggestion(null)}
           onUpdate={updated => {
             setSuggestions(prev => prev.map(s => s.id === updated.id ? updated : s))

@@ -31,6 +31,7 @@ import { useTeamStore } from '@/store/useTeamStore'
 import { decryptMessage } from '@/lib/encryption/crypto'
 import type { DecryptedMessage, TypingUser } from '@/types/message.types'
 import type { Database } from '@/lib/supabase/types'
+import { fetchUserById, getCachedUser, seedUserCache } from '@/lib/userCache'
 
 // ─── DB Row types ─────────────────────────────────────────────────────────────
 
@@ -58,11 +59,16 @@ interface TypingPayload {
 // ─── Map MessageRow → DecryptedMessage (pre-decryption stub) ──────────────────
 
 function toDecryptedMessage(row: MessageRow, decryptedContent: string | null): DecryptedMessage {
-  // Resolve sender info from the store if possible
+  // Resolve sender info: check members store first (active members), then cache
   const members = useTeamStore.getState().members[row.workspace_id] || []
   const senderMember = members.find(m => m.user_id === row.sender_id)
-  
-  return {
+
+  // Use store data if available, else check userCache (ex-members already fetched)
+  const cachedUser = !senderMember ? getCachedUser(row.sender_id) : null
+  const senderName = senderMember?.user?.full_name || cachedUser?.full_name || null
+  const senderAvatar = senderMember?.user?.avatar_url || cachedUser?.avatar_url || null
+
+  const msg: DecryptedMessage = {
     id: row.id,
     workspace_id: row.workspace_id,
     sender_id: row.sender_id,
@@ -82,10 +88,22 @@ function toDecryptedMessage(row: MessageRow, decryptedContent: string | null): D
     decryptedContent,
     sender: {
       id: row.sender_id,
-      full_name: senderMember?.user?.full_name || 'Loading…',
-      avatar_url: senderMember?.user?.avatar_url || null,
+      full_name: senderName || 'Loading…',
+      avatar_url: senderAvatar,
     },
   }
+
+  // If sender is not resolved yet, async-fetch and patch the store
+  if (!senderName) {
+    fetchUserById(row.sender_id).then(user => {
+      if (!user) return
+      useTeamStore.getState().updateMessage(row.workspace_id, row.id, {
+        sender: { id: row.sender_id, full_name: user.full_name, avatar_url: user.avatar_url },
+      })
+    })
+  }
+
+  return msg
 }
 
 // ─── Hook Options ─────────────────────────────────────────────────────────────

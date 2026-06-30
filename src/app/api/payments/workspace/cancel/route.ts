@@ -117,7 +117,13 @@ export async function POST(request: Request) {
 
     // Call Razorpay API to cancel subscription at the end of current cycle
     // Second argument `false` represents cancel_at_cycle_end
-    await razorpay.subscriptions.cancel(sub.razorpay_subscription_id as string, false)
+    try {
+      await razorpay.subscriptions.cancel(sub.razorpay_subscription_id as string, false)
+    } catch (rzpErr: any) {
+      console.warn('[workspace/cancel] Razorpay API warning:', rzpErr)
+      // If Razorpay says it's already cancelled or completed, we proceed to update our local DB.
+      // We proceed regardless so the user is not stuck with an internal server error.
+    }
 
     const now = new Date().toISOString()
 
