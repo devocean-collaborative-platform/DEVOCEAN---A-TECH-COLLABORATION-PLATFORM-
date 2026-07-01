@@ -34,6 +34,7 @@ export function WorkspaceSettingsModal({
   const [showPlanModal, setShowPlanModal] = useState(false)
   // True if subscription is cancelled — seeded from workspace prop, refreshed from DB on open
   const [isCancelled, setIsCancelled] = useState(workspace.subscription_status === 'cancelled')
+  const [paymentMode, setPaymentMode] = useState<'automatic' | 'manual'>('automatic')
 
   // Fetch all connected integrations AND real subscription status when modal opens
   React.useEffect(() => {
@@ -43,6 +44,7 @@ export function WorkspaceSettingsModal({
         .then(res => res.ok ? res.json() : null)
         .then(data => {
           if (data?.status === 'cancelled') setIsCancelled(true)
+          if (data?.payment_mode) setPaymentMode(data.payment_mode)
         })
         .catch(() => {})
 
@@ -324,6 +326,15 @@ export function WorkspaceSettingsModal({
                       <Sparkles className="w-3.5 h-3.5" />
                       Reactivate Team
                     </button>
+                  </div>
+                ) : paymentMode === 'manual' ? (
+                  <div className="flex flex-col items-center sm:items-end w-full sm:w-auto">
+                    <div className="text-[12px] font-bold text-amber-500 bg-amber-500/10 px-3 py-1.5 rounded-lg mb-2 flex items-center gap-2 border border-amber-500/20">
+                      <CreditCard className="w-3.5 h-3.5" /> Manual Payment
+                    </div>
+                    <p className="text-[10px] text-white/40 font-mona mt-2 text-center sm:text-right max-w-[200px]">
+                      Subscription renews manually. No auto-charges will occur.
+                    </p>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center sm:items-end w-full sm:w-auto">

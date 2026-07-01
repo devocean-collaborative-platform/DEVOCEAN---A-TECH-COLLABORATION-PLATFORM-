@@ -72,6 +72,9 @@ export default function WorkspaceWarningFlicker({
             ? '⚠️ Manual payment due today — pay now to keep workspace active'
             : `⚠️ Workspace subscription renews ${dayLabel} — pay manually to keep access`}
         </span>
+        <span className="text-red-400 text-[12px] font-bold shrink-0 animate-pulse">
+          ({daysLeft === 0 ? 'Ends Today' : `${daysLeft} Days Left`} - Renew!)
+        </span>
       </div>
 
       <div className="flex items-center gap-2 shrink-0">

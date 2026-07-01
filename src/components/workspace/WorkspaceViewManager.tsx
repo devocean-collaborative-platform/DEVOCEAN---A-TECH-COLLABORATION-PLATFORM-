@@ -63,6 +63,7 @@ export function WorkspaceViewManager({ workspace, members, myRole, currentUserId
           workspace={workspace}
           members={members}
           myRole={myRole}
+          daysUntilRenewal={limits.daysUntilRenewal}
         />
 
         {/* ── Subscription Banners ─────────────────────────────────────────── */}
@@ -75,6 +76,7 @@ export function WorkspaceViewManager({ workspace, members, myRole, currentUserId
             billingCycleEnd={billingCycleEnd}
             userRole={userRole}
             onRenew={handleRenew}
+            daysUntilRenewal={limits.daysUntilRenewal}
           />
         )}
 
@@ -86,6 +88,7 @@ export function WorkspaceViewManager({ workspace, members, myRole, currentUserId
             billingCycleEnd={billingCycleEnd}
             userRole={userRole}
             onRenew={handleRenew}
+            daysUntilRenewal={limits.daysUntilRenewal}
           />
         )}
 

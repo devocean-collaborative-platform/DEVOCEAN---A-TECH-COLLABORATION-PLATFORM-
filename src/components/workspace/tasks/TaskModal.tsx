@@ -75,6 +75,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const isAuthority = currentUserRole === 'owner' || currentUserRole === 'admin'
   const isCreator = task.created_by === currentUserId
   const canDelete = isAuthority || isCreator
+  const isAssigned = (task.assignee_ids || []).includes(currentUserId)
+  const canEdit = isAuthority || isAssigned
   const members = useTeamStore(s => s.members[workspaceId] || [])
   const [editingTitle, setEditingTitle] = useState(false)
   const [titleInput, setTitleInput] = useState(task.title)
@@ -256,7 +258,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         {/* Header */}
         <div className="flex items-start justify-between gap-4 p-6 border-b border-white/[0.05]">
           <div className="flex-1 min-w-0">
-            {editingTitle && isAuthority ? (
+            {editingTitle && canEdit ? (
               <input
                 autoFocus
                 value={titleInput}
@@ -267,11 +269,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               />
             ) : (
               <h2
-                onClick={() => isAuthority && setEditingTitle(true)}
-                className={`text-xl font-lexend font-bold text-white transition-colors flex items-center gap-2 group ${isAuthority ? 'cursor-text hover:text-blue-300' : 'cursor-default'}`}
+                onClick={() => canEdit && setEditingTitle(true)}
+                className={`text-xl font-lexend font-bold text-white transition-colors flex items-center gap-2 group ${canEdit ? 'cursor-text hover:text-blue-300' : 'cursor-default'}`}
               >
                 {task.title}
-                {isAuthority && <Edit3 className="w-4 h-4 opacity-0 group-hover:opacity-40 transition-opacity shrink-0" />}
+                {canEdit && <Edit3 className="w-4 h-4 opacity-0 group-hover:opacity-40 transition-opacity shrink-0" />}
               </h2>
             )}
             <div className="flex items-center gap-3 mt-2 flex-wrap">
@@ -301,13 +303,13 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest">Description</label>
-                  {!editingDesc && isAuthority && (
+                  {!editingDesc && canEdit && (
                     <button onClick={() => setEditingDesc(true)} className="text-[10px] font-mona text-blue-400/60 hover:text-blue-400 transition-colors">
                       Edit
                     </button>
                   )}
                 </div>
-                {editingDesc ? (
+                {editingDesc && canEdit ? (
                   <div className="space-y-2">
                     <textarea
                       autoFocus
@@ -328,8 +330,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   </div>
                 ) : (
                   <div
-                    onClick={() => isAuthority && setEditingDesc(true)}
-                    className={`min-h-[80px] bg-white/[0.02] border border-white/[0.05] rounded-xl p-3 text-sm font-mona text-white/50 transition-colors ${isAuthority ? 'cursor-text hover:border-white/10' : 'cursor-default'}`}
+                    onClick={() => canEdit && setEditingDesc(true)}
+                    className={`min-h-[80px] bg-white/[0.02] border border-white/[0.05] rounded-xl p-3 text-sm font-mona text-white/50 transition-colors ${canEdit ? 'cursor-text hover:border-white/10' : 'cursor-default'}`}
                   >
                     {descInput || <span className="text-white/20 italic">No description provided.</span>}
                   </div>
@@ -346,8 +348,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     subtasks.map(st => (
                       <div key={st.task_id} className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.05] group">
                         <button
+                          disabled={!canEdit}
                           onClick={() => onUpdate(st.task_id, { status: st.status === 'done' ? 'todo' : 'done' })}
-                          className="shrink-0 transition-colors"
+                          className="shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {st.status === 'done' ? (
                             <CheckSquare className="w-4 h-4 text-blue-400" />
@@ -366,39 +369,42 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                       <span className="text-sm font-mona text-white/30 italic">No subtasks yet…</span>
                     </div>
                   )}
-
-                  {isAddingSubtask ? (
-                    <div className="mt-2 flex gap-2">
-                      <input
-                        autoFocus
-                        value={newSubtask}
-                        onChange={e => setNewSubtask(e.target.value)}
-                        onKeyDown={e => e.key === 'Enter' && handleAddSubtask()}
-                        placeholder="Subtask title..."
-                        className="flex-1 bg-white/[0.03] border border-white/[0.1] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500/50"
-                      />
-                      <button
-                        onClick={handleAddSubtask}
-                        disabled={saving || !newSubtask.trim()}
-                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold rounded-lg transition-colors disabled:opacity-50"
-                      >
-                        Add
-                      </button>
-                      <button
-                        onClick={() => { setIsAddingSubtask(false); setNewSubtask('') }}
-                        className="px-3 py-1.5 bg-white/[0.04] text-white/50 text-[10px] rounded-lg hover:bg-white/[0.08]"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setIsAddingSubtask(true)}
-                      className="mt-2 text-[11px] font-mona text-blue-400/60 hover:text-blue-400 transition-colors flex items-center gap-1.5 group"
-                    >
-                      <Plus className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
-                      <span>Add subtask</span>
-                    </button>
+                  {canEdit && (
+                    <>
+                      {isAddingSubtask ? (
+                        <div className="mt-2 flex gap-2">
+                          <input
+                            autoFocus
+                            value={newSubtask}
+                            onChange={e => setNewSubtask(e.target.value)}
+                            onKeyDown={e => e.key === 'Enter' && handleAddSubtask()}
+                            placeholder="Subtask title..."
+                            className="flex-1 bg-white/[0.03] border border-white/[0.1] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500/50"
+                          />
+                          <button
+                            onClick={handleAddSubtask}
+                            disabled={saving || !newSubtask.trim()}
+                            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold rounded-lg transition-colors disabled:opacity-50"
+                          >
+                            Add
+                          </button>
+                          <button
+                            onClick={() => { setIsAddingSubtask(false); setNewSubtask('') }}
+                            className="px-3 py-1.5 bg-white/[0.04] text-white/50 text-[10px] rounded-lg hover:bg-white/[0.08]"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setIsAddingSubtask(true)}
+                          className="mt-2 text-[11px] font-mona text-blue-400/60 hover:text-blue-400 transition-colors flex items-center gap-1.5 group"
+                        >
+                          <Plus className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
+                          <span>Add subtask</span>
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -414,9 +420,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <div>
                 <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">Status</label>
                 <select
+                  disabled={!canEdit}
                   value={task.status}
                   onChange={(e) => onUpdate(task.task_id, { status: e.target.value as TaskStatus })}
-                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer"
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {STATUS_OPTIONS.map(s => (
                     <option key={s.value} value={s.value}>{s.label}</option>
@@ -431,9 +438,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     Internal State
                   </label>
                   <select
+                    disabled={!canEdit}
                     value={internalState}
                     onChange={(e) => handleMetadataChange('internal_state', e.target.value)}
-                    className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white focus:outline-none focus:border-blue-500/40 cursor-pointer"
+                    className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white focus:outline-none focus:border-blue-500/40 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {INTERNAL_STATE_OPTIONS.map(s => (
                       <option key={s.value} value={s.value} className="bg-[#141414] text-white">{s.label}</option>
@@ -447,10 +455,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     <label className="text-[10px] font-mona text-red-400/80 mb-1 block">Blocked Reason</label>
                     <input
                       type="text"
+                      disabled={!canEdit}
                       value={meta.blocked_reason || ''}
                       onChange={(e) => handleMetadataChange('blocked_reason', e.target.value)}
                       placeholder="Why is this blocked?"
-                      className="w-full bg-[#0D0D0D] border border-red-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-red-500/50"
+                      className="w-full bg-[#0D0D0D] border border-red-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-red-500/50 disabled:opacity-50"
                     />
                   </div>
                 )}
@@ -461,18 +470,20 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                       <label className="text-[10px] font-mona text-amber-400/80 mb-1 block">Reason</label>
                       <input
                         type="text"
+                        disabled={!canEdit}
                         value={meta.waiting_reason || ''}
                         onChange={(e) => handleMetadataChange('waiting_reason', e.target.value)}
                         placeholder="What are we waiting for?"
-                        className="w-full bg-[#0D0D0D] border border-amber-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500/50"
+                        className="w-full bg-[#0D0D0D] border border-amber-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500/50 disabled:opacity-50"
                       />
                     </div>
                     <div>
                       <label className="text-[10px] font-mona text-amber-400/80 mb-1 block">Waiting On</label>
                       <select
+                        disabled={!canEdit}
                         value={meta.waiting_on_member_id || ''}
                         onChange={(e) => handleMetadataChange('waiting_on_member_id', e.target.value)}
-                        className="w-full bg-[#0D0D0D] border border-amber-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500/50"
+                        className="w-full bg-[#0D0D0D] border border-amber-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500/50 disabled:opacity-50"
                       >
                         <option value="" className="bg-[#141414]">Select member...</option>
                         {members.map(m => (
@@ -488,10 +499,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     <label className="text-[10px] font-mona text-purple-400/80 mb-1 block">Client Reason</label>
                     <input
                       type="text"
+                      disabled={!canEdit}
                       value={meta.waiting_client_reason || ''}
                       onChange={(e) => handleMetadataChange('waiting_client_reason', e.target.value)}
                       placeholder="e.g. Need approval on landing page"
-                      className="w-full bg-[#0D0D0D] border border-purple-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-purple-500/50"
+                      className="w-full bg-[#0D0D0D] border border-purple-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-purple-500/50 disabled:opacity-50"
                     />
                   </div>
                 )}
@@ -500,9 +512,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   <div className="pt-2 border-t border-white/[0.05]">
                     <label className="text-[10px] font-mona text-blue-400/80 mb-1 block">Reviewer</label>
                     <select
+                      disabled={!canEdit}
                       value={meta.reviewer_id || ''}
                       onChange={(e) => handleMetadataChange('reviewer_id', e.target.value)}
-                      className="w-full bg-[#0D0D0D] border border-blue-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500/50"
+                      className="w-full bg-[#0D0D0D] border border-blue-500/20 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500/50 disabled:opacity-50"
                     >
                       <option value="" className="bg-[#141414]">Select reviewer...</option>
                       {members.map(m => (
@@ -533,9 +546,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 <label className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest mb-2 block">Due Date</label>
                 <input
                   type="date"
+                  disabled={!isAuthority}
                   value={task.due_date ? task.due_date.split('T')[0] : ''}
                   onChange={(e) => onUpdate(task.task_id, { due_date: e.target.value ? new Date(e.target.value).toISOString() : undefined })}
-                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer"
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 />
               </div>
 

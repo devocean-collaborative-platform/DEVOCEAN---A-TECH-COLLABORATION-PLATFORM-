@@ -42,5 +42,6 @@ export interface WorkspaceHeaderProps {
   workspace: Workspace
   members: WorkspaceMemberInfo[]
   myRole: string
+  daysUntilRenewal?: number | null
 }
 

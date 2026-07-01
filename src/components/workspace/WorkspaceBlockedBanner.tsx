@@ -9,6 +9,7 @@ interface WorkspaceBlockedBannerProps {
   billingCycleEnd?: string | null
   userRole?: 'owner' | 'admin' | 'member' | 'client'
   onRenew?: () => void
+  daysUntilRenewal?: number | null
 }
 
 /**
@@ -31,6 +32,7 @@ export default function WorkspaceBlockedBanner({
   billingCycleEnd,
   userRole,
   onRenew,
+  daysUntilRenewal,
 }: WorkspaceBlockedBannerProps) {
   if (status !== 'blocked' && status !== 'cancelled') {
     return null
@@ -67,8 +69,14 @@ export default function WorkspaceBlockedBanner({
             </span>
             <span className="font-mona text-[11px] text-yellow-400/70">
               {accessUntil
-                ? `Workspace stays fully active until ${accessUntil}. Renew before then to keep access.`
-                : 'Workspace stays active until end of current billing cycle.'}
+                ? `Workspace stays fully active until ${accessUntil}. `
+                : 'Workspace stays active until end of current billing cycle. '}
+              
+              {typeof daysUntilRenewal === 'number' && daysUntilRenewal >= 0 && (
+                <span className="text-red-400 font-bold ml-1 animate-pulse">
+                  ({daysUntilRenewal === 0 ? 'Ends Today' : `${daysUntilRenewal} Days Left`} - Renew!)
+                </span>
+              )}
             </span>
           </div>
         </div>

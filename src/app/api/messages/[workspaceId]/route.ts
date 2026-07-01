@@ -153,6 +153,10 @@ export async function GET(request: NextRequest, { params }: Params) {
         is_pinned,
         is_deleted,
         message_type,
+        attachment_url,
+        attachment_name,
+        attachment_size,
+        attachment_mime_type,
         created_at,
         users:sender_id (
           id,

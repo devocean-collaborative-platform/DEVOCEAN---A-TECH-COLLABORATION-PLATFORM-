@@ -11,7 +11,8 @@ import { WorkspaceSettingsModal } from './WorkspaceSettingsModal'
 export function WorkspaceHeader({ 
   workspace, 
   members, 
-  myRole 
+  myRole,
+  daysUntilRenewal
 }: WorkspaceHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
