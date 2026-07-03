@@ -32,6 +32,8 @@ interface TeamState {
   pollResponses: Record<string, PollResponse[]>;
   events: Record<string, MeetingEvent[]>;
   eventResponses: Record<string, EventResponse[]>;
+  /** Tracks oldest-message cursor (UUID) per workspace for scroll-up pagination */
+  messageCursors: Record<string, { nextCursor: string | null; hasMore: boolean }>;
 
   setWorkspaces: (workspaces: Workspace[]) => void;
   addWorkspace: (workspace: Workspace) => void;
@@ -44,10 +46,12 @@ interface TeamState {
   removeMember: (workspaceId: string, memberId: string) => void;
 
   setMessages: (workspaceId: string, messages: DecryptedMessage[]) => void;
-  prependMessages: (workspaceId: string, messages: DecryptedMessage[]) => void;
   appendMessage: (workspaceId: string, message: DecryptedMessage) => void;
+  prependMessages: (workspaceId: string, messages: DecryptedMessage[]) => void;
+  replaceMessageId: (workspaceId: string, tempId: string, realId: string) => void;
   updateMessage: (workspaceId: string, messageId: string, updates: Partial<DecryptedMessage>) => void;
   deleteMessage: (workspaceId: string, messageId: string) => void;
+  setMessageCursor: (workspaceId: string, nextCursor: string | null, hasMore: boolean) => void;
 
   setTypingUsers: (workspaceId: string, users: TypingUser[]) => void;
   addTypingUser: (workspaceId: string, user: TypingUser) => void;
@@ -101,6 +105,7 @@ export const useTeamStore = create<TeamState>((set, get) => ({
   pollResponses: {},
   events: {},
   eventResponses: {},
+  messageCursors: {},
 
   setWorkspaces: (workspaces) => set({ workspaces }),
   addWorkspace: (workspace) => set((state) => ({ workspaces: [...state.workspaces, workspace] })),
@@ -133,11 +138,6 @@ export const useTeamStore = create<TeamState>((set, get) => ({
   setMessages: (workspaceId, messages) => set((state) => ({
     messages: { ...state.messages, [workspaceId]: messages }
   })),
-  prependMessages: (workspaceId, messages) => set((state) => {
-    const current = state.messages[workspaceId] || [];
-    const newMessages = messages.filter(m => !current.some(cm => cm.id === m.id));
-    return { messages: { ...state.messages, [workspaceId]: [...newMessages, ...current] } };
-  }),
   appendMessage: (workspaceId, message) => set((state) => {
     const current = state.messages[workspaceId] || [];
     if (current.some(m => m.id === message.id)) return state;
@@ -156,6 +156,39 @@ export const useTeamStore = create<TeamState>((set, get) => ({
     }
 
     return { messages: { ...state.messages, [workspaceId]: [...current, message] } };
+  }),
+  // Prepend older messages at the top (for scroll-up pagination)
+  prependMessages: (workspaceId, newMessages) => set((state) => {
+    const current = state.messages[workspaceId] || [];
+    // Deduplicate: only add messages not already in the store
+    const existingIds = new Set(current.map(m => m.id));
+    const unique = newMessages.filter(m => !existingIds.has(m.id));
+    if (unique.length === 0) return state;
+    return { messages: { ...state.messages, [workspaceId]: [...unique, ...current] } };
+  }),
+  setMessageCursor: (workspaceId, nextCursor, hasMore) => set((state) => ({
+    messageCursors: { ...state.messageCursors, [workspaceId]: { nextCursor, hasMore } }
+  })),
+  replaceMessageId: (workspaceId, tempId, realId) => set((state) => {
+    const current = state.messages[workspaceId] || [];
+
+    // ── CASE 1: IDs are identical (server echoed the client-generated UUID back).
+    // Nothing to do — the optimistic message is already correct. Do NOT filter anything.
+    if (tempId === realId) return state;
+
+    // ── CASE 2: Realtime broadcast arrived before the HTTP response.
+    // The real message is already in the store → just remove the leftover temp copy.
+    if (current.some(m => m.id === realId)) {
+      return { messages: { ...state.messages, [workspaceId]: current.filter(m => m.id !== tempId) } };
+    }
+
+    // ── CASE 3: Normal path — swap the temp ID for the real one in-place.
+    return {
+      messages: {
+        ...state.messages,
+        [workspaceId]: current.map(m => m.id === tempId ? { ...m, id: realId } : m)
+      }
+    };
   }),
   updateMessage: (workspaceId, messageId, updates) => set((state) => ({
     messages: {

@@ -44,7 +44,6 @@ import { enqueueOfflineMessage, flushOfflineQueue } from '@/lib/chat/offlineQueu
 import { postMessageApi } from '@/lib/chat/postMessage'
 import type { PostMessagePayload } from '@/lib/chat/postMessage'
 import { EMOJI_CATEGORIES, EMOJIS_DATA } from '@/constants/emojis'
-import { fetchUserById, seedUserCache } from '@/lib/userCache'
 
 
 
@@ -64,7 +63,6 @@ interface TeamChatProps {
   broadcastMessage?: (message: any) => void
   /** Whether the Supabase Realtime channel is currently SUBSCRIBED */
   isConnected?: boolean
-  canWriteMessages?: boolean
 }
 
 // ─── Link icon helper ────────────────────────────────────────────────────────
@@ -120,7 +118,6 @@ export function TeamChat({
   sendTypingIndicator,
   broadcastMessage,
   isConnected = true,
-  canWriteMessages = true,
 }: TeamChatProps) {
   const isOwner = currentUserRole === 'owner'
   const isAdmin = currentUserRole === 'admin'
@@ -148,18 +145,18 @@ export function TeamChat({
   const [mobileMenuPosition, setMobileMenuPosition] = useState<'above' | 'below'>('above')
   const [attachedFile, setAttachedFile] = useState<File | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const chatScrollRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isUploading, setIsUploading] = useState(false)
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false)
   const [emojiSearch, setEmojiSearch] = useState('')
   const [activeEmojiTab, setActiveEmojiTab] = useState<string>('all')
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
-
-  // Infinite Scroll State
-  const [hasMoreMessages, setHasMoreMessages] = useState(true)
-  const [isLoadingMore, setIsLoadingMore] = useState(false)
-  const chatScrollRef = useRef<HTMLDivElement>(null)
   const typingDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastTypingSentRef = useRef(0)
+  // Track whether the last store update was a prepend (older messages load)
+  // so we don't auto-scroll to bottom when prepending.
+  const isPrependRef = useRef(false)
 
   // Pre-warm encryption key for instant sends
   useEffect(() => {
@@ -269,6 +266,9 @@ export function TeamChat({
     pollResponses,
     events: storeEvents,
     reactions: storeReactions,
+    prependMessages,
+    setMessageCursor,
+    messageCursors,
   } = useTeamStore()
 
   // Messages come from the store (hydrated by WorkspaceClient) — fall back to props only if store is empty
@@ -321,11 +321,12 @@ export function TeamChat({
 
   const pinnedThread = currentThreads.find(t => !t.is_resolved)
 
-  // Scroll to bottom
+  // Scroll to bottom — but NOT when we just prepended older messages
   useEffect(() => {
-    if (activeInnerTab === 'chat') {
+    if (activeInnerTab === 'chat' && !isPrependRef.current) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
     }
+    isPrependRef.current = false
   }, [currentMessages, activeInnerTab])
 
   // Flush offline queue when returning online
@@ -336,6 +337,91 @@ export function TeamChat({
       return () => window.removeEventListener('online', handleOnline)
     }
   }, [])
+
+  // ── Load older messages on scroll-up ─────────────────────────────────────
+  const loadOlderMessages = useCallback(async () => {
+    const cursor = messageCursors[workspaceId]
+    if (!cursor?.hasMore || !cursor?.nextCursor || isLoadingOlder) return
+
+    setIsLoadingOlder(true)
+    const scrollEl = chatScrollRef.current
+    const prevScrollHeight = scrollEl?.scrollHeight ?? 0
+
+    try {
+      let key = keyCache.getKey(workspaceId)
+      if (!key) {
+        const salt = await getEncryptionSalt()
+        key = await deriveTeamKey(workspaceId, salt)
+        keyCache.setKey(workspaceId, key)
+      }
+
+      const res = await fetch(`/api/messages/${workspaceId}?limit=50&before=${cursor.nextCursor}`)
+      if (!res.ok) throw new Error('Failed to load older messages')
+      const data = await res.json()
+
+      const older: any[] = await Promise.all(
+        (data.messages ?? []).map(async (m: any) => {
+          const isSystem = m.is_system_message === true
+          let decryptedContent = m.content
+          if (m.is_encrypted && !isSystem) {
+            try { decryptedContent = await decryptMessage(m.content, key!) } catch {}
+          }
+          let rawUsers = m.users ?? m.sender ?? null
+          let sender = Array.isArray(rawUsers) ? rawUsers[0] : rawUsers
+          if (!sender || !sender.full_name) {
+            const storeMembers = useTeamStore.getState().members[workspaceId] || []
+            const found = storeMembers.find(mem => mem.user_id === m.sender_id)
+            sender = found
+              ? { id: m.sender_id, full_name: found.user?.full_name || 'Unknown', avatar_url: found.user?.avatar_url || null }
+              : { id: m.sender_id, full_name: 'Unknown', avatar_url: null }
+          }
+          let reply_to = m.reply_to ?? null
+          if (reply_to) {
+            let replyRaw = reply_to.users ?? reply_to.sender ?? null
+            let replySender = Array.isArray(replyRaw) ? replyRaw[0] : replyRaw
+            if (!replySender?.full_name) {
+              const storeMembers = useTeamStore.getState().members[workspaceId] || []
+              const found = storeMembers.find(mem => mem.user_id === reply_to.sender_id)
+              replySender = found
+                ? { id: reply_to.sender_id, full_name: found.user?.full_name || 'Unknown', avatar_url: found.user?.avatar_url || null }
+                : { id: reply_to.sender_id, full_name: 'Unknown', avatar_url: null }
+            }
+            let replyDecrypted = reply_to.content
+            if (reply_to.is_encrypted && !isSystem && key) {
+              try { replyDecrypted = await decryptMessage(reply_to.content, key) } catch {}
+            }
+            reply_to = { ...reply_to, sender: replySender, decryptedContent: replyDecrypted }
+          }
+          return { ...m, sender, decryptedContent, reply_to }
+        })
+      )
+
+      // Mark as prepend so the scroll-to-bottom effect is suppressed
+      isPrependRef.current = true
+      prependMessages(workspaceId, older)
+      setMessageCursor(workspaceId, data.pagination.next_cursor, data.pagination.has_more)
+
+      // Restore scroll position so the user stays at the same visual spot
+      requestAnimationFrame(() => {
+        if (scrollEl) {
+          scrollEl.scrollTop = scrollEl.scrollHeight - prevScrollHeight
+        }
+      })
+    } catch (err) {
+      console.error('[TeamChat] loadOlderMessages error:', err)
+    } finally {
+      setIsLoadingOlder(false)
+    }
+  }, [workspaceId, messageCursors, isLoadingOlder, prependMessages, setMessageCursor])
+
+  const handleChatScroll = useCallback(() => {
+    const el = chatScrollRef.current
+    if (!el) return
+    // Trigger load when user scrolls within 80px of the top
+    if (el.scrollTop < 80) {
+      loadOlderMessages()
+    }
+  }, [loadOlderMessages])
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 
@@ -369,19 +455,23 @@ export function TeamChat({
             }
           }
 
-          // Resolve sender: trust the API join first, then members store, then fetch by ID
+          // ⚠️ FIX: The API returns sender info as `users` (Supabase join alias).
+          // Depending on Supabase version/schema, it might be an object or an array.
           let rawUsers = m.users ?? m.sender ?? null;
           let sender = Array.isArray(rawUsers) ? rawUsers[0] : rawUsers;
 
+          // Ultimate fallback: Look up sender in the team store members list
           if (!sender || !sender.full_name) {
-            const storeMembers = useTeamStore.getState().members[workspaceId] || [];
-            const storeMatch = storeMembers.find(mem => mem.user_id === m.sender_id);
-            if (storeMatch?.user?.full_name) {
-              sender = { id: m.sender_id, full_name: storeMatch.user.full_name, avatar_url: storeMatch.user.avatar_url || null };
+            const members = useTeamStore.getState().members[workspaceId] || [];
+            const senderMember = members.find(mem => mem.user_id === m.sender_id);
+            if (senderMember) {
+              sender = {
+                id: m.sender_id,
+                full_name: senderMember.user?.full_name || 'Unknown',
+                avatar_url: senderMember.user?.avatar_url || null,
+              };
             } else {
-              // Ex-member: fetch from users table
-              const fetched = await fetchUserById(m.sender_id);
-              sender = fetched ?? { id: m.sender_id, full_name: 'Former Member', avatar_url: null };
+              sender = { id: m.sender_id, full_name: 'Unknown', avatar_url: null };
             }
           }
 
@@ -392,13 +482,16 @@ export function TeamChat({
             let replySender = Array.isArray(replyRawUsers) ? replyRawUsers[0] : replyRawUsers;
             
             if (!replySender || !replySender.full_name) {
-              const storeMembers = useTeamStore.getState().members[workspaceId] || [];
-              const storeMatch = storeMembers.find(mem => mem.user_id === reply_to.sender_id);
-              if (storeMatch?.user?.full_name) {
-                replySender = { id: reply_to.sender_id, full_name: storeMatch.user.full_name, avatar_url: storeMatch.user.avatar_url || null };
+              const members = useTeamStore.getState().members[workspaceId] || [];
+              const senderMember = members.find(mem => mem.user_id === reply_to.sender_id);
+              if (senderMember) {
+                replySender = {
+                  id: reply_to.sender_id,
+                  full_name: senderMember.user?.full_name || 'Unknown',
+                  avatar_url: senderMember.user?.avatar_url || null,
+                };
               } else {
-                const fetched = await fetchUserById(reply_to.sender_id);
-                replySender = fetched ?? { id: reply_to.sender_id, full_name: 'Former Member', avatar_url: null };
+                replySender = { id: reply_to.sender_id, full_name: 'Unknown', avatar_url: null };
               }
             }
 
@@ -414,6 +507,8 @@ export function TeamChat({
       );
       
       useTeamStore.getState().setMessages(workspaceId, decrypted);
+      // Store the cursor so scroll-up pagination works after a refresh
+      setMessageCursor(workspaceId, data.pagination?.next_cursor ?? null, data.pagination?.has_more ?? false)
 
       // ── Hard-refresh polls, poll votes, and events via Supabase ──────────
       try {
@@ -531,112 +626,6 @@ export function TeamChat({
     }
   }, [isRefreshing, workspaceId, isConnected, router]);
 
-  const handleLoadMore = useCallback(async () => {
-    if (isLoadingMore || !hasMoreMessages || currentMessages.length === 0) return;
-    setIsLoadingMore(true);
-
-    const prevScrollHeight = chatScrollRef.current?.scrollHeight || 0;
-    const oldestMsgId = currentMessages[0].id;
-
-    try {
-      const res = await fetch(`/api/messages/${workspaceId}?limit=50&before=${oldestMsgId}`);
-      if (!res.ok) throw new Error('Failed to fetch messages');
-      const data = await res.json();
-
-      if (!data.pagination.has_more) {
-        setHasMoreMessages(false);
-      }
-
-      if (data.messages && data.messages.length > 0) {
-        let key = keyCache.getKey(workspaceId);
-        if (!key) {
-          const salt = await getEncryptionSalt()
-          key = await deriveTeamKey(workspaceId, salt);
-          keyCache.setKey(workspaceId, key);
-        }
-
-        const decrypted = await Promise.all(
-          data.messages.map(async (m: any) => {
-            const isSystem = m.is_system_message === true;
-            const needsDecryption = m.is_encrypted && !isSystem;
-            let decryptedContent = m.content;
-            if (needsDecryption) {
-              try {
-                decryptedContent = await decryptMessage(m.content, key!);
-              } catch (e) {
-                console.warn("Could not decrypt message", m.id);
-              }
-            }
-
-            let rawUsers = m.users ?? m.sender ?? null;
-            let sender = Array.isArray(rawUsers) ? rawUsers[0] : rawUsers;
-            if (!sender || !sender.full_name) {
-              const storeMembers = useTeamStore.getState().members[workspaceId] || [];
-              const storeMatch = storeMembers.find(mem => mem.user_id === m.sender_id);
-              if (storeMatch?.user?.full_name) {
-                sender = { id: m.sender_id, full_name: storeMatch.user.full_name, avatar_url: storeMatch.user.avatar_url || null };
-              } else {
-                const fetched = await fetchUserById(m.sender_id);
-                sender = fetched ?? { id: m.sender_id, full_name: 'Former Member', avatar_url: null };
-              }
-            }
-
-            let reply_to = m.reply_to ?? null;
-            if (reply_to) {
-              let replyRawUsers = reply_to.users ?? reply_to.sender ?? null;
-              let replySender = Array.isArray(replyRawUsers) ? replyRawUsers[0] : replyRawUsers;
-              if (!replySender || !replySender.full_name) {
-                const storeMembers = useTeamStore.getState().members[workspaceId] || [];
-                const storeMatch = storeMembers.find(mem => mem.user_id === reply_to.sender_id);
-                if (storeMatch?.user?.full_name) {
-                  replySender = { id: reply_to.sender_id, full_name: storeMatch.user.full_name, avatar_url: storeMatch.user.avatar_url || null };
-                } else {
-                  const fetched = await fetchUserById(reply_to.sender_id);
-                  replySender = fetched ?? { id: reply_to.sender_id, full_name: 'Former Member', avatar_url: null };
-                }
-              }
-              let decryptedReplyContent = reply_to.content;
-              if (reply_to.is_encrypted) {
-                try { decryptedReplyContent = await decryptMessage(reply_to.content, key!); } catch {}
-              }
-              reply_to = { ...reply_to, content: decryptedReplyContent, sender: replySender };
-            }
-
-            return {
-              ...m,
-              content: m.content,
-              decryptedContent,
-              sender,
-              reply_to
-            } as DecryptedMessage;
-          })
-        );
-
-        useTeamStore.getState().prependMessages(workspaceId, decrypted);
-
-        requestAnimationFrame(() => {
-          if (chatScrollRef.current) {
-            const newScrollHeight = chatScrollRef.current.scrollHeight;
-            chatScrollRef.current.scrollTop = newScrollHeight - prevScrollHeight;
-          }
-        });
-      } else {
-        setHasMoreMessages(false);
-      }
-    } catch (err) {
-      toast.error('Failed to load older messages');
-    } finally {
-      setIsLoadingMore(false);
-    }
-  }, [isLoadingMore, hasMoreMessages, currentMessages, workspaceId]);
-
-  const handleScroll = useCallback(() => {
-    if (!chatScrollRef.current) return;
-    if (chatScrollRef.current.scrollTop === 0 && hasMoreMessages && !isLoadingMore) {
-      handleLoadMore();
-    }
-  }, [hasMoreMessages, isLoadingMore, handleLoadMore]);
-
   const handleCopyMessage = useCallback((msg: DecryptedMessage) => {
     const textToCopy = msg.decryptedContent || msg.content;
     navigator.clipboard.writeText(textToCopy)
@@ -709,6 +698,16 @@ export function TeamChat({
         link_url: linkUrl,
         link_type: linkType,
         created_at: new Date().toISOString(),
+        // ── Reply support: include reply metadata so repliesByParent updates instantly ──
+        reply_to_id: currentReply?.id ?? null,
+        reply_to: currentReply ? {
+          id: currentReply.id,
+          sender_id: currentReply.sender_id,
+          content: currentReply.content,
+          decryptedContent: currentReply.decryptedContent,
+          is_encrypted: currentReply.is_encrypted,
+          sender: currentReply.sender,
+        } : null,
         sender: {
           id: currentUserId,
           full_name: me?.user?.full_name || 'You',
@@ -740,6 +739,10 @@ export function TeamChat({
         if (!result.message_id) {
           throw new Error('The server rejected your message.')
         }
+
+        // Swap optimistic temp UUID → real server ID so the incoming realtime
+        // postgres_changes event deduplicates instead of adding a second copy.
+        useTeamStore.getState().replaceMessageId(workspaceId, messageId, result.message_id)
         
         if (linkUrl) {
           useTeamStore.getState().addSharedLink(workspaceId, {
@@ -1380,13 +1383,27 @@ export function TeamChat({
         {activeInnerTab === 'chat' && (
           <div className="flex flex-col flex-1 overflow-hidden">
             {/* Messages scroll area */}
-            <div 
+            <div
               ref={chatScrollRef}
-              onScroll={handleScroll}
+              onScroll={handleChatScroll}
               className="flex-1 overflow-y-auto overflow-x-hidden px-3 lg:px-6 py-4 flex flex-col gap-2 lg:gap-6 relative custom-scrollbar"
             >
+              {/* Loading older messages spinner */}
+              {isLoadingOlder && (
+                <div className="flex items-center justify-center gap-2 py-2 text-white/40">
+                  <span className="w-4 h-4 border-2 border-white/20 border-t-white/60 rounded-full animate-spin" />
+                  <span className="font-mona text-[11px]">Loading older messages…</span>
+                </div>
+              )}
+              {/* End of history indicator */}
+              {!isLoadingOlder && messageCursors[workspaceId] && !messageCursors[workspaceId].hasMore && currentMessages.length > 0 && (
+                <div className="flex items-center gap-3 py-2">
+                  <div className="h-px flex-1 bg-white/5" />
+                  <span className="font-mona text-[10px] text-white/20 uppercase tracking-widest">Beginning of conversation</span>
+                  <div className="h-px flex-1 bg-white/5" />
+                </div>
+              )}
 
-              {/* Pinned Thread Banner */}
               {pinnedThread && (
                 <div className="sticky top-1 z-10 mx-auto w-fit max-w-100 bg-black/40 backdrop-blur-xl mb-4 group">
                   <div className="flex items-center gap-4 p-1.5 px-3 rounded-[14px] border border-indigo-500/30 bg-indigo-500/10 shadow-[0_8px_32px_rgba(0,0,0,0.4),0_0_15px_rgba(99,102,241,0.1)] transition-all hover:bg-indigo-500/20">
@@ -1409,13 +1426,6 @@ export function TeamChat({
                       View
                     </button>
                   </div>
-                </div>
-              )}
-
-              {/* Infinite Scroll Loading Spinner */}
-              {isLoadingMore && (
-                <div className="flex justify-center py-4">
-                  <div className="w-5 h-5 rounded-full border-2 border-indigo-500/30 border-t-indigo-500 animate-spin" />
                 </div>
               )}
 
@@ -1537,7 +1547,7 @@ export function TeamChat({
                                           <Edit2 className="w-3.5 h-3.5 group-hover:text-white transition-colors" /> Edit
                                         </DropdownMenu.Item>
                                       )}
-                                      {(isOwn || isOwner) && (
+                                      {(isOwn || isOwner || isAdmin) && (
                                         <>
                                           <DropdownMenu.Separator className="h-px bg-white/10 my-1 mx-1 cursor-default" />
                                           <DropdownMenu.Item onClick={() => handleDeleteMessage(msg.id)} className="flex items-center gap-2 px-2 py-1.5 text-[13px] font-mona text-red-500/80 hover:text-red-400 hover:bg-red-500/10 rounded outline-none cursor-pointer group">
@@ -1970,8 +1980,7 @@ export function TeamChat({
             </div>
 
             {/* ── BOTTOM INPUT AREA ── */}
-            {canWriteMessages ? (
-              <div className="shrink-0 bg-[#000000] relative">
+            <div className="shrink-0 bg-[#000000] relative">
 
               {/* Floating typing badge */}
               <AnimatePresence>
@@ -2284,13 +2293,6 @@ export function TeamChat({
                 </span>
               </div>
             </div>
-            ) : (
-              <div className="shrink-0 bg-red-500/10 border-t border-red-500/20 p-4 text-center">
-                <p className="font-lexend text-red-500 font-medium text-sm">
-                  Team subscription is suspended. You cannot send messages until it is renewed.
-                </p>
-              </div>
-            )}
           </div>
         )}
 

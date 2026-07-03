@@ -123,6 +123,7 @@ export function WorkspaceClient({
     setPollResponses,
     setEvents,
     setReactions,
+    setMessageCursor,
     messages: storeMessages,
   } = useTeamStore()
 
@@ -157,7 +158,7 @@ export function WorkspaceClient({
     }
 
     processReminders()
-    const interval = setInterval(processReminders, 60 * 1000)
+    const interval = setInterval(processReminders, 5 * 60 * 1000)
 
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') processReminders()
@@ -275,6 +276,16 @@ export function WorkspaceClient({
         if (cancelled) return
         setMessages(workspaceId, decrypted)
 
+        // ── Initialise scroll-up pagination cursor ─────────────────────────
+        // The server fetched the 50 most recent messages. If exactly 50 were
+        // returned, older messages likely exist — set the cursor to the oldest
+        // message ID so the scroll-up handler knows where to paginate from.
+        if (decrypted.length > 0) {
+          const oldestId = decrypted[0].id  // array is chronological (oldest first)
+          const hasMore = decrypted.length >= 50
+          setMessageCursor(workspaceId, hasMore ? oldestId : null, hasMore)
+        }
+
         // ── Decrypt initial polls ──────────────────────────────────────────
         // Server returns encrypted poll text — we must decrypt with the teamKey.
         const decryptedPolls = await Promise.all(
@@ -349,7 +360,7 @@ export function WorkspaceClient({
     return () => {
       cancelled = true
     }
-  }, [workspaceId, initialMessages, setMessages, initialPolls, initialPollOptions, initialEvents, setPolls, setPollOptions, setEvents])
+  }, [workspaceId, initialMessages, setMessages, setMessageCursor, initialPolls, initialPollOptions, initialEvents, setPolls, setPollOptions, setEvents])
 
   // ── 3. Realtime subscriptions ───────────────────────────────────────────────
 
@@ -528,8 +539,8 @@ export function WorkspaceClient({
         unreadCount={unreadCount}
         githubUnreadCount={githubUnreadCount}
       >
-        {/* Blocked Overlay overrides everything except navigation and chat */}
-        {subLimits?.is_effectively_blocked && currentUserRole !== 'owner' && currentUserRole !== 'admin' && currentTab !== 'chat' && (
+        {/* Blocked Overlay overrides everything except navigation */}
+        {subLimits?.is_effectively_blocked && currentUserRole !== 'owner' && currentUserRole !== 'admin' && (
           <WorkspaceBlockedOverlay workspace={workspace} />
         )}
 
@@ -603,7 +614,6 @@ export function WorkspaceClient({
              sendTypingIndicator={sendTypingIndicator}
              broadcastMessage={broadcastMessage}
              isConnected={chatConnected}
-             canWriteMessages={subLimits?.can_write_messages ?? true}
            />
         )}
 
@@ -613,7 +623,6 @@ export function WorkspaceClient({
             currentUserId={currentUserId}
             members={liveMembers}
             messages={currentMessages}
-            canWriteMessages={subLimits?.can_write_messages ?? true}
           />
         )}
 
@@ -635,7 +644,7 @@ export function WorkspaceClient({
 
         {currentTab === 'github' && (
           <div className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative">
-            {subLimits?.is_effectively_blocked ? (
+            {subLimits?.show_blocked_banner ? (
               <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
                 <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mb-6">
                   <span className="text-3xl">🔒</span>
@@ -651,7 +660,7 @@ export function WorkspaceClient({
 
         {currentTab === 'tasks' && (
           <div className="flex-1 flex flex-col overflow-hidden relative">
-            {subLimits?.is_effectively_blocked ? (
+            {subLimits?.show_blocked_banner ? (
               <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
                 <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mb-6">
                   <span className="text-3xl">🔒</span>
@@ -685,7 +694,6 @@ export function WorkspaceClient({
                   avatar_url: m.user.avatar_url || null,
                 } : undefined,
               }))}
-              canWriteMessages={subLimits?.can_write_messages ?? true}
             />
           </div>
         )}

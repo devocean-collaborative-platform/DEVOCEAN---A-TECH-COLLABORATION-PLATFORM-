@@ -141,7 +141,9 @@ export default async function WorkspacePage({ params }: PageProps) {
   })
 
   // ── 5. Fetch latest 50 messages (encrypted ciphertext) ────────────────────
-  const { data: messagesRaw } = await supabase
+  // Order descending so .limit(50) grabs the 50 MOST RECENT messages,
+  // then reverse the array to restore chronological (oldest→newest) order for the UI.
+  const { data: messagesRawDesc } = await supabase
     .from('messages')
     .select(`
       *,
@@ -157,9 +159,10 @@ export default async function WorkspacePage({ params }: PageProps) {
     .order('created_at', { ascending: false })
     .limit(50)
 
-  const sortedMessagesRaw = [...(messagesRaw ?? [])].reverse()
+  // Reverse so the UI receives them oldest→newest (chronological)
+  const messagesRaw = (messagesRawDesc ?? []).reverse()
 
-  const messages: MessageWithSender[] = sortedMessagesRaw.map((row: Record<string, unknown>) => {
+  const messages: MessageWithSender[] = (messagesRaw ?? []).map((row: Record<string, unknown>) => {
     const sender = row.sender as MessageWithSender['sender']
     return {
       id: row.id as string,
