@@ -58,6 +58,7 @@ export function WorkspaceLayout({
   githubUnreadCount = 0
 }: WorkspaceLayoutProps) {
   const router = useRouter()
+  const onlineUsers = useTeamStore(state => state.onlineUsers[workspace.id] || [])
   const isOwner = currentUserRole === 'owner'
   const [isNotesOpen, setIsNotesOpen] = useState(false)
   const [notes, setNotes] = useState('')
@@ -514,30 +515,43 @@ export function WorkspaceLayout({
                 {/* Workspace Owner Section (Left Aligned) */}
                 <div className="text-left">
                   <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3 text-left pl-1">Workspace Owner</h3>
-                  {members.find(m => m.role === 'owner') && (
+                  {members.find(m => m.role === 'owner') && (() => {
+                    const owner = members.find(m => m.role === 'owner')
+                    const isOnline = onlineUsers.includes(owner?.user?.id || '')
+                    return (
                     <div className="flex items-center gap-3 p-3 bg-white/[0.03] border border-white/[0.06] rounded-xl">
-                      <Avatar
-                        src={members.find(m => m.role.toLowerCase() === 'owner')?.user?.avatar_url}
-                        fallback={members.find(m => m.role.toLowerCase() === 'owner')?.user?.full_name?.[0] || 'O'}
-                        className="w-10 h-10 border border-white/10"
-                      />
+                      <div className="relative">
+                        <Avatar
+                          src={owner?.user?.avatar_url}
+                          fallback={owner?.user?.full_name?.[0] || 'O'}
+                          className="w-10 h-10 border border-white/10"
+                        />
+                        {isOnline && (
+                          <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-[#22C55E] rounded-full border-2 border-[#0D0D0D] z-10" />
+                        )}
+                      </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-[13px] font-lexend font-bold text-white truncate">
-                          {members.find(m => m.role.toLowerCase() === 'owner')?.user?.full_name || 'Project Owner'}
+                        <p className="text-[13px] font-lexend font-bold text-white truncate flex items-center gap-1.5">
+                          {owner?.user?.full_name || 'Project Owner'}
+                          {isOnline && (
+                            <span className="text-[9px] text-[#22C55E] uppercase tracking-wider font-bold">Online</span>
+                          )}
                         </p>
                         <p className="text-[11px] font-mona text-white/40 truncate">
-                          {members.find(m => m.role.toLowerCase() === 'owner')?.project_role || 'Workspace Owner'}
+                          {owner?.project_role || 'Workspace Owner'}
                         </p>
                       </div>
                     </div>
-                  )}
+                  )})()}
                 </div>
 
                 {/* Active Team */}
                 <div className="text-left">
                   <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3 text-left pl-1">Active Team ({members.filter(m => m.role.toLowerCase() !== 'owner').length})</h3>
                   <div className="space-y-3">
-                    {members.filter(m => m.role.toLowerCase() !== 'owner').map(member => (
+                    {members.filter(m => m.role.toLowerCase() !== 'owner').map(member => {
+                      const isOnline = onlineUsers.includes(member.user?.id || '')
+                      return (
                       <div 
                         key={member.id} 
                         onClick={() => {
@@ -546,22 +560,29 @@ export function WorkspaceLayout({
                         }}
                         className="group relative flex items-center gap-3 p-1 -mx-1 rounded-md hover:bg-white/[0.02] transition-colors cursor-pointer"
                       >
-                        <Avatar
-                          src={member.user?.avatar_url}
-                          fallback={member.user?.full_name?.[0] || '?'}
-                          className="w-10 h-10 border border-white/10"
-                        />
-                        <div className="absolute bottom-1 right-1 w-3 h-3 bg-status-success rounded-full border-2 border-[#0D0D0D] z-10" />
+                        <div className="relative">
+                          <Avatar
+                            src={member.user?.avatar_url}
+                            fallback={member.user?.full_name?.[0] || '?'}
+                            className="w-10 h-10 border border-white/10"
+                          />
+                          {isOnline && (
+                            <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-[#22C55E] rounded-full border-2 border-[#0D0D0D] z-10" />
+                          )}
+                        </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-[13px] font-lexend font-bold text-white truncate">
+                          <p className="text-[13px] font-lexend font-bold text-white truncate flex items-center gap-1.5">
                             {member.user?.full_name || 'Member'}
+                            {isOnline && (
+                              <span className="text-[9px] text-[#22C55E] uppercase tracking-wider font-bold">Online</span>
+                            )}
                           </p>
                           <p className="text-[11px] font-mona text-white/40 truncate">
                             {member.project_role || (member.role === 'admin' ? 'Admin' : 'Member')}
                           </p>
                         </div>
                       </div>
-                    ))}
+                    )})}
                   </div>
                 </div>
 

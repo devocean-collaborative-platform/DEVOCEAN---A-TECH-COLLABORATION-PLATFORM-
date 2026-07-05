@@ -4,7 +4,7 @@ import React, { useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, MoreHorizontal } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import type { WorkspaceTask, TaskStatus } from '@/types/task.types'
 import { SortableTaskCard } from './SortableTaskCard'
 
@@ -70,11 +70,11 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
   const taskIds = tasks.map((t) => t.task_id)
 
   return (
-    <div className="flex flex-col w-72 min-w-[18rem] flex-shrink-0">
+    <div className="flex flex-col w-80 min-w-[20rem] flex-shrink-0">
       {/* Column Header */}
-      <div className="flex items-center justify-between mb-4 px-1">
+      <div className="flex items-center mb-4 px-1">
         <div className="flex items-center gap-2.5">
-          <div className={`w-2 h-2 rounded-full ${column.dotColor} shadow-lg`} />
+          <div className={`w-2 h-2 rounded-full ${column.dotColor}`} />
           <span className={`font-lexend font-bold text-[12px] tracking-wide ${column.color}`}>
             {column.label}
           </span>
@@ -82,9 +82,6 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
             {tasks.length}
           </span>
         </div>
-        <button className="text-white/20 hover:text-white/60 transition-colors">
-          <MoreHorizontal className="w-4 h-4" />
-        </button>
       </div>
 
       {/* Drop Zone */}
@@ -92,8 +89,8 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
         ref={setNodeRef}
         className={`flex-1 flex flex-col gap-3 min-h-[200px] overflow-y-auto custom-scrollbar rounded-2xl p-3 transition-all duration-300 relative ${
           isOver
-            ? 'bg-blue-500/[0.04] border border-blue-500/30 shadow-[inset_0_0_30px_rgba(59,130,246,0.1),0_8px_30px_rgba(0,0,0,0.6)]'
-            : 'bg-gradient-to-b from-white/[0.05] to-transparent bg-[#050505] border border-white/[0.08] shadow-[0_12px_24px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.15)]'
+            ? 'bg-blue-500/[0.04] border border-blue-500/20'
+            : 'bg-[#0d0d0d] border border-white/[0.06]'
         }`}
       >
         <SortableContext items={taskIds} strategy={verticalListSortingStrategy}>

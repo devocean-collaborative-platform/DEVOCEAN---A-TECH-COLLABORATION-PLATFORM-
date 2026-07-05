@@ -459,10 +459,22 @@ export function useTeamChat({
           useTeamStore.getState().addTypingUser(workspaceId, typingUser)
         })
 
+        // ── 7. Presence sync ────────────────────────────────────────────────────
+        .on('presence', { event: 'sync' }, () => {
+          if (channel) {
+            const newState = channel.presenceState()
+            const onlineUserIds = Object.keys(newState)
+            useTeamStore.getState().setOnlineUsers(workspaceId, onlineUserIds)
+          }
+        })
+
         .subscribe((status: any, err: any) => {
           setIsConnected(status === 'SUBSCRIBED')
           if (status === 'SUBSCRIBED') {
             console.log(`[useTeamChat] ✅ Subscribed to messages for workspace ${workspaceId}`)
+            if (currentUserId && channel) {
+              channel.track({ online_at: new Date().toISOString() })
+            }
           }
           if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
             console.warn(

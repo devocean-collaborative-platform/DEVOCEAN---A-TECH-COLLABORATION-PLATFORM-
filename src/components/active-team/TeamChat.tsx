@@ -151,6 +151,7 @@ export function TeamChat({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isUploading, setIsUploading] = useState(false)
   const [isLoadingOlder, setIsLoadingOlder] = useState(false)
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false)
   const [emojiSearch, setEmojiSearch] = useState('')
   const [activeEmojiTab, setActiveEmojiTab] = useState<string>('all')
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
@@ -435,6 +436,9 @@ export function TeamChat({
     if (el.scrollTop < 80) {
       loadOlderMessages()
     }
+    // Show/hide scroll-to-bottom button
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+    setShowScrollToBottom(distanceFromBottom > 200)
   }, [loadOlderMessages])
 
   // ── Handlers ──────────────────────────────────────────────────────────────
@@ -1397,16 +1401,16 @@ export function TeamChat({
 
         {/* ── CHAT TAB ── */}
         {activeInnerTab === 'chat' && (
-          <div className="flex flex-col flex-1 overflow-hidden">
+          <div className="flex flex-col flex-1 overflow-hidden relative">
             {/* Messages scroll area */}
             <div
               ref={chatScrollRef}
               onScroll={handleChatScroll}
               className="flex-1 overflow-y-auto overflow-x-hidden px-3 lg:px-6 py-4 flex flex-col gap-2 lg:gap-6 relative custom-scrollbar"
               style={{
-                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cdefs%3E%3Cstyle%3E.s%7Bfill:%23c8c8c8%3Bopacity:0.07%7D.l%7Bfill:none%3Bstroke:%23c8c8c8%3Bstroke-width:1.5%3Bopacity:0.07%7D%3C/style%3E%3C/defs%3E%3C!--row0--%3E%3Cpath class='s' d='M8 4c0-1.1.9-2 2-2s2 .9 2 2c0 .5-.2 1-.5 1.4L10 8l-1.5-1.6C8.2 5 8 4.5 8 4z'/%3E%3Cpolygon class='s' points='35,3 36,6 39,6 37,8 38,11 35,9 32,11 33,8 31,6 34,6'/%3E%3Ccircle class='s' cx='60' cy='5' r='3'/%3E%3Crect class='s' x='80' y='2' width='12' height='8' rx='2'/%3E%3Cpolygon class='s' points='80,10 77,14 83,10'/%3E%3Cpolygon class='s' points='105,3 107,7 111,7 108,9 109,13 105,11 101,13 102,9 99,7 103,7'/%3E%3Ccircle class='s' cx='130' cy='5' r='2.5'/%3E%3Cpath class='s' d='M145 4c0-1.1.9-2 2-2s2 .9 2 2c0 .5-.2 1-.5 1.4L147 8l-1.5-1.6C145.2 5 145 4.5 145 4z'/%3E%3Cpolygon class='s' points='170,3 171,6 174,6 172,8 173,11 170,9 167,11 168,8 166,6 169,6'/%3E%3Ccircle class='s' cx='190' cy='5' r='3'/%3E%3C!--row1--%3E%3Ccircle class='s' cx='15' cy='25' r='2'/%3E%3Ccircle class='s' cx='21' cy='25' r='2'/%3E%3Ccircle class='s' cx='18' cy='30' r='2'/%3E%3Crect class='s' x='38' y='20' width='10' height='7' rx='2'/%3E%3Cpolygon class='s' points='38,27 35,31 41,27'/%3E%3Cpolygon class='s' points='62,19 64,24 68,24 65,27 66,31 62,29 58,31 59,27 56,24 60,24'/%3E%3Ccircle class='s' cx='88' cy='22' r='3.5'/%3E%3Cpath class='s' d='M108 22c0-1.1.9-2 2-2s2 .9 2 2c0 .5-.2 1-.5 1.4L110 26l-1.5-1.6C108.2 23 108 22.5 108 22z'/%3E%3Ccircle class='s' cx='135' cy='22' r='2'/%3E%3Ccircle class='s' cx='141' cy='22' r='2'/%3E%3Ccircle class='s' cx='138' cy='27' r='2'/%3E%3Cpolygon class='s' points='160,19 162,24 166,24 163,27 164,31 160,29 156,31 157,27 154,24 158,24'/%3E%3Crect class='s' x='180' y='20' width='10' height='7' rx='2'/%3E%3Cpolygon class='s' points='180,27 177,31 183,27'/%3E%3C!--row2--%3E%3Cpolyline class='l' points='5,42 9,47 13,42 17,47 21,42'/%3E%3Ccircle class='s' cx='38' cy='42' r='3'/%3E%3Cpath class='s' d='M53 42c0-1.1.9-2 2-2s2 .9 2 2c0 .5-.2 1-.5 1.4L55 46l-1.5-1.6C53.2 43 53 42.5 53 42z'/%3E%3Cpolygon class='s' points='75,40 77,45 81,45 78,48 79,52 75,50 71,52 72,48 69,45 73,45'/%3E%3Cpolyline class='l' points='92,42 96,47 100,42 104,47 108,42'/%3E%3Ccircle class='s' cx='125' cy='43' r='2.5'/%3E%3Cpolygon class='s' points='145,39 147,44 151,44 148,47 149,51 145,49 141,51 142,47 139,44 143,44'/%3E%3Crect class='s' x='163' y='38' width='10' height='7' rx='2'/%3E%3Cpolygon class='s' points='163,45 160,49 166,45'/%3E%3Cpolyline class='l' points='178,42 182,47 186,42 190,47 194,42'/%3E%3C!--row3--%3E%3Cpolygon class='s' points='10,59 12,64 16,64 13,67 14,71 10,69 6,71 7,67 4,64 8,64'/%3E%3Ccircle class='s' cx='32' cy='62' r='3'/%3E%3Ccircle class='s' cx='55' cy='60' r='2'/%3E%3Ccircle class='s' cx='61' cy='60' r='2'/%3E%3Ccircle class='s' cx='58' cy='65' r='2'/%3E%3Crect class='s' x='75' y='57' width='12' height='8' rx='2'/%3E%3Cpolygon class='s' points='75,65 72,69 78,65'/%3E%3Cpath class='s' d='M97 62c0-1.1.9-2 2-2s2 .9 2 2c0 .5-.2 1-.5 1.4L99 66l-1.5-1.6C97.2 63 97 62.5 97 62z'/%3E%3Cpolygon class='s' points='118,59 120,64 124,64 121,67 122,71 118,69 114,71 115,67 112,64 116,64'/%3E%3Ccircle class='s' cx='142' cy='62' r='3'/%3E%3Cpolyline class='l' points='157,60 161,65 165,60 169,65 173,60'/%3E%3Ccircle class='s' cx='188' cy='60' r='2.5'/%3E%3C!--row4--%3E%3Crect class='s' x='5' y='77' width='10' height='7' rx='2'/%3E%3Cpolygon class='s' points='5,84 2,88 8,84'/%3E%3Cpath class='s' d='M25 80c0-1.1.9-2 2-2s2 .9 2 2c0 .5-.2 1-.5 1.4L27 84l-1.5-1.6C25.2 81 25 80.5 25 80z'/%3E%3Cpolygon class='s' points='48,77 50,82 54,82 51,85 52,89 48,87 44,89 45,85 42,82 46,82'/%3E%3Ccircle class='s' cx='70' cy='80' r='3'/%3E%3Ccircle class='s' cx='90' cy='78' r='2'/%3E%3Ccircle class='s' cx='96' cy='78' r='2'/%3E%3Ccircle class='s' cx='93' cy='83' r='2'/%3E%3Cpolyline class='l' points='108,79 112,84 116,79 120,84 124,79'/%3E%3Crect class='s' x='138' y='77' width='10' height='7' rx='2'/%3E%3Cpolygon class='s' points='138,84 135,88 141,84'/%3E%3Cpolygon class='s' points='157,77 159,82 163,82 160,85 161,89 157,87 153,89 154,85 151,82 155,82'/%3E%3Ccircle class='s' cx='180' cy='80' r='3.5'/%3E%3C!--row5--%3E%3Cpath class='s' d='M8 100c0-1.1.9-2 2-2s2 .9 2 2c0 .5-.2 1-.5 1.4L10 104l-1.5-1.6C8.2 101 8 100.5 8 100z'/%3E%3Ccircle class='s' cx='30' cy='100' r='2.5'/%3E%3Cpolyline class='l' points='43,98 47,103 51,98 55,103 59,98'/%3E%3Cpolygon class='s' points='72,97 74,102 78,102 75,105 76,109 72,107 68,109 69,105 66,102 70,102'/%3E%3Ccircle class='s' cx='95' cy='100' r='3'/%3E%3Crect class='s' x='110' y='97' width='12' height='8' rx='2'/%3E%3Cpolygon class='s' points='110,105 107,109 113,105'/%3E%3Cpath class='s' d='M133 100c0-1.1.9-2 2-2s2 .9 2 2c0 .5-.2 1-.5 1.4L135 104l-1.5-1.6C133.2 101 133 100.5 133 100z'/%3E%3Ccircle class='s' cx='155' cy='98' r='2'/%3E%3Ccircle class='s' cx='161' cy='98' r='2'/%3E%3Ccircle class='s' cx='158' cy='103' r='2'/%3E%3Cpolygon class='s' points='178,97 180,102 184,102 181,105 182,109 178,107 174,109 175,105 172,102 176,102'/%3E%3C!--row6--%3E%3Ccircle class='s' cx='15' cy='120' r='3'/%3E%3Cpolygon class='s' points='33,117 35,122 39,122 36,125 37,129 33,127 29,129 30,125 27,122 31,122'/%3E%3Cpolyline class='l' points='50,118 54,123 58,118 62,123 66,118'/%3E%3Ccircle class='s' cx='82' cy='118' r='2'/%3E%3Ccircle class='s' cx='88' cy='118' r='2'/%3E%3Ccircle class='s' cx='85' cy='123' r='2'/%3E%3Crect class='s' x='100' y='117' width='10' height='7' rx='2'/%3E%3Cpolygon class='s' points='100,124 97,128 103,124'/%3E%3Cpath class='s' d='M120 120c0-1.1.9-2 2-2s2 .9 2 2c0 .5-.2 1-.5 1.4L122 124l-1.5-1.6C120.2 121 120 120.5 120 120z'/%3E%3Cpolygon class='s' points='140,117 142,122 146,122 143,125 144,129 140,127 136,129 137,125 134,122 138,122'/%3E%3Ccircle class='s' cx='162' cy='120' r='3'/%3E%3Cpolyline class='l' points='177,118 181,123 185,118 189,123 193,118'/%3E%3C!--row7--%3E%3Crect class='s' x='5' y='137' width='12' height='8' rx='2'/%3E%3Cpolygon class='s' points='5,145 2,149 8,145'/%3E%3Ccircle class='s' cx='28' cy='140' r='2.5'/%3E%3Ccircle class='s' cx='48' cy='138' r='2'/%3E%3Ccircle class='s' cx='54' cy='138' r='2'/%3E%3Ccircle class='s' cx='51' cy='143' r='2'/%3E%3Cpolygon class='s' points='68,137 70,142 74,142 71,145 72,149 68,147 64,149 65,145 62,142 66,142'/%3E%3Cpath class='s' d='M88 140c0-1.1.9-2 2-2s2 .9 2 2c0 .5-.2 1-.5 1.4L90 144l-1.5-1.6C88.2 141 88 140.5 88 140z'/%3E%3Cpolyline class='l' points='105,138 109,143 113,138 117,143 121,138'/%3E%3Ccircle class='s' cx='135' cy='140' r='3'/%3E%3Crect class='s' x='150' y='137' width='10' height='7' rx='2'/%3E%3Cpolygon class='s' points='150,144 147,148 153,144'/%3E%3Cpolygon class='s' points='168,137 170,142 174,142 171,145 172,149 168,147 164,149 165,145 162,142 166,142'/%3E%3Ccircle class='s' cx='190' cy='140' r='2.5'/%3E%3C!--row8--%3E%3Cpolygon class='s' points='10,157 12,162 16,162 13,165 14,169 10,167 6,169 7,165 4,162 8,162'/%3E%3Cpolyline class='l' points='25,158 29,163 33,158 37,163 41,158'/%3E%3Ccircle class='s' cx='58' cy='160' r='3'/%3E%3Crect class='s' x='73' y='157' width='12' height='8' rx='2'/%3E%3Cpolygon class='s' points='73,165 70,169 76,165'/%3E%3Cpath class='s' d='M95 160c0-1.1.9-2 2-2s2 .9 2 2c0 .5-.2 1-.5 1.4L97 164l-1.5-1.6C95.2 161 95 160.5 95 160z'/%3E%3Ccircle class='s' cx='117' cy='158' r='2'/%3E%3Ccircle class='s' cx='123' cy='158' r='2'/%3E%3Ccircle class='s' cx='120' cy='163' r='2'/%3E%3Cpolygon class='s' points='137,157 139,162 143,162 140,165 141,169 137,167 133,169 134,165 131,162 135,162'/%3E%3Ccircle class='s' cx='160' cy='160' r='2.5'/%3E%3Cpolyline class='l' points='172,158 176,163 180,158 184,163 188,158'/%3E%3C!--row9--%3E%3Cpath class='s' d='M5 180c0-1.1.9-2 2-2s2 .9 2 2c0 .5-.2 1-.5 1.4L7 184l-1.5-1.6C5.2 181 5 180.5 5 180z'/%3E%3Ccircle class='s' cx='25' cy='180' r='3'/%3E%3Ccircle class='s' cx='43' cy='178' r='2'/%3E%3Ccircle class='s' cx='49' cy='178' r='2'/%3E%3Ccircle class='s' cx='46' cy='183' r='2'/%3E%3Cpolygon class='s' points='62,177 64,182 68,182 65,185 66,189 62,187 58,189 59,185 56,182 60,182'/%3E%3Crect class='s' x='78' y='177' width='10' height='7' rx='2'/%3E%3Cpolygon class='s' points='78,184 75,188 81,184'/%3E%3Ccircle class='s' cx='100' cy='180' r='3.5'/%3E%3Cpolyline class='l' points='113,178 117,183 121,178 125,183 129,178'/%3E%3Cpath class='s' d='M143 180c0-1.1.9-2 2-2s2 .9 2 2c0 .5-.2 1-.5 1.4L145 184l-1.5-1.6C143.2 181 143 180.5 143 180z'/%3E%3Cpolygon class='s' points='162,177 164,182 168,182 165,185 166,189 162,187 158,189 159,185 156,182 160,182'/%3E%3Ccircle class='s' cx='182' cy='180' r='3'/%3E%3C/svg%3E")`,
+                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cdefs%3E%3Cstyle%3E.s%7Bfill:%23c8c8c8%3Bopacity:0.07%7D.l%7Bfill:none%3Bstroke:%23c8c8c8%3Bstroke-width:1.5%3Bopacity:0.07%7D%3C/style%3E%3C/defs%3E%3Ccircle class='s' cx='24' cy='67' r='2'/%3E%3Cpolygon class='s' points='115,35 120,42 110,42'/%3E%3Cpath class='s' d='M250 80c0-1.5 1.2-2.5 2.5-2.5s2.5 1 2.5 2.5-1.2 2.5-2.5 2.5S250 81.5 250 80z'/%3E%3Crect class='s' x='310' y='120' width='8' height='6' rx='1'/%3E%3Cpolyline class='l' points='45,180 50,186 55,180 60,186'/%3E%3Ccircle class='s' cx='180' cy='210' r='3'/%3E%3Cpolygon class='s' points='320,240 325,248 315,248'/%3E%3Crect class='s' x='80' y='320' width='10' height='10' rx='2'/%3E%3Cpath class='s' d='M210 360c0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5-1.5 3.5-3.5 3.5S210 362 210 360z'/%3E%3Cpolyline class='l' points='350,340 355,348 360,340 365,348'/%3E%3Ccircle class='s' cx='380' cy='60' r='2'/%3E%3Cpolygon class='s' points='150,150 156,158 144,158'/%3E%3Crect class='s' x='40' y='260' width='6' height='6' rx='1'/%3E%3Cpath class='s' d='M280 180c0-1 0.8-2 2-2s2 0.8 2 2-0.8 2-2 2S280 181 280 180z'/%3E%3C/svg%3E")`,
                 backgroundRepeat: 'repeat',
-                backgroundSize: '200px 200px',
+                backgroundSize: '400px 400px',
               }}
             >
               {/* Loading older messages spinner */}
@@ -1595,6 +1599,42 @@ export function TeamChat({
                                     setMobileMenuPosition('above');
                                   }}
                                 />
+                                
+                                {/* WhatsApp-style Reactions — below the bubble */}
+                                {storeReactions?.[msg.id]?.length > 0 && (
+                                  <div className={`flex flex-wrap gap-1 mt-[-4px] mb-1 ${isOwn ? 'justify-end pr-1' : 'justify-start pl-1'}`}>
+                                    {Object.entries(
+                                      storeReactions[msg.id].reduce((acc, r) => {
+                                        if (!acc[r.emoji]) acc[r.emoji] = []
+                                        if (!acc[r.emoji].includes(r.user_id)) acc[r.emoji].push(r.user_id)
+                                        return acc
+                                      }, {} as Record<string, string[]>)
+                                    ).map(([emoji, userIds]) => (
+                                      <button 
+                                        key={emoji} 
+                                        onClick={() => handleToggleReaction(msg.id, emoji)}
+                                        className={`group relative flex items-center gap-1 text-[13px] px-2 py-0.5 rounded-full border shadow-sm transition-all active:scale-95 ${
+                                          userIds.includes(currentUserId) 
+                                            ? 'bg-[#7B2FFF]/20 border-[#7B2FFF]/50 hover:bg-red-500/10 hover:border-red-500/30' 
+                                            : 'bg-[#1e1e1e] border-white/10 hover:bg-[#2a2a2a]'
+                                        }`}
+                                        title={userIds.includes(currentUserId) ? "Click to remove reaction" : "Click to react"}
+                                      >
+                                        {userIds.includes(currentUserId) ? (
+                                          <>
+                                            <span className="group-hover:hidden text-[13px]">{emoji}</span>
+                                            <X className="w-3 h-3 hidden group-hover:block text-red-400" />
+                                          </>
+                                        ) : (
+                                          <span className="text-[13px]">{emoji}</span>
+                                        )}
+                                        <span className={`font-medium text-[11px] ${userIds.includes(currentUserId) ? 'text-[#7B2FFF] group-hover:text-red-400' : 'text-white/60'}`}>
+                                          {userIds.length}
+                                        </span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
                                 
                                 {/* Menu popup containing both floating emojis & action items */}
                                 <div 
@@ -1853,38 +1893,43 @@ export function TeamChat({
                                           (msg.decryptedContent || msg.content)}
                                   </p>
 
-                                  {/* Render Reactions */}
-                                  {storeReactions?.[msg.id]?.length > 0 && (
-                                    <div className="flex flex-wrap gap-1 mt-1.5">
-                                      {Object.entries(
-                                        storeReactions[msg.id].reduce((acc, r) => {
-                                          if (!acc[r.emoji]) acc[r.emoji] = []
-                                          if (!acc[r.emoji].includes(r.user_id)) acc[r.emoji].push(r.user_id)
-                                          return acc
-                                        }, {} as Record<string, string[]>)
-                                      ).map(([emoji, userIds]) => (
-                                        <button 
-                                          key={emoji} 
-                                          onClick={() => handleToggleReaction(msg.id, emoji)}
-                                          className={`group relative flex items-center gap-1.5 text-[13px] px-2.5 py-1 rounded-full border ${userIds.includes(currentUserId) ? 'bg-[#7B2FFF]/25 border-[#7B2FFF]/60 hover:bg-[#EF4444]/20 hover:border-[#EF4444]/50' : 'bg-[#2a2a2a] border-white/10 hover:bg-[#353535]'} transition-colors shadow-sm`}
-                                          title={userIds.includes(currentUserId) ? "Click to remove reaction" : "Click to react"}
-                                        >
-                                          {userIds.includes(currentUserId) ? (
-                                            <>
-                                              <span className="group-hover:hidden text-[14px]">{emoji}</span>
-                                              <X className="w-3.5 h-3.5 hidden group-hover:block text-[#EF4444]" />
-                                            </>
-                                          ) : (
-                                            <span className="text-[14px]">{emoji}</span>
-                                          )}
-                                          <span className={`font-medium text-[12px] ${userIds.includes(currentUserId) ? 'text-[#7B2FFF] group-hover:text-[#EF4444]' : 'text-white/70'}`}>
-                                            {userIds.length}
-                                          </span>
-                                        </button>
-                                      ))}
-                                    </div>
-                                  )}
                                 </motion.div>
+
+                                {/* WhatsApp-style Reactions — below the bubble */}
+                                {storeReactions?.[msg.id]?.length > 0 && (
+                                  <div className={`flex flex-wrap gap-1 -mt-1 mb-1 ${isOwn ? 'justify-end pr-1' : 'justify-start pl-1'}`}>
+                                    {Object.entries(
+                                      storeReactions[msg.id].reduce((acc, r) => {
+                                        if (!acc[r.emoji]) acc[r.emoji] = []
+                                        if (!acc[r.emoji].includes(r.user_id)) acc[r.emoji].push(r.user_id)
+                                        return acc
+                                      }, {} as Record<string, string[]>)
+                                    ).map(([emoji, userIds]) => (
+                                      <button 
+                                        key={emoji} 
+                                        onClick={() => handleToggleReaction(msg.id, emoji)}
+                                        className={`group flex items-center gap-1 text-[13px] px-2 py-0.5 rounded-full border shadow-sm transition-all active:scale-95 ${
+                                          userIds.includes(currentUserId) 
+                                            ? 'bg-[#7B2FFF]/20 border-[#7B2FFF]/50 hover:bg-red-500/10 hover:border-red-500/30' 
+                                            : 'bg-[#1e1e1e] border-white/10 hover:bg-[#2a2a2a]'
+                                        }`}
+                                        title={userIds.includes(currentUserId) ? "Click to remove reaction" : "Click to react"}
+                                      >
+                                        {userIds.includes(currentUserId) ? (
+                                          <>
+                                            <span className="group-hover:hidden text-[13px]">{emoji}</span>
+                                            <X className="w-3 h-3 hidden group-hover:block text-red-400" />
+                                          </>
+                                        ) : (
+                                          <span className="text-[13px]">{emoji}</span>
+                                        )}
+                                        <span className={`font-medium text-[11px] ${userIds.includes(currentUserId) ? 'text-[#7B2FFF] group-hover:text-red-400' : 'text-white/60'}`}>
+                                          {userIds.length}
+                                        </span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
 
                                 {/* Inline Replies */}
                                 {repliesByParent[msg.id]?.length > 0 && (
@@ -1999,6 +2044,19 @@ export function TeamChat({
 
               <div ref={messagesEndRef} />
             </div>
+
+            {/* Scroll to Bottom Button */}
+            {showScrollToBottom && (
+              <button
+                onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                className="absolute bottom-[88px] left-4 z-30 w-10 h-10 rounded-full bg-[#1a1a1a] border border-white/15 shadow-xl flex items-center justify-center text-white/70 hover:text-white hover:bg-[#252525] hover:border-white/30 transition-all active:scale-95"
+                title="Scroll to latest"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+            )}
 
             {/* ── BOTTOM INPUT AREA ── */}
             <div className="shrink-0 bg-[#000000] relative">

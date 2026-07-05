@@ -35,6 +35,9 @@ interface TeamState {
   /** Tracks oldest-message cursor (UUID) per workspace for scroll-up pagination */
   messageCursors: Record<string, { nextCursor: string | null; hasMore: boolean }>;
 
+  onlineUsers: Record<string, string[]>;
+  setOnlineUsers: (workspaceId: string, userIds: string[]) => void;
+
   setWorkspaces: (workspaces: Workspace[]) => void;
   addWorkspace: (workspace: Workspace) => void;
   updateWorkspace: (id: string, updates: Partial<Workspace>) => void;
@@ -106,6 +109,11 @@ export const useTeamStore = create<TeamState>((set, get) => ({
   events: {},
   eventResponses: {},
   messageCursors: {},
+  onlineUsers: {},
+
+  setOnlineUsers: (workspaceId, userIds) => set((state) => ({
+    onlineUsers: { ...state.onlineUsers, [workspaceId]: userIds }
+  })),
 
   setWorkspaces: (workspaces) => set({ workspaces }),
   addWorkspace: (workspace) => set((state) => ({ workspaces: [...state.workspaces, workspace] })),
