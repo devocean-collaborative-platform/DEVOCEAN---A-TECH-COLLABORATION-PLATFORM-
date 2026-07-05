@@ -77,7 +77,12 @@ export interface MessageWithSender extends Message {
     subscription_tier?: string;
     is_admin?: boolean;
   }
-  reply_to?: Pick<Message, 'content' | 'id'>
+  reply_to?: Pick<Message, 'content' | 'id'> & {
+    sender_id?: string
+    decryptedContent?: string | null
+    is_encrypted?: boolean
+    sender?: { id: string; full_name: string; avatar_url: string | null }
+  }
 }
 
 // Message after client-side AES-GCM decryption
@@ -91,7 +96,12 @@ export interface DecryptedMessage extends Message {
     subscription_tier?: string;
     is_admin?: boolean;
   }
-  reply_to?: Pick<Message, 'content' | 'id'>
+  reply_to?: Pick<Message, 'content' | 'id'> & {
+    sender_id?: string
+    decryptedContent?: string | null
+    is_encrypted?: boolean
+    sender?: { id: string; full_name: string; avatar_url: string | null }
+  }
 }
 
 // Emoji reaction on a message

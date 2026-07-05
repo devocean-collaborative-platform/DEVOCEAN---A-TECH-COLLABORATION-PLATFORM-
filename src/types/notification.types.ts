@@ -42,7 +42,6 @@ export type NotificationType =
   | 'review_received'         // "You have a new review"
   | 'direct_message'          // "New private message"
   | 'new_follower'            // "X started following you"
-  | 'event_reminder'          // "Team event starts in 1 hour"
   | 'mention'                 // "X mentioned you"
   | 'team_mention'            // "X mentioned your team"
   | 'system_alert'            // "System update"

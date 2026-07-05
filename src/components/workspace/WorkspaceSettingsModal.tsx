@@ -34,7 +34,8 @@ export function WorkspaceSettingsModal({
   const [showPlanModal, setShowPlanModal] = useState(false)
   // True if subscription is cancelled — seeded from workspace prop, refreshed from DB on open
   const [isCancelled, setIsCancelled] = useState(workspace.subscription_status === 'cancelled')
-  const [paymentMode, setPaymentMode] = useState<'automatic' | 'manual'>('automatic')
+  // null = loading (not yet fetched). After fetch it becomes 'automatic' or 'manual'.
+  const [paymentMode, setPaymentMode] = useState<'automatic' | 'manual' | null>(null)
 
   // Fetch all connected integrations AND real subscription status when modal opens
   React.useEffect(() => {
@@ -43,8 +44,10 @@ export function WorkspaceSettingsModal({
       fetch(`/api/payments/workspace/limits?workspace_id=${workspace.id}`, { cache: 'no-store' })
         .then(res => res.ok ? res.json() : null)
         .then(data => {
-          if (data?.status === 'cancelled') setIsCancelled(true)
-          if (data?.payment_mode) setPaymentMode(data.payment_mode)
+          if (data) {
+            setIsCancelled(data.status === 'cancelled')
+            if (data.payment_mode) setPaymentMode(data.payment_mode)
+          }
         })
         .catch(() => {})
 
@@ -327,14 +330,19 @@ export function WorkspaceSettingsModal({
                       Reactivate Team
                     </button>
                   </div>
+                ) : paymentMode === null ? (
+                  /* ── Loading: don't show Cancel Subscription until we know the payment mode ── */
+                  <div className="text-[11px] text-white/30 italic font-mona bg-white/5 px-3 py-1.5 rounded-lg">
+                    Loading billing info…
+                  </div>
                 ) : paymentMode === 'manual' ? (
                   <div className="flex flex-col items-center sm:items-end w-full sm:w-auto">
-                    <div className="text-[12px] font-bold text-amber-500 bg-amber-500/10 px-3 py-1.5 rounded-lg mb-2 flex items-center gap-2 border border-amber-500/20">
-                      <CreditCard className="w-3.5 h-3.5" /> Manual Payment
+                    <div className="text-[11px] font-bold text-red-500 bg-red-500/10 px-4 py-3 rounded-xl border border-red-500/20 max-w-[320px]">
+                      <p className="uppercase leading-relaxed text-center sm:text-right">
+                        You chose manual payment mode. To continue, manually pay the bill (₹399) per month. 
+                        If not paid, the workspace will be blocked (inputs will still be viewable).
+                      </p>
                     </div>
-                    <p className="text-[10px] text-white/40 font-mona mt-2 text-center sm:text-right max-w-[200px]">
-                      Subscription renews manually. No auto-charges will occur.
-                    </p>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center sm:items-end w-full sm:w-auto">

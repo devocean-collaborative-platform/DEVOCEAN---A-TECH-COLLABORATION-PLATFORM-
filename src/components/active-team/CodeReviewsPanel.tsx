@@ -13,7 +13,7 @@ interface CodeReviewsPanelProps {
   currentUserId: string
   members: MemberWithUser[]
   messages: DecryptedMessage[]
-  canWriteMessages?: boolean
+  isReadOnly?: boolean
 }
 
 export function CodeReviewsPanel({
@@ -21,7 +21,7 @@ export function CodeReviewsPanel({
   currentUserId,
   members,
   messages,
-  canWriteMessages = true,
+  isReadOnly = false,
 }: CodeReviewsPanelProps) {
   const [isCreateCodeReviewOpen, setIsCreateCodeReviewOpen] = useState(false)
 
@@ -43,7 +43,7 @@ export function CodeReviewsPanel({
           <h3 className="font-lexend font-bold text-[18px] md:text-[22px] text-white tracking-tight">Review Code</h3>
           <p className="font-mona text-[11px] md:text-[13px] text-[#A0A0A0]">Track and manage team code reviews</p>
         </div>
-        {canWriteMessages && (
+        {!isReadOnly && (
           <button
             onClick={() => setIsCreateCodeReviewOpen(true)}
             className="flex items-center gap-2 h-9 px-4 bg-[#22C55E] hover:bg-[#1eb054] text-white font-lexend font-bold text-[13px] rounded-lg transition-all shadow-lg shadow-[#22C55E]/10"

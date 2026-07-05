@@ -1,22 +1,21 @@
-import { auth } from '@clerk/nextjs/server'
-import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
+import { NextRequest, NextResponse } from 'next/server'
 import { processDueEventReminders } from '@/lib/events/processDueEventReminders'
 
-export async function POST() {
+/**
+ * POST /api/event-reminders/process
+ * Internal endpoint to manually trigger reminder processing for a specific workspace.
+ * The scheduled cron job at /api/cron/event-reminders runs this for all workspaces.
+ */
+export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const { userId: clerkId } = await auth()
-    if (!clerkId) return unauthorizedResponse()
+    const body = await request.json().catch(() => ({}))
+    const workspaceId: string | undefined = body?.workspace_id
 
-    const userId = await getSupabaseUserId(clerkId)
-    if (!userId) {
-      return Response.json({ error: 'User not found' }, { status: 404 })
-    }
-
-    const sent = await processDueEventReminders()
-    return Response.json({ success: true, sent })
+    const sent = await processDueEventReminders(workspaceId)
+    return NextResponse.json({ success: true, sent })
   } catch (err: unknown) {
-    console.error('[event-reminders/process] Error:', err)
     const message = err instanceof Error ? err.message : 'Internal server error'
-    return Response.json({ error: message }, { status: 500 })
+    console.error('[event-reminders/process] Error:', err)
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

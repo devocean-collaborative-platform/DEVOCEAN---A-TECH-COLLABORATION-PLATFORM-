@@ -5,7 +5,7 @@ import { requireAdmin, handleAdminError, getAdminSupabase } from '@/lib/admin/re
 // GET /api/admin/workspaces — List all workspaces (metadata only)
 //
 // IMPORTANT PRIVACY RULES:
-//   ✅ Returns: workspace name, status, domain, dates, member count, owner
+//   ✅ Returns: workspace name, status, domain, dates, member count, owner, payment_mode
 //   ❌ NEVER returns: messages, compensation_terms, legal docs, member details
 //   Admin can see workspaces EXIST but CANNOT enter them.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -24,6 +24,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const offset = (page - 1) * limit
 
     // Select ONLY safe metadata fields
+    // workspace_subscriptions join is done SEPARATELY below because embedded
+    // PostgREST joins are unreliable when the FK name isn't auto-detected.
     let query = supabase
       .from('workspaces')
       .select(`
@@ -70,7 +72,29 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Failed to fetch workspaces' }, { status: 500 })
     }
 
-    // Transform: add member_count from the workspace_members relation
+    // ── Fetch payment modes in a single explicit query ────────────────────────
+    // We query workspace_subscriptions directly using .in() on workspace_id
+    // to get a payment_mode map — same pattern as the limits API uses.
+    const workspaceIds = (rawWorkspaces ?? []).map((w: Record<string, unknown>) => w.id as string)
+    const paymentModeMap: Record<string, string> = {}
+
+    if (workspaceIds.length > 0) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: subs } = await (supabase as unknown as { from: (t: string) => any })
+        .from('workspace_subscriptions')
+        .select('workspace_id, payment_mode')
+        .in('workspace_id', workspaceIds)
+
+      if (subs) {
+        for (const sub of subs) {
+          if (sub.workspace_id && sub.payment_mode) {
+            paymentModeMap[sub.workspace_id] = sub.payment_mode
+          }
+        }
+      }
+    }
+
+    // Transform: add member_count and payment_mode from our lookup map
     const workspaces = (rawWorkspaces ?? []).map((w: Record<string, unknown>) => {
       const members = w.workspace_members as Array<{ id: string }> | null
       return {
@@ -85,6 +109,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         link_count: w.link_count ?? 0,
         member_count: members?.length ?? 0,
         owner: w.users ?? null,
+        payment_mode: paymentModeMap[w.id as string] ?? null,
       }
     })
 
@@ -99,4 +124,3 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return handleAdminError(err)
   }
 }
-

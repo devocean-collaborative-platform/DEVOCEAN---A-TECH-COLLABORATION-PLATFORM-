@@ -47,15 +47,17 @@ function ImageGrid({ urls, onImageClick }: { urls: string[], onImageClick: (url:
   
   const baseClasses = "rounded-none object-cover cursor-pointer transition-opacity"
 
+  if (urls.length === 1) {
     return (
-      <div className="mt-3 relative w-full h-48 sm:h-64 md:h-96 overflow-hidden rounded-none">
-        <Image src={urls[0]} alt="" fill sizes="(max-width: 768px) 100vw, 800px" className={cn(baseClasses)} onClick={() => onImageClick(urls[0])} />
+      <div className="relative w-full rounded-none">
+        <Image src={urls[0]} alt="" width={1200} height={1200} className="w-full h-auto object-contain rounded-none cursor-pointer" onClick={() => onImageClick(urls[0])} />
       </div>
     )
-  
+  }
+
   if (urls.length === 2) {
     return (
-      <div className="mt-3 grid grid-cols-2 gap-2 h-32 sm:h-48 md:h-64">
+      <div className="grid grid-cols-2 gap-0.5 h-32 sm:h-48 md:h-64">
         <div className="relative w-full h-full">
           <Image src={urls[0]} alt="" fill sizes="(max-width: 768px) 50vw, 400px" className={baseClasses} onClick={() => onImageClick(urls[0])} />
         </div>
@@ -68,15 +70,15 @@ function ImageGrid({ urls, onImageClick }: { urls: string[], onImageClick: (url:
   
   if (urls.length === 3) {
     return (
-      <div className="mt-3 grid grid-cols-2 gap-2 h-32 sm:h-48 md:h-64">
+      <div className="grid grid-cols-2 gap-0.5 h-32 sm:h-48 md:h-64">
         <div className="relative w-full h-full col-span-1 row-span-2">
           <Image src={urls[0]} alt="" fill sizes="(max-width: 768px) 50vw, 400px" className={cn(baseClasses)} onClick={() => onImageClick(urls[0])} />
         </div>
-        <div className="flex flex-col gap-2">
-          <div className="relative w-full h-[calc(50%-4px)]">
+        <div className="flex flex-col gap-0.5">
+          <div className="relative w-full h-[calc(50%-1px)]">
             <Image src={urls[1]} alt="" fill sizes="(max-width: 768px) 50vw, 400px" className={cn(baseClasses)} onClick={() => onImageClick(urls[1])} />
           </div>
-          <div className="relative w-full h-[calc(50%-4px)]">
+          <div className="relative w-full h-[calc(50%-1px)]">
             <Image src={urls[2]} alt="" fill sizes="(max-width: 768px) 50vw, 400px" className={cn(baseClasses)} onClick={() => onImageClick(urls[2])} />
           </div>
         </div>
@@ -86,13 +88,13 @@ function ImageGrid({ urls, onImageClick }: { urls: string[], onImageClick: (url:
 
   // 4 or more
   return (
-    <div className="mt-3 grid grid-cols-2 gap-2 h-32 sm:h-48 md:h-64">
+    <div className="grid grid-cols-2 gap-0.5 h-32 sm:h-48 md:h-64">
       {urls.slice(0, 4).map((url, i) => (
         <div key={i} className="relative h-full w-full">
           <Image src={url} alt="" fill sizes="(max-width: 768px) 50vw, 400px" className={baseClasses} onClick={() => onImageClick(url)} />
           {i === 3 && urls.length > 4 && (
             <div 
-              className="absolute inset-0 bg-black/60 rounded-xl flex items-center justify-center cursor-pointer pointer-events-none"
+              className="absolute inset-0 bg-black/60 rounded-none flex items-center justify-center cursor-pointer pointer-events-none"
             >
               <span className="text-white font-mona font-bold text-xl">+{urls.length - 4}</span>
             </div>
@@ -530,7 +532,12 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
 
           {/* ── Images Grid ──────────────────────────────────────────────── */}
           {opinion.image_urls && (
-            <ImageGrid urls={opinion.image_urls} onImageClick={setLightboxImage} />
+            <div className={cn(
+              "mt-4 mb-2",
+              isDayMode ? "-mx-4 sm:-mx-5" : "-mx-4 sm:-mx-6"
+            )}>
+              <ImageGrid urls={opinion.image_urls} onImageClick={setLightboxImage} />
+            </div>
           )}
 
           {/* ── Link "OG" Cards ────────────────────────────────────────────── */}

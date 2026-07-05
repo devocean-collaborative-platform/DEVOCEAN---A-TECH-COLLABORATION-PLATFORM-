@@ -70,7 +70,7 @@ export async function POST(request: Request) {
           .from('workspace_subscriptions')
           .update({
             status: 'active',
-            payment_mode: 'automatic',
+            ...(notes.payment_mode ? { payment_mode: notes.payment_mode } : {}),
             razorpay_subscription_id: subscription.id,
             razorpay_customer_id: payment.customer_id,
             billing_cycle_start: new Date(subscription.current_start * 1000).toISOString(),

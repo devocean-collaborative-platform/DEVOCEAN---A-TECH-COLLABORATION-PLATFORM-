@@ -695,6 +695,7 @@ export function WorkspaceLayout({
                   <div>
                     <h2 className="font-lexend font-bold text-[18px] text-white">Workspace Notes</h2>
                     <p className="font-mona text-[11px] text-[#555] uppercase tracking-wider">Syncs Automatically</p>
+                    <p className="font-mona text-[10px] text-yellow-500/80">All members can see the notes</p>
                   </div>
                 </div>
                 <button 

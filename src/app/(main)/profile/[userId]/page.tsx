@@ -107,7 +107,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     .select(`
       id, clerk_id, full_name, username, tagline, about, avatar_url, banner_url,
       primary_domain, primary_profession, location, github_url, linkedin_url, 
-      portfolio_url, twitter_url, user_role, is_verified, 
+      portfolio_url, twitter_url, user_role, is_verified, current_status,
       profile_views, search_appearances, last_active_at, created_at,
       subscription_tier, follower_count, active_workspace_count,
       github_stars, github_contributions, github_verified,

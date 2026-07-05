@@ -116,14 +116,13 @@ export default function ProjectCard({ project, currentUserId, isLiked = false, c
       "group flex flex-col bg-[#1b1b20] border border-white/5 rounded-2xl shadow-[4px_4px_12px_rgba(0,0,0,0.4)] overflow-hidden transition-all duration-300", 
       compact
         ? "w-full"
-        : "w-[316px] min-w-[316px] max-w-[316px]",
+        : "w-[316px] min-w-[316px] max-w-[316px] lg:w-[380px] lg:min-w-[380px] lg:max-w-[380px]",
       className
     )}>
       
       {/* Container: Image (16:9 ratio in compact, fixed height otherwise) */}
       <div className={cn(
-        "relative w-full bg-[#0a0a0c] overflow-hidden shrink-0 border-b border-white/5",
-        compact ? "aspect-video" : "h-[180px] md:h-[240px]"
+        "relative w-full bg-[#0a0a0c] overflow-hidden shrink-0 border-b border-white/5 aspect-video"
       )}>
         <Image
           src={project.image_url || '/placeholder-project.jpg'}

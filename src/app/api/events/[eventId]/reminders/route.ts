@@ -2,26 +2,48 @@ import { auth } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
 import { NextRequest } from 'next/server'
-import { isWithinOneHourBeforeEvent, sendEventReminderToAllMembers } from '@/lib/events/eventReminderNotifications'
 
 type Params = { params: Promise<{ eventId: string }> }
 
-const MEMBER_STATUSES = ['active', 'joined'] as const
+const ONE_HOUR_MS = 60 * 60 * 1000
 
-async function assertWorkspaceMember(
+async function sendEventReminderNotifications(
   adminClient: Awaited<ReturnType<typeof createAdminClient>>,
-  workspaceId: string,
-  userId: string,
+  event: { id: string; workspace_id: string; title: string; starts_at: string },
+  senderId: string,
 ) {
-  const { data: membership } = await adminClient
+  const { data: members } = await adminClient
     .from('workspace_members')
-    .select('id')
-    .eq('workspace_id', workspaceId)
-    .eq('user_id', userId)
-    .in('status', [...MEMBER_STATUSES])
-    .maybeSingle()
+    .select('user_id')
+    .eq('workspace_id', event.workspace_id)
+    .eq('status', 'active')
 
-  return membership
+  if (!members?.length) return
+
+  const start = new Date(event.starts_at)
+  const timeLabel = start.toLocaleString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+
+  const notifications = members.map((m: { user_id: string }) => ({
+    user_id: m.user_id,
+    sender_id: senderId,
+    type: 'event_reminder',
+    message: `Reminder: "${event.title}" starts at ${timeLabel} (in about 1 hour).`,
+    reference_id: event.id,
+    reference_type: 'meeting_event',
+    action_data: { workspace_id: event.workspace_id, event_id: event.id },
+  }))
+
+  await adminClient.from('notifications').insert(notifications)
+  await adminClient
+    .from('meeting_events')
+    .update({ reminder_sent_at: new Date().toISOString() })
+    .eq('id', event.id)
 }
 
 export async function GET(_request: NextRequest, { params }: Params) {
@@ -47,7 +69,14 @@ export async function GET(_request: NextRequest, { params }: Params) {
       return Response.json({ error: 'Event not found' }, { status: 404 })
     }
 
-    const membership = await assertWorkspaceMember(adminClient, event.workspace_id, supabaseUserId)
+    const { data: membership } = await adminClient
+      .from('workspace_members')
+      .select('id')
+      .eq('workspace_id', event.workspace_id)
+      .eq('user_id', supabaseUserId)
+      .eq('status', 'active')
+      .maybeSingle()
+
     if (!membership) {
       return Response.json({ error: 'Forbidden' }, { status: 403 })
     }
@@ -86,49 +115,43 @@ export async function POST(_request: NextRequest, { params }: Params) {
       return Response.json({ error: 'Event not found' }, { status: 404 })
     }
 
-    const membership = await assertWorkspaceMember(adminClient, event.workspace_id, supabaseUserId)
+    const { data: membership } = await adminClient
+      .from('workspace_members')
+      .select('id')
+      .eq('workspace_id', event.workspace_id)
+      .eq('user_id', supabaseUserId)
+      .eq('status', 'active')
+      .maybeSingle()
+
     if (!membership) {
       return Response.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    if (event.reminders_enabled_at && !event.reminder_sent_at) {
+      return Response.json({ success: true, alreadyEnabled: true })
     }
 
     if (event.reminder_sent_at) {
       return Response.json({ success: true, alreadySent: true })
     }
 
-    if (event.reminders_enabled_at && !event.reminder_sent_at) {
-      if (isWithinOneHourBeforeEvent(event.starts_at)) {
-        const result = await sendEventReminderToAllMembers(adminClient, event, supabaseUserId)
-        if (!result.ok) {
-          return Response.json({ error: result.error || 'Failed to send reminders' }, { status: 500 })
-        }
-        return Response.json({ success: true, sentImmediately: true, memberCount: result.memberCount })
-      }
-      return Response.json({ success: true, alreadyEnabled: true })
-    }
-
     const now = Date.now()
     const startsAt = new Date(event.starts_at).getTime()
     const msUntilStart = startsAt - now
-
-    if (msUntilStart <= 0) {
-      return Response.json({ error: 'This event has already started or passed.' }, { status: 400 })
-    }
 
     await adminClient
       .from('meeting_events')
       .update({ reminders_enabled_at: new Date().toISOString() })
       .eq('id', eventId)
 
-    if (isWithinOneHourBeforeEvent(event.starts_at, now)) {
-      const result = await sendEventReminderToAllMembers(adminClient, event, supabaseUserId)
-      if (!result.ok) {
-        await adminClient
-          .from('meeting_events')
-          .update({ reminders_enabled_at: null })
-          .eq('id', eventId)
-        return Response.json({ error: result.error || 'Failed to send reminders' }, { status: 500 })
-      }
-      return Response.json({ success: true, sentImmediately: true, memberCount: result.memberCount })
+    // Event starts within the next hour — notify all members immediately
+    if (msUntilStart > 0 && msUntilStart <= ONE_HOUR_MS) {
+      await sendEventReminderNotifications(adminClient, event, supabaseUserId)
+      return Response.json({ success: true, sentImmediately: true })
+    }
+
+    if (msUntilStart <= 0) {
+      return Response.json({ error: 'This event has already started or passed.' }, { status: 400 })
     }
 
     return Response.json({ success: true, scheduled: true })

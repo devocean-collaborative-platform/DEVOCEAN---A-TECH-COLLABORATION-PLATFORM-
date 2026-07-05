@@ -92,7 +92,12 @@ export async function POST(request: Request) {
       .eq('workspace_id', workspace_id)
       .single()
 
-    if (existingSub?.status === 'active') {
+    // ALREADY_ACTIVE: only block if there is a *real paid* subscription.
+    // The DB trigger fn_create_workspace_subscription auto-creates a row with
+    // status='active' (for admins) or status='trial' (for regular users)
+    // on workspace INSERT — those rows have no razorpay_subscription_id yet.
+    // We must NOT treat a trigger-created 'active' row as a paid subscription.
+    if (existingSub?.status === 'active' && existingSub?.razorpay_subscription_id) {
       return Response.json(
         { error: 'ALREADY_ACTIVE', message: 'This workspace already has an active subscription.' },
         { status: 409 },

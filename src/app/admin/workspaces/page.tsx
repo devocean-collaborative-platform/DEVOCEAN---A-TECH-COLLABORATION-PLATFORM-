@@ -10,6 +10,7 @@ interface Workspace {
   workspace_status: string
   created_at: string
   member_count: number
+  payment_mode?: string
 }
 
 export default function AdminWorkspacesPage() {
@@ -89,15 +90,16 @@ export default function AdminWorkspacesPage() {
               <tr className="bg-[#0A0A0A] border-b border-white/[0.05]">
                 <th className="px-5 py-4 font-mono text-[12px] uppercase text-[#888] font-medium tracking-wider">Workspace</th>
                 <th className="px-5 py-4 font-mono text-[12px] uppercase text-[#888] font-medium tracking-wider">Status</th>
+                <th className="px-5 py-4 font-mono text-[12px] uppercase text-[#888] font-medium tracking-wider">Payment Mode</th>
                 <th className="px-5 py-4 font-mono text-[12px] uppercase text-[#888] font-medium tracking-wider">Members</th>
                 <th className="px-5 py-4 font-mono text-[12px] uppercase text-[#888] font-medium tracking-wider">Created</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={4} className="text-center py-12 text-[#888] font-mono text-[13px]">Loading workspaces...</td></tr>
+                <tr><td colSpan={5} className="text-center py-12 text-[#888] font-mono text-[13px]">Loading workspaces...</td></tr>
               ) : workspaces.length === 0 ? (
-                <tr><td colSpan={4} className="text-center py-12 text-[#888] font-mono text-[13px]">No workspaces found.</td></tr>
+                <tr><td colSpan={5} className="text-center py-12 text-[#888] font-mono text-[13px]">No workspaces found.</td></tr>
               ) : (
                 workspaces.map(workspace => (
                   <tr key={workspace.id} className="border-b border-white/[0.02] hover:bg-white/[0.02] transition-colors">
@@ -119,6 +121,23 @@ export default function AdminWorkspacesPage() {
                       }`}>
                         {workspace.workspace_status || 'unknown'}
                       </span>
+                    </td>
+                    <td className="px-5 py-4 whitespace-nowrap">
+                      {workspace.payment_mode === 'manual' ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block" />
+                          Manual
+                        </span>
+                      ) : workspace.payment_mode === 'automatic' ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                          <span className="w-1.5 h-1.5 rounded-full bg-blue-400 inline-block" />
+                          Automatic
+                        </span>
+                      ) : (
+                        <span className="px-2 py-1 rounded text-[11px] font-mono text-[#555] bg-white/5">
+                          —
+                        </span>
+                      )}
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-1.5 text-[#A0A0A0] text-[13px] font-mono">

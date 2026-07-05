@@ -20,7 +20,6 @@ import { GitHubActivity } from '@/components/workspace/github/GitHubActivity'
 import { KanbanBoard } from '@/components/workspace/tasks/KanbanBoard'
 import { SuggestionBox } from '@/components/workspace/SuggestionBox'
 import WorkspaceBlockedBanner from '@/components/workspace/WorkspaceBlockedBanner'
-import WorkspaceBlockedOverlay from '@/components/workspace/WorkspaceBlockedOverlay'
 import WorkspaceWarningFlicker from '@/components/workspace/WorkspaceWarningFlicker'
 import WorkspacePlanModal from '@/components/subscription/WorkspacePlanModal'
 import { Avatar } from '@/components/ui/Avatar'
@@ -539,11 +538,6 @@ export function WorkspaceClient({
         unreadCount={unreadCount}
         githubUnreadCount={githubUnreadCount}
       >
-        {/* Blocked Overlay overrides everything except navigation */}
-        {subLimits?.is_effectively_blocked && currentUserRole !== 'owner' && currentUserRole !== 'admin' && (
-          <WorkspaceBlockedOverlay workspace={workspace} />
-        )}
-
         <WorkspacePlanModal 
           isOpen={showPlanModal}
           onClose={() => setShowPlanModal(false)}
@@ -614,6 +608,7 @@ export function WorkspaceClient({
              sendTypingIndicator={sendTypingIndicator}
              broadcastMessage={broadcastMessage}
              isConnected={chatConnected}
+             isReadOnly={subLimits?.is_effectively_blocked || false}
            />
         )}
 
@@ -623,6 +618,7 @@ export function WorkspaceClient({
             currentUserId={currentUserId}
             members={liveMembers}
             messages={currentMessages}
+            isReadOnly={subLimits?.is_effectively_blocked || false}
           />
         )}
 
@@ -694,6 +690,7 @@ export function WorkspaceClient({
                   avatar_url: m.user.avatar_url || null,
                 } : undefined,
               }))}
+              isBlocked={subLimits?.is_effectively_blocked || false}
             />
           </div>
         )}

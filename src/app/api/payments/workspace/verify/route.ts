@@ -94,6 +94,8 @@ export async function POST(request: Request) {
       ? new Date(new Date(billingCycleEnd).getTime() + 5 * 24 * 60 * 60 * 1000).toISOString()
       : null
 
+    const paymentMode = rzpSub.notes?.payment_mode as 'automatic' | 'manual' | undefined
+
     // ── Resolve user ──────────────────────────────────────────────────────
     const supabase = await createAdminClient()
     const db = paymentDb(supabase)
@@ -164,6 +166,7 @@ export async function POST(request: Request) {
           warning_dismissed:        false,
           warning_dismissed_at:     null,
           grace_period_end:         gracePeriodEnd,
+          ...(paymentMode ? { payment_mode: paymentMode } : {}),
           last_payment_at:          now,
           updated_at:               now,
         },

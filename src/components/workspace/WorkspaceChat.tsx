@@ -21,7 +21,7 @@ import { useTeamChat } from '@/lib/realtime/useTeamChat'
 import { sendMessageAction } from '@/app/actions/chat'
 import { toast } from 'sonner'
 
-export function WorkspaceChat({ workspace, currentUserId, members, isBlocked = false }: WorkspaceChatProps) {
+export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceChatProps) {
 
   const [inputText, setInputText] = useState('')
   const [isMessagesLoading, setMessagesLoading] = useState(false)
@@ -151,6 +151,7 @@ export function WorkspaceChat({ workspace, currentUserId, members, isBlocked = f
     const optimisticMsg = {
       id: tempId,
       content: text,
+      decryptedContent: text,
       workspace_id: workspace.id,
       sender_id: currentUserId,
       reply_to_id: replyTarget,
@@ -253,28 +254,26 @@ export function WorkspaceChat({ workspace, currentUserId, members, isBlocked = f
             <p className="text-[10px] font-mona text-white/40 uppercase tracking-widest">AES-256-GCM Secure Channel</p>
           </div>
         </div>
-        {!isBlocked && (
-          <div className="flex items-center gap-2">
-            <button 
-              onClick={() => setPollModalOpen(true)}
-              className="p-2 rounded-lg hover:bg-white/5 text-white/40 hover:text-white transition-colors"
-            >
-              <BarChart3 className="w-4 h-4" />
-            </button>
-            <button 
-              onClick={() => setEventModalOpen(true)}
-              className="p-2 rounded-lg hover:bg-white/5 text-white/40 hover:text-white transition-colors"
-            >
-              <CalendarPlus className="w-4 h-4" />
-            </button>
-            <button 
-              onClick={() => setCodeReviewModalOpen(true)}
-              className="p-2 rounded-lg hover:bg-white/5 text-white/40 hover:text-white transition-colors"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>
-            </button>
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={() => setPollModalOpen(true)}
+            className="p-2 rounded-lg hover:bg-white/5 text-white/40 hover:text-white transition-colors"
+          >
+            <BarChart3 className="w-4 h-4" />
+          </button>
+          <button 
+            onClick={() => setEventModalOpen(true)}
+            className="p-2 rounded-lg hover:bg-white/5 text-white/40 hover:text-white transition-colors"
+          >
+            <CalendarPlus className="w-4 h-4" />
+          </button>
+          <button 
+            onClick={() => setCodeReviewModalOpen(true)}
+            className="p-2 rounded-lg hover:bg-white/5 text-white/40 hover:text-white transition-colors"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>
+          </button>
+        </div>
       </div>
 
       {/* Messages Feed */}
@@ -434,15 +433,7 @@ export function WorkspaceChat({ workspace, currentUserId, members, isBlocked = f
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input Area — hidden and replaced with lock overlay when workspace is blocked */}
-      {isBlocked ? (
-        <div className="p-4 sm:p-6 bg-white/[0.02] border-t border-white/5 flex items-center justify-center gap-3">
-          <Lock className="w-4 h-4 text-red-400/60 shrink-0" />
-          <p className="text-[12px] font-mona text-white/30 text-center">
-            Messaging is locked — workspace subscription has expired.
-          </p>
-        </div>
-      ) : (
+      {/* Input Area */}
       <div className="p-4 sm:p-6 bg-white/[0.02] border-t border-white/5 flex flex-col">
         {replyingTo && (
           <div className="flex items-center justify-between bg-white/5 border-l-2 border-brand-purple px-4 py-2 rounded-t-xl mb-1 text-xs">
@@ -479,7 +470,6 @@ export function WorkspaceChat({ workspace, currentUserId, members, isBlocked = f
           Messages are encrypted locally before transmission
         </p>
       </div>
-      )}
 
       <CreatePollModal 
         isOpen={isPollModalOpen} 
@@ -580,12 +570,6 @@ export function WorkspaceChat({ workspace, currentUserId, members, isBlocked = f
               </div>
 
               {/* Reply Input */}
-              {isBlocked ? (
-                <div className="p-4 bg-white/[0.02] border-t border-white/5 shrink-0 flex items-center justify-center gap-2">
-                  <Lock className="w-4 h-4 text-red-400/60" />
-                  <p className="text-[12px] font-mona text-white/30 text-center">Messaging is locked</p>
-                </div>
-              ) : (
               <div className="p-4 bg-white/[0.02] border-t border-white/5 shrink-0">
                 <form onSubmit={(e) => handleSend(e, activeThreadId)} className="relative group flex items-center gap-2">
                   <input
@@ -604,7 +588,6 @@ export function WorkspaceChat({ workspace, currentUserId, members, isBlocked = f
                   </button>
                 </form>
               </div>
-              )}
             </div>
           </div>
         )

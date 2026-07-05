@@ -183,6 +183,7 @@ export function Navbar() {
                   >
                     <Link 
                       href={item.href}
+                      prefetch={true}
                       className={cn(
                         'relative font-lexend font-bold text-[13px] xl:text-[14px] transition-all py-2 px-3 rounded-full flex items-center gap-2 z-10 whitespace-nowrap group overflow-hidden',
                         isActive ? 'text-white' : 'text-zinc-400 group-hover:text-white'
@@ -520,6 +521,7 @@ export function Navbar() {
                     <Link
                       key={item.name}
                       href={item.href}
+                      prefetch={true}
                       onClick={() => setIsMobileMenuOpen(false)}
                       className={cn(
                         "flex items-center gap-4 py-4 border-b border-white/5 transition-all relative group",

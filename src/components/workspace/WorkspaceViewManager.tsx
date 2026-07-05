@@ -92,6 +92,18 @@ export function WorkspaceViewManager({ workspace, members, myRole, currentUserId
           />
         )}
 
+        {/* ── Manual Warning Flicker (Top strip) ────────────────────────── */}
+        {showManualWarning && !warningDismissed && billingCycleEnd && (
+          <WorkspaceWarningFlicker
+            workspaceId={workspace.id}
+            billingCycleEnd={billingCycleEnd}
+            paymentMode={paymentMode ?? 'manual'}
+            userRole={userRole}
+            onDismiss={() => setWarningDismissed(true)}
+            onPayNow={handleRenew}
+          />
+        )}
+
         {/* ── Main Navigation Sub-header ───────────────────────────────────── */}
         <div className="px-6 py-4 border-b border-white/5 flex items-center gap-4 bg-[#0A0A0A]">
           {(['chat', 'tasks', 'github'] as const).map((tab) => (
@@ -145,17 +157,7 @@ export function WorkspaceViewManager({ workspace, members, myRole, currentUserId
           )}
         </div>
 
-        {/* ── Manual Warning Flicker (bottom strip) ────────────────────────── */}
-        {showManualWarning && !warningDismissed && billingCycleEnd && (
-          <WorkspaceWarningFlicker
-            workspaceId={workspace.id}
-            billingCycleEnd={billingCycleEnd}
-            paymentMode={paymentMode ?? 'manual'}
-            userRole={userRole}
-            onDismiss={() => setWarningDismissed(true)}
-            onPayNow={handleRenew}
-          />
-        )}
+        {/* ── Manual Warning Flicker was moved to top ────────────────────────── */}
 
         {/* ── Plan Renewal Modal ────────────────────────────────────────────── */}
         <WorkspacePlanModal

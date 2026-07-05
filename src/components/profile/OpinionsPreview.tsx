@@ -138,13 +138,13 @@ export default function OpinionsPreview({ opinions, userId, isOwner }: OpinionsP
                 {/* Images */}
                 {images.length > 0 && (
                   <div 
-                    className="mb-6 rounded-2xl overflow-hidden border border-white/5 bg-[#111] cursor-zoom-in relative z-20 group/img"
+                    className="mb-6 -mx-6 rounded-none overflow-hidden border-y border-white/5 bg-[#111] cursor-zoom-in relative z-20 group/img"
                     onClick={(e) => handleImageClick(images[0], e)}
                   >
                     <img 
                       src={images[0]} 
                       alt="Opinion Image" 
-                      className="w-full h-auto max-h-[300px] object-cover transition-transform duration-700 group-hover/img:scale-105"
+                      className="w-full h-auto object-contain transition-transform duration-700 group-hover/img:scale-105 rounded-none"
                       onError={(e) => {
                         // Fallback if image fails to load (e.g. invalid URL)
                         e.currentTarget.style.display = 'none';
