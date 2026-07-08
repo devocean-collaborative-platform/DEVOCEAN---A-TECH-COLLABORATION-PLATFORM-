@@ -19,11 +19,13 @@ interface HeroSectionProps {
 }
 
 const PEOPLE_IMAGES = [
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150&h=150',
-  'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=150&h=150',
-  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=150&h=150',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150&h=150',
-  'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&q=80&w=150&h=150',
+  'https://i.pravatar.cc/150?img=11',
+  'https://i.pravatar.cc/150?img=22',
+  'https://i.pravatar.cc/150?img=33',
+  'https://i.pravatar.cc/150?img=44',
+  'https://i.pravatar.cc/150?img=55',
+  'https://i.pravatar.cc/150?img=60',
+  'https://i.pravatar.cc/150?img=68',
 ]
 
 function PeopleWave() {

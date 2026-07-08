@@ -201,14 +201,14 @@ export function WorkspaceNotificationPanel({ workspaceId }: Props) {
           if (!open) fetchNotifications()
         }}
         title="Workspace Notifications"
-        className="relative w-10 h-10 rounded-xl bg-[#1b1b20] border border-white/5 shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-white/50 hover:text-white transition-all duration-300"
+        className="relative w-7 h-7 rounded-lg flex items-center justify-center text-white/40 hover:text-white hover:bg-white/5 transition-all duration-200"
       >
-        <Bell className="w-5 h-5" />
+        <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
           <span
             className={cn(
-              'absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full',
-              'bg-[#625DF5] text-white text-[10px] font-bold font-lexend',
+              'absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full',
+              'bg-[#625DF5] text-white text-[9px] font-bold font-lexend',
               'flex items-center justify-center shadow-lg shadow-[#625DF5]/40',
               'animate-in zoom-in-50 duration-200'
             )}
@@ -220,7 +220,7 @@ export function WorkspaceNotificationPanel({ workspaceId }: Props) {
 
       {/* Notification Panel */}
       {open && (
-        <div className="absolute right-0 top-12 z-50 w-[380px] max-w-[calc(100vw-1rem)] bg-[#15151a] border border-white/10 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.8)] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="absolute right-0 top-9 z-50 w-[380px] max-w-[calc(100vw-1rem)] bg-black border border-white/10 rounded-md shadow-[0_8px_30px_rgb(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.1)] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-white/5">
             <div className="flex items-center gap-2">
