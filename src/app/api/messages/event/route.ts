@@ -1,8 +1,11 @@
 import { auth } from '@clerk/nextjs/server'
-import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
 import { unauthorizedResponse, getSupabaseUserId } from '@/lib/auth'
 import { EventSchema } from '@/lib/validations/message.schema'
 import type { NextRequest } from 'next/server'
+
+const ONE_HOUR_MS = 60 * 60 * 1000
+
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,6 +19,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { 
+      event_id,
       workspace_id, 
       title, 
       description, 
@@ -25,7 +29,6 @@ export async function POST(request: NextRequest) {
       optional_message
     } = result.data
 
-    const supabase = await createClient()
     const adminClient = await createAdminClient()
 
     // 1. Resolve User
@@ -66,16 +69,22 @@ export async function POST(request: NextRequest) {
     }
 
     // 4. Create Meeting Event
+    // reminders_enabled_at is set automatically so the cron job picks it up
+    // and sends notifications to all members 1 hour before the event.
+    // event_id (client-generated) is used so the client-side optimistic ID
+    // matches the DB row — allowing Add to Reminders to work without a refresh.
     const { data: event, error: eventError } = await adminClient
       .from('meeting_events')
       .insert({
+        ...(event_id ? { id: event_id } : {}),
         message_id: newMessage.id,
         workspace_id,
         title, // Encrypted
         description, // Encrypted
         starts_at,
         ends_at,
-        location
+        location,
+        reminders_enabled_at: new Date().toISOString()
       } as never)
       .select('*')
       .single()
@@ -83,6 +92,39 @@ export async function POST(request: NextRequest) {
     if (eventError || !event) {
       console.error('[event/create] Event insert error:', eventError)
       return Response.json({ error: 'Event creation failed', details: eventError }, { status: 500 })
+    }
+
+    // 5. If the event starts within the next hour, notify all members immediately
+    //    so they aren't left waiting for the hourly cron.
+    const msUntilStart = new Date(starts_at).getTime() - Date.now()
+    if (msUntilStart > 0 && msUntilStart <= ONE_HOUR_MS) {
+      const { data: members } = await adminClient
+        .from('workspace_members')
+        .select('user_id')
+        .eq('workspace_id', workspace_id)
+        .eq('status', 'active')
+
+      if (members?.length) {
+        const start = new Date(starts_at)
+        const timeLabel = start.toLocaleString(undefined, {
+          weekday: 'short', month: 'short', day: 'numeric',
+          hour: '2-digit', minute: '2-digit',
+        })
+        const notifications = members.map((m: { user_id: string }) => ({
+          user_id: m.user_id,
+          sender_id: supabaseUserId,
+          type: 'event_reminder',
+          message: `Reminder: "${title}" starts at ${timeLabel} (in about 1 hour).`,
+          reference_id: event.id,
+          reference_type: 'meeting_event',
+          action_data: { workspace_id, event_id: event.id },
+        }))
+        await adminClient.from('notifications').insert(notifications)
+        await adminClient
+          .from('meeting_events')
+          .update({ reminder_sent_at: new Date().toISOString() })
+          .eq('id', event.id)
+      }
     }
 
     return Response.json({ message: newMessage, event: event }, { status: 200 })

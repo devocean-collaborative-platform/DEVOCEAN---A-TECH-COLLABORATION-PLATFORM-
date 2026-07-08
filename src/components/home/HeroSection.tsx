@@ -18,6 +18,41 @@ interface HeroSectionProps {
   collabsCount: number;
 }
 
+const PEOPLE_IMAGES = [
+  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150&h=150',
+  'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=150&h=150',
+  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=150&h=150',
+  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150&h=150',
+  'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&q=80&w=150&h=150',
+]
+
+function PeopleWave() {
+  return (
+    <div className="flex -space-x-3 sm:-space-x-4">
+      {PEOPLE_IMAGES.map((src, i) => (
+        <motion.div
+          key={i}
+          animate={{ y: [0, -8, 0] }}
+          transition={{
+            duration: 2,
+            repeat: Infinity,
+            ease: "easeInOut",
+            delay: i * 0.2, // Continuous left-to-right wave
+          }}
+          className="relative z-10 rounded-full border-2 border-[#0B0B10] overflow-hidden"
+        >
+          <img 
+            src={src} 
+            alt="Collaborator" 
+            className="w-10 h-10 sm:w-12 sm:h-12 object-cover"
+          />
+        </motion.div>
+      ))}
+    </div>
+  )
+}
+
+
 export function HeroSection({ 
 }: HeroSectionProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -61,14 +96,13 @@ export function HeroSection({
       </div>
 
       <div className="w-full relative z-10 flex flex-col items-center pt-8 sm:pt-12">
-        {/* Badge */}
+        {/* People Wave — replaces tagline badge */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="order-1 inline-flex items-center gap-2 px-6 py-2 rounded-full bg-white/5 border border-white/10 text-white font-lexend font-bold text-[10px] sm:text-[12px] uppercase tracking-[0.1em] sm:tracking-[0.2em] mb-8 sm:mb-10 shadow-lg backdrop-blur-md whitespace-nowrap mx-auto"
+          className="order-1 mb-8 sm:mb-10 mx-auto flex items-center justify-center"
         >
-          <div className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-blue-500 animate-pulse" />
-          The Future of Tech Collaboration
+          <PeopleWave />
         </motion.div>
 
         {/* Main Headline */}

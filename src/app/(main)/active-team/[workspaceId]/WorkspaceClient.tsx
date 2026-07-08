@@ -608,7 +608,7 @@ export function WorkspaceClient({
              sendTypingIndicator={sendTypingIndicator}
              broadcastMessage={broadcastMessage}
              isConnected={chatConnected}
-             isReadOnly={subLimits?.is_effectively_blocked || false}
+             isReadOnly={subLimits?.is_effectively_blocked || isCompleted || false}
            />
         )}
 
@@ -618,7 +618,7 @@ export function WorkspaceClient({
             currentUserId={currentUserId}
             members={liveMembers}
             messages={currentMessages}
-            isReadOnly={subLimits?.is_effectively_blocked || false}
+            isReadOnly={subLimits?.is_effectively_blocked || isCompleted || false}
           />
         )}
 
@@ -670,6 +670,7 @@ export function WorkspaceClient({
                 currentUserId={currentUserId}
                 currentUserRole={currentUserRole}
                 teamKey={teamKey}
+                isReadOnly={isCompleted}
               />
             )}
           </div>
@@ -690,7 +691,7 @@ export function WorkspaceClient({
                   avatar_url: m.user.avatar_url || null,
                 } : undefined,
               }))}
-              isBlocked={subLimits?.is_effectively_blocked || false}
+              isBlocked={subLimits?.is_effectively_blocked || isCompleted || false}
             />
           </div>
         )}

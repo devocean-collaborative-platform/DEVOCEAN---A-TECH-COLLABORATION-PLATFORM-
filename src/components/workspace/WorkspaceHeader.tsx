@@ -1,12 +1,13 @@
 'use client'
 
 import React, { useState, useRef, useEffect } from 'react'
-import { Settings, Users, MessageSquare, Clock, MoreVertical, ScrollText, Archive, Settings2, Share2 } from 'lucide-react'
+import { Settings, Users, MessageSquare, Clock, MoreVertical, ScrollText, Archive, Settings2 } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { cn } from '@/lib/utils/cn'
 import type { WorkspaceHeaderProps } from './types'
 import { ActivityLogModal } from './ActivityLogModal'
 import { WorkspaceSettingsModal } from './WorkspaceSettingsModal'
+import { WorkspaceNotificationPanel } from './WorkspaceNotificationPanel'
 
 export function WorkspaceHeader({ 
   workspace, 
@@ -114,17 +115,7 @@ export function WorkspaceHeader({
 
             <div className="hidden sm:block h-8 w-px bg-white/10 mx-2" />
 
-            <button
-              onClick={() => {
-                const url = window.location.href;
-                navigator.clipboard.writeText(url);
-                alert('Workspace link copied to clipboard!');
-              }}
-              title="Share Workspace Link"
-              className="w-10 h-10 rounded-xl bg-[#1b1b20] border border-white/5 shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-white/50 hover:text-white transition-all duration-300"
-            >
-              <Share2 className="w-5 h-5" />
-            </button>
+            <WorkspaceNotificationPanel workspaceId={workspace.id} />
 
             <div className="relative" ref={menuRef}>
               <button

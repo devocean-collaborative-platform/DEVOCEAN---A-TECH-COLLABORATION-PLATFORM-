@@ -50,7 +50,9 @@ export function CreateEventModal({ isOpen, onClose, workspaceId, teamKey, curren
         ends_at: null,
         location: location || null,
         created_by: currentUserId,
-        created_at: new Date().toISOString()
+        created_at: new Date().toISOString(),
+        reminders_enabled_at: new Date().toISOString(),
+        reminder_sent_at: null
       }
       store.addEvent(workspaceId, newEvent)
 
@@ -89,6 +91,7 @@ export function CreateEventModal({ isOpen, onClose, workspaceId, teamKey, curren
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          event_id: eventId,
           message_id: messageId,
           workspace_id: workspaceId,
           title: encryptedTitle,

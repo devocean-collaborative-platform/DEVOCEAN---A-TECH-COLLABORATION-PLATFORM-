@@ -272,7 +272,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
               </span>
             )}
           </div>
-          <h3 className="text-[10px] sm:text-xs lg:text-sm font-lexend font-bold text-white truncate leading-snug">
+          <h3 className="text-[10px] sm:text-xs lg:text-sm font-lexend font-bold text-white line-clamp-2 leading-snug">
             {prNumber ? <span className="text-white/40 mr-1">#{prNumber}</span> : ''}{title || 'Code Review'}
           </h3>
           {branch && (

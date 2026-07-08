@@ -42,6 +42,8 @@ interface WorkspaceLayoutProps {
   githubUnreadCount?: number
 }
 
+const EMPTY_ARRAY: string[] = []
+
 export function WorkspaceLayout({
   workspace,
   members,
@@ -58,7 +60,7 @@ export function WorkspaceLayout({
   githubUnreadCount = 0
 }: WorkspaceLayoutProps) {
   const router = useRouter()
-  const onlineUsers = useTeamStore(state => state.onlineUsers[workspace.id] || [])
+  const onlineUsers = useTeamStore(state => state.onlineUsers[workspace.id]) || EMPTY_ARRAY
   const isOwner = currentUserRole === 'owner'
   const [isNotesOpen, setIsNotesOpen] = useState(false)
   const [notes, setNotes] = useState('')
@@ -73,6 +75,10 @@ export function WorkspaceLayout({
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
   const [isLeaveRequestsOpen, setIsLeaveRequestsOpen] = useState(false)
   const [pendingLeaveRequests, setPendingLeaveRequests] = useState<any[]>([])
+  const [suggestionsCount, setSuggestionsCount] = useState(0)
+  const [tasksCount, setTasksCount] = useState(0)
+  const totalSuggestionsRef = React.useRef(0)
+  const totalTasksRef = React.useRef(0)
 
   // Load state from local storage
   useEffect(() => {
@@ -128,6 +134,33 @@ export function WorkspaceLayout({
         setIsSidebarCollapsed(true)
       }
     }
+
+    // Fetch counts for tasks and suggestions
+    async function fetchCounts() {
+      try {
+        const [resS, resT] = await Promise.all([
+          fetch(`/api/workspaces/${workspace.id}/suggestions`),
+          fetch(`/api/workspaces/${workspace.id}/tasks`)
+        ])
+        if (resS.ok) {
+           const d = await resS.json()
+           totalSuggestionsRef.current = d.length
+           const lastCount = parseInt(localStorage.getItem(`DEVOCEAN-seen-sugg-${workspace.id}`) || '0')
+           if (d.length > lastCount) {
+             setSuggestionsCount(d.length - lastCount)
+           }
+        }
+        if (resT.ok) {
+           const d = await resT.json()
+           totalTasksRef.current = d.length
+           const lastCount = parseInt(localStorage.getItem(`DEVOCEAN-seen-tasks-${workspace.id}`) || '0')
+           if (d.length > lastCount) {
+             setTasksCount(d.length - lastCount)
+           }
+        }
+      } catch (err) {}
+    }
+    fetchCounts()
 
     return () => {
       window.removeEventListener('resize', handleResize)
@@ -469,9 +502,9 @@ export function WorkspaceLayout({
                       { id: 'team', iconSrc: 'https://cdn.lordicon.com/bhfjfgqz.json', label: 'Team' },
                       { id: 'chat', iconSrc: 'https://cdn.lordicon.com/kthelypq.json', label: 'Encrypted Chat' },
                       { id: 'reviews', icon: <GitPullRequest className="w-[22px] h-[22px] text-[#22C55E]" />, label: 'Review Code', labelColor: 'text-[#22C55E]' },
-                      { id: 'suggestions', iconSrc: 'https://cdn.lordicon.com/wmlleaaf.json', label: 'Suggestion Box', labelColor: 'text-yellow-400' },
+                      { id: 'suggestions', iconSrc: 'https://cdn.lordicon.com/wmlleaaf.json', label: 'Suggestion Box', labelColor: 'text-yellow-400', count: suggestionsCount },
                       { id: 'github', icon: <Github className="w-[22px] h-[22px] text-[#4ade80]" />, label: 'GitHub Activity', labelColor: 'text-[#4ade80]' },
-                      { id: 'tasks', iconSrc: 'https://cdn.lordicon.com/aklfruoc.json', label: 'Task Board', labelColor: 'text-blue-400' },
+                      { id: 'tasks', iconSrc: 'https://cdn.lordicon.com/aklfruoc.json', label: 'Task Board', labelColor: 'text-blue-400', count: tasksCount },
                       { id: 'legal', iconSrc: 'https://cdn.lordicon.com/zpxybbhl.json', label: 'Resources & Legal' }
                     ].map(item => (
                       <button
@@ -479,6 +512,14 @@ export function WorkspaceLayout({
                         key={item.id}
                         onClick={() => {
                           onTabChange?.(item.id as any)
+                          if (item.id === 'suggestions') {
+                            setSuggestionsCount(0)
+                            localStorage.setItem(`DEVOCEAN-seen-sugg-${workspace.id}`, totalSuggestionsRef.current.toString())
+                          }
+                          if (item.id === 'tasks') {
+                            setTasksCount(0)
+                            localStorage.setItem(`DEVOCEAN-seen-tasks-${workspace.id}`, totalTasksRef.current.toString())
+                          }
                           if (isMobileOrTabletSmall) {
                             setIsSidebarCollapsed(true)
                           }

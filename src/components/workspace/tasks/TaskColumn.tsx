@@ -55,6 +55,7 @@ interface TaskColumnProps {
   currentUserRole: 'owner' | 'admin' | 'member' | 'observer'
   onTaskClick: (task: WorkspaceTask) => void
   onAddTask: (status: TaskStatus) => void
+  isReadOnly?: boolean
 }
 
 export const TaskColumn: React.FC<TaskColumnProps> = ({
@@ -65,6 +66,7 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
   currentUserRole,
   onTaskClick,
   onAddTask,
+  isReadOnly = false,
 }) => {
   const { setNodeRef, isOver } = useDroppable({ id: column.id })
   const taskIds = tasks.map((t) => t.task_id)
@@ -120,13 +122,15 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
         )}
 
         {/* Add Task Button */}
-        <button
-          onClick={() => onAddTask(column.id)}
-          className="group flex items-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-white/[0.06] hover:border-white/20 text-white/20 hover:text-white/60 transition-all hover:bg-white/[0.02] mt-1"
-        >
-          <Plus className="w-3.5 h-3.5 group-hover:rotate-90 transition-transform duration-200" />
-          <span className="text-[11px] font-mona font-medium">Add Task</span>
-        </button>
+        {!isReadOnly && (
+          <button
+            onClick={() => onAddTask(column.id)}
+            className="group flex items-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-white/[0.06] hover:border-white/20 text-white/20 hover:text-white/60 transition-all hover:bg-white/[0.02] mt-1"
+          >
+            <Plus className="w-3.5 h-3.5 group-hover:rotate-90 transition-transform duration-200" />
+            <span className="text-[11px] font-mona font-medium">Add Task</span>
+          </button>
+        )}
       </div>
     </div>
   )

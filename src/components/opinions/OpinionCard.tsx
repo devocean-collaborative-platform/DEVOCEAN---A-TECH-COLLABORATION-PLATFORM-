@@ -621,7 +621,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                   : (isDayMode ? "text-black/30 hover:text-red-500" : "text-muted-foreground hover:text-red-500")
               )}
             >
-              <Heart className={cn("w-5 h-5 transition-transform group-hover/btn:scale-110", isLiked && "fill-current animate-bounce")} />
+              <Heart className={cn("w-5 h-5 transition-transform group-hover/btn:scale-110", isLiked && "fill-current")} />
               {likeCount}
             </button>
 

@@ -34,6 +34,7 @@ export const PollSchema = z.object({
 });
 
 export const EventSchema = z.object({
+  event_id: z.string().uuid().optional(),
   message_id: z.string().uuid().optional(),
   workspace_id: z.string().uuid(),
   title: z.string().min(1), // Encrypted

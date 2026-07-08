@@ -126,6 +126,7 @@ export function TeamChat({
   const canManageEventsAndPolls = isOwner || isAdmin
   const router = useRouter()
   const workspaceId = workspace.id
+  const onlineUsers = useTeamStore(state => state.onlineUsers[workspace.id]) || []
   const [inputText, setInputText] = useState('')
   const [isSending, setIsSending] = useState(false)
   const [lightboxImg, setLightboxImg] = useState<string | null>(null)
@@ -1276,7 +1277,7 @@ export function TeamChat({
 
 
         {/* ── INTERIOR HEADER ── */}
-        <div className="px-3 lg:px-8 py-2 lg:py-4 border-b border-white/4 shrink-0">
+        <div className="px-3 lg:px-8 py-1.5 lg:py-2 border-b border-white/4 shrink-0">
           <div className="flex items-center justify-between">
             <div className="min-w-0 pr-4">
               <div className="flex items-center gap-2">
@@ -1291,6 +1292,8 @@ export function TeamChat({
                 />
                 <span className="font-mona text-[10px] md:text-[11px] text-[#A0A0A0] truncate">
                   {currentMessages.length} messages
+                  <span className="mx-1.5 text-white/20">•</span>
+                  <span className="text-emerald-400/80">{Math.max(1, onlineUsers.length)} online</span>
                   {!isConnected && (
                     <span className="ml-1 text-amber-400/70">· reconnecting</span>
                   )}
@@ -1370,7 +1373,7 @@ export function TeamChat({
           </div>
 
           {/* Compact Internal Navigation Tabs for mobile */}
-          <div className="flex items-center gap-1 lg:gap-6 overflow-x-auto no-scrollbar pt-2">
+          <div className="flex items-center gap-1 lg:gap-6 overflow-x-auto no-scrollbar pt-1">
             {[
               { id: 'chat', label: 'Chat', icon: MessageSquare },
               { id: 'threads', label: 'Threads', icon: Hash, count: currentThreads.length },
@@ -1381,16 +1384,16 @@ export function TeamChat({
               <button
                 key={tab.id}
                 onClick={() => setActiveInnerTab(tab.id as any)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all shrink-0 ${
+                className={`flex items-center gap-1.5 px-2 py-1 rounded-lg transition-all shrink-0 ${
                   activeInnerTab === tab.id
                     ? 'bg-brand-purple/10 text-brand-purple'
                     : 'text-white hover:bg-white/5'
                 }`}
               >
                 <tab.icon className="w-3.5 h-3.5" />
-                <span className="font-mona text-[11px] lg:text-[13px] font-medium">{tab.label}</span>
+                <span className="font-mona text-[10px] lg:text-[11px] font-medium">{tab.label}</span>
                 {tab.count !== undefined && tab.count > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-white/5 text-[#00FFFF] text-[10px] font-bold">
+                  <span className="px-1.5 py-0.5 rounded-full bg-white/5 text-[#00FFFF] text-[9px] font-bold">
                     {tab.count}
                   </span>
                 )}
@@ -1406,11 +1409,12 @@ export function TeamChat({
             <div
               ref={chatScrollRef}
               onScroll={handleChatScroll}
-              className="flex-1 overflow-y-auto overflow-x-hidden px-3 lg:px-6 py-4 flex flex-col gap-2 lg:gap-6 relative custom-scrollbar"
+              className="flex-1 overflow-y-auto overflow-x-hidden px-1 lg:px-2 py-4 flex flex-col gap-2 lg:gap-6 relative custom-scrollbar"
               style={{
-                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cdefs%3E%3Cstyle%3E.s%7Bfill:%23c8c8c8%3Bopacity:0.07%7D.l%7Bfill:none%3Bstroke:%23c8c8c8%3Bstroke-width:1.5%3Bopacity:0.07%7D%3C/style%3E%3C/defs%3E%3Ccircle class='s' cx='24' cy='67' r='2'/%3E%3Cpolygon class='s' points='115,35 120,42 110,42'/%3E%3Cpath class='s' d='M250 80c0-1.5 1.2-2.5 2.5-2.5s2.5 1 2.5 2.5-1.2 2.5-2.5 2.5S250 81.5 250 80z'/%3E%3Crect class='s' x='310' y='120' width='8' height='6' rx='1'/%3E%3Cpolyline class='l' points='45,180 50,186 55,180 60,186'/%3E%3Ccircle class='s' cx='180' cy='210' r='3'/%3E%3Cpolygon class='s' points='320,240 325,248 315,248'/%3E%3Crect class='s' x='80' y='320' width='10' height='10' rx='2'/%3E%3Cpath class='s' d='M210 360c0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5-1.5 3.5-3.5 3.5S210 362 210 360z'/%3E%3Cpolyline class='l' points='350,340 355,348 360,340 365,348'/%3E%3Ccircle class='s' cx='380' cy='60' r='2'/%3E%3Cpolygon class='s' points='150,150 156,158 144,158'/%3E%3Crect class='s' x='40' y='260' width='6' height='6' rx='1'/%3E%3Cpath class='s' d='M280 180c0-1 0.8-2 2-2s2 0.8 2 2-0.8 2-2 2S280 181 280 180z'/%3E%3C/svg%3E")`,
+                backgroundImage: `url('/chat-bg.svg')`,
                 backgroundRepeat: 'repeat',
-                backgroundSize: '400px 400px',
+                backgroundSize: '120px 90px',
+                backgroundColor: '#0D0D0D',
               }}
             >
               {/* Loading older messages spinner */}
@@ -1884,14 +1888,16 @@ export function TeamChat({
                                     )
                                   ) : null}
 
-                                  <p className={`font-sans ${msg.message_type === 'image' ? 'text-[11px] text-white/40 px-2 pb-1 mt-1' : 'text-[12px] md:text-[13px] lg:text-[14px] text-white/95'} whitespace-pre-wrap leading-relaxed break-words overflow-hidden`}>
-                                    {msg.message_type === 'poll' ? 'Launched a team poll ↓' :
-                                      msg.message_type === 'event' ? 'Scheduled a team event ↓' :
-                                        (msg.message_type === 'code_review' || 
-                                         msg.decryptedContent?.includes('"type":"code_review_request"') || 
-                                         msg.content?.includes('"type":"code_review_request"')) ? 'Requested a code review ↓' :
-                                          (msg.decryptedContent || msg.content)}
-                                  </p>
+                                  {msg.message_type !== 'image' && (
+                                    <p className={`font-sans text-[12px] md:text-[13px] lg:text-[14px] text-white/95 whitespace-pre-wrap leading-relaxed break-words overflow-hidden`}>
+                                      {msg.message_type === 'poll' ? 'Launched a team poll ↓' :
+                                        msg.message_type === 'event' ? 'Scheduled a team event ↓' :
+                                          (msg.message_type === 'code_review' || 
+                                           msg.decryptedContent?.includes('"type":"code_review_request"') || 
+                                           msg.content?.includes('"type":"code_review_request"')) ? 'Requested a code review ↓' :
+                                            (msg.decryptedContent || msg.content)}
+                                    </p>
+                                  )}
 
                                 </motion.div>
 

@@ -245,8 +245,13 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
     ? (reviewsData?.reduce((acc, r) => acc + (r.overall_rating || 0), 0) || 0) / totalReviews 
     : 0;
 
+  const currencySymbol = profileData.billing_currency === 'INR' ? '₹' 
+                       : profileData.billing_currency === 'EUR' ? '€' 
+                       : profileData.billing_currency === 'GBP' ? '£' 
+                       : '$';
+
   const budgetStr = profileData.budget_min && profileData.budget_max 
-    ? `$${profileData.budget_min} - $${profileData.budget_max}`
+    ? `${currencySymbol}${profileData.budget_min} - ${currencySymbol}${profileData.budget_max}`
     : undefined;
 
   const showEmail = settingsData?.show_email === true;

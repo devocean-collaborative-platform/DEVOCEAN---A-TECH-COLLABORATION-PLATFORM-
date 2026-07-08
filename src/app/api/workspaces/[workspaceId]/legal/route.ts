@@ -5,6 +5,7 @@ import { checkRateLimit, ratelimit } from '@/lib/rate-limit'
 import { UploadLegalDocumentSchema } from '@/lib/validations/legal.schema'
 import { z } from 'zod'
 import type { NextRequest } from 'next/server'
+import { createWorkspaceNotification } from '@/lib/workspace/notifications'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Validation — PATCH (mark as final)
@@ -375,6 +376,25 @@ export async function POST(request: NextRequest, context: RouteContext) {
         console.warn('[legal/POST] notifications INSERT warn:', notifError)
       }
     }
+
+    // Also create a workspace-scoped notification visible in the workspace bell
+    await createWorkspaceNotification({
+      workspaceId,
+      actorId: ctx.currentUser.id,
+      type: 'legal_document_uploaded',
+      title: `Legal document uploaded: "${document_name}"`,
+      body: `${ctx.currentUser.full_name} uploaded ${docTypeLabel}: "${document_name}" for the workspace.`,
+      metadata: {
+        actor_name:    ctx.currentUser.full_name,
+        actor_avatar:  ctx.currentUser.avatar_url ?? null,
+        document_id:   documentId,
+        document_name,
+        document_type,
+        workspace_name: ws.name,
+      },
+      referenceId:   documentId,
+      referenceType: 'legal_documents',
+    })
 
     return Response.json({ document_id: documentId }, { status: 200 })
   } catch (err) {

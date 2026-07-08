@@ -2,6 +2,7 @@ import { auth } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
 import { NextRequest } from 'next/server'
+import { createWorkspaceNotification } from '@/lib/workspace/notifications'
 
 type Params = { params: Promise<{ workspaceId: string }> }
 
@@ -101,6 +102,37 @@ export async function POST(req: NextRequest, { params }: Params) {
       .single()
 
     if (error) return Response.json({ error: error.message }, { status: 500 })
+
+    // Fire workspace notification so all members see it in the bell panel
+    try {
+      const actorName = data.creator?.full_name ?? 'Someone'
+      const assigneeName = data.assignee?.full_name ?? null
+
+      await createWorkspaceNotification({
+        workspaceId,
+        actorId: supabaseUserId,
+        type: 'suggestion_created',
+        title: `New suggestion: "${data.title}"`,
+        body: assigneeName
+          ? `${actorName} suggested "${data.title}" and wants approval from ${assigneeName}.`
+          : `${actorName} submitted a suggestion: "${data.title}" — awaiting team review.`,
+        metadata: {
+          actor_name:   actorName,
+          actor_avatar: data.creator?.avatar_url ?? null,
+          suggestion_id: data.id,
+          suggestion_title: data.title,
+          category: data.category,
+          assignee: data.assignee
+            ? { id: data.assignee.id, full_name: data.assignee.full_name, avatar_url: data.assignee.avatar_url }
+            : null,
+        },
+        referenceId:   data.id,
+        referenceType: 'workspace_suggestions',
+      })
+    } catch (notifErr) {
+      console.error('[SUGGESTIONS_POST] Notification error (non-fatal):', notifErr)
+    }
+
     return Response.json(data, { status: 201 })
   } catch (err: any) {
     return Response.json({ error: err.message }, { status: 500 })

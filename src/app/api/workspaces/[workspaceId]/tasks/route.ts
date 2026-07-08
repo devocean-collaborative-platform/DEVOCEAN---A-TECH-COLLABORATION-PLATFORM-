@@ -2,6 +2,7 @@ import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
 import { NextResponse } from 'next/server'
+import { createWorkspaceNotification } from '@/lib/workspace/notifications'
 
 type Params = { params: Promise<{ workspaceId: string }> }
 
@@ -138,6 +139,52 @@ export async function POST(request: Request, { params }: Params) {
     }).then(({ error }) => {
       if (error) console.error('[TASKS_POST] Activity log error:', error)
     })
+
+    // 5. Fetch actor + assignee names for a rich notification
+    try {
+      const { data: actorUser } = await adminClient
+        .from('users')
+        .select('full_name, avatar_url')
+        .eq('id', supabaseUserId)
+        .maybeSingle()
+
+      let assigneeNames: string[] = []
+      let assigneeMeta: Array<{ id: string; full_name: string; avatar_url: string | null }> = []
+      if (finalAssigneeIds.length > 0) {
+        const { data: assignees } = await adminClient
+          .from('users')
+          .select('id, full_name, avatar_url')
+          .in('id', finalAssigneeIds)
+        assigneeNames = (assignees ?? []).map((u: any) => u.full_name)
+        assigneeMeta = assignees ?? []
+      }
+
+      const actorName = actorUser?.full_name ?? 'Someone'
+      const assigneeStr = assigneeNames.length > 0 ? assigneeNames.join(', ') : 'no one'
+
+      await createWorkspaceNotification({
+        workspaceId,
+        actorId: supabaseUserId,
+        type: 'task_created',
+        title: `New task: "${task.title}"`,
+        body: assigneeNames.length > 0
+          ? `${actorName} created task "${task.title}" and assigned it to ${assigneeStr}.`
+          : `${actorName} created task "${task.title}".`,
+        metadata: {
+          actor_name: actorName,
+          actor_avatar: actorUser?.avatar_url ?? null,
+          task_id: task.task_id,
+          task_title: task.title,
+          assignees: assigneeMeta,
+          priority: task.priority,
+          status: task.status,
+        },
+        referenceId: task.task_id,
+        referenceType: 'workspace_tasks',
+      })
+    } catch (notifErr) {
+      console.error('[TASKS_POST] Notification error (non-fatal):', notifErr)
+    }
 
     return Response.json(task, { status: 201 })
 

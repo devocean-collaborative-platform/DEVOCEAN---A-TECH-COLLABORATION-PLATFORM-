@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/server'
 import { encryptForWorkspace } from '@/lib/encryption'
+import { createWorkspaceNotification } from '@/lib/workspace/notifications'
 
 export async function POST(req: Request) {
   try {
@@ -49,6 +50,50 @@ export async function POST(req: Request) {
     }
 
     const reviewId = review?.review_id || `temp-${Date.now()}`
+
+    // Fire workspace notification for all members
+    try {
+      const { data: actorUser } = await supabase
+        .from('users')
+        .select('full_name, avatar_url')
+        .eq('id', user.id)
+        .maybeSingle()
+
+      let reviewerNames: string[] = []
+      let reviewerMeta: Array<{ id: string; full_name: string; avatar_url: string | null }> = []
+      if (reviewerIds && reviewerIds.length > 0) {
+        const { data: reviewers } = await supabase
+          .from('users')
+          .select('id, full_name, avatar_url')
+          .in('id', reviewerIds)
+        reviewerNames = (reviewers ?? []).map((u: any) => u.full_name)
+        reviewerMeta = reviewers ?? []
+      }
+
+      const actorName = actorUser?.full_name ?? 'Someone'
+      const reviewerStr = reviewerNames.length > 0 ? reviewerNames.join(', ') : 'the team'
+
+      await createWorkspaceNotification({
+        workspaceId,
+        actorId: user.id,
+        type: 'code_review_created',
+        title: `Code review request: "${title}"`,
+        body: `${actorName} requested a code review for "${title}"${branch ? ` (branch: ${branch})` : ''} and assigned ${reviewerStr} as reviewer${reviewerNames.length > 1 ? 's' : ''}.`,
+        metadata: {
+          actor_name:   actorName,
+          actor_avatar: actorUser?.avatar_url ?? null,
+          review_id:    reviewId,
+          review_title: title,
+          branch:       branch ?? null,
+          pr_number:    prNumber ?? null,
+          reviewers:    reviewerMeta,
+        },
+        referenceId:   reviewId,
+        referenceType: 'code_review_requests',
+      })
+    } catch (notifErr) {
+      console.error('[CODE_REVIEW_POST] Notification error (non-fatal):', notifErr)
+    }
 
     return NextResponse.json({ success: true, reviewId })
   } catch (error: any) {

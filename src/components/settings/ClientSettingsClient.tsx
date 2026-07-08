@@ -141,6 +141,14 @@ export default function ClientSettingsClient({ initialProfile, initialSettings }
     const val = type === "checkbox" ? (e.target as HTMLInputElement).checked : value;
     setFormData(prev => ({ ...prev, [name]: val }));
     if (name === "about") setBioCharCount(value.length);
+    
+    // Auto-save for toggles so they reflect immediately on profile
+    if (type === "checkbox") {
+      const updates = { ...formData, [name]: val };
+      if (updates.company_size === "") (updates as any).company_size = null;
+      if (updates.industry === "") (updates as any).industry = null;
+      updateMutation.mutate(updates);
+    }
   };
 
   const navItems = [
@@ -567,10 +575,6 @@ export default function ClientSettingsClient({ initialProfile, initialSettings }
 
               <div className="space-y-4">
                 {[
-                  { id: 'email_notif', label: 'Email Notifications', desc: 'Receive project updates via email' },
-                  { id: 'collab_notif', label: 'Collaboration Alerts', desc: 'Get notified when developers request to collaborate' },
-                  { id: 'message_notif', label: 'Direct Messages', desc: 'Notification for new chat messages' },
-                  { id: 'show_status', label: 'Public Status', desc: 'Show your online status to others' },
                   { id: 'show_email', label: 'Public Email', desc: 'Make your billing email visible on your profile' },
                 ].map((item) => (
                   <div key={item.id} className="flex items-center justify-between p-4 bg-white/[0.03] border border-white/10 rounded-2xl">
@@ -620,10 +624,10 @@ export default function ClientSettingsClient({ initialProfile, initialSettings }
                     onChange={handleInputChange}
                     className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-1 focus:ring-brand-purple/50 transition-all appearance-none"
                   >
-                    <option value="USD">USD ($)</option>
-                    <option value="INR">INR (₹)</option>
-                    <option value="EUR">EUR (€)</option>
-                    <option value="GBP">GBP (£)</option>
+                    <option className="bg-[#0A0A0A] text-white" value="USD">USD ($)</option>
+                    <option className="bg-[#0A0A0A] text-white" value="INR">INR (₹)</option>
+                    <option className="bg-[#0A0A0A] text-white" value="EUR">EUR (€)</option>
+                    <option className="bg-[#0A0A0A] text-white" value="GBP">GBP (£)</option>
                   </select>
                 </div>
               </div>
