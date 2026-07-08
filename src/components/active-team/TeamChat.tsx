@@ -1842,9 +1842,9 @@ export function TeamChat({
                                   onTouchEnd={() => clearTimeout((window as any)._longPressTimer)}
                                   onTouchMove={() => clearTimeout((window as any)._longPressTimer)}
                                   className={`relative ${msg.message_type === 'image' ? 'p-[2px]' : msg.link_url ? 'p-0.5' : 'px-4 py-2'} rounded-2xl w-fit min-w-[60px] max-w-full ${isOwn
-                                    ? `bg-[#7B2FFF] bg-opacity-[0.18] ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-[#7B2FFF]/30'} text-white rounded-br-sm`
-                                    : `bg-[#1A1A1A] ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-transparent'} text-[#C0C0C0] rounded-bl-sm`
-                                    } ${msg.reply_to_id ? 'rounded-t-none' : ''} ${mobileReactionMsgId === msg.id ? 'ring-2 ring-[#7B2FFF]/60 bg-opacity-35 scale-[1.01] z-45' : ''}`}
+                                    ? `bg-[#3B82F6] bg-opacity-[0.20] ${msg.link_url ? 'bg-[#3B82F6] bg-opacity-[0.20] border-transparent !p-0.5 rounded-xl' : 'border border-[#3B82F6]/30'} text-white rounded-br-sm`
+                                    : `bg-black ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-white/5'} text-[#C0C0C0] rounded-bl-sm`
+                                    } ${msg.reply_to_id ? 'rounded-t-none' : ''} ${mobileReactionMsgId === msg.id ? 'ring-2 ring-[#3B82F6]/60 bg-opacity-35 scale-[1.01] z-45' : ''}`}
                                 >
                                   {msg.message_type === 'image' && msg.attachment_url ? (
                                     <div className="relative w-full max-w-[240px] md:max-w-full lg:max-w-60 overflow-hidden rounded-[14px] cursor-pointer border border-white/10" onClick={() => !msg.attachment_url!.startsWith('blob:') && setLightboxImg(msg.attachment_url!)}>

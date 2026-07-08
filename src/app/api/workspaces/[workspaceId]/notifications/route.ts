@@ -77,14 +77,14 @@ export async function GET(_req: NextRequest, { params }: Params) {
     }
 
     // 3. Compute unread count: notifications after last cleared_at
-    const unreadCount = (notifications ?? []).filter((n) => {
-      if (!clearedAt) return true // never cleared → all unread
+    const visibleNotifications = (notifications ?? []).filter((n) => {
+      if (!clearedAt) return true // never cleared → all visible
       return new Date(n.created_at) > new Date(clearedAt)
-    }).length
+    })
 
     return NextResponse.json({
-      notifications: notifications ?? [],
-      unread_count: unreadCount,
+      notifications: visibleNotifications,
+      unread_count: visibleNotifications.length,
       cleared_at: clearedAt,
     })
   } catch (err: any) {

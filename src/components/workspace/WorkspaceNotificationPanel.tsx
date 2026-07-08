@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { Bell, X, CheckCheck, Loader2, Clipboard, GitPullRequest, FileCode2, Lightbulb, FileText, ListTodo, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { formatDistanceToNow } from 'date-fns'
+import { toast } from 'sonner'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface NotifActor {
@@ -121,6 +122,7 @@ export function WorkspaceNotificationPanel({ workspaceId }: Props) {
       setUnreadCount(0)
       setNotifications([]) // Immediately clear from UI
       setIsPermanentlyDeleted(true)
+      toast.success('Workspace notifications have been deleted permanently.')
     } catch {
       // silent
     } finally {
