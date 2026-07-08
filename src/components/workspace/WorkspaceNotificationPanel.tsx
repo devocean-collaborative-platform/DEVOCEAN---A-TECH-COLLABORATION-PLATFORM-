@@ -213,7 +213,7 @@ export function WorkspaceNotificationPanel({ workspaceId }: Props) {
               'animate-in zoom-in-50 duration-200'
             )}
           >
-            {unreadCount > 99 ? '99+' : `+${unreadCount}`}
+            {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </button>

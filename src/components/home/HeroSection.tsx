@@ -19,13 +19,13 @@ interface HeroSectionProps {
 }
 
 const PEOPLE_IMAGES = [
-  'https://i.pravatar.cc/150?img=11',
-  'https://i.pravatar.cc/150?img=22',
-  'https://i.pravatar.cc/150?img=33',
-  'https://i.pravatar.cc/150?img=44',
-  'https://i.pravatar.cc/150?img=55',
-  'https://i.pravatar.cc/150?img=60',
-  'https://i.pravatar.cc/150?img=68',
+  'https://avatars.githubusercontent.com/u/1?v=4',
+  'https://avatars.githubusercontent.com/u/2?v=4',
+  'https://avatars.githubusercontent.com/u/3?v=4',
+  'https://avatars.githubusercontent.com/u/4?v=4',
+  'https://avatars.githubusercontent.com/u/5?v=4',
+  'https://avatars.githubusercontent.com/u/6?v=4',
+  'https://avatars.githubusercontent.com/u/7?v=4',
 ]
 
 function PeopleWave() {
