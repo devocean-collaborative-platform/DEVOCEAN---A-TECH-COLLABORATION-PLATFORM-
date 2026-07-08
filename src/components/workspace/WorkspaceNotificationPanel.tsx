@@ -73,6 +73,7 @@ export function WorkspaceNotificationPanel({ workspaceId }: Props) {
   const [unreadCount, setUnreadCount] = useState(0)
   const [loading, setLoading] = useState(false)
   const [clearing, setClearing] = useState(false)
+  const [isPermanentlyDeleted, setIsPermanentlyDeleted] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
   const pollingRef = useRef<NodeJS.Timeout | null>(null)
 
@@ -118,8 +119,8 @@ export function WorkspaceNotificationPanel({ workspaceId }: Props) {
     try {
       await fetch(`/api/workspaces/${workspaceId}/notifications`, { method: 'DELETE' })
       setUnreadCount(0)
-      // Re-fetch to get updated state
-      await fetchNotifications(true)
+      setNotifications([]) // Immediately clear from UI
+      setIsPermanentlyDeleted(true)
     } catch {
       // silent
     } finally {
@@ -149,10 +150,10 @@ export function WorkspaceNotificationPanel({ workspaceId }: Props) {
             <img
               src={actor.avatar_url}
               alt={actor.full_name}
-              className="w-8 h-8 rounded-xl object-cover ring-1 ring-white/10"
+              className="w-8 h-8 rounded-full object-cover ring-1 ring-white/10"
             />
           ) : (
-            <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-[11px] font-bold text-white/50 ring-1 ring-white/10">
+            <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-[11px] font-bold text-white/50 ring-1 ring-white/10">
               {actor?.full_name?.charAt(0) ?? '?'}
             </div>
           )}
@@ -220,7 +221,7 @@ export function WorkspaceNotificationPanel({ workspaceId }: Props) {
 
       {/* Notification Panel */}
       {open && (
-        <div className="absolute right-0 top-9 z-50 w-[380px] max-w-[calc(100vw-1rem)] bg-black border border-white/10 rounded-md shadow-[0_8px_30px_rgb(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.1)] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="fixed inset-x-2 top-20 sm:absolute sm:inset-x-auto sm:right-0 sm:top-9 z-50 w-auto sm:w-[380px] bg-black border border-white/10 rounded-md shadow-[0_8px_30px_rgb(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.1)] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-white/5">
             <div className="flex items-center gap-2">
@@ -266,14 +267,18 @@ export function WorkspaceNotificationPanel({ workspaceId }: Props) {
                 <Loader2 className="w-5 h-5 text-white/30 animate-spin" />
               </div>
             ) : notifications.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-14 gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center">
-                  <Bell className="w-5 h-5 text-white/20" />
+              <div className="flex flex-col items-center justify-center py-14 gap-3 px-6 text-center">
+                <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center mb-1">
+                  {isPermanentlyDeleted ? <CheckCheck className="w-5 h-5 text-emerald-400/80" /> : <Bell className="w-5 h-5 text-white/20" />}
                 </div>
-                <div className="text-center">
-                  <p className="text-[13px] font-lexend font-semibold text-white/40">All caught up!</p>
-                  <p className="text-[11px] font-mona text-white/20 mt-0.5">
-                    Workspace activity will appear here
+                <div>
+                  <p className="text-[13px] font-lexend font-semibold text-white/60">
+                    {isPermanentlyDeleted ? 'Notifications cleared' : 'All caught up!'}
+                  </p>
+                  <p className="text-[11px] font-mona text-white/30 mt-1 leading-relaxed">
+                    {isPermanentlyDeleted 
+                      ? 'Workspace notifications have been deleted permanently from your view.' 
+                      : 'Workspace activity will appear here when it happens.'}
                   </p>
                 </div>
               </div>
