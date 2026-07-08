@@ -25,6 +25,7 @@ import { deriveTeamKey } from '@/lib/encryption/keyDerive'
 import { getEncryptionSalt } from '@/app/actions/encryption'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 import type { Workspace, WorkspaceMember, MemberWithUser } from '@/types/workspace.types'
+import { WorkspaceNotificationPanel } from '../workspace/WorkspaceNotificationPanel'
 import type { DecryptedMessage, DiscussionThread, SharedLink, TypingUser } from '@/types/message.types'
 import { useTeamStore } from '@/store/useTeamStore'
 import { createClient } from '@/lib/supabase/client'
@@ -1310,13 +1311,7 @@ export function TeamChat({
                   <span className="hidden sm:inline">Thread</span>
                 </button>
               )}
-              <button
-                className="h-7 px-2.5 flex items-center gap-1.5 text-[10px] md:text-[13px] font-mona border border-white/10 bg-white/3 text-white/70 hover:text-white hover:bg-white/5 rounded-lg transition-all active:scale-95"
-                onClick={() => setIsShareLinkOpen(true)}
-              >
-                <Share2 className="w-3.5 h-3.5 text-white/40" />
-                <span className="hidden sm:inline">Share</span>
-              </button>
+              <WorkspaceNotificationPanel workspaceId={workspaceId} />
               <button
                 onClick={handleRefresh}
                 disabled={isRefreshing}
