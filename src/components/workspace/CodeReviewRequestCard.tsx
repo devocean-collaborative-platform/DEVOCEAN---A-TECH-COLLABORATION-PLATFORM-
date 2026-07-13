@@ -81,20 +81,19 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
           await supabase.realtime.setAuth(token)
         }
 
-        // 1. Fetch current status & approval_status directly from the database
-        const { data, error } = await supabase
-          .from('code_review_requests')
-          .select('status, approval_status')
-          .eq('review_id', reviewData.payload.reviewId)
-          .single()
-        
-        if (!error && data && isSubscribed) {
-          const fetched = data as any
-          if (fetched.status) setStatus(fetched.status)
-          if (fetched.approval_status) setApprovalStatus(fetched.approval_status)
-        } else if (error) {
+        // 1. Fetch current status & approval_status directly from the API to bypass RLS issues
+        try {
+          const res = await fetch(`/api/code-review/status?reviewId=${reviewData.payload.reviewId}`)
+          if (res.ok) {
+            const data = await res.json()
+            if (isSubscribed) {
+              if (data.status) setStatus(data.status)
+              if (data.approval_status) setApprovalStatus(data.approval_status)
+            }
+          }
+        } catch (fetchErr) {
           if (process.env.NODE_ENV === 'development') {
-            console.warn('Error fetching latest code review status:', error)
+            console.warn('Error fetching latest code review status:', fetchErr)
           }
         }
 
@@ -121,6 +120,24 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
           )
           .subscribe()
           
+        // 3. Fallback Polling (polls every 5s while pending)
+        const pollInterval = setInterval(async () => {
+          if (!isSubscribed) return
+          try {
+            const res = await fetch(`/api/code-review/status?reviewId=${reviewData.payload.reviewId}`)
+            if (res.ok) {
+              const data = await res.json()
+              if (isSubscribed) {
+                if (data.status) setStatus(data.status)
+                if (data.approval_status) setApprovalStatus(data.approval_status)
+              }
+            }
+          } catch (e) {}
+        }, 5000)
+
+        // Attach interval ID to channel object for cleanup
+        ;(channel as any)._pollInterval = pollInterval
+          
       } catch (err) {
         if (process.env.NODE_ENV === 'development') {
           console.warn('CodeReview setupRealtime error:', err)
@@ -133,6 +150,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
     return () => {
       isSubscribed = false
       if (channel) {
+        if ((channel as any)._pollInterval) clearInterval((channel as any)._pollInterval)
         // ✅ Use removeChannel (not just unsubscribe) for proper cleanup
         void createClient().removeChannel(channel)
       }
