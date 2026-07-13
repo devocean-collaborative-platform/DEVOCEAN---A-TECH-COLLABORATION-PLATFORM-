@@ -385,26 +385,37 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         message_type: 'system'
       })
 
-      // 3. Instantly pause/cancel automatic payment
+      // 3. Instantly cancel the active subscription billing so the owner can reactivate later
       try {
         const { data: wsSub } = await adminSupabase
           .from('workspace_subscriptions')
-          .select('razorpay_subscription_id')
+          .select('razorpay_subscription_id, status')
           .eq('workspace_id', workspaceId)
           .single()
         
-        if (wsSub && wsSub.razorpay_subscription_id) {
-          const { razorpay } = await import('@/lib/razorpay')
-          // Pass false to cancel instantly (not at cycle end)
-          await razorpay.subscriptions.cancel(wsSub.razorpay_subscription_id, false)
-          
-          await adminSupabase
-            .from('workspace_subscriptions')
-            .update({ status: 'cancelled' })
-            .eq('workspace_id', workspaceId)
+        // Always mark DB as cancelled first — this is the source of truth for reactivation.
+        // Even if the Razorpay API call fails below, the owner MUST be able to resubscribe.
+        await adminSupabase
+          .from('workspace_subscriptions')
+          .update({ 
+            status: 'cancelled',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('workspace_id', workspaceId)
+
+        // Now attempt to cancel on Razorpay's side (best-effort — non-fatal)
+        if (wsSub?.razorpay_subscription_id && wsSub.status !== 'cancelled') {
+          try {
+            const { razorpay } = await import('@/lib/razorpay')
+            // Pass false to cancel instantly (not at cycle end)
+            await razorpay.subscriptions.cancel(wsSub.razorpay_subscription_id, false)
+          } catch (rzpErr) {
+            // Non-fatal: Razorpay may already have cancelled it (e.g. subscription ended naturally)
+            console.warn('[workspaces/[id]] Razorpay subscription cancel failed (non-fatal):', rzpErr)
+          }
         }
       } catch (cancelErr) {
-        console.error('[workspaces/[id]] Failed to instantly cancel subscription:', cancelErr)
+        console.error('[workspaces/[id]] Failed to update subscription on completion:', cancelErr)
       }
     }
 

@@ -31,11 +31,17 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, workspaceId, currentUs
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
-      case 'urgent': return 'bg-red-500/20 text-red-400 border-red-500/30'
-      case 'high': return 'bg-orange-500/20 text-orange-400 border-orange-500/30'
-      case 'medium': return 'bg-blue-500/20 text-blue-400 border-blue-500/30'
-      default: return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+      case 'urgent': return 'bg-red-500/15 text-red-300 border-red-500/20'
+      case 'high': return 'bg-orange-500/15 text-orange-300 border-orange-500/20'
+      case 'medium': return 'bg-sky-500/15 text-sky-300 border-sky-500/20'
+      case 'low': return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/20'
+      default: return 'bg-white/8 text-white/50 border-white/10'
     }
+  }
+
+  const getPriorityLabel = (priority: string) => {
+    if (!priority) return 'Low'
+    return priority.charAt(0).toUpperCase() + priority.slice(1).toLowerCase()
   }
 
   const assignees = members.filter(m => task.assignee_ids.includes(m.user_id))
@@ -87,8 +93,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, workspaceId, currentUs
         <div className="space-y-3 relative z-10">
           {/* Header: Priority + Actions */}
           <div className="flex items-center justify-between">
-            <div className={`px-2 py-0.5 rounded-full border text-[9px] font-jetbrains uppercase tracking-widest font-bold ${getPriorityColor(task.priority)}`}>
-              {task.priority}
+            <div className={`px-2.5 py-0.5 rounded-full border text-[10px] font-mona font-normal ${getPriorityColor(task.priority)}`}>
+              {getPriorityLabel(task.priority)}
             </div>
             <button className="text-white/20 hover:text-white transition-colors" onClick={e => e.stopPropagation()}>
               <MoreHorizontal className="w-4 h-4" />
@@ -110,21 +116,21 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, workspaceId, currentUs
             let waitName = ''
             
             if (state === 'blocked') {
-              label = 'BLOCKED'
-              color = 'bg-red-500/10 text-red-400 border-red-500/20'
+              label = 'Blocked'
+              color = 'bg-red-500/12 text-red-300 border-red-500/20'
             } else if (state === 'waiting_member') {
-              label = 'WAITING MEMBER'
-              color = 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+              label = 'Waiting member'
+              color = 'bg-amber-500/12 text-amber-300 border-amber-500/20'
               if (task.metadata?.waiting_on_member_id) {
                 const w = members.find(m => m.user_id === task.metadata.waiting_on_member_id)
-                if (w) waitName = `Waiting On: ${w.user?.full_name}`
+                if (w) waitName = `On: ${w.user?.full_name}`
               }
             } else if (state === 'waiting_client') {
-              label = 'WAITING CLIENT'
-              color = 'bg-purple-500/10 text-purple-400 border-purple-500/20'
+              label = 'Waiting client'
+              color = 'bg-purple-500/12 text-purple-300 border-purple-500/20'
             } else if (state === 'pending_review') {
-              label = 'PENDING REVIEW'
-              color = 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+              label = 'Pending review'
+              color = 'bg-sky-500/12 text-sky-300 border-sky-500/20'
               if (task.metadata?.reviewer_id) {
                 const r = members.find(m => m.user_id === task.metadata.reviewer_id)
                 if (r) waitName = `Reviewer: ${r.user?.full_name}`
@@ -133,16 +139,17 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, workspaceId, currentUs
 
             if (!label) return null
             return (
-              <div className={`mt-2 flex flex-col gap-1 items-start p-2 rounded-lg border ${color}`}>
-                <span className="text-[9px] font-jetbrains font-bold uppercase tracking-widest">{label}</span>
-                {waitName && <span className="text-[10px] font-mona opacity-80">{waitName}</span>}
+              <div className="mt-2 flex flex-wrap gap-1.5 items-center">
+                <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-mona font-normal ${color}`}>{label}</span>
+                {waitName && <span className="text-[10px] font-mona text-white/40">{waitName}</span>}
               </div>
             )
           })()}
 
-          {/* Subtask Progress Bar */}
+          {/* Subtask Progress Bars (Per Assignee + Overall) */}
           {subtaskTotal > 0 && (
-            <div className="space-y-1.5">
+            <div className="space-y-2 mt-2">
+              {/* Header row */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-white/30 text-[9px] font-mona">
                   <CheckSquare className="w-3 h-3" />
@@ -150,6 +157,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, workspaceId, currentUs
                 </div>
                 <span className="text-[9px] font-jetbrains font-bold text-yellow-400">{progress}%</span>
               </div>
+
+              {/* Overall yellow bar — always visible */}
               <div className="w-full h-1 rounded-full bg-white/[0.06] overflow-hidden">
                 <motion.div
                   className="h-full rounded-full bg-gradient-to-r from-yellow-500 to-yellow-400 shadow-[0_0_6px_rgba(234,179,8,0.5)]"
@@ -158,6 +167,35 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, workspaceId, currentUs
                   transition={{ duration: 0.6, ease: 'easeOut' }}
                 />
               </div>
+
+              {/* Per-assignee bars */}
+              {assignees.length > 0 && (
+                <div className="space-y-1.5 mt-1">
+                  {assignees.map(member => {
+                    const memberDone = subtasks.filter(t => t.status === 'done' && t.metadata?.completed_by_id === member.user_id).length;
+                    const memberProgress = subtaskTotal > 0 ? Math.round((memberDone / subtaskTotal) * 100) : 0;
+                    return (
+                      <div key={member.user_id} className="flex items-center gap-2">
+                        <img
+                          src={member.user?.avatar_url || '/placeholder-avatar.png'}
+                          alt={member.user?.full_name}
+                          className="w-4 h-4 rounded-full object-cover shrink-0 border border-white/10"
+                          title={member.user?.full_name}
+                        />
+                        <div className="flex-1 h-1 rounded-full bg-white/[0.06] overflow-hidden">
+                          <motion.div
+                            className="h-full rounded-full bg-gradient-to-r from-blue-500 to-sky-400"
+                            initial={{ width: 0 }}
+                            animate={{ width: `${memberProgress}%` }}
+                            transition={{ duration: 0.6, ease: 'easeOut' }}
+                          />
+                        </div>
+                        <span className="text-[8px] font-jetbrains text-white/50 w-5 text-right shrink-0">{memberProgress}%</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 

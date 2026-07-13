@@ -315,9 +315,9 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   const activeWorkspacesCount = workspacesList.filter((w: any) => w.workspace_status === 'active').length
 
   return (
-    <div className="min-h-screen bg-[#060606] pt-24 pb-20 font-lexend">
+    <div className="min-h-screen bg-[#060606] pt-16 md:pt-24 pb-20 font-lexend">
       <div className="max-w-[1440px] mx-auto">
-        <div className="px-0 sm:px-4 py-4 md:px-6 md:py-0">
+        <div className="px-0 sm:px-4 py-0 sm:py-4 md:px-6 md:py-0">
 
         {/* ── Profile Header (Full Width) ── */}
         <ProfileHeader

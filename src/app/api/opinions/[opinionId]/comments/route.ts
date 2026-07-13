@@ -14,7 +14,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ opinionI
       .from('opinion_comments')
       .select(`
         *,
-        user:users!user_id(id, full_name, username, avatar_url, clerk_id)
+        user:users!user_id(id, full_name, username, avatar_url, clerk_id, tagline, subscription_tier, user_role, is_verified)
       `)
       .eq('opinion_id', opinionId)
       .order('created_at', { ascending: true })
@@ -84,7 +84,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ opinion
       })
       .select(`
         *,
-        user:users!user_id(id, full_name, username, avatar_url, clerk_id)
+        user:users!user_id(id, full_name, username, avatar_url, clerk_id, tagline, subscription_tier, user_role, is_verified)
       `)
       .single()
 

@@ -79,7 +79,11 @@ export default function SettingsIdentityForm({ profile }: { profile: Profile }) 
       router.refresh()
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Unknown error'
-      toast.error(`Failed to save: ${msg}`)
+      if (msg.includes('users_tagline_check')) {
+        toast.error('The character limit for your tagline is strictly set to 250 characters.')
+      } else {
+        toast.error(`Failed to save: ${msg}`)
+      }
     } finally {
       setSaving(false)
     }
@@ -215,6 +219,7 @@ export default function SettingsIdentityForm({ profile }: { profile: Profile }) 
               value={form.tagline}
               onChange={v => setForm({ ...form, tagline: v })}
               placeholder="Architecting the next generation of..."
+              maxLength={250}
             />
           </Field>
           <Field label="Primary Domain" className="md:col-span-2">
@@ -275,14 +280,15 @@ export function Field({
 }
 
 export function Input({
-  value, onChange, placeholder, type = 'text'
-}: { value: string; onChange: (v: string) => void; placeholder?: string; type?: string }) {
+  value, onChange, placeholder, type = 'text', maxLength
+}: { value: string; onChange: (v: string) => void; placeholder?: string; type?: string; maxLength?: number }) {
   return (
     <input
       type={type}
       value={value}
       onChange={e => onChange(e.target.value)}
       placeholder={placeholder}
+      maxLength={maxLength}
       className="w-full min-h-[44px] bg-[#1b1b20] border border-white/5 rounded-xl px-4 py-2.5 text-white placeholder:text-gray-600 shadow-[inset_2px_2px_5px_rgba(0,0,0,0.4)] focus:outline-none focus:border-white/20 transition-all"
     />
   )

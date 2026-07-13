@@ -671,8 +671,14 @@ export function TeamChat({
     setReplyingToMessage(null)
 
     if (currentFile) {
-      // Send file asynchronously
-      uploadAndSendFile(currentFile, currentReply).catch(console.error)
+      // Send file asynchronously with text content if present
+      uploadAndSendFile(currentFile, currentReply, rawText).catch(console.error)
+      
+      // If we sent text with the file, we're done. No need to send a separate text message.
+      if (rawText) {
+        setIsSending(false)
+        return
+      }
     }
 
     if (!rawText) {
@@ -907,7 +913,7 @@ export function TeamChat({
   }
 
 
-  const uploadAndSendFile = async (file: File, replyToMsg?: DecryptedMessage | null) => {
+  const uploadAndSendFile = async (file: File, replyToMsg?: DecryptedMessage | null, textContent?: string) => {
     const isImage = file.type.startsWith('image/');
     const maxSize = isImage ? 10 * 1024 * 1024 : 25 * 1024 * 1024;
 
@@ -933,7 +939,8 @@ export function TeamChat({
         keyCache.setKey(workspaceId, key)
       }
 
-      const encryptedBase64 = await encryptMessage(file.name || 'Attached file', key)
+      const messageText = textContent || file.name || 'Attached file'
+      const encryptedBase64 = await encryptMessage(messageText, key)
 
       // 2. Optimistic UI: Append to store immediately
       const optimisticMsg = {
@@ -941,7 +948,7 @@ export function TeamChat({
         workspace_id: workspaceId,
         sender_id: currentUserId,
         content: encryptedBase64,
-        decryptedContent: file.name || 'Attached file',
+        decryptedContent: messageText,
         is_encrypted: true,
         message_type: messageType,
         attachment_url: localUrl,
@@ -1842,8 +1849,8 @@ export function TeamChat({
                                   onTouchEnd={() => clearTimeout((window as any)._longPressTimer)}
                                   onTouchMove={() => clearTimeout((window as any)._longPressTimer)}
                                   className={`relative ${msg.message_type === 'image' ? 'p-[2px]' : msg.link_url ? 'p-0.5' : 'px-4 py-2'} rounded-2xl w-fit min-w-[60px] max-w-full ${isOwn
-                                    ? `bg-[#3B82F6] bg-opacity-[0.20] ${msg.link_url ? 'bg-[#3B82F6] bg-opacity-[0.20] border-transparent !p-0.5 rounded-xl' : 'border border-[#3B82F6]/30'} text-white rounded-br-sm`
-                                    : `bg-black ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-white/5'} text-[#C0C0C0] rounded-bl-sm`
+                                    ? `bg-blue-600 ${msg.link_url ? 'bg-blue-600 border-transparent !p-0.5 rounded-xl' : 'border border-blue-500/30 shadow-blue-500/20 shadow-lg'} text-white rounded-br-sm hover:bg-blue-700 transition-colors`
+                                    : `bg-black ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-white/5 shadow-black/20 shadow-lg hover:bg-white/[0.08] transition-colors'} text-[#C0C0C0] rounded-bl-sm`
                                     } ${msg.reply_to_id ? 'rounded-t-none' : ''} ${mobileReactionMsgId === msg.id ? 'ring-2 ring-[#3B82F6]/60 bg-opacity-35 scale-[1.01] z-45' : ''}`}
                                 >
                                   {msg.message_type === 'image' && msg.attachment_url ? (
@@ -1883,7 +1890,16 @@ export function TeamChat({
                                     )
                                   ) : null}
 
-                                  {msg.message_type !== 'image' && (
+                                  {/* Caption for image/file messages — shown when decryptedContent differs from the filename */}
+                                  {(msg.message_type === 'image' || msg.message_type === 'file') &&
+                                    msg.decryptedContent &&
+                                    msg.decryptedContent !== msg.attachment_name && (
+                                    <p className="font-sans text-[12px] md:text-[13px] lg:text-[14px] text-white/90 whitespace-pre-wrap leading-relaxed break-words overflow-hidden mt-1.5 px-1">
+                                      {msg.decryptedContent}
+                                    </p>
+                                  )}
+
+                                  {msg.message_type !== 'image' && msg.message_type !== 'file' && (
                                     <p className={`font-sans text-[12px] md:text-[13px] lg:text-[14px] text-white/95 whitespace-pre-wrap leading-relaxed break-words overflow-hidden`}>
                                       {msg.message_type === 'poll' ? 'Launched a team poll ↓' :
                                         msg.message_type === 'event' ? 'Scheduled a team event ↓' :

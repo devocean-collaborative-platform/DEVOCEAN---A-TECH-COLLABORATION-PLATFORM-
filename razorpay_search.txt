@@ -1,0 +1,385 @@
+﻿
+src\app\api\payments\cancel-subscription\route.ts:3:import { razorpay } from '@/lib/razorpay'
+src\app\api\payments\cancel-subscription\route.ts:36:        .select('razorpay_subscription_id, status')
+src\app\api\payments\cancel-subscription\route.ts:41:      if (!sub || !sub.razorpay_subscription_id) {
+src\app\api\payments\cancel-subscription\route.ts:44:      subscriptionId = sub.razorpay_subscription_id
+src\app\api\payments\cancel-subscription\route.ts:62:        .select('razorpay_subscription_id, status')
+src\app\api\payments\cancel-subscription\route.ts:70:      // If no Razorpay ID (manual/admin subscription), cancel 
+locally
+src\app\api\payments\cancel-subscription\route.ts:71:      if (!wsSub.razorpay_subscription_id) {
+src\app\api\payments\cancel-subscription\route.ts:80:      subscriptionId = wsSub.razorpay_subscription_id
+src\app\api\payments\cancel-subscription\route.ts:85:      await razorpay.subscriptions.cancel(subscriptionId, true)
+src\app\api\payments\cancel-subscription\route.ts:87:      console.warn('[cancel-subscription] Razorpay cancel 
+warning:', rzpErr?.error?.description || rzpErr)
+src\app\api\payments\cancel-subscription\route.ts:88:      // Proceed to update local DB even if Razorpay says it's 
+already completed/cancelled
+src\app\api\payments\cancel-subscription\route.ts:96:        .eq('razorpay_subscription_id', subscriptionId)
+src\app\api\payments\cancel-subscription\route.ts:102:        .eq('razorpay_subscription_id', subscriptionId)
+src\app\api\payments\create-subscription\route.ts:3:import { razorpay } from '@/lib/razorpay'
+src\app\api\payments\create-subscription\route.ts:35:    // 2. Map plan_key to Razorpay Plan ID
+src\app\api\payments\create-subscription\route.ts:38:      ? process.env.RAZORPAY_DEV_PRO_PLAN_ID 
+src\app\api\payments\create-subscription\route.ts:39:      : process.env.RAZORPAY_WORKSPACE_PLAN_ID || 
+process.env.RAZORPAY_DEV_PRO_PLAN_ID
+src\app\api\payments\create-subscription\route.ts:42:      console.error('Razorpay Plan ID not configured')
+src\app\api\payments\create-subscription\route.ts:46:    // 3. Create the subscription in Razorpay
+src\app\api\payments\create-subscription\route.ts:47:    const subscription = await razorpay.subscriptions.create({
+src\app\api\payments\create-subscription\route.ts:59:      throw new Error('Failed to create Razorpay subscription')
+src\app\api\payments\create-subscription\route.ts:67:      razorpay_subscription_id: subscription.id,
+src\app\api\payments\developer-pro\cancel\route.ts:3:import { razorpay } from '@/lib/razorpay'
+src\app\api\payments\developer-pro\cancel\route.ts:16:// until billing_cycle_end; Razorpay's subscription.cancelled 
+webhook will
+src\app\api\payments\developer-pro\cancel\route.ts:22://   3. Cancel in Razorpay (at period end)
+src\app\api\payments\developer-pro\cancel\route.ts:50:      .select('razorpay_subscription_id, status, 
+billing_cycle_end')
+src\app\api\payments\developer-pro\cancel\route.ts:61:    if (!sub.razorpay_subscription_id) {
+src\app\api\payments\developer-pro\cancel\route.ts:63:        { error: 'NO_RAZORPAY_ID', message: 'Subscription has no 
+Razorpay ID — contact support.' },
+src\app\api\payments\developer-pro\cancel\route.ts:75:    // ── STEP 3: Cancel in Razorpay at period end 
+──────────────────────────
+src\app\api\payments\developer-pro\cancel\route.ts:77:    await 
+razorpay.subscriptions.cancel(sub.razorpay_subscription_id as string, false)
+src\app\api\payments\developer-pro\cancel\route.ts:93:      // Non-fatal — Razorpay will fire subscription.cancelled 
+webhook which
+src\app\api\payments\developer-pro\manual-checkout\route.ts:3:import { razorpay, PLANS } from '@/lib/razorpay'
+src\app\api\payments\developer-pro\manual-checkout\route.ts:50:    // Create a Razorpay Order for manual 1-month 
+payment
+src\app\api\payments\developer-pro\manual-checkout\route.ts:52:    const order = await razorpay.orders.create({
+src\app\api\payments\developer-pro\manual-checkout\route.ts:64:      throw new Error('Razorpay order creation returned 
+no ID.')
+src\app\api\payments\developer-pro\manual-checkout\route.ts:69:      key_id:          
+process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+src\app\api\payments\developer-pro\manual-verify\route.ts:3:import { verifyOrderSignature } from 
+'@/lib/razorpay/verifySignature'
+src\app\api\payments\developer-pro\manual-verify\route.ts:12:  razorpay_payment_id:      string
+src\app\api\payments\developer-pro\manual-verify\route.ts:13:  razorpay_order_id:        string
+src\app\api\payments\developer-pro\manual-verify\route.ts:14:  razorpay_signature:       string
+src\app\api\payments\developer-pro\manual-verify\route.ts:29:    const { razorpay_payment_id, razorpay_order_id, 
+razorpay_signature } = body
+src\app\api\payments\developer-pro\manual-verify\route.ts:31:    if (!razorpay_payment_id || !razorpay_order_id || 
+!razorpay_signature) {
+src\app\api\payments\developer-pro\manual-verify\route.ts:33:        { error: 'MISSING_FIELDS', message: 
+'razorpay_payment_id, razorpay_order_id and razorpay_signature are required.' },
+src\app\api\payments\developer-pro\manual-verify\route.ts:39:      razorpay_payment_id,
+src\app\api\payments\developer-pro\manual-verify\route.ts:40:      razorpay_order_id,
+src\app\api\payments\developer-pro\manual-verify\route.ts:41:      razorpay_signature,
+src\app\api\payments\developer-pro\manual-verify\route.ts:46:        razorpay_payment_id,
+src\app\api\payments\developer-pro\manual-verify\route.ts:47:        razorpay_order_id,
+src\app\api\payments\developer-pro\manual-verify\route.ts:81:          razorpay_subscription_id:         null, // 
+manual payment, no subscription id
+src\app\api\payments\developer-pro\manual-verify\route.ts:114:        razorpay_payment_id,
+src\app\api\payments\developer-pro\manual-verify\route.ts:115:        // Hack: put order_id into 
+razorpay_subscription_id column if there isn't a dedicated one
+src\app\api\payments\developer-pro\manual-verify\route.ts:117:        razorpay_subscription_id: null, 
+src\app\api\payments\developer-pro\manual-verify\route.ts:118:        razorpay_signature,
+src\app\api\payments\developer-pro\subscribe\route.ts:3:import { razorpay, PLANS } from '@/lib/razorpay'
+src\app\api\payments\developer-pro\subscribe\route.ts:15:// Creates a Razorpay subscription for the Developer Pro plan 
+and persists the
+src\app\api\payments\developer-pro\subscribe\route.ts:16:// subscription ID so the front-end can open the Razorpay 
+checkout modal.
+src\app\api\payments\developer-pro\subscribe\route.ts:21://   3. Get / create Razorpay customer
+src\app\api\payments\developer-pro\subscribe\route.ts:22://   4. Create Razorpay subscription
+src\app\api\payments\developer-pro\subscribe\route.ts:58:      .select('plan_key, status, razorpay_subscription_id, 
+razorpay_customer_id')
+src\app\api\payments\developer-pro\subscribe\route.ts:69:    // ── STEP 3: Get or create Razorpay customer 
+───────────────────────────
+src\app\api\payments\developer-pro\subscribe\route.ts:70:    let customerId: string = 
+existingSub?.razorpay_customer_id ?? ''
+src\app\api\payments\developer-pro\subscribe\route.ts:76:        .select('razorpay_customer_id')
+src\app\api\payments\developer-pro\subscribe\route.ts:81:      if (wsSub?.razorpay_customer_id) {
+src\app\api\payments\developer-pro\subscribe\route.ts:82:        customerId = wsSub.razorpay_customer_id
+src\app\api\payments\developer-pro\subscribe\route.ts:89:        const customer = await razorpay.customers.create({
+src\app\api\payments\developer-pro\subscribe\route.ts:100:          const customer = await razorpay.customers.create({
+src\app\api\payments\developer-pro\subscribe\route.ts:116:          { user_id: user.id, razorpay_customer_id: 
+customerId },
+src\app\api\payments\developer-pro\subscribe\route.ts:121:    // ── STEP 4: Create Razorpay subscription 
+──────────────────────────────
+src\app\api\payments\developer-pro\subscribe\route.ts:123:    const subscription = await 
+razorpay.subscriptions.create({
+src\app\api\payments\developer-pro\subscribe\route.ts:127:      total_count:     12, // 12 months; Razorpay 
+auto-renews beyond this by default
+src\app\api\payments\developer-pro\subscribe\route.ts:128:      customer_notify: 1,  // Razorpay sends payment 
+receipts to customer
+src\app\api\payments\developer-pro\subscribe\route.ts:137:      throw new Error('Razorpay subscription creation 
+returned no ID.')
+src\app\api\payments\developer-pro\subscribe\route.ts:146:          razorpay_subscription_id:   subscription.id,
+src\app\api\payments\developer-pro\subscribe\route.ts:147:          razorpay_customer_id:       customerId,
+src\app\api\payments\developer-pro\subscribe\route.ts:155:      // Non-fatal — the subscription was created in 
+Razorpay; the webhook will
+src\app\api\payments\developer-pro\subscribe\route.ts:162:      key_id:          
+process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+src\app\api\payments\developer-pro\verify\route.ts:3:import { razorpay } from '@/lib/razorpay'
+src\app\api\payments\developer-pro\verify\route.ts:4:import { verifyPaymentSignature } from 
+'@/lib/razorpay/verifySignature'
+src\app\api\payments\developer-pro\verify\route.ts:15:// Called by the front-end immediately after Razorpay checkout 
+succeeds.
+src\app\api\payments\developer-pro\verify\route.ts:16:// Verifies the payment signature, fetches cycle dates from 
+Razorpay, then
+src\app\api\payments\developer-pro\verify\route.ts:19:// Body: { razorpay_payment_id, razorpay_subscription_id, 
+razorpay_signature }
+src\app\api\payments\developer-pro\verify\route.ts:23:  razorpay_payment_id:      string
+src\app\api\payments\developer-pro\verify\route.ts:24:  razorpay_subscription_id: string
+src\app\api\payments\developer-pro\verify\route.ts:25:  razorpay_signature:       string
+src\app\api\payments\developer-pro\verify\route.ts:42:    const { razorpay_payment_id, razorpay_subscription_id, 
+razorpay_signature } = body
+src\app\api\payments\developer-pro\verify\route.ts:44:    if (!razorpay_payment_id || !razorpay_subscription_id || 
+!razorpay_signature) {
+src\app\api\payments\developer-pro\verify\route.ts:46:        { error: 'MISSING_FIELDS', message: 
+'razorpay_payment_id, razorpay_subscription_id and razorpay_signature are required.' },
+src\app\api\payments\developer-pro\verify\route.ts:51:    // ── STEP 1: Verify Razorpay signature 
+─────────────────────────────────
+src\app\api\payments\developer-pro\verify\route.ts:53:      razorpay_payment_id,
+src\app\api\payments\developer-pro\verify\route.ts:54:      razorpay_subscription_id,
+src\app\api\payments\developer-pro\verify\route.ts:55:      razorpay_signature,
+src\app\api\payments\developer-pro\verify\route.ts:60:        razorpay_payment_id,
+src\app\api\payments\developer-pro\verify\route.ts:61:        razorpay_subscription_id,
+src\app\api\payments\developer-pro\verify\route.ts:69:    // ── STEP 2: Fetch subscription details from Razorpay 
+──────────────────
+src\app\api\payments\developer-pro\verify\route.ts:71:    const rzpSub = await 
+razorpay.subscriptions.fetch(razorpay_subscription_id)
+src\app\api\payments\developer-pro\verify\route.ts:105:          razorpay_subscription_id,
+src\app\api\payments\developer-pro\verify\route.ts:141:        razorpay_payment_id,
+src\app\api\payments\developer-pro\verify\route.ts:142:        razorpay_subscription_id,
+src\app\api\payments\developer-pro\verify\route.ts:143:        razorpay_signature,
+src\app\api\payments\webhook\route.ts:2:import { verifyWebhookSignature } from '@/lib/razorpay'
+src\app\api\payments\webhook\route.ts:7:// Receives ALL Razorpay webhook events for DevOcean.
+src\app\api\payments\webhook\route.ts:11:// IMPORTANT: always returns 200 to prevent Razorpay from retrying on
+src\app\api\payments\webhook\route.ts:15:// ── Razorpay entity shapes 
+────────────────────────────────────────────────────
+src\app\api\payments\webhook\route.ts:17:interface RazorpayNotes {
+src\app\api\payments\webhook\route.ts:27:interface RazorpaySubscriptionEntity {
+src\app\api\payments\webhook\route.ts:33:  notes:         RazorpayNotes
+src\app\api\payments\webhook\route.ts:37:interface RazorpayPaymentEntity {
+src\app\api\payments\webhook\route.ts:46:interface RazorpayWebhookPayload {
+src\app\api\payments\webhook\route.ts:47:  subscription?: { entity: RazorpaySubscriptionEntity }
+src\app\api\payments\webhook\route.ts:48:  payment?:      { entity: RazorpayPaymentEntity }
+src\app\api\payments\webhook\route.ts:51:interface RazorpayWebhookEvent {
+src\app\api\payments\webhook\route.ts:53:  payload: RazorpayWebhookPayload
+src\app\api\payments\webhook\route.ts:89:  sub: RazorpaySubscriptionEntity,
+src\app\api\payments\webhook\route.ts:90:  payment: RazorpayPaymentEntity | undefined,
+src\app\api\payments\webhook\route.ts:109:    .eq('razorpay_subscription_id', sub.id)
+src\app\api\payments\webhook\route.ts:130:      razorpay_payment_id:      payment?.id ?? null,
+src\app\api\payments\webhook\route.ts:131:      razorpay_subscription_id: sub.id,
+src\app\api\payments\webhook\route.ts:157:  sub: RazorpaySubscriptionEntity,
+src\app\api\payments\webhook\route.ts:158:  payment: RazorpayPaymentEntity | undefined,
+src\app\api\payments\webhook\route.ts:190:    .eq('razorpay_subscription_id', sub.id)
+src\app\api\payments\webhook\route.ts:211:      razorpay_payment_id:      payment?.id ?? null,
+src\app\api\payments\webhook\route.ts:212:      razorpay_subscription_id: sub.id,
+src\app\api\payments\webhook\route.ts:240:  sub: RazorpaySubscriptionEntity,
+src\app\api\payments\webhook\route.ts:241:  payment: RazorpayPaymentEntity | undefined,
+src\app\api\payments\webhook\route.ts:256:    .eq('razorpay_subscription_id', sub.id)
+src\app\api\payments\webhook\route.ts:269:        razorpay_payment_id:      payment.id,
+src\app\api\payments\webhook\route.ts:270:        razorpay_subscription_id: sub.id,
+src\app\api\payments\webhook\route.ts:295:  sub: RazorpaySubscriptionEntity,
+src\app\api\payments\webhook\route.ts:296:  payment: RazorpayPaymentEntity | undefined,
+src\app\api\payments\webhook\route.ts:311:        razorpay_payment_id:      payment.id,
+src\app\api\payments\webhook\route.ts:312:        razorpay_subscription_id: sub.id,
+src\app\api\payments\webhook\route.ts:339:  sub: RazorpaySubscriptionEntity,
+src\app\api\payments\webhook\route.ts:353:    .eq('razorpay_subscription_id', sub.id)
+src\app\api\payments\webhook\route.ts:376:  sub: RazorpaySubscriptionEntity,
+src\app\api\payments\webhook\route.ts:390:    .eq('razorpay_subscription_id', sub.id)
+src\app\api\payments\webhook\route.ts:426:  sub: RazorpaySubscriptionEntity,
+src\app\api\payments\webhook\route.ts:439:    .eq('razorpay_subscription_id', sub.id)
+src\app\api\payments\webhook\route.ts:471:  sub: RazorpaySubscriptionEntity,
+src\app\api\payments\webhook\route.ts:489:    .eq('razorpay_subscription_id', sub.id)
+src\app\api\payments\webhook\route.ts:534:  const sig     = request.headers.get('x-razorpay-signature')
+src\app\api\payments\webhook\route.ts:537:    console.warn('[webhook] Missing x-razorpay-signature header')
+src\app\api\payments\webhook\route.ts:547:  let parsed: RazorpayWebhookEvent
+src\app\api\payments\webhook\route.ts:549:    parsed = JSON.parse(rawBody) as RazorpayWebhookEvent
+src\app\api\payments\webhook\route.ts:641:    // Log but still return 200 — prevents Razorpay from retrying on logic 
+errors
+src\app\api\payments\workspace\cancel\route.ts:3:import { razorpay } from '@/lib/razorpay'
+src\app\api\payments\workspace\cancel\route.ts:82:      .select('razorpay_subscription_id, status, billing_cycle_end')
+src\app\api\payments\workspace\cancel\route.ts:100:    // If subscription is in trial or manually set up without 
+Razorpay ID, downgrade immediately
+src\app\api\payments\workspace\cancel\route.ts:101:    if (!sub.razorpay_subscription_id) {
+src\app\api\payments\workspace\cancel\route.ts:118:    // Call Razorpay API to cancel subscription at the end of 
+current cycle
+src\app\api\payments\workspace\cancel\route.ts:121:      await 
+razorpay.subscriptions.cancel(sub.razorpay_subscription_id as string, false)
+src\app\api\payments\workspace\cancel\route.ts:123:      console.warn('[workspace/cancel] Razorpay API warning:', 
+rzpErr)
+src\app\api\payments\workspace\cancel\route.ts:124:      // If Razorpay says it's already cancelled or completed, we 
+proceed to update our local DB.
+src\app\api\payments\workspace\subscribe\route.ts:3:import { razorpay, PLANS } from '@/lib/razorpay'
+src\app\api\payments\workspace\subscribe\route.ts:14:// Creates a Razorpay subscription for a workspace and returns 
+the checkout
+src\app\api\payments\workspace\subscribe\route.ts:104:      .select('status, razorpay_subscription_id, 
+razorpay_customer_id')
+src\app\api\payments\workspace\subscribe\route.ts:120:    // status='active' on workspace INSERT — those rows have no 
+razorpay_subscription_id yet.
+src\app\api\payments\workspace\subscribe\route.ts:124:      existingSub?.razorpay_subscription_id &&
+src\app\api\payments\workspace\subscribe\route.ts:137:    // ── STEP 4: Get or create Razorpay customer 
+───────────────────────────
+src\app\api\payments\workspace\subscribe\route.ts:138:    let customerId: string = (existingSub?.razorpay_customer_id 
+as string | null) ?? ''
+src\app\api\payments\workspace\subscribe\route.ts:144:        .select('razorpay_customer_id')
+src\app\api\payments\workspace\subscribe\route.ts:148:      if (devSub?.razorpay_customer_id) {
+src\app\api\payments\workspace\subscribe\route.ts:149:        customerId = devSub.razorpay_customer_id
+src\app\api\payments\workspace\subscribe\route.ts:154:          .select('razorpay_customer_id')
+src\app\api\payments\workspace\subscribe\route.ts:159:        if (wsSub?.razorpay_customer_id) {
+src\app\api\payments\workspace\subscribe\route.ts:160:          customerId = wsSub.razorpay_customer_id
+src\app\api\payments\workspace\subscribe\route.ts:168:        const customer = await razorpay.customers.create({
+src\app\api\payments\workspace\subscribe\route.ts:178:          // We can create a unique email variation or fetch 
+from Razorpay (too expensive)
+src\app\api\payments\workspace\subscribe\route.ts:179:          // Easiest is to append timestamp to email to force 
+creation if Razorpay acts up
+src\app\api\payments\workspace\subscribe\route.ts:182:          const customer = await razorpay.customers.create({
+src\app\api\payments\workspace\subscribe\route.ts:195:    // ── STEP 5: Create Razorpay subscription 
+──────────────────────────────
+src\app\api\payments\workspace\subscribe\route.ts:196:    // automatic → 120 months (~10 years), Razorpay auto-charges 
+every cycle
+src\app\api\payments\workspace\subscribe\route.ts:201:    const subscription = await razorpay.subscriptions.create({
+src\app\api\payments\workspace\subscribe\route.ts:218:      throw new Error('Razorpay subscription creation returned 
+no ID.')
+src\app\api\payments\workspace\subscribe\route.ts:228:          razorpay_subscription_id:  subscription.id,
+src\app\api\payments\workspace\subscribe\route.ts:229:          razorpay_customer_id:      customerId,
+src\app\api\payments\workspace\subscribe\route.ts:244:      key_id:          process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+src\app\api\payments\workspace\verify\route.ts:3:import { razorpay } from '@/lib/razorpay'
+src\app\api\payments\workspace\verify\route.ts:4:import { verifyPaymentSignature } from 
+'@/lib/razorpay/verifySignature'
+src\app\api\payments\workspace\verify\route.ts:15:// Called by the front-end immediately after Razorpay checkout 
+succeeds for a
+src\app\api\payments\workspace\verify\route.ts:17:// cycle dates from Razorpay, then atomically activates the 
+workspace and
+src\app\api\payments\workspace\verify\route.ts:21://   razorpay_payment_id:      string
+src\app\api\payments\workspace\verify\route.ts:22://   razorpay_subscription_id: string
+src\app\api\payments\workspace\verify\route.ts:23://   razorpay_signature:       string
+src\app\api\payments\workspace\verify\route.ts:29:  razorpay_payment_id:      string
+src\app\api\payments\workspace\verify\route.ts:30:  razorpay_subscription_id: string
+src\app\api\payments\workspace\verify\route.ts:31:  razorpay_signature:       string
+src\app\api\payments\workspace\verify\route.ts:49:    const { razorpay_payment_id, razorpay_subscription_id, 
+razorpay_signature, workspace_id } = body
+src\app\api\payments\workspace\verify\route.ts:51:    if (!razorpay_payment_id || !razorpay_subscription_id || 
+!razorpay_signature || !workspace_id) {
+src\app\api\payments\workspace\verify\route.ts:53:        { error: 'MISSING_FIELDS', message: 'razorpay_payment_id, 
+razorpay_subscription_id, razorpay_signature, and workspace_id are required.' },
+src\app\api\payments\workspace\verify\route.ts:58:    // ── STEP 1: Verify Razorpay payment signature 
+─────────────────────────
+src\app\api\payments\workspace\verify\route.ts:60:      razorpay_payment_id,
+src\app\api\payments\workspace\verify\route.ts:61:      razorpay_subscription_id,
+src\app\api\payments\workspace\verify\route.ts:62:      razorpay_signature,
+src\app\api\payments\workspace\verify\route.ts:67:        razorpay_payment_id,
+src\app\api\payments\workspace\verify\route.ts:76:    // ── STEP 2: Fetch authoritative cycle dates from Razorpay 
+─────────────
+src\app\api\payments\workspace\verify\route.ts:77:    const rzpSub = await 
+razorpay.subscriptions.fetch(razorpay_subscription_id)
+src\app\api\payments\workspace\verify\route.ts:161:          razorpay_subscription_id,
+src\app\api\payments\workspace\verify\route.ts:198:        razorpay_payment_id,
+src\app\api\payments\workspace\verify\route.ts:199:        razorpay_subscription_id,
+src\app\api\payments\workspace\verify\route.ts:200:        razorpay_signature,
+src\app\api\webhooks\razorpay\route.ts:3:import { verifyWebhookSignature } from '@/lib/razorpay'
+src\app\api\webhooks\razorpay\route.ts:8:    const signature = (await headers()).get('x-razorpay-signature')
+src\app\api\webhooks\razorpay\route.ts:38:          razorpay_payment_id: payment.id,
+src\app\api\webhooks\razorpay\route.ts:39:          razorpay_order_id: payment.order_id,
+src\app\api\webhooks\razorpay\route.ts:43:        .eq('razorpay_subscription_id', subscription.id)
+src\app\api\webhooks\razorpay\route.ts:53:            razorpay_subscription_id: subscription.id,
+src\app\api\webhooks\razorpay\route.ts:54:            razorpay_customer_id: payment.customer_id,
+src\app\api\webhooks\razorpay\route.ts:74:            razorpay_subscription_id: subscription.id,
+src\app\api\webhooks\razorpay\route.ts:75:            razorpay_customer_id: payment.customer_id,
+src\app\api\webhooks\razorpay\route.ts:101:          .eq('razorpay_subscription_id', subscription.id)
+src\app\api\workspaces\[workspaceId]\route.ts:392:          .select('razorpay_subscription_id, status')
+src\app\api\workspaces\[workspaceId]\route.ts:397:        // Even if the Razorpay API call fails below, the owner MUST 
+be able to resubscribe.
+src\app\api\workspaces\[workspaceId]\route.ts:406:        // Now attempt to cancel on Razorpay's side (best-effort — 
+non-fatal)
+src\app\api\workspaces\[workspaceId]\route.ts:407:        if (wsSub?.razorpay_subscription_id && wsSub.status !== 
+'cancelled') {
+src\app\api\workspaces\[workspaceId]\route.ts:409:            const { razorpay } = await import('@/lib/razorpay')
+src\app\api\workspaces\[workspaceId]\route.ts:411:            await 
+razorpay.subscriptions.cancel(wsSub.razorpay_subscription_id, false)
+src\app\api\workspaces\[workspaceId]\route.ts:413:            // Non-fatal: Razorpay may already have cancelled it 
+(e.g. subscription ended naturally)
+src\app\api\workspaces\[workspaceId]\route.ts:414:            console.warn('[workspaces/[id]] Razorpay subscription 
+cancel failed (non-fatal):', rzpErr)
+src\components\home\PricingSection.tsx:11:import { useRazorpay } from '@/hooks/useRazorpay'
+src\components\home\PricingSection.tsx:37:  const { displayRazorpay } = useRazorpay()
+src\components\home\PricingSection.tsx:70:      displayRazorpay({
+src\components\settings\SettingsBilling.tsx:9:import { useRazorpay } from '@/hooks/useRazorpay'
+src\components\settings\SettingsBilling.tsx:17:  const { displayRazorpay } = useRazorpay()
+src\components\settings\SettingsBilling.tsx:33:      displayRazorpay({
+src\components\settings\SettingsBilling.tsx:201:                    <span className="text-sm font-medium text-white/80 
+font-mono truncate">{subscription.razorpay_subscription_id}</span>
+src\components\subscription\DeveloperProUpgradeModal.tsx:6:import { useRazorpay } from '@/hooks/useRazorpay'
+src\components\subscription\DeveloperProUpgradeModal.tsx:41:  const { displayRazorpay } = useRazorpay()
+src\components\subscription\DeveloperProUpgradeModal.tsx:58:      displayRazorpay({
+src\components\subscription\DeveloperProUpgradeModal.tsx:98:      displayRazorpay({
+src\components\subscription\DeveloperProUpgradeModal.tsx:111:                razorpay_payment_id: 
+response.razorpay_payment_id,
+src\components\subscription\DeveloperProUpgradeModal.tsx:112:                razorpay_order_id: 
+response.razorpay_order_id,
+src\components\subscription\DeveloperProUpgradeModal.tsx:113:                razorpay_signature: 
+response.razorpay_signature,
+src\components\subscription\UpgradePromptPopup.tsx:7:import { useRazorpay } from '@/hooks/useRazorpay'
+src\components\subscription\UpgradePromptPopup.tsx:20:  const { displayRazorpay } = useRazorpay()
+src\components\subscription\UpgradePromptPopup.tsx:36:      displayRazorpay({
+src\components\subscription\WorkspacePlanModal.tsx:6:import { useRazorpay } from '@/hooks/useRazorpay'
+src\components\subscription\WorkspacePlanModal.tsx:21:  const { displayRazorpay } = useRazorpay()
+src\components\subscription\WorkspacePlanModal.tsx:73:      displayRazorpay({
+src\components\subscription\WorkspacePlanModal.tsx:96:              razorpay_payment_id: response.razorpay_payment_id,
+src\components\subscription\WorkspacePlanModal.tsx:97:              razorpay_subscription_id: 
+response.razorpay_subscription_id,
+src\components\subscription\WorkspacePlanModal.tsx:98:              razorpay_signature: response.razorpay_signature,
+src\components\workspace\WorkspaceSettingsModal.tsx:7:import { useRazorpay } from '@/hooks/useRazorpay'
+src\hooks\useRazorpay.ts:5:interface RazorpayOptions {
+src\hooks\useRazorpay.ts:26:interface RazorpayInstance {
+src\hooks\useRazorpay.ts:33:    Razorpay: new (options: RazorpayOptions) => RazorpayInstance
+src\hooks\useRazorpay.ts:37:export function useRazorpay() {
+src\hooks\useRazorpay.ts:42:    if (document.getElementById('razorpay-checkout-js')) {
+src\hooks\useRazorpay.ts:48:    script.id = 'razorpay-checkout-js'
+src\hooks\useRazorpay.ts:49:    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+src\hooks\useRazorpay.ts:59:  const displayRazorpay = useCallback(
+src\hooks\useRazorpay.ts:60:    (options: Omit<RazorpayOptions, 'key'> & { key?: string }) => {
+src\hooks\useRazorpay.ts:61:      if (!isLoaded || typeof window === 'undefined' || !window.Razorpay) {
+src\hooks\useRazorpay.ts:62:        console.error('Razorpay SDK not loaded')
+src\hooks\useRazorpay.ts:66:      const key = options.key || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID
+src\hooks\useRazorpay.ts:69:        console.error('Razorpay key not found')
+src\hooks\useRazorpay.ts:73:      const rzp = new window.Razorpay({
+src\hooks\useRazorpay.ts:87:  return { displayRazorpay, isLoaded }
+src\lib\razorpay\client.ts:1:import Razorpay from 'razorpay'
+src\lib\razorpay\client.ts:3:if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+src\lib\razorpay\client.ts:4:  throw new Error('Razorpay credentials not configured')
+src\lib\razorpay\client.ts:7:if (!process.env.RAZORPAY_DEV_PRO_PLAN_ID || !process.env.RAZORPAY_WORKSPACE_PLAN_ID) {
+src\lib\razorpay\client.ts:8:  throw new Error('Razorpay plan IDs not configured')
+src\lib\razorpay\client.ts:12: * Server-only Razorpay client singleton.
+src\lib\razorpay\client.ts:15:export const razorpay = new Razorpay({
+src\lib\razorpay\client.ts:16:  key_id: process.env.RAZORPAY_KEY_ID,
+src\lib\razorpay\client.ts:17:  key_secret: process.env.RAZORPAY_KEY_SECRET,
+src\lib\razorpay\client.ts:23: * plan_id    — Razorpay Plan ID created in the Razorpay Dashboard
+src\lib\razorpay\client.ts:29:    plan_id: process.env.RAZORPAY_DEV_PRO_PLAN_ID,
+src\lib\razorpay\client.ts:34:    plan_id: process.env.RAZORPAY_WORKSPACE_PLAN_ID,
+src\lib\razorpay\index.ts:2: * Barrel re-export for the Razorpay integration.
+src\lib\razorpay\index.ts:5: *   import { razorpay, PLANS } from '@/lib/razorpay'
+src\lib\razorpay\index.ts:6: *   import { verifyPaymentSignature, verifyWebhookSignature } from '@/lib/razorpay'
+src\lib\razorpay\index.ts:9:export { razorpay, PLANS } from './client'
+src\lib\razorpay\verifySignature.ts:4: * Verifies a Razorpay payment signature after a successful subscription 
+checkout.
+src\lib\razorpay\verifySignature.ts:7: *   HMAC-SHA256(razorpay_payment_id + "|" + razorpay_subscription_id, 
+KEY_SECRET)
+src\lib\razorpay\verifySignature.ts:9: * @see 
+https://razorpay.com/docs/payments/subscriptions/subscription-integration/#step-3-handle-payment-capture
+src\lib\razorpay\verifySignature.ts:12:  razorpay_payment_id: string
+src\lib\razorpay\verifySignature.ts:13:  razorpay_subscription_id: string
+src\lib\razorpay\verifySignature.ts:14:  razorpay_signature: string
+src\lib\razorpay\verifySignature.ts:16:  const { razorpay_payment_id, razorpay_subscription_id, razorpay_signature } = 
+params
+src\lib\razorpay\verifySignature.ts:18:  const body = `${razorpay_payment_id}|${razorpay_subscription_id}`
+src\lib\razorpay\verifySignature.ts:21:    .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET!)
+src\lib\razorpay\verifySignature.ts:27:    Buffer.from(razorpay_signature, 'hex'),
+src\lib\razorpay\verifySignature.ts:32: * Verifies a Razorpay payment signature after a successful manual order 
+checkout.
+src\lib\razorpay\verifySignature.ts:35: *   HMAC-SHA256(razorpay_order_id + "|" + razorpay_payment_id, KEY_SECRET)
+src\lib\razorpay\verifySignature.ts:38:  razorpay_order_id: string
+src\lib\razorpay\verifySignature.ts:39:  razorpay_payment_id: string
+src\lib\razorpay\verifySignature.ts:40:  razorpay_signature: string
+src\lib\razorpay\verifySignature.ts:42:  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = params
+src\lib\razorpay\verifySignature.ts:44:  const body = `${razorpay_order_id}|${razorpay_payment_id}`
+src\lib\razorpay\verifySignature.ts:47:    .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET!)
+src\lib\razorpay\verifySignature.ts:53:    Buffer.from(razorpay_signature, 'hex'),
+src\lib\razorpay\verifySignature.ts:58: * Verifies a Razorpay webhook signature.
+src\lib\razorpay\verifySignature.ts:60: * Razorpay sends `X-Razorpay-Signature` in the request headers.
+src\lib\razorpay\verifySignature.ts:63: * @see https://razorpay.com/docs/webhooks/validate-test/
+src\lib\razorpay\verifySignature.ts:67:    .createHmac('sha256', process.env.RAZORPAY_WEBHOOK_SECRET!)
+src\middleware.ts:50:  '/api/payments(.*)',        // Razorpay subscription & verification
+src\middleware.ts:61:  // 2. Skip Clerk auth for Razorpay webhook — uses its own HMAC signature.
+
+

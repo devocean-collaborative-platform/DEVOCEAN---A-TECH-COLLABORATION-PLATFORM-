@@ -3,6 +3,7 @@ import { HeroSection } from '@/components/home/HeroSection'
 import { StatsSection } from '@/components/home/StatsSection'
 import { ProblemSection } from '@/components/home/ProblemSection'
 import { SolutionSection } from '@/components/home/SolutionSection'
+import { FeatureHighlights } from '@/components/home/FeatureHighlights'
 import { HowItWorks } from '@/components/home/HowItWorks'
 import { DomainsShowcase } from '@/components/home/DomainsShowcase'
 import { TestimonialsSection } from '@/components/home/TestimonialsSection'
@@ -58,6 +59,7 @@ export default async function Home() {
         />
         <ProblemSection />
         <SolutionSection />
+        <FeatureHighlights />
         <HowItWorks />
         <DomainsShowcase />
         <TestimonialsSection />

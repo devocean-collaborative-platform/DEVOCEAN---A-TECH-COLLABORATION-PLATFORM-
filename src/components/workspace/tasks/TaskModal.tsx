@@ -348,8 +348,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     subtasks.map(st => (
                       <div key={st.task_id} className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.05] group">
                         <button
-                          disabled={!canEdit}
-                          onClick={() => onUpdate(st.task_id, { status: st.status === 'done' ? 'todo' : 'done' })}
+                          disabled={!canEdit || (st.status === 'done' && st.metadata?.completed_by_id && st.metadata.completed_by_id !== currentUserId)}
+                          onClick={() => onUpdate(st.task_id, { 
+                            status: st.status === 'done' ? 'todo' : 'done',
+                            metadata: {
+                              ...(st.metadata || {}),
+                              completed_by_id: st.status === 'done' ? null : currentUserId
+                            }
+                          })}
                           className="shrink-0 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {st.status === 'done' ? (
@@ -358,9 +364,25 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                             <Square className="w-4 h-4 text-white/20 group-hover:text-white/40" />
                           )}
                         </button>
-                        <span className={`text-sm font-mona truncate ${st.status === 'done' ? 'text-white/30 line-through' : 'text-white/70'}`}>
+                        <span className={`text-sm font-mona truncate flex-1 ${st.status === 'done' ? 'text-white/30 line-through' : 'text-white/70'}`}>
                           {st.title}
                         </span>
+                        {st.status === 'done' && st.metadata?.completed_by_id && (
+                          <div className="shrink-0 ml-auto flex items-center">
+                            {(() => {
+                              const completer = members.find(m => m.user_id === st.metadata.completed_by_id);
+                              if (!completer) return null;
+                              return (
+                                <img
+                                  src={completer.user?.avatar_url || '/placeholder-avatar.png'}
+                                  alt={completer.user?.full_name || 'Member'}
+                                  title={`Completed by ${completer.user?.full_name}`}
+                                  className="w-5 h-5 rounded-full object-cover border border-white/10 shadow-sm"
+                                />
+                              );
+                            })()}
+                          </div>
+                        )}
                       </div>
                     ))
                   ) : (

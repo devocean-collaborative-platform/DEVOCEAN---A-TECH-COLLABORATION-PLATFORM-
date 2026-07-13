@@ -18,7 +18,8 @@ function paymentDb(supabase: Awaited<ReturnType<typeof createAdminClient>>): { f
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface SubscribeBody {
-  workspace_id:  string
+  workspace_id?: string
+  workspace_data?: { name: string, tech_domain: string, project_type: string }
   payment_mode:  'automatic' | 'manual'
 }
 
@@ -35,10 +36,10 @@ export async function POST(request: Request) {
       return Response.json({ error: 'INVALID_BODY', message: 'Request body must be valid JSON.' }, { status: 400 })
     }
 
-    const { workspace_id, payment_mode } = body
+    const { workspace_id, workspace_data, payment_mode } = body
 
-    if (!workspace_id) {
-      return Response.json({ error: 'MISSING_FIELD', message: 'workspace_id is required.' }, { status: 400 })
+    if (!workspace_id && !workspace_data) {
+      return Response.json({ error: 'MISSING_FIELD', message: 'workspace_id or workspace_data is required.' }, { status: 400 })
     }
 
     if (payment_mode !== 'automatic' && payment_mode !== 'manual') {
@@ -62,57 +63,81 @@ export async function POST(request: Request) {
       return Response.json({ error: 'USER_NOT_FOUND', message: 'User record not found.' }, { status: 404 })
     }
 
-    // ── STEP 2: Verify requester is workspace owner ───────────────────────
-    const { data: membership, error: memberError } = await supabase
-      .from('workspace_members')
-      .select('role')
-      .eq('workspace_id', workspace_id)
-      .eq('user_id', user.id)
-      .eq('status', 'active')
-      .single()
+    // ── STEP 2: Verify requester is workspace owner (if existing) ─────────
+    let existingSub = null;
+    let isCompletedWorkspace = false;
 
-    if (memberError || !membership) {
-      return Response.json(
-        { error: 'NOT_MEMBER', message: 'You are not a member of this workspace.' },
-        { status: 403 },
-      )
+    if (workspace_id) {
+      // First check workspace_members for active membership
+      const { data: membership } = await supabase
+        .from('workspace_members')
+        .select('role')
+        .eq('workspace_id', workspace_id)
+        .eq('user_id', user.id)
+        .in('status', ['active', 'joined'])
+        .maybeSingle()
+
+      // For completed workspaces the owner must always be allowed through.
+      // Fall back to checking if this user is the workspace creator.
+      let isOwner = membership?.role === 'owner'
+      if (!isOwner) {
+        const { data: wsData } = await supabase
+          .from('workspaces')
+          .select('created_by, workspace_status')
+          .eq('id', workspace_id)
+          .single()
+        if (wsData?.created_by === user.id) {
+          isOwner = true
+        } else if (!membership) {
+          return Response.json(
+            { error: 'NOT_MEMBER', message: 'You are not a member of this workspace.' },
+            { status: 403 },
+          )
+        }
+      }
+
+      if (!isOwner) {
+        return Response.json(
+          { error: 'NOT_OWNER', message: 'Only the workspace owner can subscribe.' },
+          { status: 403 },
+        )
+      }
+
+      // ── STEP 3: Check existing subscription status ────────────────────────
+      const { data: existingSubData } = await db
+        .from('workspace_subscriptions')
+        .select('status, razorpay_subscription_id, razorpay_customer_id')
+        .eq('workspace_id', workspace_id)
+        .single()
+        
+      existingSub = existingSubData;
+
+      // Also fetch the workspace status to handle completed workspace reactivation
+      const { data: wsInfo } = await supabase
+        .from('workspaces')
+        .select('workspace_status')
+        .eq('id', workspace_id)
+        .single()
+
+      isCompletedWorkspace = wsInfo?.workspace_status === 'completed'
+
+      // ALREADY_ACTIVE: only block if there is a *real paid* active subscription
+      // AND the workspace is NOT in completed state (owner wanting to reactivate).
+      if (
+        existingSub?.status === 'active' &&
+        existingSub?.razorpay_subscription_id &&
+        !isCompletedWorkspace
+      ) {
+        return Response.json(
+          { error: 'ALREADY_ACTIVE', message: 'This workspace already has an active subscription.' },
+          { status: 409 },
+        )
+      }
     }
 
-    if (membership.role !== 'owner') {
-      return Response.json(
-        { error: 'NOT_OWNER', message: 'Only the workspace owner can subscribe.' },
-        { status: 403 },
-      )
-    }
-
-    // ── STEP 3: Check existing subscription status ────────────────────────
-    const { data: existingSub } = await db
-      .from('workspace_subscriptions')
-      .select('status, razorpay_subscription_id, razorpay_customer_id')
-      .eq('workspace_id', workspace_id)
-      .single()
-
-    // ALREADY_ACTIVE: only block if there is a *real paid* subscription.
-    // The DB trigger fn_create_workspace_subscription auto-creates a row with
-    // status='active' (for admins) or status='trial' (for regular users)
-    // on workspace INSERT — those rows have no razorpay_subscription_id yet.
-    // We must NOT treat a trigger-created 'active' row as a paid subscription.
-    if (existingSub?.status === 'active' && existingSub?.razorpay_subscription_id) {
-      return Response.json(
-        { error: 'ALREADY_ACTIVE', message: 'This workspace already has an active subscription.' },
-        { status: 409 },
-      )
-    }
-
-    if (existingSub?.status === 'completed') {
-      return Response.json(
-        {
-          error:   'WORKSPACE_COMPLETED',
-          message: 'This workspace is completed. Restore it first before subscribing.',
-        },
-        { status: 400 },
-      )
-    }
+    // 'completed' workspaces are explicitly allowed to resubscribe — the owner marked the
+    // project complete which stopped the billing cycle. They can now pay again
+    // to start a fresh billing cycle. The verify endpoint restores workspace_status to 'active'.
 
     // ── STEP 4: Get or create Razorpay customer ───────────────────────────
     let customerId: string = (existingSub?.razorpay_customer_id as string | null) ?? ''
@@ -199,23 +224,25 @@ export async function POST(request: Request) {
     }
 
     // ── STEP 6: Save subscription ID to workspace_subscriptions ──────────
-    const { error: upsertError } = await db
-      .from('workspace_subscriptions')
-      .upsert(
-        {
-          workspace_id,
-          owner_user_id:             user.id,
-          razorpay_subscription_id:  subscription.id,
-          razorpay_customer_id:      customerId,
-          payment_mode,
-          updated_at:                new Date().toISOString(),
-        },
-        { onConflict: 'workspace_id' },
-      )
+    if (workspace_id) {
+      const { error: upsertError } = await db
+        .from('workspace_subscriptions')
+        .upsert(
+          {
+            workspace_id,
+            owner_user_id:             user.id,
+            razorpay_subscription_id:  subscription.id,
+            razorpay_customer_id:      customerId,
+            payment_mode,
+            updated_at:                new Date().toISOString(),
+          },
+          { onConflict: 'workspace_id' },
+        )
 
-    if (upsertError) {
-      console.error('[workspace/subscribe] DB upsert error:', upsertError)
-      // Non-fatal — webhook will reconcile on payment.captured
+      if (upsertError) {
+        console.error('[workspace/subscribe] DB upsert error:', upsertError)
+        // Non-fatal — webhook will reconcile on payment.captured
+      }
     }
 
     // ── STEP 7: Return checkout payload ───────────────────────────────────
@@ -227,6 +254,7 @@ export async function POST(request: Request) {
       user_name:       user.full_name ?? '',
       user_email:      user.email ?? '',
       payment_mode,
+      workspace_data, // Return to frontend to use in verify step
     })
   } catch (err: any) {
     let message = 'Internal Server Error'

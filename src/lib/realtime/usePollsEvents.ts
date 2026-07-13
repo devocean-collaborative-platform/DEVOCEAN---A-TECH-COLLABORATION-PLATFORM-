@@ -1,10 +1,21 @@
 'use client'
 
+// ─────────────────────────────────────────────────────────────────────────────
+// lib/realtime/usePollsEvents.ts  (v2 — singleton client, no connection leaks)
+//
+// KEY FIX: Replaced dedicated createClient() calls from '@supabase/supabase-js'
+// with the shared singleton from '@/lib/supabase/client'. Auth is injected via
+// supabase.realtime.setAuth(token), not by creating a new client per mount.
+// ─────────────────────────────────────────────────────────────────────────────
+
+'use client'
+
 import { useEffect, useRef } from 'react'
-import { createClient as createSupabaseClient } from '@supabase/supabase-js'
+import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@clerk/nextjs'
 import { useTeamStore } from '@/store/useTeamStore'
 import { decryptMessage } from '@/lib/encryption/crypto'
+import type { RealtimeChannel } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/types'
 
 type PollRow     = Database['public']['Tables']['polls']['Row']
@@ -20,6 +31,7 @@ interface UsePollsEventsOptions {
 export function usePollsEvents({ workspaceId, teamKey }: UsePollsEventsOptions) {
   const { getToken } = useAuth()
   const teamKeyRef = useRef(teamKey)
+  const channelRef = useRef<RealtimeChannel | null>(null)
 
   useEffect(() => {
     teamKeyRef.current = teamKey
@@ -29,33 +41,32 @@ export function usePollsEvents({ workspaceId, teamKey }: UsePollsEventsOptions) 
     if (!workspaceId) return
 
     let isSubscribed = true
-    let localClient: any = null
+
+    // ✅ Use the shared singleton client — all channels multiplex over ONE WebSocket
+    const supabase = createClient()
 
     const setup = async () => {
-      // 1. Get a fresh JWT so RLS lets realtime events through
-      let token: string | null = null
+      if (!isSubscribed) return
+
+      // Authenticate the SHARED realtime connection (no new client needed)
       try {
-        token = await getToken({ template: 'supabase' })
+        const token = await getToken({ template: 'supabase' })
+        if (token && isSubscribed) {
+          await supabase.realtime.setAuth(token)
+        }
       } catch (e) {
         console.warn('[usePollsEvents] Could not get auth token, realtime may be restricted')
       }
 
       if (!isSubscribed) return
 
-      // 2. Create dedicated, authenticated Supabase client
-      localClient = createSupabaseClient<Database>(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        token
-          ? { global: { headers: { Authorization: `Bearer ${token}` } } }
-          : {}
-      )
-
-      if (token) {
-        await localClient.realtime.setAuth(token)
+      // Remove stale channel before creating a fresh one
+      if (channelRef.current) {
+        await supabase.removeChannel(channelRef.current)
+        channelRef.current = null
       }
 
-      const channel = localClient
+      const channel = supabase
         .channel(`polls-events:${workspaceId}`)
 
         // ── 1. New Poll ─────────────────────────────────────────────────────
@@ -63,6 +74,7 @@ export function usePollsEvents({ workspaceId, teamKey }: UsePollsEventsOptions) 
           'postgres_changes',
           { event: 'INSERT', schema: 'public', table: 'polls', filter: `workspace_id=eq.${workspaceId}` },
           async (payload: any) => {
+            if (!isSubscribed) return
             const row = payload.new
             let decryptedQuestion = row.question
             if (teamKeyRef.current) {
@@ -77,6 +89,7 @@ export function usePollsEvents({ workspaceId, teamKey }: UsePollsEventsOptions) 
           'postgres_changes',
           { event: 'INSERT', schema: 'public', table: 'poll_options' },
           async (payload: any) => {
+            if (!isSubscribed) return
             const row = payload.new
             const store = useTeamStore.getState()
             const activePolls = store.polls[workspaceId] || []
@@ -92,16 +105,15 @@ export function usePollsEvents({ workspaceId, teamKey }: UsePollsEventsOptions) 
         )
 
         // ── 3. Vote Update (Broadcast) ──────────────────────────────────────────
-        // The API now broadcasts the full list of responses for a poll whenever
+        // The API broadcasts the full list of responses for a poll whenever
         // a user votes (this bypasses RLS/REPLICA IDENTITY limitations).
         .on(
           'broadcast',
           { event: 'poll_vote_update' },
           (payload: any) => {
+            if (!isSubscribed) return
             const data = payload.payload
             if (!data?.poll_id || !data?.responses) return
-            
-            // Instantly sync the store with the exact responses returned by the API
             useTeamStore.getState().setPollResponses(data.poll_id, data.responses)
           }
         )
@@ -111,6 +123,7 @@ export function usePollsEvents({ workspaceId, teamKey }: UsePollsEventsOptions) 
           'postgres_changes',
           { event: 'INSERT', schema: 'public', table: 'meeting_events', filter: `workspace_id=eq.${workspaceId}` },
           async (payload: any) => {
+            if (!isSubscribed) return
             const row = payload.new
             let decryptedTitle = row.title
             let decryptedDesc  = row.description
@@ -137,16 +150,16 @@ export function usePollsEvents({ workspaceId, teamKey }: UsePollsEventsOptions) 
           }
         })
 
-      return channel
+      channelRef.current = channel
     }
 
-    let channelRef: any = null
-    setup().then(ch => { channelRef = ch })
+    setup()
 
     return () => {
       isSubscribed = false
-      if (localClient && channelRef) {
-        void localClient.removeChannel(channelRef)
+      if (channelRef.current) {
+        void supabase.removeChannel(channelRef.current)
+        channelRef.current = null
       }
     }
   }, [workspaceId, getToken])

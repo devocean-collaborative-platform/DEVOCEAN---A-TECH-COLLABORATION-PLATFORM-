@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { createClient as createSupabaseJsClient } from '@supabase/supabase-js'
 import { useAuth } from '@clerk/nextjs'
 import { Skeleton } from '@/components/ui/Skeleton'
 import Image from 'next/image'
@@ -75,20 +74,27 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
   }, [fetchFollowing])
 
   // Realtime: refresh when user_follows changes for this user
+  // ✅ Uses the shared singleton client — no new WebSocket per mount
   useEffect(() => {
     let channel: any = null;
+    let isSubscribed = true;
 
     const setupRealtime = async () => {
-      const token = await getToken({ template: 'supabase' })
-      const supabaseAuth = token 
-        ? createSupabaseJsClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-            { global: { headers: { Authorization: `Bearer ${token}` } } }
-          )
-        : supabase;
+      if (!isSubscribed) return;
 
-      channel = supabaseAuth
+      // Authenticate the SHARED realtime connection (no new client needed)
+      try {
+        const token = await getToken({ template: 'supabase' })
+        if (token && isSubscribed) {
+          await supabase.realtime.setAuth(token)
+        }
+      } catch (e) {
+        console.warn('[SettingsFollowing] Could not get Supabase token')
+      }
+
+      if (!isSubscribed) return;
+
+      channel = supabase
         .channel(`settings-following-${clerkId}`)
         .on(
           'postgres_changes',
@@ -99,7 +105,7 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
             filter: `follower_id=eq.${clerkId}`,
           },
           () => {
-            fetchFollowing()
+            if (isSubscribed) fetchFollowing()
           }
         )
         .subscribe()
@@ -108,6 +114,7 @@ export default function SettingsFollowing({ clerkId, supabaseId }: Props) {
     setupRealtime()
 
     return () => {
+      isSubscribed = false;
       if (channel) supabase.removeChannel(channel)
     }
   }, [clerkId, supabase, fetchFollowing, getToken])

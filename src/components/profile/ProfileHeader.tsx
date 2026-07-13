@@ -451,31 +451,42 @@ export default function ProfileHeader({
       <div className="px-6 md:px-10 pb-8 relative">
         <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start justify-between">
           
-          <div className="flex flex-col sm:flex-row gap-6 items-start w-full">
+          <div className="flex flex-col sm:flex-row gap-2 sm:gap-14 items-start w-full">
             {/* ── Avatar (Overlapping) ── */}
-            <div 
-              onClick={() => setIsZoomed(true)}
-              className="-mt-12 sm:-mt-20 mx-auto sm:mx-0 shrink-0 border-4 border-[#1b1b20] rounded-full w-20 h-20 sm:w-32 sm:h-32 bg-[#1b1b20] shadow-[0_4px_20px_rgba(0,0,0,0.6)] relative z-20 avatar-glow overflow-hidden cursor-pointer group"
-            >
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors z-20 flex items-center justify-center">
-                  <div className="opacity-0 group-hover:opacity-100 transition-opacity">
-                    <span className="text-[10px] font-black text-white uppercase tracking-tighter bg-black/40 px-2 py-1 rounded-full backdrop-blur-sm border border-white/10">VIEW</span>
+            <div className="relative mx-0 sm:mx-0 -mt-12 sm:-mt-20 z-20 shrink-0 w-fit">
+              <div 
+                onClick={() => setIsZoomed(true)}
+                className="border-4 border-[#1b1b20] rounded-full w-20 h-20 sm:w-32 sm:h-32 bg-[#1b1b20] shadow-[0_4px_20px_rgba(0,0,0,0.6)] relative avatar-glow overflow-hidden cursor-pointer group"
+              >
+                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors z-20 flex items-center justify-center">
+                    <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                      <span className="text-[10px] font-black text-white uppercase tracking-tighter bg-black/40 px-2 py-1 rounded-full backdrop-blur-sm border border-white/10">VIEW</span>
+                    </div>
                   </div>
-                </div>
-                <Image 
-                  src={imgError ? defaultAvatar : (profile.avatar_url || defaultAvatar)} 
-                  alt={profile.full_name} 
-                  fill
-                  sizes="(max-width: 640px) 80px, 128px"
-                  className="object-cover border-none relative z-10 transition-transform duration-500 group-hover:scale-110"
-                  onError={() => setImgError(true)}
-                />
+                  <Image 
+                    src={imgError ? defaultAvatar : (profile.avatar_url || defaultAvatar)} 
+                    alt={profile.full_name} 
+                    fill
+                    sizes="(max-width: 640px) 80px, 128px"
+                    className="object-cover border-none relative z-10 transition-transform duration-500 group-hover:scale-110"
+                    onError={() => setImgError(true)}
+                  />
+              </div>
+              <div 
+                className="absolute bottom-4 sm:bottom-8 right-0 translate-x-[95%] text-black font-lexend font-extrabold text-[10px] uppercase px-3 py-1.5 rounded-lg whitespace-nowrap z-30 border-t border-white/50 backdrop-blur-sm" 
+                style={{ 
+                  backgroundColor: STATUS_CONFIG[localStatus]?.color || '#22C55E',
+                  boxShadow: `0 0 20px ${STATUS_CONFIG[localStatus]?.color || '#22C55E'}, inset 0 2px 4px rgba(255,255,255,0.5)`
+                }}
+              >
+                {STATUS_CONFIG[localStatus]?.label || 'Open to Collaborate'}
+              </div>
             </div>
 
             {/* ── Main Info Column ── */}
-            <div className="flex-1 min-w-0 pt-3 sm:pt-4 relative z-20 text-center sm:text-left">
-              <div className="flex flex-wrap items-start justify-center sm:justify-start gap-3 mb-1">
-                <h1 className="text-[22px] sm:text-3xl font-black text-foreground flex flex-wrap items-center justify-center sm:justify-start gap-3">
+            <div className="flex-1 min-w-0 pt-0 sm:pt-12 relative z-20 text-left">
+              <div className="flex flex-wrap items-start justify-start gap-3 mb-1">
+                <h1 className="text-[22px] sm:text-3xl font-black text-foreground flex flex-wrap items-center justify-start gap-3">
                   {profile.full_name}
                   <VerifiedBadge 
                     isAdmin={profile.is_admin} 
@@ -507,7 +518,7 @@ export default function ProfileHeader({
               </div>
 
               {profile.primary_profession && (
-                <div className="text-emerald-400 font-black text-sm md:text-base mt-2 tracking-tight uppercase flex items-center justify-center sm:justify-start gap-2">
+                <div className="text-emerald-400 font-black text-sm md:text-base mt-2 tracking-tight uppercase flex items-center justify-start gap-2">
                   <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.6)]"></div>
                   {profile.primary_profession}
                 </div>
@@ -515,13 +526,13 @@ export default function ProfileHeader({
 
               {/* Tagline / About */}
               {profile.tagline && (
-                <p className="text-gray-400 text-[12px] sm:text-[15px] font-lexend font-medium leading-relaxed max-w-2xl opacity-80 mt-2 mx-auto sm:mx-0">
+                <p className="text-gray-400 text-[12px] sm:text-[15px] font-lexend font-medium leading-relaxed max-w-2xl opacity-80 mt-2 mx-0">
                   {profile.tagline || profile.about || "Crafting the future of collaborative architectures on the DEVOCEAN network."}
                 </p>
               )}
 
               {/* Email Visibility */}
-              <div className="mt-3 flex items-center justify-center sm:justify-start gap-2">
+              <div className="mt-3 flex items-center justify-start gap-2">
                 {(profile.show_email_publicly || isOwner) && profile.email ? (
                   <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/5 shadow-inner group/email transition-all hover:bg-white/[0.06]">
                     <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.6)]" />
@@ -536,36 +547,7 @@ export default function ProfileHeader({
               </div>
 
 
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-4 mt-2">
-                {isOwner ? (
-                  <StatusDropdown 
-                    currentStatus={localStatus}
-                    onStatusChange={async (newStatus) => {
-                      setLocalStatus(newStatus as any) // Optimistic update
-                      try {
-                        await fetch('/api/users/me', { 
-                          method: 'PUT', 
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ current_status: newStatus }) 
-                        });
-                        toast.success('Availability status updated real-time');
-                      } catch (err) {
-                        setLocalStatus(profile.current_status) // Revert on error
-                        toast.error('Failed to update status')
-                      }
-                    }}
-                  />
-                ) : (
-                  <div
-                    className="inline-flex items-center gap-2 text-[11px] uppercase tracking-widest font-bold px-2.5 py-1 rounded"
-                    style={{ color: status.color, backgroundColor: `${status.color}15` }}
-                  >
-                    {status.label}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between w-full max-w-md mb-6 bg-white/[0.02] rounded-2xl p-4 sm:bg-transparent sm:p-0">
+              <div className="mt-6 flex items-center justify-between w-full max-w-md mb-6 bg-white/[0.02] rounded-2xl p-4 sm:bg-transparent sm:p-0">
                 <div className="flex flex-col items-center flex-1">
                   <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
                     {followerCount}

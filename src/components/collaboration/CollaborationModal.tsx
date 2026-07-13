@@ -93,8 +93,7 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
 
   // Validators for next steps
   const canGoToStep2 = () => {
-    if (existingWorkspaces.length === 0) return workspaceName.length > 0
-    if (workspaceOption === 'new') return workspaceName.length > 0
+    if (existingWorkspaces.length === 0) return false
     if (workspaceOption === 'existing') return workspaceId.length > 0
     return false
   }
@@ -122,9 +121,9 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
     try {
       const payload = {
         receiver_id: receiver.id,
-        workspace_option: (existingWorkspaces.length === 0 || workspaceOption === 'new') ? 'new' : 'existing',
-        workspace_id: workspaceOption === 'existing' ? workspaceId : undefined,
-        workspace_name: (workspaceOption === 'new' || existingWorkspaces.length === 0) ? workspaceName : undefined,
+        workspace_option: 'existing' as const,
+        workspace_id: workspaceId,
+        workspace_name: workspaceName,
         project_title: projectTitle,
         project_description: projectDescription,
         project_purpose: projectPurpose.toLowerCase(),

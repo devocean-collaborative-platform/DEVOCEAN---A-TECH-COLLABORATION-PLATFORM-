@@ -365,13 +365,13 @@ export default function OnboardingForm({ initialName, initialUsername }: Props) 
                     name="tagline"
                     value={formData.tagline}
                     onChange={handleChange}
-                    maxLength={120}
+                    maxLength={250}
                     className="w-full bg-[#0A0A0A] border border-white/5 text-white rounded-lg sm:rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 focus:outline-none focus:border-blue-500/50 transition-all text-[11px] sm:text-xs"
                     placeholder="Describe yourself in a few words..."
                   />
                   <div className="flex justify-end">
                     <span className={`text-[8px] sm:text-[9px] font-bold ${formData.tagline.length > 100 ? 'text-orange-400' : 'text-gray-600'}`}>
-                      {formData.tagline.length} / 120
+                      {formData.tagline.length} / 250
                     </span>
                   </div>
                 </div>

@@ -25,7 +25,7 @@ export const UpdateUserSchema = z
       .max(30)
       .regex(/^[a-z0-9_-]+$/, 'Only lowercase letters, numbers, _ or -')
       .optional(),
-    tagline:            z.string().max(120).optional().nullable(),
+    tagline:            z.string().max(250).optional().nullable(),
     about:              z.string().max(500).optional().nullable(),
 
     // Domain & status

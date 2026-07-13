@@ -164,6 +164,63 @@ export async function POST(request: NextRequest) {
     const techDomain  = receiver.primary_domain ?? currentUser.primary_domain ?? 'General'
 
     // ═══════════════════════════════════════════════════════════════════════
+    // STEP 7: Payment-gating — verify workspace is active and owned by sender
+    //
+    // SECURITY: workspace_option='new' is explicitly blocked. Workspace must
+    // already exist, be 'active', and be owned by the sender.
+    // This prevents bypassing the ₹399 payment via collaboration requests.
+    // ═══════════════════════════════════════════════════════════════════════
+
+    // Double-check: reject 'new' at the route level even if schema is bypassed
+    if ((data as any).workspace_option === 'new') {
+      return Response.json(
+        { error: 'PAYMENT_REQUIRED', message: 'You must create and activate a workspace (with payment) before inviting collaborators. Visit the Active Team tab.' },
+        { status: 403 },
+      )
+    }
+
+    // Verify the workspace_id is active and the sender is the owner/admin
+    const { data: wsCheck, error: wsCheckError } = await adminClient
+      .from('workspaces')
+      .select('id, workspace_status, created_by')
+      .eq('id', data.workspace_id!)
+      .single()
+
+    if (wsCheckError || !wsCheck) {
+      return Response.json(
+        { error: 'WORKSPACE_NOT_FOUND', message: 'The workspace does not exist.' },
+        { status: 404 },
+      )
+    }
+
+    if (wsCheck.workspace_status !== 'active') {
+      return Response.json(
+        { error: 'WORKSPACE_NOT_ACTIVE', message: 'The workspace must be active (payment completed) before you can invite collaborators.' },
+        { status: 403 },
+      )
+    }
+
+    // Verify the sender is an owner or admin of the workspace
+    const { data: senderMembership, error: senderMembershipError } = await adminClient
+      .from('workspace_members')
+      .select('role')
+      .eq('workspace_id', data.workspace_id!)
+      .eq('user_id', currentUser.id)
+      .in('role', ['owner', 'admin'])
+      .in('status', ['active', 'joined'])
+      .maybeSingle()
+
+    if (senderMembershipError || !senderMembership) {
+      // Fallback: allow if they are the creator
+      if (wsCheck.created_by !== currentUser.id) {
+        return Response.json(
+          { error: 'NOT_AUTHORITY', message: 'Only the workspace owner or admin can send collaboration invites.' },
+          { status: 403 },
+        )
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
     // STEP 8: Call the atomic PostgreSQL function
     //
     // fn_send_collaboration_request runs entirely inside a DB transaction.

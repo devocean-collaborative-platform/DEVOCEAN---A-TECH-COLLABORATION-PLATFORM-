@@ -4,7 +4,6 @@ import { GitPullRequest, CheckCircle2, XCircle, MessageSquare, ExternalLink, Che
 import { cn } from '@/lib/utils/cn'
 import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@clerk/nextjs'
-import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 
 interface CodeReviewRequestCardProps {
   message: any
@@ -75,23 +74,15 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
 
         if (!isSubscribed) return
 
-        // Create an authenticated client to satisfy RLS for both fetch and realtime
-        const authSupabase = createSupabaseClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL!,
-          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-          {
-            global: {
-              headers: token ? { Authorization: `Bearer ${token}` } : {}
-            }
-          }
-        )
+        // ✅ Use the shared singleton client — auth set via setAuth, no new WebSocket
+        const supabase = createClient()
 
         if (token) {
-          await authSupabase.realtime.setAuth(token)
+          await supabase.realtime.setAuth(token)
         }
 
         // 1. Fetch current status & approval_status directly from the database
-        const { data, error } = await authSupabase
+        const { data, error } = await supabase
           .from('code_review_requests')
           .select('status, approval_status')
           .eq('review_id', reviewData.payload.reviewId)
@@ -110,7 +101,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
         if (!isSubscribed) return
 
         // 2. Subscribe to real-time updates for this code review request
-        channel = authSupabase
+        channel = supabase
           .channel(`review-sync-${reviewData.payload.reviewId}`)
           .on(
             'postgres_changes',
@@ -142,7 +133,8 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
     return () => {
       isSubscribed = false
       if (channel) {
-        channel.unsubscribe()
+        // ✅ Use removeChannel (not just unsubscribe) for proper cleanup
+        void createClient().removeChannel(channel)
       }
     }
   }, [reviewData?.payload?.reviewId, getToken])

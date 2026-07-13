@@ -172,7 +172,7 @@ export async function PATCH(request: Request) {
       upsertData.company_name = upsertData.company_name.trim().slice(0, 100);
     }
     
-    if (upsertData.tagline) upsertData.tagline = upsertData.tagline.trim().slice(0, 120)
+    if (upsertData.tagline) upsertData.tagline = upsertData.tagline.trim().slice(0, 250)
     if (upsertData.position_in_company) upsertData.position_in_company = upsertData.position_in_company.trim().slice(0, 100)
     if (upsertData.location) upsertData.location = upsertData.location.trim().slice(0, 100)
     if (upsertData.about) upsertData.about = upsertData.about.trim().slice(0, 2000)

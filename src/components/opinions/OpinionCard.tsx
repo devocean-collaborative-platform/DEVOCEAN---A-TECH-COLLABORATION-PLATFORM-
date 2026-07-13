@@ -4,11 +4,13 @@ import React, { useState, useMemo, useEffect } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { formatDistanceToNow } from 'date-fns'
-import { Heart, MessageSquare, Share2, MoreHorizontal, Bookmark, X, Send, Trash2, Edit2 } from 'lucide-react'
+import { Heart, MessageSquare, Share2, Bookmark, Send, Smile, X, MoreHorizontal, ThumbsUp, Edit2, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { useQueryClient, useQuery, useMutation } from '@tanstack/react-query'
 import { useUser } from '@clerk/nextjs'
+import { useQueryClient, useQuery, useMutation } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
+import EmojiPicker, { Theme } from 'emoji-picker-react'
+import * as Popover from '@radix-ui/react-popover'
 import { OpinionFeedItem, UIComment } from '@/types/opinion.types'
 import { useOptimisticOpinionLike } from '@/hooks/useOptimisticOpinionLike'
 import { Pill } from '@/components/ui/Pill'
@@ -114,6 +116,15 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
   const [showOptions, setShowOptions] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isSaved, setIsSaved] = useState(!!opinion.user_saved)
+  const [visibleCommentsCount, setVisibleCommentsCount] = useState(3)
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false)
+  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null)
+  const commonEmojis = ['😂', '👍', '❤️', '🔥', '🙌', '💯', '👏', '🤔', '👀', '✨']
+
+  const onEmojiClick = (emoji: string) => {
+    setCommentInput(prev => prev + emoji)
+    setShowEmojiPicker(false)
+  }
 
   // Sync state with props when feed refetches or filters
   useEffect(() => {
@@ -328,7 +339,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
       <article 
         id={`opinion-${opinion.id}`}
         className={cn(
-          "relative overflow-hidden group scroll-mt-24 transition-all duration-500",
+          "relative group scroll-mt-24 transition-all duration-500",
           isDayMode 
             ? "bg-white border-b border-gray-200 sm:rounded-lg sm:border sm:shadow-sm p-4 sm:p-5" 
             : "neumorphic-container sm:rounded-[1.5rem] p-4 sm:p-6"
@@ -617,11 +628,11 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               className={cn(
                 "flex items-center gap-2 text-xs font-black transition-all group/btn",
                 isLiked 
-                  ? "text-red-500" 
-                  : (isDayMode ? "text-black/30 hover:text-red-500" : "text-muted-foreground hover:text-red-500")
+                  ? "text-blue-500" 
+                  : (isDayMode ? "text-black/30 hover:text-blue-500" : "text-muted-foreground hover:text-blue-500")
               )}
             >
-              <Heart className={cn("w-5 h-5 transition-transform group-hover/btn:scale-110", isLiked && "fill-current")} />
+              <ThumbsUp className={cn("w-5 h-5 transition-transform group-hover/btn:scale-110", isLiked && "fill-current")} />
               {likeCount}
             </button>
 
@@ -670,7 +681,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden mt-3 pt-4"
+              className="mt-3 pt-4 overflow-visible"
             >
               {/* Comment Input */}
               <div className="flex gap-4 mb-8">
@@ -694,31 +705,73 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                       </button>
                     </div>
                   )}
-                  <div className="relative group/input">
+                  <div className="relative group/input flex-1">
                     <input 
                       type="text" 
                       value={commentInput}
                       onChange={(e) => setCommentInput(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleSendComment()}
-                      placeholder={replyingTo ? "Write a reply..." : "Add to the discussion..."}
+                      placeholder={replyingTo ? "Write a reply..." : "Add a comment..."}
                       className={cn(
-                        "w-full rounded-xl py-2 pl-4 pr-12 text-[12px] transition-all focus:outline-none focus:ring-2",
+                        "w-full rounded-full py-2 pl-4 pr-24 text-[13px] transition-all focus:outline-none focus:ring-2",
                         isDayMode 
-                          ? "bg-black/[0.03] text-black placeholder-black/20 focus:ring-purple-500/10 focus:bg-white border border-transparent focus:border-purple-500/20 shadow-inner" 
-                          : "bg-white/5 text-foreground placeholder-white/20 focus:ring-purple-500/20 focus:bg-white/10 border border-white/5 shadow-inner"
+                          ? "bg-black/[0.04] text-black placeholder-black/30 focus:ring-purple-500/10 focus:bg-white border border-transparent focus:border-purple-500/20 shadow-inner" 
+                          : "bg-white/5 text-foreground placeholder-white/30 focus:ring-purple-500/20 focus:bg-white/10 border border-white/5 shadow-inner"
                       )}
                       disabled={postComment.isPending}
                     />
-                    <button 
-                      onClick={handleSendComment}
-                      disabled={postComment.isPending || !commentInput.trim()}
-                      className={cn(
-                        "absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg transition-all shadow-lg active:scale-95",
-                        commentInput.trim() ? "bg-purple-600 text-white shadow-purple-500/20" : "bg-black/10 text-black/20"
-                      )}
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                      <div className="relative">
+                        <Popover.Root open={showEmojiPicker} onOpenChange={setShowEmojiPicker}>
+                          <Popover.Trigger asChild>
+                            <button
+                              className={cn(
+                                "p-1.5 rounded-full transition-colors flex items-center justify-center",
+                                isDayMode ? "text-black/60 hover:bg-black/5 hover:text-black/80" : "text-white/60 hover:bg-white/10 hover:text-white/80"
+                              )}
+                            >
+                              <Smile className="w-5 h-5" />
+                            </button>
+                          </Popover.Trigger>
+                          <Popover.Portal>
+                            <Popover.Content 
+                              className="z-[9999]" 
+                              sideOffset={5} 
+                              collisionPadding={10}
+                            >
+                              <div
+                                data-lenis-prevent
+                                style={{ touchAction: 'pan-y', overscrollBehavior: 'contain' }}
+                                onWheel={(e) => e.stopPropagation()}
+                                onTouchStart={(e) => e.stopPropagation()}
+                                onTouchMove={(e) => e.stopPropagation()}
+                              >
+                                <EmojiPicker 
+                                  onEmojiClick={(emojiData) => {
+                                    onEmojiClick(emojiData.emoji)
+                                    setShowEmojiPicker(false)
+                                  }} 
+                                  theme={isDayMode ? Theme.LIGHT : Theme.DARK}
+                                  height={450}
+                                />
+                              </div>
+                            </Popover.Content>
+                          </Popover.Portal>
+                        </Popover.Root>
+                      </div>
+                      <button 
+                        onClick={handleSendComment}
+                        disabled={postComment.isPending || !commentInput.trim()}
+                        className={cn(
+                          "p-1.5 rounded-full transition-all shadow-sm active:scale-95 flex items-center justify-center",
+                          commentInput.trim() 
+                            ? "bg-purple-600 text-white shadow-purple-500/20 hover:bg-purple-700" 
+                            : "bg-purple-500/10 text-purple-500/40 dark:bg-purple-500/10 dark:text-purple-500/50"
+                        )}
+                      >
+                        <Send className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -732,92 +785,140 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                     No comments yet. Start the conversation!
                   </div>
                 ) : (
-                  commentsTree.map(comment => (
-                    <div key={comment.id} className="flex gap-4">
+                  <>
+                  {commentsTree.slice(0, visibleCommentsCount).map(comment => (
+                    <div key={comment.id} className="flex gap-2 sm:gap-3 relative">
                       <Link href={`/profile/${comment.user?.id || '#'}`} className={cn(
-                        "w-8 h-8 shrink-0 shadow-sm block relative overflow-hidden rounded-full",
+                        "w-7 h-7 sm:w-10 sm:h-10 shrink-0 shadow-sm block relative overflow-hidden rounded-full mt-1",
                         !isDayMode && "avatar-glow"
                       )}>
                         <Image 
                           src={comment.user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${comment.user?.id || comment.id}`} 
                           alt="" 
                           fill 
-                          sizes="32px" 
+                          sizes="40px" 
                           className="object-cover" 
                         />
                       </Link>
-                      <div className="flex-1 min-w-0">
-                        <div className={cn(
-                          "rounded-2xl rounded-tl-sm px-3 py-2 sm:px-4 sm:py-3 transition-colors",
-                          isDayMode 
-                            ? "bg-black/[0.02] border border-black/5 hover:bg-black/[0.04]" 
-                            : "bg-white/[0.03] border border-white/5 hover:bg-white/[0.05]"
-                        )}>
-                          <div className="flex items-center justify-between mb-1">
-                            <div className="flex items-center gap-2">
+                      <div className="flex-1 min-w-0 min-w-0">
+                        <div className="px-0 py-1 transition-colors relative group/comment bg-transparent">
+                          <div className="flex items-start justify-between">
+                            <div className="flex flex-col">
                               <Link href={`/profile/${comment.user?.id || '#'}`} className={cn(
-                                "font-bold text-[13px] tracking-wide hover:underline decoration-current/30 truncate",
+                                "font-semibold text-[13px] hover:underline decoration-current/30 truncate flex items-center gap-1.5",
                                 isDayMode ? "text-black" : "text-foreground"
                               )}>
                                 {comment.user?.full_name || 'Member'}
+                                <VerifiedBadge 
+                                  tier={(comment.user as any)?.subscription_tier} 
+                                  isAdmin={(comment.user as any)?.user_role === 'admin'} 
+                                  isVerified={(comment.user as any)?.is_verified}
+                                  size="sm" 
+                                />
+                                {(comment.user as any)?.primary_domain && (
+                                  <span className="text-[10px] font-normal px-1.5 py-0.5 rounded-sm bg-black/5 dark:bg-white/10 opacity-70">
+                                    {(comment.user as any).primary_domain}
+                                  </span>
+                                )}
                               </Link>
+                              {comment.user && (comment.user as any).tagline && (
+                                <span className={cn("text-[11.5px] mt-0.5 line-clamp-1", isDayMode ? "text-[#00000070]" : "text-white/60")}>
+                                  {(comment.user as any).tagline}
+                                </span>
+                              )}
                             </div>
-                            <span className={cn("text-[9px] font-medium opacity-30", isDayMode ? "text-black" : "text-white")}>
-                              {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className={cn("text-[11px] font-medium opacity-50", isDayMode ? "text-black" : "text-white")}>
+                                {formatDistanceToNow(new Date(comment.created_at), { addSuffix: false })}
+                              </span>
+                              <Popover.Root open={openDropdownId === comment.id} onOpenChange={(open) => setOpenDropdownId(open ? comment.id : null)}>
+                                <Popover.Trigger asChild>
+                                  <button
+                                    className="p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-black/50 dark:text-white/70 transition-colors"
+                                  >
+                                    <MoreHorizontal className="w-4 h-4" />
+                                  </button>
+                                </Popover.Trigger>
+                                <Popover.Portal>
+                                  <Popover.Content 
+                                    className={cn(
+                                      "w-36 rounded-lg shadow-xl border overflow-hidden z-[60]",
+                                      isDayMode ? "bg-white border-black/5" : "bg-zinc-900 border-white/10"
+                                    )}
+                                    align="end"
+                                    sideOffset={5}
+                                  >
+                                    <Link 
+                                      href={`/profile/${comment.user?.id || '#'}`}
+                                      className={cn(
+                                        "block px-3 py-2 text-xs font-medium transition-colors text-left w-full",
+                                        isDayMode ? "hover:bg-black/5 text-black" : "hover:bg-white/5 text-white"
+                                      )}
+                                    >
+                                      See profile
+                                    </Link>
+                                    {(comment.user?.clerk_id === user?.id || opinion.user?.clerk_id === user?.id || isAdmin) && (
+                                      <button
+                                        onClick={() => {
+                                          if (window.confirm('Delete this comment permanently?')) {
+                                            deleteComment.mutate(comment.id)
+                                          }
+                                          setOpenDropdownId(null)
+                                        }}
+                                        className="block px-3 py-2 text-xs font-medium text-red-500 hover:bg-red-500/10 transition-colors text-left w-full"
+                                      >
+                                        Delete
+                                      </button>
+                                    )}
+                                  </Popover.Content>
+                                </Popover.Portal>
+                              </Popover.Root>
+                            </div>
                           </div>
-                          <p className={cn(
-                            "text-[11px] sm:text-[12px] leading-relaxed break-words whitespace-pre-wrap",
-                            isDayMode ? "text-black/70" : "text-foreground/80"
-                          )}>
+                          <p 
+                            className={cn(
+                              "text-[11px] sm:text-[13px] mt-1 sm:mt-2 leading-relaxed break-words whitespace-pre-wrap font-normal",
+                              isDayMode ? "text-[#000000e6]" : "text-foreground/90"
+                            )}
+                            style={{ fontFamily: "-apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Fira Sans', Ubuntu, Oxygen, 'Oxygen Sans', Cantarell, 'Droid Sans', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Lucida Grande', Helvetica, Arial, sans-serif" }}
+                          >
                             {comment.body}
                           </p>
                         </div>
                         
-                        <div className="flex items-center gap-6 mt-2 ml-4 text-[11px] font-bold tracking-tight">
+                        <div className="flex items-center gap-4 mt-1.5 ml-2 text-[12px] font-semibold tracking-tight">
                           <button 
                             onClick={() => toggleCommentLike.mutate({ commentId: comment.id, isLiked: !!comment.user_liked })}
                             className={cn(
-                              "transition-all flex items-center gap-1.5",
+                              "transition-all flex items-center gap-1",
                               comment.user_liked 
-                                ? "text-red-500" 
-                                : (isDayMode ? "text-black/30 hover:text-red-500" : "text-white/20 hover:text-red-400")
+                                ? "text-blue-500" 
+                                : (isDayMode ? "text-black/40 hover:text-blue-500" : "text-white/40 hover:text-blue-400")
                             )}
                           >
                             <Heart className={cn("w-3.5 h-3.5", comment.user_liked && "fill-current")} />
-                            {comment.like_count > 0 && comment.like_count}
+                            Like {comment.like_count > 0 && <span className="ml-1 opacity-70 font-normal">({comment.like_count})</span>}
                           </button>
+                          <div className="w-px h-3 bg-black/10 dark:bg-white/10" />
                           <button 
                             onClick={() => setReplyingTo({ id: comment.id, name: comment.user?.full_name || 'User' })} 
                             className={cn(
-                              "transition-colors",
-                              isDayMode ? "text-black/30 hover:text-purple-600" : "text-white/20 hover:text-purple-400"
+                              "transition-colors flex items-center gap-1",
+                              isDayMode ? "text-black/40 hover:text-black/70" : "text-white/40 hover:text-white/70"
                             )}
                           >
+                            <MessageSquare className="w-3.5 h-3.5" />
                             Reply
                           </button>
-                          {(comment.user?.clerk_id === user?.id || opinion.user?.clerk_id === user?.id || isAdmin) && (
-                            <button 
-                              onClick={() => {
-                                if (window.confirm('Delete this comment permanently?')) {
-                                  deleteComment.mutate(comment.id)
-                                }
-                              }}
-                              className="text-red-500/40 hover:text-red-500 transition-colors ml-auto"
-                              title="Delete comment"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
                         </div>
 
                         {/* Nested Replies */}
                         {comment.replies && comment.replies.length > 0 && (
                           <div className="mt-4 flex flex-col gap-4">
                             {comment.replies.map(reply => (
-                              <div key={reply.id} className="flex gap-4">
+                              <div key={reply.id} className="flex gap-3">
                                 <Link href={`/profile/${reply.user?.id || '#'}`} className={cn(
-                                  "w-8 h-8 shrink-0 shadow-sm block relative overflow-hidden rounded-full",
+                                  "w-8 h-8 shrink-0 shadow-sm block relative overflow-hidden rounded-full mt-1",
                                   !isDayMode && "avatar-glow"
                                 )}>
                                   <Image 
@@ -829,65 +930,110 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                                   />
                                 </Link>
                                 <div className="flex-1 min-w-0">
-                                    <div className={cn(
-                                      "rounded-2xl rounded-tl-sm px-3 py-2 sm:px-4 sm:py-3 border transition-colors",
-                                      isDayMode 
-                                        ? "bg-black/[0.04] border-black/5" 
-                                        : "bg-white/[0.04] border-white/5"
-                                    )}>
-                                      <div className="flex items-center justify-between mb-1">
-                                        <Link href={`/profile/${reply.user?.id || '#'}`} className={cn(
-                                          "text-[12px] font-bold truncate hover:underline decoration-current/30",
-                                          isDayMode ? "text-black" : "text-white/90"
-                                        )}>
-                                          {reply.user?.full_name || 'Member'}
-                                        </Link>
-                                        <span className={cn("text-[9px] font-medium opacity-30", isDayMode ? "text-black" : "text-white")}>
-                                          {formatDistanceToNow(new Date(reply.created_at))} ago
-                                        </span>
+                                    <div className="px-0 py-1 transition-colors relative group/reply bg-transparent">
+                                      <div className="flex items-start justify-between">
+                                        <div className="flex flex-col">
+                                          <Link href={`/profile/${reply.user?.id || '#'}`} className={cn(
+                                            "font-semibold text-[12px] hover:underline decoration-current/30 truncate flex items-center gap-1.5",
+                                            isDayMode ? "text-black" : "text-white"
+                                          )}>
+                                            {reply.user?.full_name || 'Member'}
+                                            <VerifiedBadge 
+                                              tier={(reply.user as any)?.subscription_tier} 
+                                              isAdmin={(reply.user as any)?.user_role === 'admin'} 
+                                              isVerified={(reply.user as any)?.is_verified}
+                                              size="sm" 
+                                            />
+                                          </Link>
+                                          {reply.user && (reply.user as any).tagline && (
+                                            <span className={cn("text-[11px] mt-0.5 line-clamp-1", isDayMode ? "text-[#00000070]" : "text-white/60")}>
+                                              {(reply.user as any).tagline}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                          <span className={cn("text-[10px] font-medium opacity-50", isDayMode ? "text-black" : "text-white")}>
+                                            {formatDistanceToNow(new Date(reply.created_at), { addSuffix: false })}
+                                          </span>
+                                            <Popover.Root open={openDropdownId === reply.id} onOpenChange={(open) => setOpenDropdownId(open ? reply.id : null)}>
+                                              <Popover.Trigger asChild>
+                                                <button
+                                                  className="p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10 text-black/50 dark:text-white/70 transition-colors"
+                                                >
+                                                  <MoreHorizontal className="w-3.5 h-3.5" />
+                                                </button>
+                                              </Popover.Trigger>
+                                              <Popover.Portal>
+                                                <Popover.Content 
+                                                  className={cn(
+                                                    "w-36 rounded-lg shadow-xl border overflow-hidden z-[60]",
+                                                    isDayMode ? "bg-white border-black/5" : "bg-zinc-900 border-white/10"
+                                                  )}
+                                                  align="end"
+                                                  sideOffset={5}
+                                                >
+                                                  <Link 
+                                                    href={`/profile/${reply.user?.id || '#'}`}
+                                                    className={cn(
+                                                      "block px-3 py-2 text-xs font-medium transition-colors text-left w-full",
+                                                      isDayMode ? "hover:bg-black/5 text-black" : "hover:bg-white/5 text-white"
+                                                    )}
+                                                  >
+                                                    See profile
+                                                  </Link>
+                                                  {(reply.user?.clerk_id === user?.id || opinion.user?.clerk_id === user?.id || isAdmin) && (
+                                                    <button
+                                                      onClick={() => {
+                                                        if (window.confirm('Delete this reply permanently?')) {
+                                                          deleteComment.mutate(reply.id)
+                                                        }
+                                                        setOpenDropdownId(null)
+                                                      }}
+                                                      className="block px-3 py-2 text-xs font-medium text-red-500 hover:bg-red-500/10 transition-colors text-left w-full"
+                                                    >
+                                                      Delete
+                                                    </button>
+                                                  )}
+                                                </Popover.Content>
+                                              </Popover.Portal>
+                                            </Popover.Root>
+                                        </div>
                                       </div>
-                                      <p className={cn(
-                                        "text-[12px] leading-relaxed",
-                                        isDayMode ? "text-black/60" : "text-white/70"
-                                      )}>
+                                      <p 
+                                        className={cn(
+                                          "text-[12.5px] mt-1.5 leading-relaxed font-normal",
+                                          isDayMode ? "text-[#000000e6]" : "text-white/90"
+                                        )}
+                                        style={{ fontFamily: "-apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Fira Sans', Ubuntu, Oxygen, 'Oxygen Sans', Cantarell, 'Droid Sans', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Lucida Grande', Helvetica, Arial, sans-serif" }}
+                                      >
+                                        <span className="text-blue-500 font-semibold mr-1">@{comment.user?.full_name || 'Member'}</span>
                                         {reply.body}
                                       </p>
                                     </div>
-                                    <div className="flex items-center gap-5 mt-1.5 ml-3 text-[10px] font-bold tracking-tight">
+                                    <div className="flex items-center gap-4 mt-1.5 ml-2 text-[11px] font-semibold tracking-tight">
                                       <button 
                                         onClick={() => toggleCommentLike.mutate({ commentId: reply.id, isLiked: !!reply.user_liked })}
                                         className={cn(
-                                          "transition-all flex items-center gap-1.5",
+                                          "transition-all flex items-center gap-1",
                                           reply.user_liked 
-                                            ? "text-red-500" 
-                                            : (isDayMode ? "text-black/30 hover:text-red-500" : "text-white/20 hover:text-red-400")
+                                            ? "text-blue-500" 
+                                            : (isDayMode ? "text-black/40 hover:text-blue-500" : "text-white/40 hover:text-blue-400")
                                         )}
                                       >
-                                        <Heart className={cn("w-3 h-3", reply.user_liked && "fill-current")} />
-                                        {reply.like_count > 0 && reply.like_count}
+                                        <Heart className={cn("w-3.5 h-3.5", reply.user_liked && "fill-current")} />
+                                        Like {reply.like_count > 0 && <span className="ml-1 opacity-70 font-normal">({reply.like_count})</span>}
                                       </button>
+                                      <div className="w-px h-3 bg-black/10 dark:bg-white/10" />
                                       <button 
                                         onClick={() => setReplyingTo({ id: comment.id, name: reply.user?.full_name || 'User' })} 
                                         className={cn(
-                                           "transition-colors",
-                                           isDayMode ? "text-black/30 hover:text-purple-600" : "text-white/20 hover:text-purple-400"
+                                           "transition-colors flex items-center gap-1",
+                                           isDayMode ? "text-black/40 hover:text-black/70" : "text-white/40 hover:text-white/70"
                                         )}
                                       >
+                                        <MessageSquare className="w-3.5 h-3.5" />
                                         Reply
                                       </button>
-                                      {(reply.user?.clerk_id === user?.id || opinion.user?.clerk_id === user?.id || isAdmin) && (
-                                        <button 
-                                          onClick={() => {
-                                            if (window.confirm('Delete this reply permanently?')) {
-                                              deleteComment.mutate(reply.id)
-                                            }
-                                          }}
-                                          className="text-red-500/40 hover:text-red-500 transition-colors ml-auto"
-                                          title="Delete reply"
-                                        >
-                                          <Trash2 className="w-3 h-3" />
-                                        </button>
-                                      )}
                                     </div>
                                 </div>
                               </div>
@@ -896,7 +1042,20 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                         )}
                       </div>
                     </div>
-                  ))
+                  ))}
+                  
+                  {commentsTree.length > visibleCommentsCount && (
+                    <button
+                      onClick={() => setVisibleCommentsCount(prev => prev + 5)}
+                      className={cn(
+                        "mt-2 text-[13px] font-semibold transition-colors hover:underline text-left",
+                        isDayMode ? "text-black/60 hover:text-black" : "text-white/60 hover:text-white"
+                      )}
+                    >
+                      Load more comments
+                    </button>
+                  )}
+                  </>
                 )}
               </div>
             </motion.div>

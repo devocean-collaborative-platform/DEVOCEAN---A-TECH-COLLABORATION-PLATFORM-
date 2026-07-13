@@ -86,8 +86,8 @@ export function Footer() {
             <div className="flex flex-col gap-4">
               {[
                 { name: 'Security Architecture', href: '/security' },
-                { name: 'API Documentation', href: '#' },
-                { name: 'Privacy Center', href: '/privacy' },
+                { name: 'API Documentation', href: '/api-docs' },
+                { name: 'Privacy Policy', href: '/privacy' },
                 { name: 'Terms of Use', href: '/terms' },
                 { name: 'About DEVOCEAN', href: '/about' }
               ].map((item) => (
@@ -102,6 +102,16 @@ export function Footer() {
             </div>
           </div>
 
+        </div>
+
+        {/* Huge Text */}
+        <div className="flex justify-center items-center pb-12 pt-4 w-full overflow-hidden">
+          <h1 
+            className="text-[12vw] sm:text-[10vw] md:text-[9vw] lg:text-[8vw] font-orbitron font-black tracking-widest w-full text-center leading-none"
+          >
+            <span className="text-white">DEV</span>
+            <span className="text-[#00FFFF]">OCEAN</span>
+          </h1>
         </div>
 
         {/* Bottom Bar */}

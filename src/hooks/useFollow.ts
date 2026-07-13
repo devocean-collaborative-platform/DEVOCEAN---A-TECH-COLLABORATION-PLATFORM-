@@ -1,11 +1,15 @@
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { createClient as createSupabaseJsClient } from '@supabase/supabase-js'
 import { toast } from 'sonner'
 import { useAuth } from '@clerk/nextjs'
+import type { RealtimeChannel } from '@supabase/supabase-js'
 
 // ────────────────────────────────────────────────────────────────────────────
 // useFollow — manages follow/unfollow state for a target developer.
+//
+// KEY FIX (v2): Replaced dedicated createClient() calls from '@supabase/supabase-js'
+// with the shared singleton from '@/lib/supabase/client'. Auth is injected via
+// supabase.realtime.setAuth(token) — no new WebSocket per hook mount.
 //
 // Parameters:
 //   targetUserId  — the target user's Supabase UUID (profile.id)
@@ -31,28 +35,20 @@ export function useFollow(targetUserId: string, currentUserId?: string, initialC
   const currentClerkIdRef = useRef<string | null>(null)
 
   const { getToken } = useAuth()
-  const channelRef = useRef<any>(null)
+  const channelRef = useRef<RealtimeChannel | null>(null)
 
   useEffect(() => {
     if (!targetUserId) return
 
     let isMounted = true
-    let channel: any = null
-    let localSupabase: any = null
+
+    // ✅ Use the shared singleton client — NO new WebSocket per hook call
+    const supabase = createClient()
 
     const init = async () => {
       try {
-        const token = await getToken({ template: 'supabase' })
-        const supabase = token 
-          ? createSupabaseJsClient(
-              process.env.NEXT_PUBLIC_SUPABASE_URL!,
-              process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-              { global: { headers: { Authorization: `Bearer ${token}` } } }
-            )
-          : createClient()
-
         // Step 1: resolve target info (follower_count & clerk_id)
-        // We try both UUID and clerk_id resolution.
+        // We use the shared singleton for data fetching too.
         const { data: targetUser, error: targetError } = await (supabase as any)
           .from('users')
           .select('id, clerk_id, follower_count')
@@ -94,23 +90,29 @@ export function useFollow(targetUserId: string, currentUserId?: string, initialC
     }
 
     const setupRealtime = async () => {
-      const token = await getToken({ template: 'supabase' })
-      if (!token) {
+      if (!isMounted) return
+
+      // Authenticate the SHARED realtime connection (no new client needed)
+      try {
+        const token = await getToken({ template: 'supabase' })
+        if (token && isMounted) {
+          await supabase.realtime.setAuth(token)
+        }
+      } catch (e) {
         console.warn('[useFollow] No Supabase token available for realtime')
         return
       }
 
-      // Create an authenticated client for Realtime
-      const { createClient: createSupabaseClient } = await import('@supabase/supabase-js')
-      localSupabase = createSupabaseClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        {
-          global: { headers: { Authorization: `Bearer ${token}` } }
-        }
-      )
+      if (!isMounted) return
 
-      channel = localSupabase
+      // Remove any stale channel before creating a fresh one
+      if (channelRef.current) {
+        await supabase.removeChannel(channelRef.current)
+        channelRef.current = null
+      }
+
+      // ✅ Create channel on the SHARED client (multiplexed over existing WebSocket)
+      const channel = supabase
         .channel(`user-follows-${targetUserId}`)
         .on(
           'postgres_changes',
@@ -138,8 +140,9 @@ export function useFollow(targetUserId: string, currentUserId?: string, initialC
 
     return () => {
       isMounted = false
-      if (channel) {
-        channel.unsubscribe()
+      if (channelRef.current) {
+        void supabase.removeChannel(channelRef.current)
+        channelRef.current = null
       }
     }
   }, [targetUserId, currentUserId, getToken])

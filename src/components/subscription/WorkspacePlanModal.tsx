@@ -26,35 +26,21 @@ export default function WorkspacePlanModal({ isOpen, onClose, workspaceId, onSuc
       setIsUpgrading(true)
       
       let finalWorkspaceId = workspaceId
+      let workspaceData = undefined
       
-      // If no workspaceId is provided, create one on the fly
+      // If no workspaceId is provided, prepare workspace data instead of creating it
       if (!finalWorkspaceId) {
         if (!workspaceName.trim()) {
           toast.error('Please enter a workspace name')
           setIsUpgrading(false)
           return
         }
-        
-        const createRes = await fetch('/api/workspaces', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            name: workspaceName.trim(), 
-            description: 'Created during subscription',
-            tech_domain: 'General',
-            project_type: 'personal'
-          })
-        })
-        
-        if (!createRes.ok) {
-          const err = await createRes.json()
-          throw new Error(err.message || 'Failed to create workspace')
+        workspaceData = {
+          name: workspaceName.trim(), 
+          description: 'Created during subscription',
+          tech_domain: 'General',
+          project_type: 'personal'
         }
-        
-        const createData = await createRes.json()
-        finalWorkspaceId = createData.workspace?.id || createData.id
-        
-        if (!finalWorkspaceId) throw new Error('Failed to retrieve new workspace ID')
       }
 
       const res = await fetch('/api/payments/workspace/subscribe', {
@@ -62,6 +48,7 @@ export default function WorkspacePlanModal({ isOpen, onClose, workspaceId, onSuc
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           workspace_id: finalWorkspaceId,
+          workspace_data: workspaceData,
           payment_mode: paymentMode
         })
       })
@@ -76,13 +63,8 @@ export default function WorkspacePlanModal({ isOpen, onClose, workspaceId, onSuc
         description: 'Workspace Plan Subscription',
         modal: {
           ondismiss: async function () {
-            if (!workspaceId && finalWorkspaceId) {
-              try {
-                await fetch(`/api/workspaces/${finalWorkspaceId}`, { method: 'DELETE' })
-              } catch (err) {
-                console.error('Failed to cleanup unpaid workspace', err)
-              }
-            }
+            // Workspace is not created until successful payment, so no cleanup needed here
+            console.log('Payment modal dismissed')
           }
         },
         handler: async function (response: any) {
@@ -93,6 +75,7 @@ export default function WorkspacePlanModal({ isOpen, onClose, workspaceId, onSuc
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               workspace_id: finalWorkspaceId,
+              workspace_data: workspaceData,
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_subscription_id: response.razorpay_subscription_id,
               razorpay_signature: response.razorpay_signature,
@@ -100,10 +83,11 @@ export default function WorkspacePlanModal({ isOpen, onClose, workspaceId, onSuc
           })
           
           if (verifyRes.ok) {
+            const verifyData = await verifyRes.json()
             toast.success('Workspace activated successfully!')
             if (onSuccess) onSuccess()
             // Redirect to the newly created/activated workspace
-            router.push(`/active-team/${finalWorkspaceId}`)
+            router.push(`/active-team/${verifyData.workspace_id || finalWorkspaceId}`)
             router.refresh()
             onClose()
           } else {

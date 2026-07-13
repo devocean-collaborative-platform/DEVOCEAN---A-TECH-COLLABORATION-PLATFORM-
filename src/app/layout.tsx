@@ -6,6 +6,7 @@ import { Toaster } from 'sonner'
 import { Provider as QueryProvider } from '@/providers/QueryProvider'
 import { ThemeProvider } from '@/providers/ThemeProvider'
 import SplashWrapper from '@/components/layout/SplashWrapper'
+import PWAInstallBanner from '@/components/layout/PWAInstallBanner'
 import { PostHogProvider } from '@/components/providers/PostHogProvider'
 import SmoothScrolling from '@/components/providers/SmoothScrolling'
 import { PullToRefresh } from '@/components/ui/PullToRefresh'
@@ -185,8 +186,9 @@ export default function RootLayout({
             <QueryProvider>
               <PostHogProvider>
                 <SmoothScrolling>
-                  <PullToRefresh />
-                  <SplashWrapper>
+                    <PWAInstallBanner />
+                    <PullToRefresh />
+                    <SplashWrapper>
                     {children}
                   </SplashWrapper>
                 </SmoothScrolling>

@@ -391,7 +391,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                     className={cn(
                       "px-4 py-2 sm:py-2.5 rounded-2xl text-[15px] font-open-sans leading-relaxed transition-all shadow-lg w-fit whitespace-pre-wrap break-words max-w-full cursor-auto",
                       msg.sender_id === currentUserId 
-                        ? "bg-[#625DF5] text-white rounded-tr-none hover:bg-[#625DF5]/90 shadow-[#625DF5]/10" 
+                        ? "bg-blue-600 text-white rounded-tr-none hover:bg-blue-700 shadow-blue-500/20" 
                         : "bg-white/5 text-white/90 rounded-tl-none border border-white/5 hover:bg-white/[0.08] shadow-black/20"
                     )}
                     onPointerDown={() => handlePointerDown(msg.id)}

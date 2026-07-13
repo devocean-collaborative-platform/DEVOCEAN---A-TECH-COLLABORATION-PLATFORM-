@@ -1,11 +1,23 @@
 'use client'
 
-import { useEffect } from 'react'
-import { createClient as createSupabaseClient } from '@supabase/supabase-js'
+// ─────────────────────────────────────────────────────────────────────────────
+// lib/realtime/useTasks.ts  (v2 — singleton client, no connection leaks)
+//
+// KEY FIX: Replaced dedicated createClient() calls from '@supabase/supabase-js'
+// with the shared singleton from '@/lib/supabase/client'. This ensures all
+// Realtime channels multiplex over ONE WebSocket instead of opening a new
+// WebSocket per hook invocation.
+//
+// Auth: The Clerk JWT is set on the shared client's realtime connection via
+// supabase.realtime.setAuth(token) — no need to create a new client.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { useEffect, useRef } from 'react'
+import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@clerk/nextjs'
 import { useTaskStore } from '@/store/useTaskStore'
 import { decryptForWorkspace } from '@/lib/encryption'
-import type { Database } from '@/lib/supabase/types'
+import type { RealtimeChannel } from '@supabase/supabase-js'
 import type { WorkspaceTask } from '@/types/task.types'
 
 interface UseTasksOptions {
@@ -15,27 +27,39 @@ interface UseTasksOptions {
 
 export function useTasks({ workspaceId }: UseTasksOptions) {
   const { getToken } = useAuth()
+  const channelRef = useRef<RealtimeChannel | null>(null)
 
   useEffect(() => {
     if (!workspaceId) return
 
     let isSubscribed = true
     const channelName = `tasks:${workspaceId}`
-    let localSupabaseClient: any = null
+
+    // ✅ Use the shared singleton client — NO new WebSocket per hook call
+    const supabase = createClient()
 
     const setupRealtime = async () => {
-      const token = await getToken({ template: 'supabase' })
-      if (!token || !isSubscribed) return
+      if (!isSubscribed) return
 
-      localSupabaseClient = createSupabaseClient<Database>(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        {
-          global: { headers: { Authorization: `Bearer ${token}` } }
+      // Authenticate the SHARED realtime connection (no new client needed)
+      try {
+        const token = await getToken({ template: 'supabase' })
+        if (token && isSubscribed) {
+          await supabase.realtime.setAuth(token)
         }
-      )
+      } catch (e) {
+        console.warn('[useTasks] Could not get Supabase token. Realtime may be restricted.')
+      }
 
-      const channel = localSupabaseClient
+      if (!isSubscribed) return
+
+      // Remove any stale channel before creating a fresh one
+      if (channelRef.current) {
+        await supabase.removeChannel(channelRef.current)
+        channelRef.current = null
+      }
+
+      const channel = supabase
         .channel(channelName)
         .on(
           'postgres_changes',
@@ -46,8 +70,9 @@ export function useTasks({ workspaceId }: UseTasksOptions) {
             filter: `workspace_id=eq.${workspaceId}`
           },
           async (payload: any) => {
+            if (!isSubscribed) return
             const { addTask, updateTask, deleteTask } = useTaskStore.getState()
-            
+
             if (payload.eventType === 'INSERT') {
               const newTask = payload.new as WorkspaceTask
               if (newTask.description) {
@@ -73,19 +98,25 @@ export function useTasks({ workspaceId }: UseTasksOptions) {
             }
           }
         )
-        .subscribe()
+        .subscribe((status: string) => {
+          if (status === 'SUBSCRIBED') {
+            console.log(`[useTasks] ✅ Subscribed to tasks for workspace ${workspaceId}`)
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            console.warn(`[useTasks] ⚠️ ${status} for workspace ${workspaceId}`)
+          }
+        })
 
-      return () => {
-        if (localSupabaseClient) {
-          localSupabaseClient.removeChannel(channel)
-        }
-      }
+      channelRef.current = channel
     }
 
     setupRealtime()
 
     return () => {
       isSubscribed = false
+      if (channelRef.current) {
+        void supabase.removeChannel(channelRef.current)
+        channelRef.current = null
+      }
     }
   }, [workspaceId, getToken])
 }

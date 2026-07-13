@@ -1,31 +1,22 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// lib/realtime/useTeamChat.ts  (v3 — stable deps, no infinite loops)
+// lib/realtime/useTeamChat.ts  (v4 — singleton client, no connection leaks)
 //
-// Subscribes to three Realtime streams for a workspace:
+// KEY FIX: Replaced dedicated createClient() calls from '@supabase/supabase-js'
+// with the shared singleton from '@/lib/supabase/client'. All channels now
+// multiplex over the same WebSocket instead of one per hook mount/reconnect.
 //
-//  1. postgres_changes INSERT on `messages`
-//     → Decrypts via AES-256-GCM (teamKey) then stores as DecryptedMessage
-//     → System messages bypass decryption
-//     → If teamKey is null: queues a pending decryption (re-runs when key lands)
+// Auth: Clerk JWT is injected via supabase.realtime.setAuth(token) on the
+// shared client — no need to create a new client per workspace.
 //
-//  2. postgres_changes INSERT | DELETE on `message_reactions`
-//     → syncs reactions keyed by message_id in useTeamStore
-//
-//  3. BROADCAST event 'typing'
-//     → Adds typing indicator; auto-removes after 2000ms via store
-//
-// Channel: team-chat:{workspaceId}
-//
-// FIX: All store actions accessed via useTeamStore.getState() inside the
-// effect/callbacks so they never appear in dependency arrays.  This eliminates
-// the infinite re-render loop caused by Zustand returning new function
-// references on every store update.
+// Reconnect: On CHANNEL_ERROR/TIMED_OUT, we remove the old channel and create
+// a NEW CHANNEL on the same shared client — NOT a new client instance.
 // ─────────────────────────────────────────────────────────────────────────────
 
 'use client'
 
 import { useEffect, useRef, useCallback, useState } from 'react'
-import { createClient as createSupabaseClient, RealtimeChannel } from '@supabase/supabase-js'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@clerk/nextjs'
 import { useTeamStore } from '@/store/useTeamStore'
 import { decryptMessage } from '@/lib/encryption/crypto'
@@ -225,57 +216,62 @@ export function useTeamChat({
 
     let isSubscribed = true
     const channelName = `team-chat:${workspaceId}`
-    let channel: RealtimeChannel | null = null
-    let heartbeatInterval: NodeJS.Timeout | null = null
-    let localSupabaseClient: ReturnType<typeof createSupabaseClient<Database>> | null = null
+    const supabase = createClient()
 
-    if (channelRef.current) {
-      // Cleanup the old channel before creating a new one
-      try {
-        void channelRef.current.unsubscribe()
-      } catch (e) {}
-      channelRef.current = null
+    // Track timers to prevent leaks
+    const timers = {
+      heartbeat: null as NodeJS.Timeout | null,
+      reconnect: null as NodeJS.Timeout | null
     }
 
-    const setupRealtime = async () => {
-      if (!isSubscribed) return
+    const clearTimers = () => {
+      if (timers.heartbeat) clearInterval(timers.heartbeat)
+      if (timers.reconnect) clearTimeout(timers.reconnect)
+      timers.heartbeat = null
+      timers.reconnect = null
+    }
 
-      // 1. Get the latest Clerk JWT
-      let token: string | null = null
+    let isConnecting = false
+    let retryCount = 0
+
+    const setupRealtime = async () => {
+      if (!isSubscribed || isConnecting) return
+      isConnecting = true
+      
+      clearTimers()
+
+      // 1. Get the latest Clerk JWT and set it on the SHARED client's realtime
       try {
-        token = await getToken({ template: 'supabase' })
+        const token = await getToken({ template: 'supabase' })
+        if (!token) {
+          console.warn('[DEVOCEAN] No auth token available (or template missing), retrying in 5s...')
+          isConnecting = false
+          if (isSubscribed) timers.reconnect = setTimeout(setupRealtime, 5000)
+          return
+        }
+        // ✅ Authenticate the shared realtime connection — NOT a new client
+        await supabase.realtime.setAuth(token)
       } catch (e) {
         console.error('[DEVOCEAN] Clerk JWT Template "supabase" is missing. Please create it in your Clerk Dashboard > JWT Templates.')
-      }
-
-      if (!token && isSubscribed) {
-        console.warn('[DEVOCEAN] No auth token available (or template missing), retrying in 5s...')
-        setTimeout(setupRealtime, 5000)
+        isConnecting = false
         return
       }
 
-      // 2. Create a DEDICATED Supabase client just for this team chat.
-      localSupabaseClient = createSupabaseClient<Database>(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        {
-          global: {
-            headers: {
-              Authorization: `Bearer ${token}`
-            }
-          },
-          realtime: {
-            params: {
-              eventsPerSecond: 10,
-            }
-          }
-        }
-      )
+      if (!isSubscribed) {
+        isConnecting = false
+        return
+      }
 
-      // 3. Set auth explicitly for Realtime
-      await localSupabaseClient.realtime.setAuth(token!)
+      // Cleanup the old channel before creating a new one
+      if (channelRef.current) {
+        try {
+          await supabase.removeChannel(channelRef.current)
+        } catch (e) {}
+        channelRef.current = null
+      }
 
-      channel = localSupabaseClient
+      // 2. Create channel on the SHARED client (multiplexed over existing WebSocket)
+      const channel = supabase
         .channel(channelName, {
           config: {
             broadcast: { self: false },
@@ -471,6 +467,7 @@ export function useTeamChat({
         .subscribe((status: any, err: any) => {
           setIsConnected(status === 'SUBSCRIBED')
           if (status === 'SUBSCRIBED') {
+            retryCount = 0 // Reset on success
             console.log(`[useTeamChat] ✅ Subscribed to messages for workspace ${workspaceId}`)
             if (currentUserId && channel) {
               channel.track({ online_at: new Date().toISOString() })
@@ -481,14 +478,17 @@ export function useTeamChat({
               `[useTeamChat] ⚠️ ${status} for workspace ${workspaceId}:`,
               err || 'Check RLS and supabase_realtime publication'
             )
-            // Auto-reconnect after 3 seconds
-            if (isSubscribed) {
-              setTimeout(() => {
+            // ✅ Remove the broken channel and create a fresh one on the SAME client
+            if (isSubscribed && channelRef.current) {
+              void supabase.removeChannel(channelRef.current).then(() => {
+                channelRef.current = null
                 if (isSubscribed) {
-                  console.log('[useTeamChat] Attempting reconnect...')
-                  setupRealtime()
+                  retryCount++
+                  const delay = Math.min(3000 * Math.pow(1.5, retryCount), 30000)
+                  console.log(`[useTeamChat] Attempting channel reconnect on shared client in ${delay}ms... (Attempt ${retryCount})`)
+                  timers.reconnect = setTimeout(() => { if (isSubscribed) setupRealtime() }, delay)
                 }
-              }, 3000)
+              })
             }
           }
           if (status === 'CLOSED') {
@@ -497,25 +497,29 @@ export function useTeamChat({
         })
 
       channelRef.current = channel
+      isConnecting = false
 
-      // Heartbeat & Token Refresh
-      heartbeatInterval = setInterval(async () => {
+      // Heartbeat & Token Refresh — refresh auth token only, no new client
+      timers.heartbeat = setInterval(async () => {
         if (!isSubscribed) return
         
         try {
-          // 1. Refresh Auth Token to prevent expiry (Belt and Suspenders)
+          // Refresh Auth Token to prevent expiry
           const newToken = await getToken({ template: 'supabase' })
-          if (newToken && localSupabaseClient) {
-            void localSupabaseClient.realtime.setAuth(newToken)
+          if (newToken) {
+            // ✅ Update auth on the SHARED client's realtime connection
+            void supabase.realtime.setAuth(newToken)
           }
 
-          // 2. Check channel state and reconnect if dropped silently
+          // Check channel state and reconnect if dropped silently
           if (channel && channel.state) {
             const state = channel.state
             if (state !== 'joined' && state !== 'joining') {
-              console.warn(`[useTeamChat] Heartbeat detected stale state (${state}), attempting reconnect...`)
-              channel.unsubscribe()
-              channel.subscribe()
+              console.warn(`[useTeamChat] Heartbeat detected stale state (${state}), reconnecting channel...`)
+              void supabase.removeChannel(channel).then(() => {
+                channelRef.current = null
+                if (isSubscribed) setupRealtime()
+              })
             }
           }
         } catch (e) {
@@ -529,9 +533,9 @@ export function useTeamChat({
     return () => {
       isSubscribed = false
       setIsConnected(false)
-      if (heartbeatInterval) clearInterval(heartbeatInterval)
-      if (channelRef.current && localSupabaseClient) {
-        void localSupabaseClient.removeChannel(channelRef.current)
+      clearTimers()
+      if (channelRef.current) {
+        void supabase.removeChannel(channelRef.current)
         channelRef.current = null
       }
     }
@@ -582,4 +586,3 @@ export function useTeamChat({
 
   return { isConnected, sendTypingIndicator, broadcastMessage }
 }
-

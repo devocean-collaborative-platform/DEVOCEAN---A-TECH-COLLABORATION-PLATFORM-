@@ -121,38 +121,7 @@ export default function ReviewsSection({ reviews, profile, currentUserId, isComp
             "{review.comment}"
           </p>
 
-          {/* Sub-Ratings Aspect Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4 p-3 rounded-lg bg-white/[0.01] border border-white/[0.03] group-hover:border-white/[0.06] transition-colors">
-            {[
-              { name: 'Communication', val: review.communication },
-              { name: 'Reliability', val: review.reliability },
-              { name: 'Technical Skill', val: review.technical_skill },
-              { name: 'Teamwork', val: review.teamwork },
-              { name: 'Transparency', val: review.transparency }
-            ].map((aspect) => (
-              <div key={aspect.name} className="flex flex-col gap-0.5">
-                <span className="text-[8px] font-black text-gray-500 uppercase tracking-widest leading-none">
-                  {aspect.name}
-                </span>
-                <div className="flex gap-0.5 items-center mt-1">
-                  {[1, 2, 3, 4, 5].map((s) => (
-                    <Star 
-                      key={s} 
-                      className={cn(
-                        "w-2 h-2",
-                        s <= (aspect.val || 0) 
-                          ? "fill-[#00e5ff] text-[#00e5ff] drop-shadow-[0_0_2px_rgba(0,229,255,0.5)]" 
-                          : "text-white/5"
-                      )}
-                    />
-                  ))}
-                  <span className="text-[8px] font-bold text-white/40 ml-1 leading-none">
-                    {aspect.val || 0}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
+          {/* Sub-Ratings Aspect Grid Removed */}
 
           <div className="flex items-center justify-between pt-3 border-t border-white/5">
             <span className="text-[9px] text-gray-600 font-bold uppercase tracking-wider">
@@ -250,41 +219,7 @@ export default function ReviewsSection({ reviews, profile, currentUserId, isComp
                 "{selectedReview.comment}"
               </p>
 
-              {/* High-Fidelity Aspect Grid inside Modal */}
-              <div className="mb-6 p-4 rounded-xl bg-white/[0.02] border border-white/10">
-                <h4 className="text-[10px] font-black text-white/40 uppercase tracking-[0.2em] mb-4">Detailed Performance Breakdown</h4>
-                <div className="grid grid-cols-2 gap-4">
-                  {[
-                    { name: 'Communication', val: selectedReview.communication },
-                    { name: 'Reliability', val: selectedReview.reliability },
-                    { name: 'Technical Skill', val: selectedReview.technical_skill },
-                    { name: 'Teamwork', val: selectedReview.teamwork },
-                    { name: 'Transparency', val: selectedReview.transparency }
-                  ].map((aspect) => (
-                    <div key={aspect.name} className="flex flex-col gap-1">
-                      <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">
-                        {aspect.name}
-                      </span>
-                      <div className="flex gap-0.5 items-center">
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <Star 
-                            key={s} 
-                            className={cn(
-                              "w-3 h-3",
-                              s <= (aspect.val || 0) 
-                                ? "fill-[#00e5ff] text-[#00e5ff] drop-shadow-[0_0_3px_rgba(0,229,255,0.6)]" 
-                                : "text-white/5"
-                            )}
-                          />
-                        ))}
-                        <span className="text-[10px] font-black text-white ml-2">
-                          {aspect.val || 0}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              {/* High-Fidelity Aspect Grid inside Modal Removed */}
 
               <div className="mt-10 pt-6 border-t border-white/5 flex items-center justify-between">
                 <span className="text-[10px] text-gray-500 font-bold uppercase tracking-widest">

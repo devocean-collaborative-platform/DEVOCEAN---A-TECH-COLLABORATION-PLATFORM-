@@ -29,7 +29,8 @@ interface VerifyBody {
   razorpay_payment_id:      string
   razorpay_subscription_id: string
   razorpay_signature:       string
-  workspace_id:             string
+  workspace_id?:            string
+  workspace_data?:          { name: string, tech_domain: string, project_type: string }
 }
 
 export async function POST(request: Request) {
@@ -46,11 +47,11 @@ export async function POST(request: Request) {
       return Response.json({ error: 'INVALID_BODY', message: 'Request body must be valid JSON.' }, { status: 400 })
     }
 
-    const { razorpay_payment_id, razorpay_subscription_id, razorpay_signature, workspace_id } = body
+    const { razorpay_payment_id, razorpay_subscription_id, razorpay_signature, workspace_id, workspace_data } = body
 
-    if (!razorpay_payment_id || !razorpay_subscription_id || !razorpay_signature || !workspace_id) {
+    if (!razorpay_payment_id || !razorpay_subscription_id || !razorpay_signature || (!workspace_id && !workspace_data)) {
       return Response.json(
-        { error: 'MISSING_FIELDS', message: 'razorpay_payment_id, razorpay_subscription_id, razorpay_signature, and workspace_id are required.' },
+        { error: 'MISSING_FIELDS', message: 'razorpay_payment_id, razorpay_subscription_id, razorpay_signature, and (workspace_id or workspace_data) are required.' },
         { status: 400 },
       )
     }
@@ -110,11 +111,51 @@ export async function POST(request: Request) {
       return Response.json({ error: 'USER_NOT_FOUND', message: 'User record not found.' }, { status: 404 })
     }
 
+    let final_workspace_id = workspace_id;
+
+    // ── OPTIONAL STEP: Create Workspace if it does not exist ──────────────
+    if (!final_workspace_id && workspace_data) {
+      // Create the workspace
+      const { data: newWs, error: wsCreateError } = await supabase
+        .from('workspaces')
+        .insert({
+          name: workspace_data.name,
+          tech_domain: workspace_data.tech_domain,
+          project_type: workspace_data.project_type,
+          created_by: user.id,
+          workspace_status: 'active'
+        })
+        .select('id')
+        .single()
+        
+      if (wsCreateError || !newWs) {
+        console.error('[workspace/verify] Failed to create new workspace:', wsCreateError)
+        return Response.json({ error: 'DB_ERROR', message: 'Failed to create workspace.' }, { status: 500 })
+      }
+      
+      final_workspace_id = newWs.id
+      
+      // Add the creator as owner
+      await supabase
+        .from('workspace_members')
+        .insert({
+          workspace_id: final_workspace_id,
+          user_id: user.id,
+          role: 'owner',
+          status: 'active',
+          joined_at: new Date().toISOString()
+        })
+    }
+
+    if (!final_workspace_id) {
+      return Response.json({ error: 'MISSING_WORKSPACE', message: 'Could not determine workspace ID.' }, { status: 400 })
+    }
+
     // Fetch members to determine if this is a reactivation and to notify them later
     const { data: members, error: membersError } = await supabase
       .from('workspace_members')
       .select('user_id')
-      .eq('workspace_id', workspace_id)
+      .eq('workspace_id', final_workspace_id)
       .eq('status', 'active')
       .neq('user_id', user.id)
 
@@ -124,13 +165,13 @@ export async function POST(request: Request) {
     const { data: existingSub } = await db
       .from('workspace_subscriptions')
       .select('status')
-      .eq('workspace_id', workspace_id)
+      .eq('workspace_id', final_workspace_id)
       .single()
 
     const { data: existingWs } = await supabase
       .from('workspaces')
       .select('workspace_status, name')
-      .eq('id', workspace_id)
+      .eq('id', final_workspace_id)
       .single()
 
     const prevSubStatus   = existingSub?.status as string | null | undefined
@@ -156,7 +197,7 @@ export async function POST(request: Request) {
       .from('workspace_subscriptions')
       .upsert(
         {
-          workspace_id,
+          workspace_id: final_workspace_id,
           owner_user_id:            user.id,
           razorpay_subscription_id,
           status:                   'active',
@@ -182,7 +223,7 @@ export async function POST(request: Request) {
     const { error: wsUpdateError } = await supabase
       .from('workspaces')
       .update({ workspace_status: 'active' })
-      .eq('id', workspace_id)
+      .eq('id', final_workspace_id)
 
     if (wsUpdateError) {
       console.error('[workspace/verify] Failed to update workspaces.workspace_status:', wsUpdateError)
@@ -194,7 +235,7 @@ export async function POST(request: Request) {
       .insert({
         user_id:                  user.id,
         product_type:             'workspace_plan',
-        workspace_id,
+        workspace_id:             final_workspace_id,
         razorpay_payment_id,
         razorpay_subscription_id,
         razorpay_signature,
@@ -215,7 +256,7 @@ export async function POST(request: Request) {
       const { error: msgError } = await supabase
         .from('messages')
         .insert({
-          workspace_id,
+          workspace_id: final_workspace_id,
           sender_id:    user.id,
           content:      '⚡ Workspace has been reactivated. All features restored.',
           type:         'system',
@@ -246,8 +287,8 @@ export async function POST(request: Request) {
             created_at:     now,
             action_data: {
               button_text:    'See Workspace',
-              button_url:     `/active-team/${workspace_id}`,
-              workspace_id:   workspace_id,
+              button_url:     `/active-team/${final_workspace_id}`,
+              workspace_id:   final_workspace_id,
               workspace_name: teamName,
             },
           }
@@ -280,7 +321,7 @@ export async function POST(request: Request) {
         console.log(
           '[workspace/verify] ✅ Sent', memberNotifications.length,
           isReactivation ? 'reactivation' : 'renewal',
-          'notifications to members of workspace', workspace_id,
+          'notifications to members of workspace', final_workspace_id,
         )
       }
     }
@@ -288,6 +329,7 @@ export async function POST(request: Request) {
     // ── STEP 7: Return success ────────────────────────────────────────────
     return Response.json({
       success:           true,
+      workspace_id:      final_workspace_id,
       billing_cycle_end: billingCycleEnd,
       is_reactivation:   isReactivation,
     })

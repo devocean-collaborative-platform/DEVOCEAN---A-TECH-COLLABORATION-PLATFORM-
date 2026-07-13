@@ -2,8 +2,8 @@ import * as z from 'zod';
 
 export const SendRequestSchema = z.object({
   receiver_id: z.string().uuid('Invalid receiver ID'),
-  workspace_option: z.enum(['new', 'existing']),
-  workspace_id: z.string().uuid().optional(),
+  workspace_option: z.literal('existing'),
+  workspace_id: z.string().uuid('Workspace ID must be a valid UUID'),
   workspace_name: z.string().min(1).max(80).optional(),
   project_title: z.string().min(1, 'Title too short').max(100).optional(),
   project_description: z.string().min(0).max(500),
@@ -22,17 +22,9 @@ export const SendRequestSchema = z.object({
   message: z.string().min(0).max(500),
   attached_project_id: z.string().uuid().optional()
 }).refine(data => {
-  if (data.workspace_option === 'existing') return !!data.workspace_id;
-  return true;
-}, { message: 'Workspace ID required for existing workspace', path: ['workspace_id'] })
-.refine(data => {
-  if (data.workspace_option === 'new') return !!data.workspace_name;
-  return true;
-}, { message: 'Workspace name required', path: ['workspace_name'] })
-.refine(data => {
-  if (data.workspace_option === 'new') return !!data.project_title;
-  return true;
-}, { message: 'Project title required', path: ['project_title'] })
+  // workspace_id is always required (since 'new' is no longer allowed)
+  return !!data.workspace_id;
+}, { message: 'An active workspace ID is required to send a collaboration request.', path: ['workspace_id'] })
 ;
 
 export type SendRequestInput = z.infer<typeof SendRequestSchema>;

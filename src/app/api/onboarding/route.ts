@@ -13,7 +13,7 @@ const onboardingSchema = z.object({
   primary_profession: z.string().min(1),
   company_name:       z.string().optional(),
   industry:           z.string().optional(),
-  tagline:            z.string().max(120).optional(),
+  tagline:            z.string().max(250).optional(),
   about:              z.string().max(500).optional(),
   discovered_via:     z.enum(['friend','social_media','search','reddit','youtube','other']).optional(),
 }).superRefine((data, ctx) => {
@@ -218,7 +218,7 @@ export async function POST(request: Request) {
           company_name:        (company_name || 'Individual').trim().slice(0, 100),
           industry:            finalIndustry,
           company_size:        finalSize,
-          tagline:             userFields.tagline ? userFields.tagline.trim().slice(0, 120) : null,
+          tagline:             userFields.tagline ? userFields.tagline.trim().slice(0, 250) : null,
           position_in_company: (userFields.primary_profession || 'Founder').trim().slice(0, 100),
           location:            'Remote',
           timezone:            'Asia/Kolkata',
