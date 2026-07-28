@@ -22,6 +22,7 @@ export interface Message {
   
   // Status
   is_pinned: boolean
+  pinned_by?: string | null
   is_deleted: boolean
   is_edited?: boolean
   is_system_message?: boolean

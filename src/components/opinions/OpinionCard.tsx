@@ -1,6 +1,8 @@
 'use client'
 
 import React, { useState, useMemo, useEffect } from 'react'
+import { Manrope } from 'next/font/google'
+const manrope = Manrope({ subsets: ['latin'] })
 import Image from 'next/image'
 import Link from 'next/link'
 import { formatDistanceToNow } from 'date-fns'
@@ -520,7 +522,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
             >
               <p className={cn(
                 "text-[12px] sm:text-[14px] leading-[1.7] tracking-[0.01em] whitespace-pre-wrap break-words",
-                "font-[system-ui,'Segoe_UI',Roboto,'Helvetica_Neue',Arial,sans-serif]",
+                manrope.className,
                 "[word-spacing:0.04em]",
                 isDayMode ? "text-black font-normal" : "text-white font-light"
               )}>

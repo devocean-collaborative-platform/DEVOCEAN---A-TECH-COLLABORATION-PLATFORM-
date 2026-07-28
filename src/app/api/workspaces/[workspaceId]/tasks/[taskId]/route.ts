@@ -2,6 +2,7 @@ import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
 import { NextResponse } from 'next/server'
+import { updateGitHubIssue } from '@/lib/github/syncUtils'
 
 type Params = { params: Promise<{ workspaceId: string; taskId: string }> }
 
@@ -54,7 +55,7 @@ export async function PATCH(request: Request, { params }: Params) {
     // Snapshot current task for activity log — scoped to workspaceId to prevent IDOR
     const { data: current } = await (adminClient as any)
       .from('workspace_tasks')
-      .select('status, title, metadata')
+      .select('status, title, metadata, github_issue_number')
       .eq('task_id', taskId)
       .eq('workspace_id', workspaceId)
       .single()
@@ -102,6 +103,17 @@ export async function PATCH(request: Request, { params }: Params) {
         to_value: status,
         details: { type: 'kanban_status', title: current.title },
       })
+    }
+
+    // GitHub Issues outbound sync (fire-and-forget)
+    if (current?.github_issue_number) {
+      const ghUpdates: { title?: string; status?: string } = {}
+      if (title !== undefined) ghUpdates.title = title
+      if (status !== undefined) ghUpdates.status = status
+      if (Object.keys(ghUpdates).length > 0) {
+        updateGitHubIssue(workspaceId, current.github_issue_number, ghUpdates)
+          .catch(err => console.error('[TASK_PATCH] GitHub sync error:', err))
+      }
     }
 
     // Log internal state transitions

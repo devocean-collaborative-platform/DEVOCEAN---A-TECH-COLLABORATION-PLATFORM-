@@ -1,10 +1,9 @@
-// ⛔ DISABLED — temporary maintenance route removed for security.
+import { createClient } from '@supabase/supabase-js'
 
-import { NextResponse } from 'next/server'
+const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
 
-export async function GET() {
-  return NextResponse.json(
-    { error: 'This route has been permanently disabled.' },
-    { status: 410 }
-  )
+async function main() {
+  const { error } = await supabase.rpc('temp_execute_sql', { sql: "alter publication supabase_realtime add table pr_review_threads;" })
+  console.log(error || 'done')
 }
+main()

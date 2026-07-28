@@ -85,7 +85,7 @@ export default function ProjectsSection({ projects, isOwner, currentUserId }: Pr
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
             {localProjects.map((project) => {
               const domain = getDomainBySlug(project.tech_domain)
               const accent = domain?.accentColor || '#00e5ff'
@@ -93,7 +93,7 @@ export default function ProjectsSection({ projects, isOwner, currentUserId }: Pr
               return (
                 <div 
                   key={project.id} 
-                  className="group relative flex flex-col bg-white rounded-[24px] border border-black/5 overflow-hidden transition-all duration-500 hover:shadow-[0_30px_60px_-15px_rgba(0,0,0,0.15)] hover:-translate-y-2"
+                  className="group relative flex flex-col bg-[#161616] rounded-[24px] border border-white/5 overflow-hidden transition-all duration-500 hover:shadow-[0_20px_40px_-10px_rgba(255,255,255,0.05)] hover:-translate-y-2"
                 >
                   {/* Thumbnail Section (Top) */}
                   <div className="relative w-full h-52 overflow-hidden">
@@ -126,18 +126,18 @@ export default function ProjectsSection({ projects, isOwner, currentUserId }: Pr
                   </div>
 
                   {/* Content Section (Bottom) */}
-                  <div className="flex-1 p-6 flex flex-col justify-between">
+                  <div className="flex-1 p-6 flex flex-col justify-between relative z-10">
                     <div>
-                      <h3 className="text-lg font-lexend font-bold text-black group-hover:text-brand-purple transition-colors duration-300 mb-2">
+                      <h3 className="text-lg font-lexend font-bold text-white group-hover:text-brand-cyan transition-colors duration-300 mb-2">
                         {project.title}
                       </h3>
                       
-                      <p className="text-gray-600 font-lexend text-[10px] leading-relaxed line-clamp-3 mb-6">
+                      <p className="text-gray-300 font-lexend text-[10px] leading-relaxed line-clamp-3 mb-6">
                         {project.description}
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between pt-5 border-t border-gray-100">
+                    <div className="flex items-center justify-between pt-5 border-t border-white/10">
                       <div className="flex items-center gap-4">
                         <div className="flex items-center gap-1.5 text-gray-400">
                           <Heart className="w-4 h-4 text-[#FF0000]" fill="#FF0000" />
@@ -155,12 +155,12 @@ export default function ProjectsSection({ projects, isOwner, currentUserId }: Pr
                             href={project.github_url} 
                             target="_blank" 
                             rel="noopener noreferrer"
-                            className="p-2 rounded-xl bg-gray-50 border border-gray-100 text-black hover:bg-gray-100 transition-all shadow-sm"
+                            className="p-2 rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition-all shadow-sm"
                           >
-                            <Github className="w-4 h-4 fill-black" />
+                            <Github className="w-4 h-4 fill-white" />
                           </a>
                         )}
-                        <Link href={`/projects/${project.id}`} className="group/btn relative inline-flex items-center justify-center px-5 py-2 rounded-xl bg-black text-white font-lexend font-bold text-[10px] uppercase tracking-widest overflow-hidden transition-all hover:bg-brand-purple active:scale-95 shadow-lg">
+                        <Link href={`/projects/${project.id}`} className="group/btn relative inline-flex items-center justify-center px-5 py-2 rounded-xl bg-black border border-white/10 text-white font-lexend font-bold text-[10px] uppercase tracking-widest overflow-hidden transition-all hover:bg-brand-cyan active:scale-95 shadow-lg">
                           Details
                         </Link>
                       </div>

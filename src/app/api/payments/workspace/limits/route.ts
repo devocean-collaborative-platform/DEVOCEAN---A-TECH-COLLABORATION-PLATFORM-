@@ -81,7 +81,7 @@ export async function GET(request: Request) {
     }
 
     const isOwner = membership.role === 'owner'
-    const status = sub.status as 'trial' | 'active' | 'warning' | 'grace_period' | 'blocked' | 'cancelled' | 'completed'
+    const status = sub.status as 'trial' | 'active' | 'warning' | 'grace_period' | 'blocked' | 'cancelled' | 'completed' | 'pending_cancellation'
 
     const storageUsed = Number(sub.storage_used_bytes ?? 0)
     const storageLimit = Number(sub.storage_limit_bytes ?? 5368709120) // Default 5 GB
@@ -91,20 +91,38 @@ export async function GET(request: Request) {
     // Feature Flags & Banner triggers
     const showWarningBanner = status === 'warning' && !sub.warning_dismissed
     const showGraceBanner = status === 'grace_period'
-    
-    // If they cancelled but the month hasn't ended yet, they should NOT be blocked
-    const billingCycleEnd = sub.billing_cycle_end ? new Date(sub.billing_cycle_end) : null
-    const isPastBillingEnd = billingCycleEnd ? new Date() > billingCycleEnd : false
-    const isEffectivelyBlocked = status === 'blocked' || (status === 'cancelled' && isPastBillingEnd)
 
-    const showBlockedBanner = isEffectivelyBlocked || status === 'cancelled' // the banner component itself renders the yellow UI for cancelled
-    const canWriteMessages = !isEffectivelyBlocked
+    // ─── Core locking logic ───────────────────────────────────────────────────
+    //
+    // RULES:
+    //  • 'active'               → never blocked
+    //  • 'pending_cancellation' → never blocked (auto-renew OFF but cycle not ended)
+    //  • 'cancelled'            → blocked ONLY after billing_cycle_end has passed
+    //  • 'blocked'              → always blocked
+    //
+    const billingCycleEnd    = sub.billing_cycle_end ? new Date(sub.billing_cycle_end) : null
+    const isPastBillingEnd   = billingCycleEnd ? new Date() > billingCycleEnd : false
+
+    // 'pending_cancellation' must NEVER trigger the lock — this is the key fix.
+    const isEffectivelyBlocked =
+      status === 'blocked' ||
+      (status === 'cancelled' && isPastBillingEnd)
+
+    // Yellow banner: show while cancellation is scheduled but access is still live
+    const showPendingCancellationBanner =
+      status === 'pending_cancellation' ||
+      (status === 'cancelled' && !isPastBillingEnd)
+
+    const showBlockedBanner = isEffectivelyBlocked
+    const canWriteMessages  = !isEffectivelyBlocked
 
     return Response.json({
       workspace_id,
       plan:               'workspace_plan',
       status,
       payment_mode:       sub.payment_mode,
+      auto_renew:         sub.auto_renew ?? true,
+      cancelled_at:       sub.cancelled_at ?? null,
       billing_cycle_end:  sub.billing_cycle_end,
       days_until_renewal: daysUntil(sub.billing_cycle_end),
       trial_end:          sub.trial_end,
@@ -118,12 +136,13 @@ export async function GET(request: Request) {
         percentage:      storagePercentage,
       },
       features: {
-        can_write_messages:  canWriteMessages,
-        show_warning_banner: showWarningBanner,
-        show_grace_banner:   showGraceBanner,
-        show_blocked_banner: showBlockedBanner,
-        is_effectively_blocked: isEffectivelyBlocked,
-        is_owner:            isOwner,
+        can_write_messages:           canWriteMessages,
+        show_warning_banner:          showWarningBanner,
+        show_grace_banner:            showGraceBanner,
+        show_blocked_banner:          showBlockedBanner,
+        show_pending_cancellation_banner: showPendingCancellationBanner,
+        is_effectively_blocked:       isEffectivelyBlocked,
+        is_owner:                     isOwner,
       },
     }, { status: 200 })
 

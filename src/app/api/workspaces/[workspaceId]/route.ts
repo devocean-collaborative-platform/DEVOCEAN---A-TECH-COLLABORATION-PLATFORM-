@@ -385,37 +385,42 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         message_type: 'system'
       })
 
-      // 3. Instantly cancel the active subscription billing so the owner can reactivate later
+      // 3. Schedule subscription cancellation at end of billing cycle.
+      //    The workspace project is 'completed' but the team still has paid-for
+      //    days left \u2014 do NOT lock immediately. Mark as pending_cancellation so
+      //    the yellow banner shows but all features remain active until cycle end.
       try {
+        const now = new Date().toISOString()
         const { data: wsSub } = await adminSupabase
           .from('workspace_subscriptions')
-          .select('razorpay_subscription_id, status')
+          .select('razorpay_subscription_id, status, billing_cycle_end')
           .eq('workspace_id', workspaceId)
           .single()
-        
-        // Always mark DB as cancelled first — this is the source of truth for reactivation.
-        // Even if the Razorpay API call fails below, the owner MUST be able to resubscribe.
+
+        // Mark as pending_cancellation in DB \u2014 workspace stays usable until billing_cycle_end.
+        // The Razorpay webhook (subscription.cancelled) will set status='cancelled' at cycle end.
         await adminSupabase
           .from('workspace_subscriptions')
-          .update({ 
-            status: 'cancelled',
-            updated_at: new Date().toISOString(),
+          .update({
+            status:       'pending_cancellation',
+            auto_renew:   false,
+            cancelled_at: now,
+            updated_at:   now,
           })
           .eq('workspace_id', workspaceId)
 
-        // Now attempt to cancel on Razorpay's side (best-effort — non-fatal)
-        if (wsSub?.razorpay_subscription_id && wsSub.status !== 'cancelled') {
+        // Cancel at cycle end on Razorpay (best-effort, non-fatal)
+        if (wsSub?.razorpay_subscription_id && !['cancelled', 'pending_cancellation'].includes(wsSub.status ?? '')) {
           try {
             const { razorpay } = await import('@/lib/razorpay')
-            // Pass false to cancel instantly (not at cycle end)
-            await razorpay.subscriptions.cancel(wsSub.razorpay_subscription_id, false)
+            // true = cancel_at_cycle_end (NOT immediately)
+            await razorpay.subscriptions.cancel(wsSub.razorpay_subscription_id, true)
           } catch (rzpErr) {
-            // Non-fatal: Razorpay may already have cancelled it (e.g. subscription ended naturally)
             console.warn('[workspaces/[id]] Razorpay subscription cancel failed (non-fatal):', rzpErr)
           }
         }
       } catch (cancelErr) {
-        console.error('[workspaces/[id]] Failed to update subscription on completion:', cancelErr)
+        console.error('[workspaces/[id]] Failed to schedule subscription cancellation on completion:', cancelErr)
       }
     }
 

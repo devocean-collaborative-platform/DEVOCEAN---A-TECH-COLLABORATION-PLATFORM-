@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 
 export interface WorkspaceLimits {
-  status: 'trial' | 'active' | 'warning' | 'grace_period' | 'blocked' | 'cancelled' | 'completed' | null
+  status: 'trial' | 'active' | 'warning' | 'grace_period' | 'blocked' | 'cancelled' | 'completed' | 'pending_cancellation' | null
   paymentMode: 'automatic' | 'manual' | null
   billingCycleEnd: string | null
   daysUntilRenewal: number | null
@@ -25,10 +25,10 @@ export interface WorkspaceLimits {
  * has passed — so inputs lock without a full page reload the moment the cycle ends.
  *
  * Workflow:
- *  AUTOMATIC payment, subscription cancelled:
- *    - showCancelledBanner = true (yellow ⚠️ banner, no lock yet)
- *    - isEffectivelyBlocked = false  … until cycle_end passes
- *    - isEffectivelyBlocked = true   … the moment cycle_end < now
+ *  AUTOMATIC payment — cancellation scheduled (pending_cancellation / cancelled):
+ *    - showCancelledBanner = true  (yellow ⚠️ banner, no lock yet)
+ *    - isEffectivelyBlocked = false … until cycle_end passes
+ *    - isEffectivelyBlocked = true  … the moment cycle_end < now
  *
  *  MANUAL payment, active:
  *    - showManualWarning = true   when daysUntilRenewal <= 7
@@ -79,11 +79,16 @@ export function useWorkspaceLimits(workspaceId: string): WorkspaceLimits {
       const cycleEnd = new Date(data.billing_cycle_end).getTime()
       const now = Date.now()
 
-      if (status === 'cancelled' && paymentMode === 'automatic') {
-        // For cancelled auto-pay: block exactly when cycle ends
+      // Both 'cancelled' and 'pending_cancellation' block exactly when the billing cycle ends.
+      // 'pending_cancellation' = auto-renew off but still inside current paid period.
+      const isCancellationScheduled =
+        status === 'cancelled' || status === 'pending_cancellation'
+
+      if (isCancellationScheduled && paymentMode === 'automatic') {
+        // Block exactly when cycle ends (not before)
         setCycleExpired(now >= cycleEnd)
       } else if (paymentMode === 'manual') {
-        // For manual: block 5 days (432000000 ms) after cycle end
+        // For manual: grace of 5 extra days before locking
         setCycleExpired(now >= cycleEnd + 5 * 24 * 60 * 60 * 1000)
       } else {
         setCycleExpired(false)
@@ -120,9 +125,11 @@ export function useWorkspaceLimits(workspaceId: string): WorkspaceLimits {
   const serverBlocked: boolean = data.features?.is_effectively_blocked ?? false
   const isEffectivelyBlocked: boolean = serverBlocked || cycleExpired
 
-  // Yellow cancelled banner: shown whenever status === 'cancelled' AND still inside cycle
+  // Yellow cancelled banner: shown for pending_cancellation OR status=cancelled while still inside the cycle
   const showCancelledBanner: boolean =
-    status === 'cancelled' && !isEffectivelyBlocked
+    (status === 'pending_cancellation' ||
+     (status === 'cancelled' && !isEffectivelyBlocked)) &&
+    !isEffectivelyBlocked
 
   // Manual warning flicker: shown within 7 days of cycle end (and not yet blocked)
   const showManualWarning: boolean =

@@ -109,7 +109,7 @@ export async function PATCH(request: Request) {
   const allowed = [
     'full_name', 'username', 'tagline', 'about',
     'primary_domain', 'primary_profession', 'current_status', 'location',
-    'github_url', 'linkedin_url', 'portfolio_url', 'twitter_url',
+    'github_url', 'linkedin_url', 'leetcode_url', 'portfolio_url', 'twitter_url',
     'avatar_url',
     'is_profile_public', 'show_email_publicly',
     'email_notifications_enabled', 'marketing_emails_enabled',

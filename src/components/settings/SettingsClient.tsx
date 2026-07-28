@@ -45,12 +45,14 @@ interface SettingsClientProps {
   certificates: any[]
   experience: any[]
   openSource: any[]
+  languages: any[]
+  hobbies: any[]
   subscription: any
   userRole?: 'developer' | 'client' | 'admin'
 }
 
 export default function SettingsClient({
-  profile: initialProfile, techStack, skills, education, certificates, experience, openSource, subscription, userRole
+  profile: initialProfile, techStack, skills, education, certificates, experience, openSource, languages, hobbies, subscription, userRole
 }: SettingsClientProps) {
   const [activeSection, setActiveSection] = useState('identity')
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
@@ -108,7 +110,7 @@ export default function SettingsClient({
       case 'role':
         return (
           <div className="space-y-8">
-            <SettingsTechForm techStack={techStack} skills={skills} userId={localProfile.id} />
+            <SettingsTechForm techStack={techStack} skills={skills} languages={languages} hobbies={hobbies} userId={localProfile.id} />
             <SettingsExperienceForm experience={experience} userId={localProfile.id} />
             <SettingsQualificationsForm education={education} certificates={certificates} userId={localProfile.id} />
           </div>

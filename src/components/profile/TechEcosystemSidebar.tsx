@@ -24,6 +24,12 @@ interface SkillItem {
   proficiency: string
 }
 
+interface LanguageItem {
+  id: string
+  language: string
+  proficiency: string
+}
+
 interface Workspace {
   id: string
   name: string
@@ -35,6 +41,7 @@ interface TechEcosystemSidebarProps {
   userId: string
   techStack: TechItem[]
   skills: SkillItem[]
+  languages?: LanguageItem[]
   activeWorkspaces: Workspace[]
   isOwner?: boolean
 }
@@ -56,7 +63,13 @@ const SKILL_CATEGORY_COLOR: Record<string, string> = {
   other: '#6B7280',
 }
 
-export default function TechEcosystemSidebar({ userId, techStack, skills, activeWorkspaces: initialWorkspaces, isOwner = false }: TechEcosystemSidebarProps) {
+const LANG_PROF_COLOR: Record<string, string> = {
+  Native:   '#22C55E',
+  Fluent:   '#3B82F6',
+  Beginner: '#F97316',
+}
+
+export default function TechEcosystemSidebar({ userId, techStack, skills, languages = [], activeWorkspaces: initialWorkspaces, isOwner = false }: TechEcosystemSidebarProps) {
   const coreStack = techStack.slice(0, 8)
   const [activeWorkspaces, setActiveWorkspaces] = useState(initialWorkspaces)
   const [showAllWorkspaces, setShowAllWorkspaces] = useState(false)
@@ -174,6 +187,30 @@ export default function TechEcosystemSidebar({ userId, techStack, skills, active
                       style={{ color, borderColor: `${color}25`, backgroundColor: `${color}08` }}
                     >
                       {s.skill}
+                    </span>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+          {/* Languages */}
+          {languages.length > 0 && (
+            <div className="mt-6 pt-4 border-t border-white/5">
+              <p className="text-xs text-gray-500 font-medium uppercase tracking-widest mb-2">Languages</p>
+              <div className="flex flex-wrap gap-2">
+                {languages.map((l) => {
+                  const color = LANG_PROF_COLOR[l.proficiency] || '#6B7280'
+                  return (
+                    <span
+                      key={l.id}
+                      className="px-[8px] py-[3px] sm:px-2.5 sm:py-1 rounded-md text-[10px] sm:text-xs font-semibold border shadow-[inset_1px_1px_3px_rgba(0,0,0,0.4)] flex items-center gap-1.5"
+                      style={{ color, borderColor: `${color}30`, backgroundColor: `${color}05` }}
+                      title={l.proficiency}
+                    >
+                      {l.language}
+                      <span className="text-[9px] font-bold uppercase tracking-wider opacity-60">
+                        {l.proficiency}
+                      </span>
                     </span>
                   )
                 })}

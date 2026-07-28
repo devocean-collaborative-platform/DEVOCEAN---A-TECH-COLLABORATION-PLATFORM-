@@ -3,6 +3,7 @@ import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
 import { NextResponse } from 'next/server'
 import { createWorkspaceNotification } from '@/lib/workspace/notifications'
+import { createGitHubIssue } from '@/lib/github/syncUtils'
 
 type Params = { params: Promise<{ workspaceId: string }> }
 
@@ -139,6 +140,22 @@ export async function POST(request: Request, { params }: Params) {
     }).then(({ error }) => {
       if (error) console.error('[TASKS_POST] Activity log error:', error)
     })
+
+    // 5. GitHub Issues outbound sync (fire-and-forget — non-blocking)
+    createGitHubIssue(workspaceId, task.title, description || null, task.priority)
+      .then(async (issue) => {
+        if (issue) {
+          await adminClient
+            .from('workspace_tasks')
+            .update({
+              github_issue_number: issue.number,
+              github_issue_id: issue.id,
+              github_issue_url: issue.html_url,
+            })
+            .eq('task_id', task.task_id)
+        }
+      })
+      .catch((err) => console.error('[TASKS_POST] GitHub sync error:', err))
 
     // 5. Fetch actor + assignee names for a rich notification
     try {

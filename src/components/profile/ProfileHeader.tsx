@@ -40,6 +40,7 @@ interface ProfileHeaderProps {
     current_status: 'open' | 'in_team' | 'busy'
     github_url: string | null
     linkedin_url: string | null
+    leetcode_url?: string | null
     portfolio_url: string | null
     twitter_url: string | null
     response_rate: number
@@ -434,8 +435,8 @@ export default function ProfileHeader({
   }
 
   return (
-    <div className="rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] transform-gpu relative z-30">
-      <div className="w-full h-[200px] sm:h-[280px] md:h-[350px] lg:h-[400px] relative bg-[#0a0a0a] overflow-hidden border-b border-white/5 rounded-t-2xl group/banner">
+    <div className="rounded-md shadow-[0_20px_50px_rgba(0,0,0,0.5)] transform-gpu relative z-30">
+      <div className="w-full h-[240px] sm:h-[320px] md:h-[400px] lg:h-[450px] relative bg-[#0a0a0a] overflow-hidden border-b border-white/5 rounded-t-md group/banner">
         <Image 
           src="/banner_collaboration.png" 
           alt="DEVOCEAN Collaboration Banner" 
@@ -451,7 +452,7 @@ export default function ProfileHeader({
       <div className="px-6 md:px-10 pb-8 relative">
         <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start justify-between">
           
-          <div className="flex flex-col sm:flex-row gap-2 sm:gap-14 items-start w-full">
+          <div className="flex flex-col items-start gap-4 sm:gap-6 w-full">
             {/* ── Avatar (Overlapping) ── */}
             <div className="relative mx-0 sm:mx-0 -mt-12 sm:-mt-20 z-20 shrink-0 w-fit">
               <div 
@@ -484,9 +485,9 @@ export default function ProfileHeader({
             </div>
 
             {/* ── Main Info Column ── */}
-            <div className="flex-1 min-w-0 pt-0 sm:pt-12 relative z-20 text-left">
+            <div className="flex-1 min-w-0 pt-0 sm:pt-4 relative z-20 text-left">
               <div className="flex flex-wrap items-start justify-start gap-3 mb-1">
-                <h1 className="text-[22px] sm:text-3xl font-black text-foreground flex flex-wrap items-center justify-start gap-3">
+                <h1 className="text-[22px] sm:text-3xl font-medium text-foreground flex flex-wrap items-center justify-start gap-3">
                   {profile.full_name}
                   <VerifiedBadge 
                     isAdmin={profile.is_admin} 
@@ -518,7 +519,7 @@ export default function ProfileHeader({
               </div>
 
               {profile.primary_profession && (
-                <div className="text-emerald-400 font-black text-sm md:text-base mt-2 tracking-tight uppercase flex items-center justify-start gap-2">
+                <div className="text-emerald-400 font-medium text-sm md:text-base mt-2 tracking-tight uppercase flex items-center justify-start gap-2">
                   <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.6)]"></div>
                   {profile.primary_profession}
                 </div>
@@ -526,7 +527,7 @@ export default function ProfileHeader({
 
               {/* Tagline / About */}
               {profile.tagline && (
-                <p className="text-gray-400 text-[12px] sm:text-[15px] font-lexend font-medium leading-relaxed max-w-2xl opacity-80 mt-2 mx-0">
+                <p className="text-white text-[12px] sm:text-[15px] font-lexend font-medium leading-relaxed max-w-2xl opacity-80 mt-2 mx-0">
                   {profile.tagline || profile.about || "Crafting the future of collaborative architectures on the DEVOCEAN network."}
                 </p>
               )}
@@ -547,7 +548,7 @@ export default function ProfileHeader({
               </div>
 
 
-              <div className="mt-6 flex items-center justify-between w-full max-w-md mb-6 bg-white/[0.02] rounded-2xl p-4 sm:bg-transparent sm:p-0">
+              <div className="mt-6 flex items-center justify-between w-full max-w-md mb-6 bg-white/[0.02] rounded-md p-4 sm:bg-transparent sm:p-0">
                 <div className="flex flex-col items-center flex-1">
                   <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
                     {followerCount}
@@ -591,14 +592,30 @@ export default function ProfileHeader({
                     </div>
                   </div>
                 )}
-                {/* LeetCode — stored in linkedin_url field */}
+                {/* LinkedIn */}
                 {profile.linkedin_url && (
                   <div className="group/tip relative">
                     <a
                       href={formatUrl(profile.linkedin_url)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-gray-400 transition-all duration-200"
+                      className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-gray-400 transition-all duration-200 hover:text-blue-400 hover:border-blue-400/30"
+                    >
+                      <Linkedin className="w-[18px] h-[18px]" />
+                    </a>
+                    <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-black/90 border border-white/10 text-white text-[10px] font-bold rounded-md opacity-0 group-hover/tip:opacity-100 transition-all duration-200 whitespace-nowrap pointer-events-none z-50 shadow-xl translate-y-1 group-hover/tip:translate-y-0">
+                      LinkedIn
+                    </div>
+                  </div>
+                )}
+                {/* LeetCode */}
+                {profile.leetcode_url && (
+                  <div className="group/tip relative">
+                    <a
+                      href={formatUrl(profile.leetcode_url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-gray-400 transition-all duration-200 hover:text-[#FFA116] hover:border-[#FFA116]/30"
                     >
                       <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor" className="w-[18px] h-[18px]">
                         <path d="M13.483 0a1.374 1.374 0 0 0-.961.438L7.116 6.226l-3.854 4.126a5.266 5.266 0 0 0-1.209 2.104 5.35 5.35 0 0 0-.125.513 5.527 5.527 0 0 0 .062 2.362 5.83 5.83 0 0 0 .349 1.017 5.938 5.938 0 0 0 1.271 1.818l4.277 4.193.039.038c2.248 2.165 5.852 2.133 8.063-.074l2.396-2.392c.54-.54.54-1.414.003-1.955a1.378 1.378 0 0 0-1.951-.003l-2.396 2.392a3.021 3.021 0 0 1-4.205.038l-.02-.019-4.276-4.193c-.652-.64-.972-1.469-.948-2.263a2.68 2.68 0 0 1 .066-.523 2.545 2.545 0 0 1 .619-1.164L9.13 8.114c1.058-1.134 3.204-1.27 4.43-.278l3.501 2.831c.593.48 1.461.387 1.956-.207a1.384 1.384 0 0 0-.207-1.953l-3.5-2.831c-2.293-1.854-5.76-1.554-7.66.721l-1.026 1.099-2.093-2.24a1.373 1.373 0 0 0-1.951.018 1.383 1.383 0 0 0-.018 1.955l2.093 2.24L22.44 2.11C23.085 1.5 23.13 0.5 22.5.092c-.63-.408-1.55-.308-2.062.224l-3.235 3.364-1.28-1.109-2.09-1.814a1.365 1.365 0 0 0-.961-.438z"/>
@@ -615,12 +632,14 @@ export default function ProfileHeader({
                       href={formatUrl(profile.twitter_url)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-10 h-10 rounded-xl bg-[#1b1b20] border border-white/5 shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-gray-400 transition-all duration-200"
+                      className="w-10 h-10 rounded-md bg-[#1b1b20] border border-white/5 shadow-[4px_4px_8px_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-gray-400 transition-all duration-200"
                     >
-                      <Twitter className="w-5 h-5" />
+                      <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor" className="w-[18px] h-[18px]">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                      </svg>
                     </a>
                     <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-black/90 border border-white/10 text-white text-[10px] font-bold rounded-md opacity-0 group-hover/tip:opacity-100 transition-all duration-200 whitespace-nowrap pointer-events-none z-50 shadow-xl translate-y-1 group-hover/tip:translate-y-0">
-                      Twitter
+                      X URL
                     </div>
                   </div>
                 )}
@@ -630,7 +649,7 @@ export default function ProfileHeader({
                       href={formatUrl(profile.portfolio_url)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-10 h-10 rounded-xl bg-[#1b1b20] border border-white/5 shadow-[4px_4px_8_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-gray-400 transition-all duration-200"
+                      className="w-10 h-10 rounded-md bg-[#1b1b20] border border-white/5 shadow-[4px_4px_8_rgba(0,0,0,0.5),-4px_-4px_8px_rgba(255,255,255,0.01)] flex items-center justify-center text-gray-400 transition-all duration-200"
                     >
                       <Globe className="w-5 h-5" />
                     </a>
@@ -645,7 +664,7 @@ export default function ProfileHeader({
                       type="button"
                       onClick={handleShare}
                       className={cn(
-                        "w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-gray-400 transition-all duration-300 relative z-30",
+                        "w-10 h-10 rounded-md bg-white/5 border border-white/10 flex items-center justify-center text-gray-400 transition-all duration-300 relative z-30",
                         showShareMenu ? "bg-white/10 text-white ring-2 ring-brand-purple/50" : "hover:bg-white/10 hover:text-white"
                       )}
                       suppressHydrationWarning
@@ -798,50 +817,39 @@ export default function ProfileHeader({
 
           {/* ── Action Buttons & Ratings ── */}
           <div className="w-full md:w-auto pt-3 sm:pt-4 flex flex-col gap-4 justify-start min-w-[300px] relative z-40">
-            {/* Overall Rating Premium Badge */}
-            <div className="flex flex-col items-end w-full mb-2">
-               <div className={cn(
-                 "flex items-center gap-4 bg-white/[0.03] border border-white/10 rounded-2xl group/rating transition-all hover:bg-white/[0.05]",
-                 reviewCount === 0 ? "p-1.5 px-4 min-h-[48px]" : "p-2 px-5 min-h-[64px]"
-               )}>
-                 {reviewCount === 0 ? (
-                    <div className="flex flex-col items-end justify-center py-0.5">
-                      <span className="text-[11px] font-lexend font-bold text-white/60 tracking-tight">No reviews yet by users</span>
-                      <span className="text-[8px] font-lexend font-black text-white/20 uppercase tracking-[0.2em] mt-0.5">First evaluation pending</span>
-                    </div>
-                 ) : (
-                    <div className="flex flex-col items-end">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[22px] font-black text-white font-lexend">
-                          {overallRating.toFixed(1)}
-                        </span>
-                        <div className="flex gap-0.5">
-                          {[1, 2, 3, 4, 5].map((i) => (
-                            <Star 
-                              key={i} 
-                              className={cn(
-                                "w-3.5 h-3.5",
-                                i <= Math.round(overallRating) 
-                                  ? "text-amber-400 fill-amber-400 drop-shadow-[0_0_5px_rgba(251,191,36,0.5)]" 
-                                  : "text-white/10"
-                              )} 
-                            />
-                          ))}
-                        </div>
-                      </div>
-                      <span className="text-[9px] font-lexend font-black text-white/30 uppercase tracking-[0.2em]">
-                        From {reviewCount} Professional Peer Reviews
+            {/* Overall Rating Premium Badge — only shown when there are reviews */}
+            {reviewCount > 0 && (
+              <div className="flex flex-col items-end w-full mb-2">
+                <div className="flex items-center gap-4 bg-white/[0.03] border border-white/10 rounded-2xl p-2 px-5 min-h-[64px] group/rating transition-all hover:bg-white/[0.05]">
+                  <div className="flex flex-col items-end">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[22px] font-black text-white font-lexend">
+                        {overallRating.toFixed(1)}
                       </span>
+                      <div className="flex gap-0.5">
+                        {[1, 2, 3, 4, 5].map((i) => (
+                          <Star
+                            key={i}
+                            className={cn(
+                              "w-3.5 h-3.5",
+                              i <= Math.round(overallRating)
+                                ? "text-amber-400 fill-amber-400 drop-shadow-[0_0_5px_rgba(251,191,36,0.5)]"
+                                : "text-white/10"
+                            )}
+                          />
+                        ))}
+                      </div>
                     </div>
-                 )}
-                 <div className={cn(
-                   "relative group-hover/rating:scale-105 transition-transform shrink-0 ml-2",
-                   reviewCount === 0 ? "w-10 h-10" : "w-14 h-14"
-                 )}>
+                    <span className="text-[9px] font-lexend font-black text-white/30 uppercase tracking-[0.2em]">
+                      From {reviewCount} Professional Peer Reviews
+                    </span>
+                  </div>
+                  <div className="relative group-hover/rating:scale-105 transition-transform shrink-0 ml-2 w-14 h-14">
                     <Image src="/logo-original.png" alt="DevOcean" fill className="object-contain drop-shadow-[0_0_15px_rgba(0,229,255,0.3)]" />
-                 </div>
-               </div>
-            </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Active Workspaces Badge */}
             <div className="w-full flex items-center justify-center px-4 py-2.5 rounded-full border border-[#00e5ff]/20 bg-[var(--card-bg)] shadow-[inset_2px_2px_5px_rgba(0,0,0,0.1),0_0_20px_rgba(0,229,255,0.05)] dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.4),0_0_20px_rgba(0,229,255,0.1)]">

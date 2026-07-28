@@ -79,7 +79,7 @@ export function ProjectUpdatePanel({ workspace, isAuthority }: { workspace: Work
 
   return (
     <div className="flex flex-col h-full bg-[#000000] overflow-y-auto px-8 py-6 custom-scrollbar">
-      <div className="max-w-3xl mx-auto w-full">
+      <div className="max-w-5xl mx-auto w-full">
         <div className="flex items-center gap-3 mb-6">
           <div className="w-10 h-10 rounded-xl bg-brand-purple/10 border border-brand-purple/20 flex items-center justify-center">
             <FolderKanban className="w-5 h-5 text-brand-purple" />
@@ -90,7 +90,7 @@ export function ProjectUpdatePanel({ workspace, isAuthority }: { workspace: Work
           </div>
         </div>
 
-        <div className="bg-[#0A0A0A] border border-white/[0.06] rounded-[16px] p-6 space-y-6">
+        <div className="space-y-6">
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">

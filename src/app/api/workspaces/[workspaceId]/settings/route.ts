@@ -11,7 +11,7 @@ const PatchSchema = z.object({
 })
 
 export async function PATCH(
-  req: NextRequest,
+  req: Request,
   { params }: { params: Promise<{ workspaceId: string }> }
 ) {
   try {

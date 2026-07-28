@@ -25,6 +25,7 @@ interface Props {
   reviews: any[]
   opinions: any[]
   workspaces?: any[]
+  hobbies?: any[]
   initialTab: string
 }
 
@@ -41,6 +42,7 @@ export default function ProfileContentSwitcher({
   reviews,
   opinions,
   workspaces = [],
+  hobbies = [],
   initialTab
 }: Props) {
   const [currentTab, setCurrentTab] = useState(initialTab)
@@ -109,23 +111,56 @@ export default function ProfileContentSwitcher({
             transition={{ duration: 0.2 }}
           >
             {currentTab === 'overview' && (
-              <div className="space-y-8">
+              <div className="space-y-4">
                 {/* About */}
                 {profile.about && (
-                  <section className="shiny-3d-card p-8 group relative overflow-hidden">
+                  <section className="shiny-3d-card p-5 lg:p-6 group relative overflow-hidden">
                     <div className="absolute inset-0 block pointer-events-none bg-[linear-gradient(135deg,rgba(255,255,255,0.05)_0%,rgba(255,255,255,0)_40%)] z-0 mix-blend-overlay"></div>
                     <div className="relative z-10">
-                      <h2 className="text-[16px] font-bold text-white mb-6 flex items-center gap-3 tracking-wide">
+                      <h2 className="text-[16px] font-medium text-white mb-5 flex items-center gap-3 tracking-wide">
                         <div className="w-4 h-4 rounded-full bg-[#a352ff] shadow-[0_0_12px_rgba(163,82,255,0.6)] border border-white/20"></div>
                         About
                       </h2>
-                      <p className="text-gray-300/90 leading-[1.7] whitespace-pre-line text-[13px] md:text-[16px] font-medium">{profile.about}</p>
+                      <p className="text-gray-300/90 leading-[1.7] whitespace-pre-line text-[13px] md:text-[15px] font-medium">{profile.about}</p>
+                    </div>
+                  </section>
+                )}
+
+                {/* Hobbies / Extra Talents */}
+                {hobbies.length > 0 && (
+                  <section className="shiny-3d-card p-5 lg:p-6 group relative overflow-hidden font-lexend">
+                    <div className="absolute inset-0 block pointer-events-none bg-[linear-gradient(135deg,rgba(255,255,255,0.05)_0%,rgba(255,255,255,0)_40%)] z-0 mix-blend-overlay"></div>
+                    <div className="relative z-10">
+                      <h2 className="text-[16px] font-medium text-white mb-5 flex items-center gap-3 tracking-wide">
+                        <div className="w-4 h-4 rounded-full bg-[#f43f5e] shadow-[0_0_12px_rgba(244,63,94,0.6)] border border-white/20"></div>
+                        Beyond Code
+                      </h2>
+                      <div className="flex flex-col gap-4">
+                        {hobbies.map((hobby, index) => (
+                          <React.Fragment key={hobby.id}>
+                            <div className="py-2">
+                              <h3 className="text-sm font-medium text-gray-200">{hobby.title}</h3>
+                              {hobby.description && (
+                                <p className="text-[13px] text-gray-400 mt-1.5 leading-relaxed">{hobby.description}</p>
+                              )}
+                              {hobby.link_url && (
+                                <a href={hobby.link_url} target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-[12px] text-emerald-400 hover:text-emerald-300 transition-colors font-medium">
+                                  {hobby.link_url}
+                                </a>
+                              )}
+                            </div>
+                            {index < hobbies.length - 1 && <div className="h-px w-full bg-gray-500/30" />}
+                          </React.Fragment>
+                        ))}
+                      </div>
                     </div>
                   </section>
                 )}
 
                 <QualificationsSection education={education} certificates={certificates} isOwner={isOwner} />
+                
                 <ExperienceSection experience={experience} isOwner={isOwner} />
+                
                 <OpenSourceSection contributions={openSource} isOwner={isOwner} userId={userId} />
 
                 <ReviewsSection

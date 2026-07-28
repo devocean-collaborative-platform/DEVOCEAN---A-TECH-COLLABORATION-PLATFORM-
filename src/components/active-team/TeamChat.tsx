@@ -10,7 +10,7 @@ import {
   Paperclip, Smile, AtSign, Send, Lock,
   FileText, Download, Video, Play, X, MoreHorizontal, Settings, Archive, Trash, Edit2, MessageSquare, Share2, Plus,
   ExternalLink, Link2, Github, Film, Hash, Reply, Youtube, Search, Filter,
-  BarChart3, CalendarDays, ShieldAlert, Vote, Calendar, MoreVertical, Clock, Copy, RefreshCw
+  BarChart3, CalendarDays, ShieldAlert, Vote, Calendar, MoreVertical, Clock, Copy, RefreshCw, Pin, PinOff
 } from 'lucide-react'
 import { ActivityLogModal } from '../workspace/ActivityLogModal'
 import { CodeReviewRequestCard } from '../workspace/CodeReviewRequestCard'
@@ -31,7 +31,6 @@ import { useTeamStore } from '@/store/useTeamStore'
 import { createClient } from '@/lib/supabase/client'
 import { toggleReactionAction, sendMessageAction } from '@/app/actions/chat'
 import { useThreadReplies } from '@/lib/realtime/useThreadReplies'
-import { usePollsEvents } from '@/lib/realtime/usePollsEvents'
 import type { Poll, PollOption, PollResponse, MeetingEvent } from '@/types/polls_events.types'
 import { PollCard } from './PollCard'
 import { MeetingEventCard } from './MeetingEventCard'
@@ -45,6 +44,49 @@ import { enqueueOfflineMessage, flushOfflineQueue } from '@/lib/chat/offlineQueu
 import { postMessageApi } from '@/lib/chat/postMessage'
 import type { PostMessagePayload } from '@/lib/chat/postMessage'
 import { EMOJI_CATEGORIES, EMOJIS_DATA } from '@/constants/emojis'
+
+// --- Text Content Renderer ---
+const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?)/gi;
+
+const ChatTextContent = ({ text, isImageCaption }: { text: string, isImageCaption?: boolean }) => {
+  const [expanded, setExpanded] = useState(false);
+  
+  if (!text) return null;
+  
+  const renderText = (content: string) => {
+    const parts = content.split(urlRegex);
+    return parts.map((part, i) => {
+      if (part.match(urlRegex)) {
+        let href = part;
+        if (part.includes('@') && !part.startsWith('mailto:') && !part.startsWith('http')) {
+          href = 'mailto:' + part;
+        } else if (!part.startsWith('http') && !part.startsWith('mailto:')) {
+          href = 'https://' + part;
+        }
+        return (
+          <a key={i} href={href} target="_blank" rel="noopener noreferrer" className="text-green-500 hover:text-green-400 underline" onClick={(e) => e.stopPropagation()}>
+            {part}
+          </a>
+        );
+      }
+      return part;
+    });
+  };
+
+  return (
+    <div className="flex flex-col">
+      <div className={expanded ? '' : 'line-clamp-[8] whitespace-pre-wrap'}>
+        {renderText(text)}
+      </div>
+      {!expanded && text.length > 300 && (
+        <button onClick={(e) => { e.stopPropagation(); setExpanded(true); }} className="text-[#7B2FFF] hover:text-[#9b66ff] text-[11px] md:text-xs font-semibold self-start mt-1 cursor-pointer">
+          Read more
+        </button>
+      )}
+    </div>
+  );
+};
+
 
 
 
@@ -65,6 +107,8 @@ interface TeamChatProps {
   /** Whether the Supabase Realtime channel is currently SUBSCRIBED */
   isConnected?: boolean
   isReadOnly?: boolean
+  activeTab?: string
+  onTabChange?: (tab: string) => void
 }
 
 // ─── Link icon helper ────────────────────────────────────────────────────────
@@ -120,7 +164,9 @@ export function TeamChat({
   sendTypingIndicator,
   broadcastMessage,
   isConnected = true,
-  isReadOnly = false
+  isReadOnly = false,
+  activeTab = 'chat',
+  onTabChange
 }: TeamChatProps) {
   const isOwner = currentUserRole === 'owner'
   const isAdmin = currentUserRole === 'admin'
@@ -131,7 +177,6 @@ export function TeamChat({
   const [inputText, setInputText] = useState('')
   const [isSending, setIsSending] = useState(false)
   const [lightboxImg, setLightboxImg] = useState<string | null>(null)
-  const [activeInnerTab, setActiveInnerTab] = useState<'chat' | 'threads' | 'links' | 'polls' | 'events'>('chat')
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [isNewThreadOpen, setIsNewThreadOpen] = useState(false)
@@ -147,6 +192,7 @@ export function TeamChat({
   const [mobileReactionMsgId, setMobileReactionMsgId] = useState<string | null>(null)
   const [expandedEmojisMsgId, setExpandedEmojisMsgId] = useState<string | null>(null)
   const [mobileMenuPosition, setMobileMenuPosition] = useState<'above' | 'below'>('above')
+  const [messageToDelete, setMessageToDelete] = useState<string | null>(null)
   const [attachedFile, setAttachedFile] = useState<File | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const chatScrollRef = useRef<HTMLDivElement>(null)
@@ -156,6 +202,7 @@ export function TeamChat({
   const [showScrollToBottom, setShowScrollToBottom] = useState(false)
   const [emojiSearch, setEmojiSearch] = useState('')
   const [activeEmojiTab, setActiveEmojiTab] = useState<string>('all')
+  const [activePinIndex, setActivePinIndex] = useState(0)
   const chatInputRef = useRef<HTMLTextAreaElement>(null)
   const typingDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastTypingSentRef = useRef(0)
@@ -295,8 +342,6 @@ export function TeamChat({
   // Calling it again here would create a duplicate channel with the same name,
   // causing both subscriptions to tear each other down in a loop.
   useThreadReplies({ threadId: selectedThreadId })
-  usePollsEvents({ workspaceId, teamKey })
-
   // --- User Role is derived from props (currentUserRole) ---
 
   const rawSharedLinks: SharedLink[] = storeLinks[workspaceId] ?? []
@@ -338,13 +383,13 @@ export function TeamChat({
 
   // Scroll to bottom — but NOT when we just prepended older messages
   useEffect(() => {
-    if (activeInnerTab === 'chat' && !isPrependRef.current) {
+    if (activeTab === 'chat' && !isPrependRef.current) {
       // Use 'instant' the first render after messages hydrate, smooth for new messages
       const behavior = currentMessages.length <= 50 ? ('instant' as any) : 'smooth'
       messagesEndRef.current?.scrollIntoView({ behavior })
     }
     isPrependRef.current = false
-  }, [currentMessages, activeInnerTab])
+  }, [currentMessages, activeTab])
 
   // Flush offline queue when returning online
   useEffect(() => {
@@ -808,15 +853,14 @@ export function TeamChat({
 
   // ── Edit / Delete Message ────────────────────────────────────────────────
 
-  const handleDeleteMessage = useCallback(async (messageId: string) => {
-    if (!confirm('Are you sure you want to delete this message?')) return
+  const confirmDeleteMessage = async (messageId: string) => {
+    setMessageToDelete(null)
     try {
       const res = await fetch(`/api/messages/${workspaceId}/${messageId}`, {
         method: 'DELETE'
       })
 
       if (res.status === 404) {
-        // Message is already gone from server, just remove from local store
         deleteFromStore(workspaceId, messageId)
         return
       }
@@ -832,7 +876,11 @@ export function TeamChat({
       console.error('[TeamChat] delete error:', err)
       toast.error(err.message || 'Failed to delete message')
     }
-  }, [workspaceId, deleteFromStore])
+  }
+
+  const handleDeleteMessage = useCallback((messageId: string) => {
+    setMessageToDelete(messageId)
+  }, [])
 
   const handleToggleReaction = useCallback(async (msgId: string, emoji: string) => {
     // Optimistic update
@@ -864,6 +912,26 @@ export function TeamChat({
     setEditingMessageId(msg.id)
     setEditInputText(msg.decryptedContent || msg.content)
   }
+
+  
+  const handleTogglePin = async (msg: DecryptedMessage) => {
+    const isPinned = !msg.is_pinned;
+    try {
+      useTeamStore.getState().updateMessage(workspaceId, msg.id, { is_pinned: isPinned, pinned_by: isPinned ? currentUserId : null });
+      const res = await fetch(`/api/messages/${workspaceId}/pin`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messageId: msg.id, isPinned })
+      });
+      if (!res.ok) {
+        throw new Error('Failed to pin message');
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to update pin status');
+      useTeamStore.getState().updateMessage(workspaceId, msg.id, { is_pinned: msg.is_pinned, pinned_by: msg.pinned_by });
+    }
+  };
 
   const handleCancelEdit = () => {
     setEditingMessageId(null)
@@ -1162,7 +1230,7 @@ export function TeamChat({
 
   const handleOpenThread = (threadId: string) => {
     setSelectedThreadId(threadId)
-    setActiveInnerTab('threads')
+    if (onTabChange) onTabChange('threads')
   }
 
   const handleSendThreadReply = useCallback(async () => {
@@ -1374,44 +1442,46 @@ export function TeamChat({
             </div>
           </div>
 
-          {/* Compact Internal Navigation Tabs for mobile */}
-          <div className="flex items-center gap-1 lg:gap-6 overflow-x-auto no-scrollbar pt-1">
-            {[
-              { id: 'chat', label: 'Chat', icon: MessageSquare },
-              { id: 'threads', label: 'Threads', icon: Hash, count: currentThreads.length },
-              { id: 'links', label: 'Links', icon: Link2, count: rawSharedLinks.length },
-              { id: 'polls', label: 'Polls', icon: Vote, count: currentPolls.length },
-              { id: 'events', label: 'Events', icon: Calendar, count: currentEvents.length }
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveInnerTab(tab.id as any)}
-                className={`flex items-center gap-1.5 px-2 py-1 rounded-lg transition-all shrink-0 ${
-                  activeInnerTab === tab.id
-                    ? 'bg-brand-purple/10 text-brand-purple'
-                    : 'text-white hover:bg-white/5'
-                }`}
-              >
-                <tab.icon className="w-3.5 h-3.5" />
-                <span className="font-mona text-[10px] lg:text-[11px] font-medium">{tab.label}</span>
-                {tab.count !== undefined && tab.count > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-white/5 text-[#00FFFF] text-[9px] font-bold">
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* ── CHAT TAB ── */}
-        {activeInnerTab === 'chat' && (
+        {activeTab === 'chat' && (
+          
           <div className="flex flex-col flex-1 overflow-hidden relative">
+            {/* Pinned Messages Banner */}
+            {(() => {
+              const pinnedMsgs = [...(currentMessages || [])].reverse().filter((m: any) => m.is_pinned);
+              if (pinnedMsgs.length === 0) return null;
+              const pinnedMsg = pinnedMsgs[activePinIndex % pinnedMsgs.length] || pinnedMsgs[0];
+              return (
+                <div className="bg-[#111] border-b border-white/10 px-4 py-2.5 flex items-start gap-3 relative z-20 cursor-pointer hover:bg-white/5 transition-colors" onClick={() => {
+                  const el = document.getElementById(`message-${pinnedMsg.id}`);
+                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  if (pinnedMsgs.length > 1) setActivePinIndex((prev) => (prev + 1) % pinnedMsgs.length);
+                }}>
+                  <Pin className="w-4 h-4 text-[#7B2FFF] mt-0.5 shrink-0" />
+                  <div className="flex flex-col min-w-0 flex-1">
+                    <span className="text-[11px] font-bold text-[#7B2FFF] font-lexend">
+                      Pinned Message {pinnedMsgs.length > 1 ? `(${(activePinIndex % pinnedMsgs.length) + 1}/${pinnedMsgs.length})` : ''}
+                    </span>
+                    <span className="text-[13px] text-white/80 font-mona truncate w-full">
+                      {pinnedMsg.message_type === 'image' ? '📸 Image' : pinnedMsg.decryptedContent || pinnedMsg.content}
+                    </span>
+                  </div>
+                  {pinnedMsg.pinned_by === currentUserId && (
+                    <button onClick={(e) => { e.stopPropagation(); handleTogglePin(pinnedMsg as any); }} className="p-1 hover:bg-white/10 rounded-md text-white/40 hover:text-white transition-colors shrink-0">
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
+
             {/* Messages scroll area */}
             <div
               ref={chatScrollRef}
               onScroll={handleChatScroll}
-              className="flex-1 overflow-y-auto overflow-x-hidden px-1 lg:px-2 py-4 flex flex-col gap-2 lg:gap-6 relative custom-scrollbar"
+              className="flex-1 overflow-y-auto overflow-x-hidden px-1 lg:px-2 py-4 flex flex-col gap-2 relative custom-scrollbar"
               style={{
                 backgroundImage: `url('/chat-bg.svg')`,
                 backgroundRepeat: 'repeat',
@@ -1451,7 +1521,7 @@ export function TeamChat({
                       </div>
                     </div>
                     <button
-                      onClick={() => setActiveInnerTab('threads')}
+                      onClick={() => onTabChange ? onTabChange('threads') : undefined}
                       className="text-[11px] font-lexend font-bold bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded-lg transition-all active:scale-95 shadow-lg shadow-indigo-600/20"
                     >
                       View
@@ -1500,8 +1570,8 @@ export function TeamChat({
                         <span className="font-sans text-[11px] text-white/20 uppercase tracking-widest">System Notification</span>
                       </div>
                     ) : (
-                      <div className={`flex w-full group ${isOwn ? 'justify-end' : 'justify-start'}`}>
-                        <div className={`flex items-start w-fit max-w-[85%] lg:max-w-[55%] ${isOwn ? 'flex-row-reverse' : 'flex-row'} gap-2 lg:gap-3`}>
+                      <div id={`message-${msg.id}`} className={`flex w-full group ${isOwn ? 'justify-end' : 'justify-start'} min-w-0`}>
+                        <div className={`flex items-start min-w-0 ${msg.reply_to_id ? 'w-full max-w-[85%] lg:max-w-[55%]' : 'w-fit max-w-[85%] lg:max-w-[55%]'} ${isOwn ? 'flex-row-reverse' : 'flex-row'} gap-2 lg:gap-3`}>
 
                           {!isOwn && (
                             <div className="w-8 shrink-0 flex justify-center">
@@ -1521,7 +1591,7 @@ export function TeamChat({
                               e.preventDefault()
                               document.getElementById(`dropdown-trigger-${msg.id}`)?.click()
                             }}
-                            className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} group/msg relative ${mobileReactionMsgId === msg.id ? 'z-50' : 'z-10 hover:z-20'}`}
+                            className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} ${msg.reply_to_id ? 'w-full' : ''} group/msg relative ${mobileReactionMsgId === msg.id ? 'z-50' : 'z-10 hover:z-20'}`}
                           >
                             {(!isOwn && showAvatar) && (
                               <div className="flex items-baseline gap-2 mb-1 pl-1">
@@ -1533,9 +1603,6 @@ export function TeamChat({
                                     <VerifiedBadge tier={msg.sender?.subscription_tier} isAdmin={msg.sender?.is_admin} size="sm" />
                                   )}
                                 </div>
-                                <span className="font-mona text-[10px] md:text-[12px] text-[#555555]">
-                                  {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                </span>
                               </div>
                             )}
 
@@ -1549,19 +1616,80 @@ export function TeamChat({
                                     </button>
                                   </Popover.Trigger>
                                   <Popover.Portal>
-                                    <Popover.Content className="z-50 bg-[#1A1A1A] border border-white/10 p-2 rounded-xl shadow-2xl grid grid-cols-5 gap-1 max-w-[200px]">
-                                      {['👍', '👎', '❤️', '😂', '😮', '😢', '👏', '🔥', '🎉', '💯', '🚀', '👀', '🤔', '🙌', '✨'].map(emoji => (
-                                        <button key={emoji} onClick={() => handleToggleReaction(msg.id, emoji)} className="text-xl hover:scale-125 transition-transform p-1 flex items-center justify-center">
-                                          {emoji}
-                                        </button>
-                                      ))}
+                                    <Popover.Content
+                                      className="z-50 bg-[#0A0A0A] border border-white/10 rounded-xl p-3 shadow-2xl w-80 animate-in fade-in slide-in-from-bottom-2 select-none"
+                                      sideOffset={10}
+                                    >
+                                      {/* Emoji Search */}
+                                      <div className="flex items-center gap-2 px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-lg mb-2">
+                                        <Search className="w-4 h-4 text-white/40 shrink-0" />
+                                        <input
+                                          type="text"
+                                          placeholder="Search emojis..."
+                                          value={emojiSearch}
+                                          onChange={(e) => setEmojiSearch(e.target.value)}
+                                          className="bg-transparent border-none outline-none text-xs text-white placeholder-white/30 flex-1 w-full"
+                                          onClick={(e) => e.stopPropagation()}
+                                        />
+                                        {emojiSearch && (
+                                          <button
+                                            onClick={(e) => { e.stopPropagation(); setEmojiSearch(''); }}
+                                            className="text-white/40 hover:text-white text-xs font-bold"
+                                          >
+                                            ✕
+                                          </button>
+                                        )}
+                                      </div>
+              
+                                      {/* Emoji Categories Row */}
+                                      <div className="flex gap-1 overflow-x-auto pb-2 mb-2 scrollbar-none border-b border-white/5">
+                                        {EMOJI_CATEGORIES.map(cat => (
+                                          <button
+                                            key={cat.id}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setActiveEmojiTab(cat.id);
+                                              setEmojiSearch('');
+                                            }}
+                                            className={`px-2 py-0.5 rounded text-[10px] font-medium transition-all ${
+                                              activeEmojiTab === cat.id
+                                                ? 'bg-[#7B2FFF] text-white'
+                                                : 'bg-white/5 text-white/50 hover:bg-white/10 hover:text-white'
+                                            }`}
+                                          >
+                                            {cat.name}
+                                          </button>
+                                        ))}
+                                      </div>
+              
+                                      {/* Scrollable Emojis Grid */}
+                                      <div className="overflow-y-auto max-h-48 grid grid-cols-6 gap-1 pr-1 custom-scrollbar scroll-smooth">
+                                        {filteredEmojis.map(emoji => (
+                                          <button
+                                            key={`${emoji.category}-${emoji.char}`}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleToggleReaction(msg.id, emoji.char);
+                                            }}
+                                            title={emoji.name}
+                                            className="w-9 h-9 flex items-center justify-center hover:bg-white/10 rounded-lg text-xl transition-all duration-150 hover:scale-110 active:scale-95"
+                                          >
+                                            {emoji.char}
+                                          </button>
+                                        ))}
+                                        {filteredEmojis.length === 0 && (
+                                          <div className="col-span-6 py-6 text-center text-xs text-white/40 font-jetbrains">
+                                            No emojis found
+                                          </div>
+                                        )}
+                                      </div>
                                     </Popover.Content>
                                   </Popover.Portal>
                                 </Popover.Root>
 
                                 <DropdownMenu.Root>
                                   <DropdownMenu.Trigger asChild>
-                                    <button id={`dropdown-trigger-${msg.id}`} className="p-1.5 text-white/40 hover:text-white hover:bg-white/10 rounded-md transition-colors" title="Message Options">
+                                    <button id={`dropdown-trigger-${msg.id}`} className="hidden sm:block p-1.5 text-white/40 hover:text-white hover:bg-white/10 rounded-md transition-colors" title="Message Options">
                                       <MoreHorizontal className="w-4 h-4" />
                                     </button>
                                   </DropdownMenu.Trigger>
@@ -1573,6 +1701,10 @@ export function TeamChat({
                                       <DropdownMenu.Item onClick={() => handleCopyMessage(msg)} className="flex items-center gap-2 px-2 py-1.5 text-[13px] font-mona text-white/70 hover:text-white hover:bg-white/10 rounded outline-none cursor-pointer group">
                                         <Copy className="w-3.5 h-3.5 group-hover:text-white transition-colors" /> Copy
                                       </DropdownMenu.Item>
+                                      <DropdownMenu.Item onClick={() => handleTogglePin(msg)} className="flex items-center gap-2 px-2 py-1.5 text-[13px] font-mona text-white/70 hover:text-white hover:bg-white/10 rounded outline-none cursor-pointer group">
+                                        {msg.is_pinned ? <PinOff className="w-3.5 h-3.5 group-hover:text-white transition-colors" /> : <Pin className="w-3.5 h-3.5 group-hover:text-white transition-colors" />} {msg.is_pinned ? 'Unpin' : 'Pin'}
+                                      </DropdownMenu.Item>
+
                                       {isOwn && (
                                         <DropdownMenu.Item onClick={() => handleStartEdit(msg)} className="flex items-center gap-2 px-2 py-1.5 text-[13px] font-mona text-white/70 hover:text-white hover:bg-white/10 rounded outline-none cursor-pointer group">
                                           <Edit2 className="w-3.5 h-3.5 group-hover:text-white transition-colors" /> Edit
@@ -1651,56 +1783,22 @@ export function TeamChat({
                                   }`}
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  {/* Emoji Reactions Row (WhatsApp style: 👍, ❤️, 😂, 😮, 😢, 🙏, 😜, +) */}
-                                  <div className="flex items-center justify-between w-full border-b border-white/5 pb-2.5">
-                                    {expandedEmojisMsgId === msg.id ? (
-                                      <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1 w-full snap-x">
+                                  <div className="w-full border-b border-white/5 pb-2.5">
+                                    <div className="flex flex-wrap gap-2 w-[240px] max-h-[160px] overflow-y-auto overflow-x-hidden custom-scrollbar pr-1">
+                                      {EMOJIS_DATA.map(item => item.char).map(emoji => (
                                         <button 
-                                          onClick={(e) => { e.stopPropagation(); setExpandedEmojisMsgId(null); }}
-                                          className="shrink-0 w-7 h-7 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/50 hover:text-white transition-colors mr-1"
+                                          key={emoji} 
+                                          onClick={() => { 
+                                            handleToggleReaction(msg.id, emoji); 
+                                            setMobileReactionMsgId(null);
+                                            setExpandedEmojisMsgId(null);
+                                          }} 
+                                          className="text-2xl shrink-0 active:scale-125 transition-transform p-1 hover:scale-110"
                                         >
-                                          <span className="text-[14px]">←</span>
+                                          {emoji}
                                         </button>
-                                        {['👍', '❤️', '😂', '😮', '😢', '🙏', '😜', '🔥', '🎉', '💯', '🚀', '👀', '👏', '🥳', '🌟', '💡', '👑', '💔', '💩', '✅', '❌', '🎵'].map(emoji => (
-                                          <button 
-                                            key={emoji} 
-                                            onClick={() => { 
-                                              handleToggleReaction(msg.id, emoji); 
-                                              setMobileReactionMsgId(null);
-                                              setExpandedEmojisMsgId(null);
-                                            }} 
-                                            className="text-2xl shrink-0 active:scale-135 transition-transform p-1 hover:scale-115 snap-center"
-                                          >
-                                            {emoji}
-                                          </button>
-                                        ))}
-                                      </div>
-                                    ) : (
-                                      <>
-                                        {['👍', '❤️', '😂', '😮', '😢', '🙏', '😜'].map(emoji => (
-                                          <button 
-                                            key={emoji} 
-                                            onClick={() => { 
-                                              handleToggleReaction(msg.id, emoji); 
-                                              setMobileReactionMsgId(null); 
-                                            }} 
-                                            className="text-2.5xl active:scale-135 transition-transform p-0.5 hover:scale-115"
-                                          >
-                                            {emoji}
-                                          </button>
-                                        ))}
-                                        {/* Quick plus icon */}
-                                        <button 
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setExpandedEmojisMsgId(msg.id);
-                                          }}
-                                          className="shrink-0 w-7 h-7 rounded-full bg-white/10 active:bg-white/20 flex items-center justify-center text-white/80 active:scale-110 transition-transform ml-1"
-                                        >
-                                          <span className="text-[17px] font-bold">+</span>
-                                        </button>
-                                      </>
-                                    )}
+                                      ))}
+                                    </div>
                                   </div>
                                   
                                   {/* Mobile Actions Menu (Reply, Edit, Delete) */}
@@ -1739,6 +1837,18 @@ export function TeamChat({
                                         <span>Edit</span>
                                       </button>
                                     )}
+
+                                    <button 
+                                      onClick={() => { 
+                                        handleTogglePin(msg); 
+                                        setMobileReactionMsgId(null); 
+                                      }} 
+                                      className="flex items-center gap-3 w-full px-3 py-2 text-[13.5px] font-lexend font-medium text-white/85 active:bg-white/10 rounded-xl transition-colors text-left"
+                                    >
+                                      {msg.is_pinned ? <PinOff className="w-4 h-4 text-[#7B2FFF]" /> : <Pin className="w-4 h-4 text-[#7B2FFF]" />}
+                                      <span>{msg.is_pinned ? 'Unpin' : 'Pin'}</span>
+                                    </button>
+
                                     
                                     {(isOwn || isOwner || isAdmin) && (
                                       <button 
@@ -1763,7 +1873,7 @@ export function TeamChat({
                                 <textarea
                                   value={editInputText}
                                   onChange={(e) => setEditInputText(e.target.value)}
-                                  className="w-full bg-white/5 border border-[#7B2FFF]/50 rounded-lg p-3 text-[14px] text-white focus:outline-none focus:ring-1 focus:ring-[#7B2FFF] resize-none min-h-15]"
+                                  className="w-full bg-white/5 border border-[#7B2FFF]/50 rounded-lg p-3 text-[14px] text-white focus:outline-none focus:ring-1 focus:ring-[#7B2FFF] resize-none min-h-15"
                                   autoFocus
                                 />
                                 <div className="flex justify-end gap-2 mt-3">
@@ -1774,7 +1884,7 @@ export function TeamChat({
                                 </div>
                               </div>
                             ) : (
-                              <div className={`flex flex-col gap-1 max-w-full relative ${msg.link_url 
+                              <div className={`flex flex-col gap-1 min-w-0 max-w-full relative ${msg.link_url 
                                 ? `p-3 rounded-lg border shadow-md mb-2 ${
                                     isOwn 
                                       ? 'bg-[#7B2FFF]/4 border-[#7B2FFF]/15 shadow-[#7B2FFF]/2' 
@@ -1794,17 +1904,17 @@ export function TeamChat({
 
                                   return (
                                     <div
-                                      className={`flex items-start gap-2 mb-1.5 px-3 py-2 bg-black/25 rounded-lg border-l-[3px] border-l-[#7B2FFF] max-w-full overflow-hidden cursor-pointer hover:bg-black/40 transition-all ${isOwn ? 'mr-0' : 'ml-0'}`}
+                                      className={`flex mb-0 px-3 py-2 rounded-t-lg border-l-[3px] border-l-[#7B2FFF] w-full overflow-hidden cursor-pointer transition-all ${isOwn ? 'bg-blue-800/50 hover:bg-blue-800/70' : 'bg-white/[0.07] hover:bg-white/[0.11]'}`}
                                       onClick={() => {
                                         const element = document.getElementById(`msg-${msg.reply_to_id}`)
                                         if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' })
                                       }}
                                     >
-                                      <div className="flex flex-col min-w-0 pr-2 w-full gap-0.5">
-                                        <span className="text-[10px] font-bold text-[#7B2FFF] uppercase tracking-wide">
+                                      <div className="flex flex-col min-w-0 w-full gap-0.5">
+                                        <span className="text-[10px] font-bold text-[#a78bfa] uppercase tracking-wide">
                                           {repliedMsg.sender?.full_name || "Someone"}
                                         </span>
-                                        <p className="text-[11px] text-white/55 line-clamp-2 break-words leading-tight">
+                                        <p className="text-[11px] text-white/60 line-clamp-2 break-words leading-tight">
                                           {previewText}
                                         </p>
                                       </div>
@@ -1848,14 +1958,14 @@ export function TeamChat({
                                   }}
                                   onTouchEnd={() => clearTimeout((window as any)._longPressTimer)}
                                   onTouchMove={() => clearTimeout((window as any)._longPressTimer)}
-                                  className={`relative ${msg.message_type === 'image' ? 'p-[2px]' : msg.link_url ? 'p-0.5' : 'px-4 py-2'} rounded-2xl w-fit min-w-[60px] max-w-full ${isOwn
-                                    ? `bg-blue-600 ${msg.link_url ? 'bg-blue-600 border-transparent !p-0.5 rounded-xl' : 'border border-blue-500/30 shadow-blue-500/20 shadow-lg'} text-white rounded-br-sm hover:bg-blue-700 transition-colors`
-                                    : `bg-black ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-white/5 shadow-black/20 shadow-lg hover:bg-white/[0.08] transition-colors'} text-[#C0C0C0] rounded-bl-sm`
-                                    } ${msg.reply_to_id ? 'rounded-t-none' : ''} ${mobileReactionMsgId === msg.id ? 'ring-2 ring-[#3B82F6]/60 bg-opacity-35 scale-[1.01] z-45' : ''}`}
+                                    className={`relative ${msg.message_type === 'image' ? 'p-[2px] flex flex-col w-full max-w-[320px] md:max-w-[400px] lg:max-w-72' : msg.link_url ? 'p-0.5 max-w-full min-w-0' : 'px-4 py-2 flex flex-col max-w-full min-w-0'} rounded-2xl w-fit min-w-[70px] ${isOwn
+                                      ? `bg-blue-600 ${msg.link_url ? 'bg-blue-600 border-transparent !p-0.5 rounded-xl' : 'border border-blue-500/30 shadow-blue-500/20 shadow-lg'} text-white rounded-br-sm`
+                                      : `bg-[#353839] ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-white/5 shadow-black/20 shadow-lg'} text-white rounded-bl-sm`
+                                      } ${msg.reply_to_id ? 'rounded-t-none' : ''} ${mobileReactionMsgId === msg.id ? 'ring-2 ring-[#3B82F6]/60 bg-opacity-35 scale-[1.01] z-45' : ''}`}
                                 >
                                   {msg.message_type === 'image' && msg.attachment_url ? (
-                                    <div className="relative w-full max-w-[240px] md:max-w-full lg:max-w-60 overflow-hidden rounded-[14px] cursor-pointer border border-white/10" onClick={() => !msg.attachment_url!.startsWith('blob:') && setLightboxImg(msg.attachment_url!)}>
-                                      <img src={msg.attachment_url} alt={msg.attachment_name || 'Attached image'} className={`w-full h-auto object-cover hover:scale-[1.02] transition-transform ${msg.attachment_url.startsWith('blob:') ? 'blur-[2px] brightness-[0.4]' : ''}`} />
+                                    <div className="relative w-full max-w-[320px] md:max-w-[400px] lg:max-w-72 max-h-[250px] overflow-hidden rounded-[14px] cursor-pointer border border-white/10" onClick={() => !msg.attachment_url!.startsWith('blob:') && setLightboxImg(msg.attachment_url!)}>
+                                      <img src={msg.attachment_url} alt={msg.attachment_name || 'Attached image'} className={`w-full h-full max-h-[250px] object-cover hover:scale-[1.02] transition-transform ${msg.attachment_url.startsWith('blob:') ? 'blur-[2px] brightness-[0.4]' : ''}`} />
                                       {msg.attachment_url.startsWith('blob:') && (
                                         <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/45 backdrop-blur-[3px] gap-2">
                                           <div className="w-8 h-8 rounded-full border-2 border-[#7B2FFF] border-t-transparent animate-spin" />
@@ -1894,20 +2004,32 @@ export function TeamChat({
                                   {(msg.message_type === 'image' || msg.message_type === 'file') &&
                                     msg.decryptedContent &&
                                     msg.decryptedContent !== msg.attachment_name && (
-                                    <p className="font-sans text-[12px] md:text-[13px] lg:text-[14px] text-white/90 whitespace-pre-wrap leading-relaxed break-words overflow-hidden mt-1.5 px-1">
-                                      {msg.decryptedContent}
-                                    </p>
+                                    <div className="text-[12px] md:text-[13px] lg:text-[14px] text-white/90 whitespace-pre-wrap leading-relaxed break-words overflow-hidden mt-1.5 px-1" style={{ fontFamily: 'Roboto, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif' }}>
+                                      <ChatTextContent text={msg.decryptedContent} isImageCaption={msg.message_type === 'image'} />
+                                    </div>
                                   )}
 
                                   {msg.message_type !== 'image' && msg.message_type !== 'file' && (
-                                    <p className={`font-sans text-[12px] md:text-[13px] lg:text-[14px] text-white/95 whitespace-pre-wrap leading-relaxed break-words overflow-hidden`}>
+                                    <div className={`text-[12px] md:text-[13px] lg:text-[14px] text-white/95 whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] overflow-hidden`} style={{ fontFamily: 'Roboto, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif' }}>
                                       {msg.message_type === 'poll' ? 'Launched a team poll ↓' :
                                         msg.message_type === 'event' ? 'Scheduled a team event ↓' :
                                           (msg.message_type === 'code_review' || 
                                            msg.decryptedContent?.includes('"type":"code_review_request"') || 
                                            msg.content?.includes('"type":"code_review_request"')) ? 'Requested a code review ↓' :
-                                            (msg.decryptedContent || msg.content)}
-                                    </p>
+                                            <ChatTextContent text={msg.decryptedContent || msg.content} />}
+                                    </div>
+                                  )}
+
+                                  {/* Timestamp + edited tag — inside the bubble */}
+                                  {editingMessageId !== msg.id && (
+                                    <div className={`flex items-center justify-end gap-1 ${msg.message_type === 'image' && !msg.decryptedContent ? 'absolute bottom-2 right-2 bg-black/50 backdrop-blur-sm px-1.5 py-0.5 rounded-md' : 'mt-1 -mb-0.5 ml-6'}`}>
+                                      <span className={`font-sans text-[9.5px] whitespace-nowrap leading-none ${msg.message_type === 'image' && !msg.decryptedContent ? 'text-white/90' : isOwn ? 'text-white/55' : 'text-white/40'}`}>
+                                        {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                      </span>
+                                      {msg.is_edited && (
+                                        <span className={`font-sans text-[9.5px] italic whitespace-nowrap leading-none ${msg.message_type === 'image' && !msg.decryptedContent ? 'text-white/90' : isOwn ? 'text-white/55' : 'text-white/40'}`}>(edited)</span>
+                                      )}
+                                    </div>
                                   )}
 
                                 </motion.div>
@@ -2030,25 +2152,10 @@ export function TeamChat({
                                   </div>
                                 )}
 
-                                {/* Rich Link Card */}
-                                {msg.link_type && msg.message_type !== 'poll' && msg.message_type !== 'event' && msg.message_type !== 'code_review' && (
-                                  <RichLinkCard
-                                    msg={msg}
-                                    sharedLinkTitle={rawSharedLinks.find(sl => sl.url === msg.link_url)?.title || null}
-                                  />
-                                )}
+                                {/* Rich Link Card rendering removed per user request */}
 
                                 {/* Own message timestamp + edited tag */}
-                                {isOwn && editingMessageId !== msg.id && (
-                                  <div className="flex items-center gap-1.5 mt-1">
-                                    <span className="font-sans text-[11px] text-white/20">
-                                      {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                    </span>
-                                    {msg.is_edited && (
-                                      <span className="font-sans text-[11px] italic text-[#7B2FFF]/60">(edited)</span>
-                                    )}
-                                  </div>
-                                )}
+                                {/* Removed as it is now inside the bubble */}
                               </div>
                             )}
                           </div>
@@ -2287,7 +2394,7 @@ export function TeamChat({
                   {/* Emoji Popover */}
                   <Popover.Root>
                     <Popover.Trigger asChild>
-                      <button className="flex items-center justify-center p-1.5 lg:p-2 text-white/40 hover:text-white cursor-pointer transition-colors pb-1.5 lg:pb-2.5 outline-none">
+                      <button className="hidden sm:flex items-center justify-center p-1.5 lg:p-2 text-white/40 hover:text-white cursor-pointer transition-colors pb-1.5 lg:pb-2.5 outline-none">
                         <Smile className="w-5 h-5 lg:w-4.5 lg:h-4.5 max-h-[20px]" />
                       </button>
                     </Popover.Trigger>
@@ -2363,7 +2470,7 @@ export function TeamChat({
 
                   <button
                     onClick={handleAtClick}
-                    className="flex items-center justify-center p-1.5 lg:p-2 text-white/40 hover:text-white cursor-pointer transition-colors pb-1.5 lg:pb-2.5 mr-1 outline-none"
+                    className="hidden sm:flex items-center justify-center p-1.5 lg:p-2 text-white/40 hover:text-white cursor-pointer transition-colors pb-1.5 lg:pb-2.5 mr-1 outline-none"
                   >
                     <AtSign className="w-5 h-5 lg:w-4.5 lg:h-4.5 max-h-[20px]" />
                   </button>
@@ -2395,7 +2502,7 @@ export function TeamChat({
         )}
 
         {/* ── THREADS TAB ── */}
-        {activeInnerTab === 'threads' && (
+        {activeTab === 'threads' && (
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar relative">
             <div className="flex items-center justify-between mb-6">
               <div>
@@ -2460,7 +2567,7 @@ export function TeamChat({
         )}
 
         {/* ── LINKS TAB ── */}
-        {activeInnerTab === 'links' && (
+        {activeTab === 'links' && (
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 lg:mb-6">
               <div>
@@ -2542,7 +2649,7 @@ export function TeamChat({
         )}
 
         {/* ── POLLS TAB ── */}
-        {activeInnerTab === 'polls' && (
+        {activeTab === 'polls' && (
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
             <div className="flex items-center justify-between mb-6">
               <div>
@@ -2591,7 +2698,7 @@ export function TeamChat({
         )}
 
         {/* ── EVENTS TAB ── */}
-        {activeInnerTab === 'events' && (
+        {activeTab === 'events' && (
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
             <div className="flex items-center justify-between mb-4 lg:mb-6">
               <div>
@@ -3002,6 +3109,41 @@ export function TeamChat({
         workspaceId={workspaceId}
         workspaceName={workspace.name}
       />
+      <AnimatePresence>
+        {messageToDelete && (
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
+            <motion.div 
+              initial={{ opacity: 0 }} 
+              animate={{ opacity: 1 }} 
+              exit={{ opacity: 0 }} 
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+              onClick={() => setMessageToDelete(null)}
+            />
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95, y: 20 }} 
+              animate={{ opacity: 1, scale: 1, y: 0 }} 
+              exit={{ opacity: 0, scale: 0.95, y: 20 }} 
+              className="bg-[#111] border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl relative z-10 flex flex-col gap-4"
+            >
+              <div className="flex items-center gap-3 text-red-500">
+                <Trash className="w-6 h-6" />
+                <h3 className="font-lexend text-lg font-bold">Delete Message</h3>
+              </div>
+              <p className="text-white/70 font-mona text-[14px]">
+                Are you sure you want to delete this message? This action cannot be undone.
+              </p>
+              <div className="flex items-center justify-end gap-3 mt-2">
+                <button onClick={() => setMessageToDelete(null)} className="px-4 py-2 rounded-xl text-white/70 hover:text-white hover:bg-white/5 transition-colors font-medium text-[14px]">
+                  Cancel
+                </button>
+                <button onClick={() => confirmDeleteMessage(messageToDelete)} className="px-4 py-2 rounded-xl bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white transition-all font-bold text-[14px] active:scale-95">
+                  Delete
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </>
   )
 }

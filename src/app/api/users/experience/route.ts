@@ -10,6 +10,7 @@ const Schema = z.object({
   end_date:    z.string().nullable().optional(),
   is_current:  z.boolean().default(false),
   description: z.string().max(1000).nullable().optional(),
+  tech_stack:  z.array(z.string()).nullable().optional(),
 })
 
 export async function POST(req: NextRequest) {

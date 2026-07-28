@@ -168,18 +168,22 @@ export const RichLinkCard = memo(function RichLinkCard({ msg, sharedLinkTitle }:
   // Default Fallback
   return (
     <a href={linkUrl} target="_blank" rel="noopener noreferrer"
-      className="mt-2.5 inline-flex items-center gap-2.5 bg-white/3 border border-white/5 hover:border-white/10 rounded-lg px-3 py-2 group transition-all w-[220px] md:w-[260px] max-w-full"
+      className="mt-2.5 inline-flex flex-col gap-2.5 bg-[#2D8CFF] hover:bg-[#2D8CFF]/90 rounded-lg p-2.5 md:p-3 group transition-all w-[240px] md:w-[280px] max-w-full"
     >
-      <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center shrink-0">
-        <LinkIcon type={linkType} url={linkUrl} />
+      <div className="flex items-start gap-2.5 w-full">
+        <div className="w-9 h-9 rounded-lg bg-black/20 flex items-center justify-center shrink-0">
+          <LinkIcon type={linkType} url={linkUrl} />
+        </div>
+        <div className="flex flex-col min-w-0 flex-1 overflow-hidden pt-0.5">
+          <span className="font-lexend font-bold text-[13px] text-white group-hover:text-white truncate">
+            {sharedLinkTitle || getSafeHostname(linkUrl)}
+          </span>
+          <span className="font-mona text-[11px] text-white/80 line-clamp-3 break-all whitespace-normal mt-0.5 leading-tight">
+            {linkUrl}
+          </span>
+        </div>
+        <ExternalLink className="w-4 h-4 text-white/70 group-hover:text-white transition-colors shrink-0 mt-1" />
       </div>
-      <div className="flex flex-col min-w-0 flex-1">
-        <span className="font-lexend font-semibold text-[12px] text-white/90 group-hover:text-white truncate">
-          {sharedLinkTitle || getSafeHostname(linkUrl)}
-        </span>
-        <span className="font-mona text-[10px] text-white/40 truncate">{linkUrl}</span>
-      </div>
-      <ExternalLink className="w-3.5 h-3.5 text-white/10 group-hover:text-white transition-colors shrink-0" />
     </a>
   )
 })

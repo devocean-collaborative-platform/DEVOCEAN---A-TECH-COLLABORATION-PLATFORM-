@@ -90,35 +90,38 @@ export async function POST(request: Request) {
       )
     }
 
-    if (sub.status === 'cancelled') {
+    if (sub.status === 'cancelled' || sub.status === 'pending_cancellation') {
       return Response.json(
-        { error: 'ALREADY_CANCELLED', message: 'Subscription is already cancelled.' },
+        { error: 'ALREADY_CANCELLED', message: 'Subscription is already scheduled for cancellation or has been cancelled.' },
         { status: 409 },
       )
     }
 
-    // If subscription is in trial or manually set up without Razorpay ID, downgrade immediately
+    // If subscription is in trial or manually set up without Razorpay ID,
+    // schedule cancellation at cycle end — do NOT lock immediately.
     if (!sub.razorpay_subscription_id) {
       const now = new Date().toISOString()
       await db
         .from('workspace_subscriptions')
         .update({
-          status:     'cancelled',
-          updated_at: now,
+          status:       'pending_cancellation',
+          auto_renew:   false,
+          cancelled_at: now,
+          updated_at:   now,
         })
         .eq('workspace_id', workspace_id)
 
       return Response.json({
         success:      true,
         access_until: sub.billing_cycle_end ?? null,
-        message:      'Workspace plan cancelled successfully.',
+        message:      'Workspace plan scheduled for cancellation at end of billing cycle.',
       })
     }
 
-    // Call Razorpay API to cancel subscription at the end of current cycle
-    // Second argument `false` represents cancel_at_cycle_end
+    // Cancel at the END of the current billing cycle (cancel_at_cycle_end = true).
+    // Razorpay will stop auto-renewing but the workspace stays active until billing_cycle_end.
     try {
-      await razorpay.subscriptions.cancel(sub.razorpay_subscription_id as string, false)
+      await razorpay.subscriptions.cancel(sub.razorpay_subscription_id as string, true)
     } catch (rzpErr: any) {
       console.warn('[workspace/cancel] Razorpay API warning:', rzpErr)
       // If Razorpay says it's already cancelled or completed, we proceed to update our local DB.
@@ -127,12 +130,17 @@ export async function POST(request: Request) {
 
     const now = new Date().toISOString()
 
-    // Update DB status to cancelled
+    // Mark the subscription as PENDING cancellation — NOT cancelled yet.
+    // The workspace remains fully writable until billing_cycle_end.
+    // The Razorpay `subscription.cancelled` webhook fires at cycle end and
+    // sets status='cancelled', which is the true lock trigger.
     const { error: updateError } = await db
       .from('workspace_subscriptions')
       .update({
-        status:     'cancelled',
-        updated_at: now,
+        status:       'pending_cancellation',
+        auto_renew:   false,
+        cancelled_at: now,
+        updated_at:   now,
       })
       .eq('workspace_id', workspace_id)
 

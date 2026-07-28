@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import type { Workspace } from '@/types'
-import { useTeamMembers } from '@/lib/realtime/useTeamMembers'
+
 import { useTeamStore } from '@/store/useTeamStore'
 import { useUserStore } from '@/store/useUserStore'
 import { WorkspaceSidebarProps } from './types'
@@ -38,20 +38,13 @@ export const WorkspaceSidebar = ({
 }: WorkspaceSidebarProps) => {
   const params = useParams()
   const workspaceId = params.workspaceId as string
-  useTeamMembers({ workspaceId })
   const storeMembers = useTeamStore(state => state.members[workspaceId])
-  const members = (storeMembers || initialMembers).map(m => ({
+  const members = ((storeMembers && storeMembers.length > 0) ? storeMembers : initialMembers).map(m => ({
     ...m,
     users: (m as any).users || (m as any).user
   })) as any[]
   
-  if (typeof window !== 'undefined') {
-    console.log('[WorkspaceSidebar] members calculation:', {
-      storeMembers,
-      initialMembers,
-      mappedMembers: members
-    });
-  }
+  // members mapped above — storeMembers takes priority over server-fetched initialMembers
   const [width, setWidth] = useState(300)
   const [isResizing, setIsResizing] = useState(false)
   const sidebarRef = useRef<HTMLDivElement>(null)
@@ -122,7 +115,7 @@ export const WorkspaceSidebar = ({
       ref={sidebarRef}
       style={{ width: `${width}px` }}
       className={cn(
-        'h-full bg-[#1b1b20] border-r border-white/5 shadow-[10px_0_30px_rgba(0,0,0,0.5)] flex flex-col pt-6 shrink-0 z-10 relative group/sidebar',
+        'h-full bg-[#353839] border-r border-white/5 shadow-[10px_0_30px_rgba(0,0,0,0.5)] flex flex-col pt-6 shrink-0 z-10 relative group/sidebar',
         isResizing && 'select-none'
       )}
     >
@@ -368,11 +361,33 @@ export const WorkspaceSidebar = ({
 
       </div>
 
-      {/* Footer / Leave Team */}
-      <div className="p-6 border-t border-white/5">
+      {/* Footer / User Profile & Leave Team */}
+      <div className="p-6 border-t border-white/5 space-y-4">
+        {/* User Profile */}
+        <div className="flex items-center gap-3 p-3 bg-white/[0.02] border border-white/[0.05] rounded-xl hover:bg-white/[0.04] transition-colors">
+          <div className="relative w-10 h-10 shrink-0">
+            {profile?.avatar_url ? (
+              <Image src={profile.avatar_url} alt={profile.full_name || 'User'} fill className="object-cover rounded-full border border-white/10" />
+            ) : (
+              <div className="w-full h-full rounded-full bg-[#1b1b20] border border-white/10 flex items-center justify-center text-xs font-bold text-white/40">
+                {profile?.full_name?.charAt(0) ?? '?'}
+              </div>
+            )}
+            <div className="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[#1b1b20] bg-emerald-400" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-[13px] font-lexend font-bold text-white truncate text-left">
+              {profile?.full_name || 'My Profile'}
+            </p>
+            <p className="text-[11px] font-mona text-white/40 truncate text-left capitalize">
+              {myRole}
+            </p>
+          </div>
+        </div>
+
         <button 
           onClick={handleOpenLeaveModal}
-          className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-[#1b1b20] border border-red-500/10 shadow-[4px_4px_10px_rgba(0,0,0,0.4)] hover:bg-red-500/5 transition-all font-mona text-[13px] font-bold text-red-500/60 hover:text-red-400 active:scale-[0.98]">
+          className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl bg-[#1b1b20] border border-red-500/10 shadow-[4px_4px_10px_rgba(0,0,0,0.4)] hover:bg-red-500/5 transition-all font-mona text-[13px] font-bold text-red-500/60 hover:text-red-400 active:scale-[0.98]">
           <LogOut className="w-4 h-4 shrink-0" />
           {myRole === 'owner' ? 'Leave Requests' : 'Leave Team'}
         </button>

@@ -106,8 +106,8 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     .from('users')
     .select(`
       id, clerk_id, full_name, username, tagline, about, avatar_url, banner_url,
-      primary_domain, primary_profession, location, github_url, linkedin_url, 
-      portfolio_url, twitter_url, user_role, is_verified, current_status,
+      primary_domain, primary_profession, location, github_url, linkedin_url,
+      portfolio_url, twitter_url, leetcode_url, user_role, is_verified, current_status,
       profile_views, search_appearances, last_active_at, created_at,
       subscription_tier, follower_count, active_workspace_count,
       github_stars, github_contributions, github_verified,
@@ -210,6 +210,8 @@ export default async function ProfilePage({ params, searchParams }: Props) {
     { data: activeWorkspaces },
     { count: totalProjectsCount },
     { count: totalOpinionsCount },
+    { data: languages },
+    { data: hobbies },
   ] = await Promise.all([
     adminClient
       .from('user_tech_stack')
@@ -297,6 +299,18 @@ export default async function ProfilePage({ params, searchParams }: Props) {
       .from('opinions')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', uuidForLookup),
+      
+    adminClient
+      .from('user_languages')
+      .select('*')
+      .eq('user_id', uuidForLookup)
+      .order('created_at', { ascending: false }),
+
+    adminClient
+      .from('user_hobbies')
+      .select('*')
+      .eq('user_id', uuidForLookup)
+      .order('created_at', { ascending: false }),
   ])
 
   const viewerRole = await getServerUserRole()
@@ -317,7 +331,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
   return (
     <div className="min-h-screen bg-[#060606] pt-16 md:pt-24 pb-20 font-lexend">
       <div className="max-w-[1440px] mx-auto">
-        <div className="px-0 sm:px-4 py-0 sm:py-4 md:px-6 md:py-0">
+        <div className="px-0 md:px-12 lg:px-20 xl:px-32 py-0 sm:py-4 md:py-0">
 
         {/* ── Profile Header (Full Width) ── */}
         <ProfileHeader
@@ -360,17 +374,19 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               reviews={reviews as any || []}
               opinions={opinions as any || []}
               workspaces={workspacesList}
+              hobbies={hobbies as any || []}
               initialTab={currentTab}
             />
           </div>
 
           {/* RIGHT: Sidebar */}
-          <div className="w-full lg:w-80 shrink-0 space-y-6 pt-0">
+          <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 space-y-6 pt-0">
             <TechEcosystemSidebar
               userId={userId}
               isOwner={isOwner}
               techStack={techStack as any || []}
               skills={skills as any || []}
+              languages={languages as any || []}
               activeWorkspaces={workspacesList}
             />
           </div>

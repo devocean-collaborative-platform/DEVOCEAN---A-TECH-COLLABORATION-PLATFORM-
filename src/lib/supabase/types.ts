@@ -1732,6 +1732,7 @@ export type Database = {
           role: string
           start_date: string
           user_id: string
+          tech_stack: string[] | null
         }
         Insert: {
           company: string
@@ -1743,6 +1744,7 @@ export type Database = {
           role: string
           start_date: string
           user_id: string
+          tech_stack?: string[] | null
         }
         Update: {
           company?: string
@@ -1754,10 +1756,78 @@ export type Database = {
           role?: string
           start_date?: string
           user_id?: string
+          tech_stack?: string[] | null
         }
         Relationships: [
           {
             foreignKeyName: "user_experience_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_hobbies: {
+        Row: {
+          created_at: string | null
+          description: string | null
+          id: string
+          link_url: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          link_url?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          link_url?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_hobbies_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_languages: {
+        Row: {
+          created_at: string | null
+          id: string
+          language: string
+          proficiency: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          language: string
+          proficiency: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          language?: string
+          proficiency?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_languages_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "users"

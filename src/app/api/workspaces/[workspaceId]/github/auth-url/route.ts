@@ -55,7 +55,7 @@ export async function GET(
       )
     }
 
-    const clientId = process.env.GITHUB_CLIENT_ID
+    const clientId = process.env.GITHUB_CLIENT_ID?.trim()
     if (!clientId) {
       return NextResponse.json(
         { error: 'GitHub integration is not configured on this server. Please contact support.' },

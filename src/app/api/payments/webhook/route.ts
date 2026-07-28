@@ -173,19 +173,21 @@ async function handleWorkspaceCharged(
   const warningStart      = subDays(billingCycleEnd, 7)
   const gracePeriodEnd    = addDays(billingCycleEnd, 5)
 
-  // Workspace renewed: reset warning state, extend cycle dates
+  // Workspace renewed / reactivated: reset all cancellation state, extend cycle dates
   const { error: subError } = await db
     .from('workspace_subscriptions')
     .update({
-      status:            'active',
-      billing_cycle_start: billingCycleStart,
-      billing_cycle_end:  billingCycleEnd,
-      warning_start:      warningStart,
-      grace_period_end:   gracePeriodEnd,
-      warning_dismissed:  false,
+      status:               'active',
+      auto_renew:           true,          // re-enable auto-renew on successful charge
+      cancelled_at:         null,          // clear any prior cancellation timestamp
+      billing_cycle_start:  billingCycleStart,
+      billing_cycle_end:    billingCycleEnd,
+      warning_start:        warningStart,
+      grace_period_end:     gracePeriodEnd,
+      warning_dismissed:    false,
       warning_dismissed_at: null,
-      last_payment_at:    now,
-      updated_at:         now,
+      last_payment_at:      now,
+      updated_at:           now,
     })
     .eq('razorpay_subscription_id', sub.id)
 
@@ -380,12 +382,14 @@ async function handleWorkspaceCancelled(
   const workspaceId = sub.notes?.workspace_id
   const ownerId     = sub.notes?.owner_id ?? sub.notes?.user_id
 
-  // Mark cancelled — access remains until billing_cycle_end
+  // This webhook fires AFTER billing_cycle_end — this is the correct moment to lock.
+  // Set status='cancelled' now so isEffectivelyBlocked becomes true on next limits poll.
   const { error: subError } = await db
     .from('workspace_subscriptions')
     .update({
-      status:     'cancelled',
-      updated_at: now,
+      status:       'cancelled',
+      cancelled_at: now,
+      updated_at:   now,
     })
     .eq('razorpay_subscription_id', sub.id)
 

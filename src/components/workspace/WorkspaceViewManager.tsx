@@ -3,7 +3,7 @@
 import React, { useState } from 'react'
 import { WorkspaceHeader } from './WorkspaceHeader'
 import { WorkspaceChat } from './WorkspaceChat'
-import { GitHubActivity } from './github/GitHubActivity'
+import { GitHubActivityTab } from '@/features/github-activity/components/GitHubActivityTab'
 import { MessageSquare, Layers, Github, Lock } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import type { WorkspaceHeaderProps, WorkspaceChatProps } from './types'
@@ -143,7 +143,12 @@ export function WorkspaceViewManager({ workspace, members, myRole, currentUserId
           {activeTab === 'github' && (
             isEffectivelyBlocked
               ? <LockedTabOverlay onRenew={handleRenew} userRole={userRole} featureName="GitHub Activity" />
-              : <GitHubActivity workspaceId={workspace.id} />
+              : <GitHubActivityTab
+                  workspaceId={workspace.id}
+                  myRole={myRole}
+                  currentUserId={currentUserId}
+                  members={members.map(m => ({ id: (m as any).users?.id ?? '', full_name: (m as any).users?.full_name ?? '', avatar_url: (m as any).users?.avatar_url }))}
+                />
           )}
 
           {activeTab === 'tasks' && (

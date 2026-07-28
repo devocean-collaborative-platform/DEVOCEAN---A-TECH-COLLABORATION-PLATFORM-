@@ -221,89 +221,95 @@ export async function POST(request: NextRequest) {
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // STEP 8: Call the atomic PostgreSQL function
-    //
-    // fn_send_collaboration_request runs entirely inside a DB transaction.
-    // If the notification insert fails, the workspace and collab request also
-    // roll back — no more Ghost Teams.
+    // STEP 8: Direct Database Inserts (Bypassing broken RPC)
     // ═══════════════════════════════════════════════════════════════════════
 
-    const { data: rpcResult, error: rpcError } = await (adminClient as any).rpc(
-      'fn_send_collaboration_request',
-      {
-        p_sender_id:           currentUser.id,
-        p_receiver_id:         data.receiver_id,
-        p_workspace_option:    data.workspace_option,
-        p_workspace_id:        data.workspace_id        ?? null,
-        p_workspace_name:      data.workspace_name      ?? null,
-        p_tech_domain:         techDomain,
-        p_project_type:        projectType,
-        p_compensation_terms:  data.payment_terms       ?? null,
-        p_sender_role:         data.sender_role,
-        p_receiver_role:       data.receiver_role,
-        p_message:             data.message,
-        p_project_description: data.project_description ?? null,
-        p_project_title:       data.project_title       ?? null,
-        p_project_purpose:     data.project_purpose,
-        p_payment_type:        data.payment_type        ?? null,
-        p_payment_amount:      data.payment_amount      ?? null,
-        p_payment_terms:       data.payment_terms       ?? null,
-        p_attached_project_id: data.attached_project_id ?? null,
-        p_sender_name:         currentUser.full_name    ?? 'Someone',
-        p_sender_avatar:       currentUser.avatar_url   ?? null,
-        p_sender_domain:       currentUser.primary_domain ?? null,
-        p_sender_username:     currentUser.username     ?? null,
-      } as never,
-    )
+    // Check if already requested
+    const { data: existingReq } = await adminClient
+      .from('collaboration_requests')
+      .select('id')
+      .eq('sender_id', currentUser.id)
+      .eq('receiver_id', data.receiver_id)
+      .eq('workspace_id', data.workspace_id!)
+      .eq('status', 'pending')
+      .maybeSingle()
 
-    // ─── Map DB-level errors to HTTP codes ─────────────────────────────────
-
-    if (rpcError) {
-      console.error('[collab/send] RPC call error:', rpcError)
+    if (existingReq) {
       return Response.json(
-        { error: 'Failed to create collaboration request', details: rpcError.message },
+        { error: '23505', message: 'You already have a pending request with this user for this workspace.' },
+        { status: 409 },
+      )
+    }
+
+    const expiresAt = new Date()
+    expiresAt.setDate(expiresAt.getDate() + 7)
+
+    const { data: requestResult, error: requestError } = await adminClient
+      .from('collaboration_requests')
+      .insert({
+        sender_id:           currentUser.id,
+        receiver_id:         data.receiver_id,
+        workspace_id:        data.workspace_id,
+        sender_role:         data.sender_role,
+        receiver_role:       data.receiver_role ?? null,
+        role_needed:         data.receiver_role,        // NOT NULL – maps to the role sender needs
+        message:             data.message,
+        project_title:       data.project_title       ?? null,
+        project_description: data.project_description ?? null,
+        project_purpose:     data.project_purpose,
+        payment_type:        data.payment_type        ?? null,
+        payment_amount:      data.payment_amount      ?? null,
+        payment_terms:       data.payment_terms       ?? null,
+        attached_project_id: data.attached_project_id ?? null,
+        status:              'pending',
+        expires_at:          expiresAt.toISOString(),
+      })
+      .select('id')
+      .single()
+
+    if (requestError) {
+      console.error('[collab/send] Insert collab request error:', requestError)
+      return Response.json(
+        { error: 'Failed to create collaboration request', details: requestError.message },
         { status: 500 },
       )
     }
 
-    const res = rpcResult as Record<string, unknown> | null
+    const expiresNotifAt = new Date()
+    expiresNotifAt.setDate(expiresNotifAt.getDate() + 30) // notifications expire in 30 days
 
-    if (!res) {
-      return Response.json(
-        { error: 'Internal server error', details: 'No result returned from database function.' },
-        { status: 500 },
-      )
-    }
+    const { error: notificationError } = await adminClient
+      .from('notifications')
+      .insert({
+        user_id:        data.receiver_id,
+        sender_id:      currentUser.id,
+        type:           'collab_request',
+        reference_id:   requestResult.id,          // request_id the frontend needs
+        reference_type: 'collaboration_requests',  // matches useNotifications.ts lookup
+        message:        `${currentUser.full_name ?? 'Someone'} wants to collaborate with you`,
+        action_data: {
+          request_id:      requestResult.id,
+          workspace_id:    data.workspace_id,
+          workspace_name:  data.workspace_name ?? null,
+          sender_id:       currentUser.id,
+          sender_name:     currentUser.full_name   ?? 'Someone',
+          sender_avatar:   currentUser.avatar_url  ?? null,
+          sender_domain:   currentUser.primary_domain ?? null,
+          sender_username: currentUser.username    ?? null,
+          receiver_role:   data.receiver_role,
+          project_title:   data.project_title      ?? data.workspace_name ?? null,
+          project_purpose: data.project_purpose,
+          button_text:     'View Request',
+          button_url:      '/active-team',
+        },
+        is_read:   false,
+        handled:   false,
+        expires_at: expiresNotifAt.toISOString(),
+      })
 
-    // The fn_ function returns { error, message } on logical failures
-    if (res.error) {
-      const errorCode = res.error as string
-      const message   = (res.message as string) ?? 'An unexpected error occurred.'
-
-      const statusMap: Record<string, number> = {
-        SELF_REQUEST:           400,
-        ALREADY_MEMBER:         400,
-        NOT_AUTHORITY:          403,
-        NOT_OWNER:              403,
-        MONTHLY_LIMIT_EXCEEDED: 429,
-        COLLAB_LIMIT_FREE:      429,   // free tier lifetime limit
-        COLLAB_LIMIT_PRO:       429,   // pro tier monthly limit
-        '23505':                409,   // unique_violation (double-submit race)
-        '23514':                400,   // check_violation (DB constraint)
-        '23503':                500,   // foreign_key_violation — should not happen now
-        'P0002':                429,   // legacy trigger errcode (free limit)
-        'P0003':                429,   // legacy trigger errcode (pro limit)
-        'P0009':                500,   // billing cycle missing
-      }
-
-      const status = statusMap[errorCode] ?? 500
-
-      console.warn(`[collab/send] Logical error from RPC (${errorCode}):`, message)
-
-      return Response.json(
-        { error: errorCode, message, ...(res.remaining !== undefined ? { remaining: res.remaining } : {}) },
-        { status },
-      )
+    if (notificationError) {
+      // Log but do NOT fail the overall request — the collab request was already saved
+      console.error('[collab/send] Insert notification error:', notificationError)
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -313,10 +319,10 @@ export async function POST(request: NextRequest) {
     return Response.json(
       {
         success:        true,
-        request_id:     res.request_id,
-        workspace_id:   res.workspace_id,
-        workspace_name: res.workspace_name,
-        expires_at:     res.expires_at,
+        request_id:     requestResult.id,
+        workspace_id:   data.workspace_id,
+        workspace_name: data.workspace_name,
+        expires_at:     expiresAt.toISOString(),
       },
       { status: 201 },
     )

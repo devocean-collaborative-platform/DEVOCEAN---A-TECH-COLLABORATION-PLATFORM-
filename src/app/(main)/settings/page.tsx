@@ -25,6 +25,8 @@ async function SettingsDataWrapper({ profile }: { profile: any }) {
     { data: certificates },
     { data: experience },
     { data: openSource },
+    { data: languages },
+    { data: hobbies },
     { data: userSubData },
   ] = await Promise.all([
     supabase.from('user_tech_stack').select('*').eq('user_id', profile.id).order('created_at'),
@@ -33,6 +35,8 @@ async function SettingsDataWrapper({ profile }: { profile: any }) {
     supabase.from('user_certificates').select('*').eq('user_id', profile.id).order('issued_at', { ascending: false }),
     supabase.from('user_experience').select('*').eq('user_id', profile.id).order('start_date', { ascending: false }),
     supabase.from('open_source_contributions').select('*').eq('user_id', profile.id).order('created_at', { ascending: false }),
+    supabase.from('user_languages').select('*').eq('user_id', profile.id).order('created_at'),
+    supabase.from('user_hobbies').select('*').eq('user_id', profile.id).order('created_at'),
     supabase.from('user_developer_subscriptions').select('*').eq('user_id', profile.id).eq('plan_key', 'developer_pro').single(),
   ])
 
@@ -47,6 +51,8 @@ async function SettingsDataWrapper({ profile }: { profile: any }) {
       certificates={certificates || []}
       experience={(experience || []).map(e => ({ ...e, is_current: e.is_current ?? false }))}
       openSource={openSource || []}
+      languages={languages || []}
+      hobbies={hobbies || []}
       subscription={subscription}
       userRole={profile.user_role}
     />

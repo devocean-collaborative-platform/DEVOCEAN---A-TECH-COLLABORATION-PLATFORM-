@@ -119,7 +119,7 @@ export default async function WorkspacePage({ params }: PageProps) {
       )
     `)
     .eq('workspace_id', workspaceId)
-    .in('status', ['active', 'joined'])
+    .eq('status', 'active')
     .order('joined_at', { ascending: true })
 
   // Normalise — Supabase returns `user` as object (single FK), not array

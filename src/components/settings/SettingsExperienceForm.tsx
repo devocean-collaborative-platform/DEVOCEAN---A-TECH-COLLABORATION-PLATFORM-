@@ -15,6 +15,7 @@ interface Experience {
   end_date: string | null
   is_current: boolean
   description: string | null
+  tech_stack?: string[] | null
 }
 
 interface Props {
@@ -22,7 +23,7 @@ interface Props {
   userId: string
 }
 
-const BLANK = { company: '', role: '', start_date: '', end_date: '', is_current: false, description: '' }
+const BLANK = { company: '', role: '', start_date: '', end_date: '', is_current: false, description: '', tech_stack_str: '' }
 
 function formatForDisplay(exp: Experience) {
   const start = exp.start_date
@@ -60,6 +61,7 @@ export default function SettingsExperienceForm({ experience: initExp, userId }: 
           end_date: form.is_current ? null : (form.end_date || null),
           is_current: form.is_current,
           description: form.description || null,
+          tech_stack: form.tech_stack_str.split(',').map(s => s.trim()).filter(Boolean),
         }),
       })
       if (!res.ok) { const b = await res.json().catch(()=>({})); throw new Error(b?.error || `Error ${res.status}`) }
@@ -126,6 +128,15 @@ export default function SettingsExperienceForm({ experience: initExp, userId }: 
                   className="w-full bg-[#1b1b20] border border-white/5 rounded-lg px-4 py-2.5 text-gray-400 text-xs shadow-[inset_1px_1px_3px_rgba(0,0,0,0.4)] resize-none focus:outline-none leading-relaxed"
                 />
               )}
+              {exp.tech_stack && exp.tech_stack.length > 0 && (
+                <div className="flex flex-wrap gap-1 mt-2">
+                  {exp.tech_stack.map(tech => (
+                    <span key={tech} className="px-2 py-0.5 rounded border border-white/10 bg-white/5 text-[10px] text-gray-300 font-semibold uppercase tracking-wider">
+                      {tech}
+                    </span>
+                  ))}
+                </div>
+              )}
               <button
                 onClick={() => handleDelete(exp.id)}
                 className="absolute top-3 right-3 text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
@@ -173,6 +184,12 @@ export default function SettingsExperienceForm({ experience: initExp, userId }: 
                 onChange={e => setForm({ ...form, description: e.target.value })}
                 placeholder="Describe your role, key achievements, impact..."
                 className="w-full bg-[#1b1b20] border border-white/5 rounded-xl px-4 py-2.5 text-white text-sm placeholder:text-gray-600 shadow-[inset_2px_2px_5px_rgba(0,0,0,0.4)] focus:outline-none focus:border-white/20 transition-all resize-none"
+              />
+
+              <Input
+                value={form.tech_stack_str}
+                onChange={v => setForm({ ...form, tech_stack_str: v })}
+                placeholder="Tech Stack (comma separated e.g. React, Node.js, AWS)"
               />
 
               <div className="flex items-center justify-between">

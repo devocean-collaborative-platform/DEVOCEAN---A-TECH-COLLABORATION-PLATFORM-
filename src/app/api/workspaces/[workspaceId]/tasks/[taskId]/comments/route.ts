@@ -1,6 +1,7 @@
 import { auth } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
+import { createGitHubIssueComment } from '@/lib/github/syncUtils'
 
 type Params = { params: Promise<{ workspaceId: string; taskId: string }> }
 
@@ -105,10 +106,10 @@ export async function POST(request: Request, { params }: Params) {
       return Response.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    // Get the task to check assignees
+    // Get the task to check assignees + GitHub sync
     const { data: task, error: taskErr } = await adminClient
       .from('workspace_tasks')
-      .select('assignee_ids, created_by')
+      .select('assignee_ids, created_by, github_issue_number')
       .eq('task_id', taskId)
       .single()
 
@@ -152,6 +153,33 @@ export async function POST(request: Request, { params }: Params) {
     }
 
     console.error('=== POST SUCCESS ===')
+
+    // GitHub Issues outbound sync — push comment to GitHub (fire-and-forget)
+    if ((task as any).github_issue_number) {
+      // Fetch author name for attribution
+      adminClient
+        .from('users')
+        .select('full_name')
+        .eq('id', supabaseUserId)
+        .maybeSingle()
+        .then(({ data: author }) => {
+          createGitHubIssueComment(
+            workspaceId,
+            (task as any).github_issue_number,
+            comment.trim(),
+            author?.full_name
+          ).then((ghCommentId) => {
+            if (ghCommentId && newComment) {
+              adminClient
+                .from('task_comments')
+                .update({ github_comment_id: ghCommentId })
+                .eq('id', (newComment as any).id)
+                .then(() => {})
+            }
+          })
+        })
+    }
+
     return Response.json(newComment, { status: 201 })
   } catch (err: any) {
     console.error('=== POST CATCH FATAL ===', err)

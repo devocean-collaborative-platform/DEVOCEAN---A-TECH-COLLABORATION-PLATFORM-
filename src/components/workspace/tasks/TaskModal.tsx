@@ -19,7 +19,8 @@ import {
   Plus,
   AlertCircle,
   Eye,
-  UserCheck
+  UserCheck,
+  Github
 } from 'lucide-react'
 import type { WorkspaceTask, TaskPriority, TaskStatus } from '@/types/task.types'
 import { useTeamStore } from '@/store/useTeamStore'
@@ -283,6 +284,17 @@ export const TaskModal: React.FC<TaskModalProps> = ({
               <span className="text-[10px] font-mona text-white/30">
                 Created {new Date(task.created_at).toLocaleDateString()}
               </span>
+              {task.github_issue_number && (
+                <a
+                  href={task.github_issue_url ?? '#'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1 text-[9px] font-mono text-emerald-400/70 bg-emerald-500/5 border border-emerald-500/15 px-2 py-0.5 rounded-full hover:bg-emerald-500/10 hover:text-emerald-400 transition-all"
+                >
+                  <Github className="w-2.5 h-2.5" />
+                  GitHub Issue #{task.github_issue_number}
+                </a>
+              )}
             </div>
           </div>
           <button

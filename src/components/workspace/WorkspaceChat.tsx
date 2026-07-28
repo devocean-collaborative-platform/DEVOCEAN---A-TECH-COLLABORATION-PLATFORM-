@@ -17,7 +17,7 @@ import { CreateEventModal } from './CreateEventModal'
 import { CreateCodeReviewModal } from './CreateCodeReviewModal'
 import { CodeReviewRequestCard } from './CodeReviewRequestCard'
 import { formatChatHeader } from '@/lib/utils/formatDate'
-import { useTeamChat } from '@/lib/realtime/useTeamChat'
+import { useWorkspaceRealtime } from '@/lib/realtime/useWorkspaceRealtime'
 import { sendMessageAction } from '@/app/actions/chat'
 import { toast } from 'sonner'
 
@@ -64,10 +64,13 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
   }, [workspace.id])
 
   // 1. Enable Real-Time
-  const { sendTypingIndicator, broadcastMessage } = useTeamChat({
-    workspaceId: workspace.id,
-    currentUserId: currentUserId,
-    teamKey
+  // Just need the functions to broadcast; the main subscription is handled in WorkspaceClient.
+  // Note: Since WorkspaceClient manages the channel, we don't strictly need to mount this here,
+  // but if we do, it just shares the singleton multiplexed channel.
+  const { sendTypingIndicator, broadcastMessage } = useWorkspaceRealtime({
+    workspaceId: null, // Don't re-subscribe to the whole workspace here, just use the singleton if needed.
+    currentUserId,
+    teamKey: null,
   })
 
   // 2. Initial fetch of history
@@ -167,7 +170,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
     appendMessage(workspace.id, optimisticMsg as any)
     setInputText('')
     if (!overrideReplyId) setReplyingTo(null)
-    sendTypingIndicator('')
+    sendTypingIndicator({ name: me?.users?.full_name || 'You', is_typing: false })
 
     try {
       // 2. Encryption
@@ -387,9 +390,9 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                     </div>
                   </div>
 
-                  <div 
-                    className={cn(
-                      "px-4 py-2 sm:py-2.5 rounded-2xl text-[15px] font-open-sans leading-relaxed transition-all shadow-lg w-fit whitespace-pre-wrap break-words max-w-full cursor-auto",
+                    <div 
+                      className={cn(
+                        "px-4 py-2 sm:py-2.5 rounded-2xl text-[15px] font-open-sans leading-relaxed transition-all shadow-lg w-fit whitespace-pre-wrap break-words break-all max-w-full cursor-auto",
                       msg.sender_id === currentUserId 
                         ? "bg-blue-600 text-white rounded-tr-none hover:bg-blue-700 shadow-blue-500/20" 
                         : "bg-white/5 text-white/90 rounded-tl-none border border-white/5 hover:bg-white/[0.08] shadow-black/20"

@@ -8,7 +8,8 @@ import {
   CheckSquare, 
   MoreHorizontal,
   Paperclip,
-  Clock
+  Clock,
+  Github
 } from 'lucide-react'
 import type { WorkspaceTask } from '@/types/task.types'
 import { useTeamStore } from '@/store/useTeamStore'
@@ -96,9 +97,24 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, workspaceId, currentUs
             <div className={`px-2.5 py-0.5 rounded-full border text-[10px] font-mona font-normal ${getPriorityColor(task.priority)}`}>
               {getPriorityLabel(task.priority)}
             </div>
-            <button className="text-white/20 hover:text-white transition-colors" onClick={e => e.stopPropagation()}>
-              <MoreHorizontal className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              {task.github_issue_number && (
+                <a
+                  href={task.github_issue_url ?? '#'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={e => e.stopPropagation()}
+                  className="flex items-center gap-1 text-[9px] font-mono text-emerald-400/70 bg-emerald-500/5 border border-emerald-500/15 px-1.5 py-0.5 rounded hover:bg-emerald-500/10 hover:text-emerald-400 transition-all"
+                  title={`GitHub Issue #${task.github_issue_number}`}
+                >
+                  <Github className="w-2.5 h-2.5" />
+                  #{task.github_issue_number}
+                </a>
+              )}
+              <button className="text-white/20 hover:text-white transition-colors" onClick={e => e.stopPropagation()}>
+                <MoreHorizontal className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           {/* Title */}

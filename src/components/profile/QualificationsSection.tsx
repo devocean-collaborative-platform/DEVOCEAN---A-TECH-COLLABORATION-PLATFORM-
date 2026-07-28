@@ -45,7 +45,7 @@ export default function QualificationsSection({ education, certificates, isOwner
       
       <div className="relative z-10">
         <div className="flex items-center justify-between mb-8">
-          <h2 className="text-[12px] sm:text-[16px] font-bold text-white flex items-center gap-3 tracking-tight">
+          <h2 className="text-[12px] sm:text-[16px] font-semibold md:font-medium text-white flex items-center gap-3 tracking-tight">
             <div className="w-2.5 h-2.5 sm:w-4 sm:h-4 rounded-full bg-yellow-500 shadow-[0_0_12px_rgba(234,179,8,0.6)] border border-white/20"></div>
             Qualifications
           </h2>
@@ -80,7 +80,7 @@ export default function QualificationsSection({ education, certificates, isOwner
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
                       <div className="flex items-center gap-3 mb-1">
-                        <h3 className="font-bold text-white text-[12px] sm:text-[16px] leading-tight">
+                        <h3 className="font-semibold md:font-medium text-white text-[12px] sm:text-[16px] leading-tight">
                           {edu.degree}{edu.field ? ` in ${edu.field}` : ''}
                         </h3>
                         <span className="inline-flex items-center gap-1 text-[8px] sm:text-[10px] font-black text-[#22c55e] bg-[#22c55e]/10 px-1.5 py-0.5 rounded-md border border-[#22c55e]/20 tracking-tighter">
@@ -106,7 +106,7 @@ export default function QualificationsSection({ education, certificates, isOwner
                     <BadgeCheck className="w-4 h-4 sm:w-5 sm:h-5 text-blue-500/80 group-hover/item:text-blue-500 transition-colors" />
                   </div>
 
-                  <div className="flex flex-col md:flex-row gap-6 p-5 rounded-2xl bg-[#1b1b20] border border-white/5 group-hover/item:border-white/10 group-hover/item:-translate-y-1 transition-all shadow-[inset_1px_1px_2px_rgba(255,255,255,0.02),6px_6px_12px_rgba(0,0,0,0.5)]">
+                  <div className="flex flex-col md:flex-row gap-6 p-5 rounded-md bg-[#1b1b20] border border-white/5 group-hover/item:border-white/10 group-hover/item:-translate-y-1 transition-all shadow-[inset_1px_1px_2px_rgba(255,255,255,0.02),6px_6px_12px_rgba(0,0,0,0.5)]">
                     {cert.image_url ? (
                       <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-white/10 shrink-0 shadow-2xl relative transition-transform">
                         <Image src={cert.image_url} alt={cert.title} fill className="object-cover" />
@@ -119,8 +119,8 @@ export default function QualificationsSection({ education, certificates, isOwner
                     
                     <div className="flex-1 space-y-2">
                       <div className="flex items-center justify-between gap-4">
-                        <h3 className="font-bold text-white text-[12px] sm:text-[15px] leading-snug">{cert.title}</h3>
-                        <span className="text-[9px] sm:text-[10px] font-black text-blue-400 bg-blue-400/10 px-1.5 py-0.5 rounded-md border border-blue-400/20 tracking-tighter whitespace-nowrap">
+                        <h3 className="font-semibold md:font-medium text-white text-[12px] sm:text-[15px] leading-snug">{cert.title}</h3>
+                        <span className="text-[9px] sm:text-[10px] font-bold md:font-medium text-blue-400 bg-blue-400/10 px-1.5 py-0.5 rounded-md border border-blue-400/20 tracking-tighter whitespace-nowrap">
                           CERTIFICATE
                         </span>
                       </div>

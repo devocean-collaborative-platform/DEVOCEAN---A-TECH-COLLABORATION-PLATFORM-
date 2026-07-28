@@ -33,9 +33,7 @@ export default function OpenSourceSection({ contributions, isOwner, userId }: Op
   if (contributions.length === 0 && !isOwner) return null
 
   return (
-    <section className="shiny-3d-card p-5 sm:p-8 relative overflow-hidden group transition-all duration-500">
-      {/* Dynamic Background Glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[1px] bg-gradient-to-r from-transparent via-purple-500/50 to-transparent"></div>
+    <section className="shiny-3d-card p-5 sm:p-8 relative overflow-hidden group transition-all duration-500 font-lexend">
       
       <div className="relative z-10">
         <div className="flex items-center justify-between mb-8">
@@ -44,8 +42,8 @@ export default function OpenSourceSection({ contributions, isOwner, userId }: Op
               <Github className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-lg font-black text-white tracking-tight">Open Source</h2>
-              <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Public Contributions</p>
+              <h2 className="text-sm sm:text-[16px] font-semibold md:font-medium text-white tracking-tight">Open Source</h2>
+              <p className="text-[10px] font-bold md:font-medium text-gray-500 uppercase tracking-widest">Public Contributions</p>
             </div>
           </div>
           
@@ -68,7 +66,7 @@ export default function OpenSourceSection({ contributions, isOwner, userId }: Op
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="flex flex-col gap-2">
             {contributions.map((contrib) => {
               const typeConfig = TYPE_CONFIG[contrib.contribution_type] || TYPE_CONFIG.other
               return (
@@ -77,45 +75,39 @@ export default function OpenSourceSection({ contributions, isOwner, userId }: Op
                   href={contrib.repo_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group/card p-5 rounded-3xl shiny-3d-card border-none transition-all duration-300 relative overflow-hidden"
+                  className="group/card block py-5 border-b border-white/5 hover:bg-white/[0.01] transition-colors last:border-0"
                 >
-                  {/* Subtle Card Glow */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-purple-500/0 via-purple-500/0 to-purple-500/[0.03] opacity-0 group-hover/card:opacity-100 transition-opacity"></div>
-                  
-                  <div className="relative z-10">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white/5 border border-white/5">
-                        <GitBranch className="w-2 h-2 sm:w-3.5 sm:h-3.5 text-purple-400" />
-                        <span className="text-[8.5px] sm:text-[10px] font-bold text-gray-400 group-hover/card:text-white transition-colors">
-                          Pull Request
-                        </span>
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2.5 mb-2">
+                        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: typeConfig.color }} />
+                        <h3 className="text-[14px] sm:text-[16px] font-semibold md:font-medium text-white group-hover/card:text-white transition-colors truncate">
+                          {contrib.repo_name}
+                        </h3>
                       </div>
-                      <ExternalLink className="w-3 h-3 sm:w-4 sm:h-4 text-gray-700 group-hover/card:text-white transition-colors" />
+
+                      {contrib.description && (
+                        <p className="text-[12px] sm:text-[13px] text-gray-400 leading-[1.6] mb-3 group-hover/card:text-gray-300 transition-colors">
+                          {contrib.description}
+                        </p>
+                      )}
+
+                      <div className="flex items-center gap-5">
+                        <span className="text-[11px] font-medium text-gray-500 uppercase tracking-wider">
+                           {typeConfig.label}
+                        </span>
+                        {contrib.contributed_at && (
+                          <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-500">
+                            <Globe className="w-3 h-3" />
+                            {new Date(contrib.contributed_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                          </div>
+                        )}
+                      </div>
                     </div>
 
-                    <h3 className="text-[13px] sm:text-lg font-black text-white mb-2 leading-tight group-hover/card:text-purple-300 transition-colors truncate">
-                      {contrib.repo_name}
-                    </h3>
-
-                    {contrib.description && (
-                      <p className="text-[11px] sm:text-[13px] text-gray-400 leading-[1.6] mb-4 line-clamp-2 italic group-hover/card:text-gray-300 transition-colors">
-                        "{contrib.description}"
-                      </p>
-                    )}
-
-                    <div className="flex items-center justify-between pt-4 border-t border-white/5">
-                      <span
-                        className="text-[8.5px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border shadow-sm"
-                        style={{ color: typeConfig.color, borderColor: `${typeConfig.color}30`, backgroundColor: `${typeConfig.color}10` }}
-                      >
-                        {typeConfig.label}
-                      </span>
-                      {contrib.contributed_at && (
-                        <div className="flex items-center gap-1.5 text-[9px] sm:text-[11px] font-bold text-gray-600">
-                          <Globe className="w-2.5 h-2.5" />
-                          {new Date(contrib.contributed_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-                        </div>
-                      )}
+                    <div className="flex-shrink-0 flex items-center gap-2 text-gray-500 group-hover/card:text-white transition-colors mt-2 sm:mt-0">
+                       <span className="text-[11px] font-medium uppercase tracking-wider">View</span>
+                       <ExternalLink className="w-3.5 h-3.5" />
                     </div>
                   </div>
                 </a>

@@ -24,7 +24,8 @@ export function VerifiedBadge({
   className
 }: VerifiedBadgeProps) {
   const isPro = tier === 'pro' || tier === 'enterprise' || tier === 'developer_pro' || !!isVerified
-  const showsBadge = isPro || !!isAdmin || !!isVerified || !!isGithubVerified
+  const activeGithubVerified = isPro && !!isGithubVerified
+  const showsBadge = isPro || !!isAdmin || !!isVerified || activeGithubVerified
 
   if (!showsBadge) return null
 
@@ -43,7 +44,7 @@ export function VerifiedBadge({
     ? 'text-[#00D4FF] drop-shadow-[0_0_6px_rgba(0,212,255,0.8)]'
     : isPro
     ? 'text-[#3B82F6] drop-shadow-[0_0_6px_rgba(59,130,246,0.7)]'
-    : isGithubVerified
+    : activeGithubVerified
     ? 'text-[#2ea44f] drop-shadow-[0_0_6px_rgba(46,164,79,0.5)]'
     : 'text-gray-400'
 
@@ -51,7 +52,7 @@ export function VerifiedBadge({
     ? '✦ Verified Admin'
     : isPro
     ? '✓ Verified Pro Member'
-    : isGithubVerified
+    : activeGithubVerified
     ? 'Verified GitHub Profile'
     : '✓ Verified'
 
@@ -86,26 +87,26 @@ export function VerifiedBadge({
               "rounded px-2.5 py-1 flex flex-col items-center shadow-xl border backdrop-blur-md",
               isAdminBadge
                 ? "bg-[#0a1a1f]/90 border-[#00D4FF]/30 shadow-[0_4px_20px_rgba(0,212,255,0.15)]"
-                : isGithubVerified
+                : activeGithubVerified
                 ? "bg-[#0d1117]/90 border-[#2ea44f]/30 shadow-[0_4px_20px_rgba(46,164,79,0.15)]"
                 : "bg-[#0d0f1a]/90 border-[#1D9BF0]/30 shadow-[0_4px_20px_rgba(29,155,240,0.15)]"
             )}>
               <span className={cn(
                 "font-lexend text-[10px] font-black uppercase tracking-widest",
-                isAdminBadge ? "text-[#00D4FF]" : isGithubVerified ? "text-[#2ea44f]" : "text-[#1D9BF0]"
+                isAdminBadge ? "text-[#00D4FF]" : activeGithubVerified ? "text-[#2ea44f]" : "text-[#1D9BF0]"
               )}>
                 {tooltipText}
               </span>
               <div className={cn(
                 "w-2 h-2 rotate-45 absolute -bottom-1 left-1/2 -ml-1 border-r border-b",
-                isAdminBadge ? "bg-[#0a1a1f] border-[#00D4FF]/30" : isGithubVerified ? "bg-[#0d1117] border-[#2ea44f]/30" : "bg-[#0d0f1a] border-[#1D9BF0]/30"
+                isAdminBadge ? "bg-[#0a1a1f] border-[#00D4FF]/30" : activeGithubVerified ? "bg-[#0d1117] border-[#2ea44f]/30" : "bg-[#0d0f1a] border-[#1D9BF0]/30"
               )} />
             </div>
           </div>
         )}
       </div>
 
-      {isGithubVerified && githubStars !== undefined && githubStars !== null && (
+      {activeGithubVerified && githubStars !== undefined && githubStars !== null && (
         <div className="flex items-center gap-1 bg-[#2ea44f]/10 border border-[#2ea44f]/20 rounded-full px-2 py-0.5 group/gh relative">
           <Github className="w-3 h-3 text-[#2ea44f]" />
           <span className="text-[9px] font-black text-[#2ea44f]">{githubStars}</span>

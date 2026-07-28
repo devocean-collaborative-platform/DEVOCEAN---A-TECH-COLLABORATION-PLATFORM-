@@ -9,7 +9,10 @@ import {
   UserMinus, Crown, MessageCircle, Settings, Archive,
   Save, FileText, ClipboardList, Search,
   PanelLeftClose, PanelLeftOpen, X, Video, ExternalLink, ArrowUpRight,
-  Target, Settings2, LogOut, AlertTriangle, ShieldAlert, Github, GitPullRequest
+  Target, Settings2, LogOut, AlertTriangle, ShieldAlert, Github, GitPullRequest,
+  Hash, MessageSquareDot, BarChart2, CalendarDays, Link2, FolderOpen,
+  CheckSquare, Lightbulb, Code2, GitBranch, Pin, BookOpen, Scale3d,
+  UserCircle2, ChevronDown, Building2, UserCheck
 } from 'lucide-react'
 import { WorkspaceSettingsModal } from '../workspace/WorkspaceSettingsModal'
 import { LeaveWorkspaceModal } from './LeaveWorkspaceModal'
@@ -65,6 +68,7 @@ export function WorkspaceLayout({
   const [isNotesOpen, setIsNotesOpen] = useState(false)
   const [notes, setNotes] = useState('')
   const [notesChannel, setNotesChannel] = useState<any>(null)
+  const notesChannelRef = React.useRef<any>(null)
   const [supabase] = useState(() => createClient())
   const [sidebarWidth, setSidebarWidth] = useState(280)
   const [isResizing, setIsResizing] = useState(false)
@@ -77,6 +81,7 @@ export function WorkspaceLayout({
   const [pendingLeaveRequests, setPendingLeaveRequests] = useState<any[]>([])
   const [suggestionsCount, setSuggestionsCount] = useState(0)
   const [tasksCount, setTasksCount] = useState(0)
+  const [sidebarTheme, setSidebarTheme] = useState<'dark' | 'light'>('dark')
   const totalSuggestionsRef = React.useRef(0)
   const totalTasksRef = React.useRef(0)
 
@@ -90,7 +95,9 @@ export function WorkspaceLayout({
     if (savedNotes) setNotes(savedNotes)
 
     // Realtime notes channel using Postgres Changes
-    const channel = supabase.channel(`workspace-notes-sync-${workspace.id}`)
+    const channel = supabase.channel(`workspace-notes-sync-${workspace.id}`, {
+      config: { broadcast: { ack: true } }
+    })
     channel
       .on(
         'postgres_changes',
@@ -118,8 +125,11 @@ export function WorkspaceLayout({
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           setNotesChannel(channel)
+          notesChannelRef.current = channel
         }
       })
+    // store ref immediately so handleNotesChange can broadcast before SUBSCRIBED fires
+    notesChannelRef.current = channel
 
     const savedWidth = localStorage.getItem(`DEVOCEAN-sidebar-width-${workspace.id}`)
     if (savedWidth) {
@@ -170,7 +180,7 @@ export function WorkspaceLayout({
 
   // Persist notes with debounce
   useEffect(() => {
-    if (!notes) return
+    // allow saving even empty string (clearing notes)
 
     const timer = setTimeout(async () => {
       try {
@@ -242,9 +252,10 @@ export function WorkspaceLayout({
     // Broadcast for instant sync — wrapped in try-catch because REST fallback
     // can fail with 401 if the channel isn't fully subscribed yet.
     // The debounced PATCH below handles actual persistence regardless.
-    if (notesChannel) {
+    if (notesChannelRef.current || notesChannel) {
+      const ch = notesChannelRef.current || notesChannel
       try {
-        notesChannel.send({
+        ch.send({
           type: 'broadcast',
           event: 'notes-update',
           payload: { notes: val }
@@ -339,7 +350,7 @@ export function WorkspaceLayout({
           <div className="hidden lg:block h-8 w-px bg-white/10 mx-2" />
 
           <div className="flex items-baseline gap-3 pr-2 lg:pr-4">
-            <h1 suppressHydrationWarning className="font-lexend font-bold text-[16px] lg:text-[18px] text-white tracking-tight truncate max-w-[150px] lg:max-w-[200px]">
+            <h1 suppressHydrationWarning className="font-lexend font-bold text-[16px] lg:text-[18px] text-white tracking-tight whitespace-nowrap">
               {workspace.name}
             </h1>
           </div>
@@ -362,7 +373,7 @@ export function WorkspaceLayout({
             className="h-8 px-3 text-[12px] border border-white/10 text-white/70 hover:text-white transition-all active:scale-95"
             onClick={() => setIsNotesOpen(true)}
           >
-            <ClipboardList className="w-3.5 h-3.5 mr-1.5" />
+            <Settings2 className="w-3.5 h-3.5 mr-1.5" />
             Notes
           </ShinyButton>
 
@@ -411,293 +422,354 @@ export function WorkspaceLayout({
               animate={{ x: 0, width: currentSidebarWidth, opacity: 1 }}
               exit={{ x: isMobileOrTabletSmall ? -280 : 0, width: isMobileOrTabletSmall ? currentSidebarWidth : 0, opacity: isMobileOrTabletSmall ? 1 : 0 }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className={`shrink-0 flex flex-col border-r border-white/[0.06] overflow-y-auto overflow-x-hidden ${isMobileOrTabletSmall ? 'fixed left-0 top-[52px] h-[calc(100vh-52px)] z-[200]' : 'relative'}`} 
-              style={{ background: '#0D0D0D' }}
+              className={`shrink-0 flex flex-col overflow-y-auto overflow-x-hidden ${isMobileOrTabletSmall ? 'fixed left-0 top-[52px] h-[calc(100vh-52px)] z-[200]' : 'relative'} ${
+                sidebarTheme === 'dark' ? 'bg-[#0D0D0D] border-r border-white/[0.06]' : 'bg-[#F5F5F5] border-r border-black/[0.08]'
+              }`}
             >
-              <div className="p-5 flex flex-col gap-6 min-w-[240px]">
+              <div className="p-4 flex flex-col gap-4 min-w-[240px] flex-1">
                 
-                {/* Header / Type */}
-                <div className="flex flex-col items-start gap-1">
-                  <h2 className="font-lexend font-bold text-[18px] text-white leading-tight tracking-tight whitespace-nowrap">
+                {/* Header / Workspace Name */}
+                <div className="flex flex-col items-start gap-1 px-1 pt-1">
+                  <h2 className={`font-lexend font-bold text-[17px] leading-tight tracking-tight ${sidebarTheme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                     {workspace.name}
                   </h2>
-                  <Badge variant="outline" className="bg-[#7B2FFF]/10 border-[#7B2FFF]/30 text-[#7B2FFF] font-lexend text-[9px] px-2 py-0.5 rounded uppercase tracking-wider">
-                    PRO MEMBER
-                  </Badge>
+                  <span className={`text-[10px] font-lexend uppercase tracking-widest ${sidebarTheme === 'dark' ? 'text-[#7B2FFF]' : 'text-[#7B2FFF]'}`}>
+                    {workspace.project_type?.replace(/_/g, ' ') || 'Workspace'}
+                  </span>
                 </div>
 
-                {/* Workspace Info */}
-                <div className="space-y-4 text-left">
-                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase tracking-wider text-left pl-1">Workspace Info</h3>
-                  <div className="bg-[#111] border border-white/[0.04] rounded-xl overflow-hidden divide-y divide-white/[0.04] shadow-2xl">
-                    <div className="flex items-center justify-between px-3.5 py-3 transition-colors hover:bg-white/[0.02]">
-                      <span className="font-lexend text-[12px] text-white/40">Project Type</span>
-                      <div className="flex items-center gap-2 bg-[#0A0A0A] px-2.5 py-1.5 rounded-lg border border-white/[0.06] shadow-inner">
-                        <div className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shadow-[0_0_8px_#F59E0B80]" />
-                        <span className="font-lexend text-[10px] text-white uppercase tracking-tighter">
-                          {workspace.project_type.replace('_', ' ')}
-                        </span>
-                      </div>
+                {/* ── WORKSPACE INFO ── */}
+                <details className="group" open>
+                  <summary className={`font-lexend font-semibold text-[11px] uppercase tracking-widest px-1 py-1.5 cursor-pointer list-none flex items-center justify-between rounded-md select-none ${sidebarTheme === 'dark' ? 'text-[#888] hover:text-white' : 'text-gray-500 hover:text-gray-800'}`}>
+                    <span className="flex items-center gap-2">
+                      <Hash className="w-3.5 h-3.5" />
+                      Workspace Info
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 group-open:rotate-180 transition-transform" />
+                  </summary>
+                  <div className="mt-1 space-y-0.5 pl-1">
+                    {/* Project type row */}
+                    <div className={`flex items-center justify-between px-3 py-2 rounded-md text-[13px] font-lexend ${sidebarTheme === 'dark' ? 'text-white/50' : 'text-gray-500'}`}>
+                      <span className="flex items-center gap-2">
+                        <Building2 className="w-4 h-4 shrink-0" />
+                        <span>Type</span>
+                      </span>
+                      <span className={`text-[11px] font-bold uppercase tracking-tight ${sidebarTheme === 'dark' ? 'text-amber-400' : 'text-amber-600'}`}>
+                        {workspace.project_type?.replace(/_/g, ' ')}
+                      </span>
                     </div>
-                    <div className="flex items-center justify-between px-3.5 py-3 transition-colors hover:bg-white/[0.02]">
-                      <span className="font-lexend text-[12px] text-white/40">Total Members</span>
-                      <div className="bg-[#0A0A0A] px-2.5 py-1.5 rounded-lg border border-white/[0.06] shadow-inner">
-                        <span className="font-lexend text-[10px] text-white uppercase tracking-tighter">
-                          {members.length} Members
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Quick Meetings */}
-                <div className="space-y-4 text-left">
-                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase tracking-wider text-left pl-1">Communication Hub</h3>
-                  <div className="flex flex-col gap-3">
-                    <a 
-                      href="https://meet.google.com/" 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="group relative flex items-center justify-between p-4 bg-gradient-to-br from-white/[0.05] via-transparent to-white/[0.02] border border-white/[0.08] rounded-2xl transition-all duration-300 hover:border-[#34A853]/40 hover:bg-[#34A853]/5 hover:translate-y-[-2px] hover:shadow-[0_8px_30px_rgb(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.05)] overflow-hidden active:scale-95 shadow-xl"
+                    {/* Total Members → redirects to team management */}
+                    <button 
+                      onClick={() => { onTabChange?.('team'); if (isMobileOrTabletSmall) setIsSidebarCollapsed(true) }}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-md transition-colors text-[13px] font-lexend ${activeTab === 'team' ? (sidebarTheme === 'dark' ? 'bg-white/[0.07] text-white' : 'bg-black/[0.07] text-black') : (sidebarTheme === 'dark' ? 'text-white/70 hover:bg-white/[0.04] hover:text-white' : 'text-gray-700 hover:bg-black/[0.04]')}`}
                     >
-                      {/* Shiny Overlay */}
-                      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none bg-[linear-gradient(120deg,transparent_30%,rgba(52,168,83,0.1)_45%,transparent_60%)] -translate-x-full animate-[shimmer_2s_infinite]" />
-                      
-                      <div className="flex items-center gap-4 relative z-10">
-                        <div className="w-10 h-10 rounded-xl bg-[#34A853]/15 flex items-center justify-center text-[#34A853] border border-[#34A853]/20 shadow-inner group-hover:scale-110 transition-transform">
-                          <Video className="w-5 h-5" />
-                        </div>
-                        <span className="font-lexend text-[11px] font-bold text-white/80 group-hover:text-white transition-colors tracking-tight">Meet Workspace</span>
+                      <span className="flex items-center gap-2">
+                        <Users className="w-4 h-4 shrink-0" />
+                        <span>Total Members</span>
+                      </span>
+                      {/* Up to 5 member avatars */}
+                      <div className="flex -space-x-2">
+                        {members.slice(0, 5).map((m, i) => (
+                          <div key={m.id} className="w-5 h-5 rounded-full border border-[#0D0D0D] overflow-hidden shrink-0" style={{ zIndex: 5 - i }}>
+                            {m.user?.avatar_url
+                              ? <img src={m.user.avatar_url} alt={m.user.full_name || ''} className="w-full h-full object-cover" />
+                              : <div className={`w-full h-full flex items-center justify-center text-[8px] font-bold ${sidebarTheme === 'dark' ? 'bg-[#333] text-white' : 'bg-gray-300 text-gray-700'}`}>{m.user?.full_name?.[0] || '?'}</div>
+                            }
+                          </div>
+                        ))}
+                        {members.length > 5 && (
+                          <div className={`w-5 h-5 rounded-full border border-[#0D0D0D] flex items-center justify-center text-[8px] font-bold ${sidebarTheme === 'dark' ? 'bg-[#333] text-white/60' : 'bg-gray-300 text-gray-600'}`}>
+                            +{members.length - 5}
+                          </div>
+                        )}
                       </div>
-                      <ArrowUpRight className="w-4 h-4 text-white/20 group-hover:text-[#34A853] group-hover:translate-x-1 group-hover:-translate-y-1 transition-all relative z-10" />
-                    </a>
-
-                    <a 
-                      href="https://zoom.us/start/videomeeting" 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="group relative flex items-center justify-between p-4 bg-gradient-to-br from-white/[0.05] via-transparent to-white/[0.02] border border-white/[0.08] rounded-2xl transition-all duration-300 hover:border-[#2D8CFF]/40 hover:bg-[#2D8CFF]/5 hover:translate-y-[-2px] hover:shadow-[0_8px_30px_rgb(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.05)] overflow-hidden active:scale-95 shadow-xl"
+                    </button>
+                    {/* Resources & Legal */}
+                    <button 
+                      onClick={() => { onTabChange?.('legal'); if (isMobileOrTabletSmall) setIsSidebarCollapsed(true) }}
+                      className={`w-full flex items-center gap-2 px-3 py-2 rounded-md transition-colors text-[13px] font-lexend ${activeTab === 'legal' ? (sidebarTheme === 'dark' ? 'bg-white/[0.07] text-white' : 'bg-black/[0.07] text-black') : (sidebarTheme === 'dark' ? 'text-white/70 hover:bg-white/[0.04] hover:text-white' : 'text-gray-700 hover:bg-black/[0.04]')}`}
                     >
-                      {/* Shiny Overlay */}
-                      <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none bg-[linear-gradient(120deg,transparent_30%,rgba(45,140,255,0.1)_45%,transparent_60%)] -translate-x-full animate-[shimmer_2s_infinite]" />
+                      <BookOpen className="w-4 h-4 shrink-0" />
+                      Resources & Legal
+                    </button>
+                    {/* Workspace Overview */}
+                    <button 
+                      onClick={() => { onTabChange?.('dashboard'); if (isMobileOrTabletSmall) setIsSidebarCollapsed(true) }}
+                      className={`w-full flex items-center gap-2 px-3 py-2 rounded-md transition-colors text-[13px] font-lexend ${activeTab === 'dashboard' ? (sidebarTheme === 'dark' ? 'bg-white/[0.07] text-white' : 'bg-black/[0.07] text-black') : (sidebarTheme === 'dark' ? 'text-white/70 hover:bg-white/[0.04] hover:text-white' : 'text-gray-700 hover:bg-black/[0.04]')}`}
+                    >
+                      <LayoutDashboard className="w-4 h-4 shrink-0" />
+                      Workspace Overview
+                    </button>
+                  </div>
+                </details>
 
-                      <div className="flex items-center gap-4 relative z-10">
-                        <div className="w-10 h-10 rounded-xl bg-[#2D8CFF]/15 flex items-center justify-center text-[#2D8CFF] border border-[#2D8CFF]/20 shadow-inner group-hover:scale-110 transition-transform">
-                          <Video className="w-5 h-5" />
-                        </div>
-                        <span className="font-lexend text-[11px] font-bold text-white/80 group-hover:text-white transition-colors tracking-tight">Zoom Meeting</span>
-                      </div>
-                      <ArrowUpRight className="w-4 h-4 text-white/20 group-hover:text-[#2D8CFF] group-hover:translate-x-1 group-hover:-translate-y-1 transition-all relative z-10" />
+                <div className={`h-px w-full ${sidebarTheme === 'dark' ? 'bg-white/[0.07]' : 'bg-black/[0.07]'}`} />
+
+                {/* ── MEETING ── */}
+                <details className="group" open>
+                  <summary className={`font-lexend font-semibold text-[11px] uppercase tracking-widest px-1 py-1.5 cursor-pointer list-none flex items-center justify-between rounded-md select-none ${sidebarTheme === 'dark' ? 'text-[#888] hover:text-white' : 'text-gray-500 hover:text-gray-800'}`}>
+                    <span className="flex items-center gap-2">
+                      <Hash className="w-3.5 h-3.5" />
+                      Meeting
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 group-open:rotate-180 transition-transform" />
+                  </summary>
+                  <div className="mt-1 space-y-0.5 pl-1">
+                    <a href="https://zoom.us/start/videomeeting" target="_blank" rel="noopener noreferrer"
+                      className={`w-full flex items-center gap-2 px-3 py-2 rounded-md transition-colors text-[13px] font-lexend ${sidebarTheme === 'dark' ? 'text-[#2D8CFF] hover:bg-[#2D8CFF]/10' : 'text-[#2D8CFF] hover:bg-[#2D8CFF]/10'}`}>
+                      <Video className="w-4 h-4 shrink-0" />
+                      Zoom Meeting
+                    </a>
+                    <a href="https://meet.google.com/" target="_blank" rel="noopener noreferrer"
+                      className={`w-full flex items-center gap-2 px-3 py-2 rounded-md transition-colors text-[13px] font-lexend ${sidebarTheme === 'dark' ? 'text-[#34A853] hover:bg-[#34A853]/10' : 'text-[#34A853] hover:bg-[#34A853]/10'}`}>
+                      <Video className="w-4 h-4 shrink-0" />
+                      Google Meet
                     </a>
                   </div>
-                </div>
+                </details>
 
-                {/* General Tabs */}
-                <div className="text-left">
-                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3 text-left pl-1">General</h3>
-                  <nav className="space-y-1">
+                <div className={`h-px w-full ${sidebarTheme === 'dark' ? 'bg-white/[0.07]' : 'bg-black/[0.07]'}`} />
+
+                {/* ── COMMUNICATION ── */}
+                <details className="group" open>
+                  <summary className={`font-lexend font-semibold text-[11px] uppercase tracking-widest px-1 py-1.5 cursor-pointer list-none flex items-center justify-between rounded-md select-none ${sidebarTheme === 'dark' ? 'text-[#888] hover:text-white' : 'text-gray-500 hover:text-gray-800'}`}>
+                    <span className="flex items-center gap-2">
+                      <Hash className="w-3.5 h-3.5" />
+                      Communication
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 group-open:rotate-180 transition-transform" />
+                  </summary>
+                  <div className="mt-1 space-y-0.5 pl-1">
                     {[
-                      { id: 'dashboard', iconSrc: 'https://cdn.lordicon.com/tyounuzx.json', label: 'Overview' },
-                      { id: 'files', iconSrc: 'https://cdn.lordicon.com/nocovwne.json', label: 'Team Files' },
-                      { id: 'team', iconSrc: 'https://cdn.lordicon.com/bhfjfgqz.json', label: 'Team' },
-                      { id: 'chat', iconSrc: 'https://cdn.lordicon.com/kthelypq.json', label: 'Encrypted Chat' },
-                      { id: 'reviews', icon: <GitPullRequest className="w-[22px] h-[22px] text-[#22C55E]" />, label: 'Review Code', labelColor: 'text-[#22C55E]' },
-                      { id: 'suggestions', iconSrc: 'https://cdn.lordicon.com/wmlleaaf.json', label: 'Suggestion Box', labelColor: 'text-yellow-400', count: suggestionsCount },
-                      { id: 'github', icon: <Github className="w-[22px] h-[22px] text-[#4ade80]" />, label: 'GitHub Activity', labelColor: 'text-[#4ade80]' },
-                      { id: 'tasks', iconSrc: 'https://cdn.lordicon.com/aklfruoc.json', label: 'Task Board', labelColor: 'text-blue-400', count: tasksCount },
-                      { id: 'legal', iconSrc: 'https://cdn.lordicon.com/zpxybbhl.json', label: 'Resources & Legal' }
+                      { id: 'chat', label: 'Messages', icon: <MessageSquare className="w-4 h-4 shrink-0" /> },
+                      { id: 'threads', label: 'Threads', icon: <MessageSquareDot className="w-4 h-4 shrink-0" /> },
+                      { id: 'polls', label: 'Polls', icon: <BarChart2 className="w-4 h-4 shrink-0" /> },
+                      { id: 'events', label: 'Events', icon: <CalendarDays className="w-4 h-4 shrink-0" /> },
+                      { id: 'links', label: 'Shared Links', icon: <Link2 className="w-4 h-4 shrink-0" /> },
+                      { id: 'files', label: 'Team Files', icon: <FolderOpen className="w-4 h-4 shrink-0" /> },
                     ].map(item => (
-                      <button
-                        suppressHydrationWarning
-                        key={item.id}
-                        onClick={() => {
-                          onTabChange?.(item.id as any)
-                          if (item.id === 'suggestions') {
-                            setSuggestionsCount(0)
-                            localStorage.setItem(`DEVOCEAN-seen-sugg-${workspace.id}`, totalSuggestionsRef.current.toString())
-                          }
-                          if (item.id === 'tasks') {
-                            setTasksCount(0)
-                            localStorage.setItem(`DEVOCEAN-seen-tasks-${workspace.id}`, totalTasksRef.current.toString())
-                          }
-                          if (isMobileOrTabletSmall) {
-                            setIsSidebarCollapsed(true)
-                          }
-                        }}
-                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
-                          activeTab === item.id 
-                            ? 'bg-white/[0.06] text-white' 
-                            : 'text-white hover:bg-white/[0.02]'
+                      <button key={item.id}
+                        onClick={() => { onTabChange?.(item.id as any); if (isMobileOrTabletSmall) setIsSidebarCollapsed(true) }}
+                        className={`w-full flex items-center gap-2 px-3 py-2 rounded-md transition-colors text-[13px] font-lexend ${
+                          activeTab === item.id
+                            ? (sidebarTheme === 'dark' ? 'bg-[#7B2FFF]/15 text-[#a78bfa]' : 'bg-[#7B2FFF]/10 text-[#7B2FFF]')
+                            : (sidebarTheme === 'dark' ? 'text-white/65 hover:bg-white/[0.04] hover:text-white' : 'text-gray-600 hover:bg-black/[0.04] hover:text-black')
                         }`}
                       >
-                        {item.icon ? item.icon : <AnimatedIcon src={item.iconSrc!} size={22} colors={activeTab === item.id ? "primary:#ffffff,secondary:#00e5ff" : "primary:#a0a0a0,secondary:#a0a0a0"} />}
-                        <span className={`font-lexend text-[12px] flex-1 text-left ${item.labelColor || ''}`}>{item.label}</span>
-                        {item.id === 'chat' && unreadCount > 0 && (
-                          <span className="h-4 px-1.5 min-w-[16px] rounded-full bg-brand-cyan text-black text-[9px] font-bold font-jetbrains flex items-center justify-center animate-pulse">
-                            {unreadCount}
-                          </span>
-                        )}
-                        {item.id === 'github' && githubUnreadCount > 0 && (
-                          <span className="h-4 px-1.5 min-w-[16px] rounded-full bg-[#4ade80] text-black text-[9px] font-bold font-jetbrains flex items-center justify-center animate-pulse shadow-[0_0_10px_rgba(74,222,128,0.5)]">
-                            {githubUnreadCount}
-                          </span>
-                        )}
-                        {(item as any).count !== undefined && (item as any).count > 0 && (
-                          <span className="h-4 px-1.5 min-w-[16px] rounded-full bg-white/10 text-white/60 text-[9px] font-bold font-jetbrains flex items-center justify-center">
-                            {(item as any).count}
-                          </span>
-                        )}
+                        {item.icon}
+                        {item.label}
                       </button>
                     ))}
-
-                  </nav>
-                </div>
-
-                {/* Workspace Owner Section (Left Aligned) */}
-                <div className="text-left">
-                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3 text-left pl-1">Workspace Owner</h3>
-                  {members.find(m => m.role === 'owner') && (() => {
-                    const owner = members.find(m => m.role === 'owner')
-                    const isOnline = onlineUsers.includes(owner?.user?.id || '')
-                    return (
-                    <div className="flex items-center gap-3 p-3 bg-white/[0.03] border border-white/[0.06] rounded-xl">
-                      <div className="relative">
-                        <Avatar
-                          src={owner?.user?.avatar_url}
-                          fallback={owner?.user?.full_name?.[0] || 'O'}
-                          className="w-10 h-10 border border-white/10"
-                        />
-                        {isOnline && (
-                          <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-[#22C55E] rounded-full border-2 border-[#0D0D0D] z-10" />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[13px] font-lexend font-bold text-white truncate flex items-center gap-1.5">
-                          {owner?.user?.full_name || 'Project Owner'}
-                          {isOnline && (
-                            <span className="text-[9px] text-[#22C55E] uppercase tracking-wider font-bold">Online</span>
-                          )}
-                        </p>
-                        <p className="text-[11px] font-mona text-white/40 truncate">
-                          {owner?.project_role || 'Workspace Owner'}
-                        </p>
-                      </div>
-                    </div>
-                  )})()}
-                </div>
-
-                {/* Active Team */}
-                <div className="text-left">
-                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3 text-left pl-1">Active Team ({members.filter(m => m.role.toLowerCase() !== 'owner').length})</h3>
-                  <div className="space-y-3">
-                    {members.filter(m => m.role.toLowerCase() !== 'owner').map(member => {
-                      const isOnline = onlineUsers.includes(member.user?.id || '')
-                      return (
-                      <div 
-                        key={member.id} 
-                        onClick={() => {
-                          if (isMobileOrTabletSmall) setIsSidebarCollapsed(true)
-                          // Future: could navigate to direct message or profile
-                        }}
-                        className="group relative flex items-center gap-3 p-1 -mx-1 rounded-md hover:bg-white/[0.02] transition-colors cursor-pointer"
-                      >
-                        <div className="relative">
-                          <Avatar
-                            src={member.user?.avatar_url}
-                            fallback={member.user?.full_name?.[0] || '?'}
-                            className="w-10 h-10 border border-white/10"
-                          />
-                          {isOnline && (
-                            <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-[#22C55E] rounded-full border-2 border-[#0D0D0D] z-10" />
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-[13px] font-lexend font-bold text-white truncate flex items-center gap-1.5">
-                            {member.user?.full_name || 'Member'}
-                            {isOnline && (
-                              <span className="text-[9px] text-[#22C55E] uppercase tracking-wider font-bold">Online</span>
-                            )}
-                          </p>
-                          <p className="text-[11px] font-mona text-white/40 truncate">
-                            {member.project_role || (member.role === 'admin' ? 'Admin' : 'Member')}
-                          </p>
-                        </div>
-                      </div>
-                    )})}
                   </div>
-                </div>
+                </details>
 
-                {/* Pinned Threads */}
-                <div className="text-left">
-                  <h3 className="font-lexend font-bold text-[10px] text-[#555] uppercase mb-3 text-left pl-1">Pinned Threads</h3>
-                  <div className="space-y-2">
-                    {threads.filter(t => !t.is_resolved).slice(0, 3).map(thread => (
-                      <div 
-                        key={thread.id} 
-                        onClick={() => {
-                          onTabChange?.('chat')
-                          if (isMobileOrTabletSmall) setIsSidebarCollapsed(true)
-                        }}
-                        className="flex items-start gap-3 p-2 -mx-2 rounded-md hover:bg-white/[0.02] transition-colors cursor-pointer"
+                <div className={`h-px w-full ${sidebarTheme === 'dark' ? 'bg-white/[0.07]' : 'bg-black/[0.07]'}`} />
+
+                {/* ── DEVELOPMENT ── green accented */}
+                <details className="group" open>
+                  <summary className={`font-lexend font-semibold text-[11px] uppercase tracking-widest px-1 py-1.5 cursor-pointer list-none flex items-center justify-between rounded-md select-none text-[#22C55E] hover:text-[#4ade80]`}>
+                    <span className="flex items-center gap-2">
+                      <Hash className="w-3.5 h-3.5" />
+                      Development
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 group-open:rotate-180 transition-transform" />
+                  </summary>
+                  <div className="mt-1 space-y-0.5 pl-1">
+                    {[
+                      { id: 'tasks', label: 'Tasks', icon: <CheckSquare className="w-4 h-4 shrink-0 text-[#4ade80]" /> },
+                      { id: 'suggestions', label: 'Suggestions', icon: <Lightbulb className="w-4 h-4 shrink-0 text-[#facc15]" /> },
+                      { id: 'reviews', label: 'Review Code', icon: <Code2 className="w-4 h-4 shrink-0 text-[#4ade80]" /> },
+                      { id: 'github', label: 'GitHub Activity', icon: <Github className="w-4 h-4 shrink-0 text-[#4ade80]" /> },
+                    ].map(item => (
+                      <button key={item.id}
+                        onClick={() => { onTabChange?.(item.id as any); if (isMobileOrTabletSmall) setIsSidebarCollapsed(true) }}
+                        className={`w-full flex items-center gap-2 px-3 py-2 rounded-md transition-colors text-[13px] font-lexend ${
+                          activeTab === item.id
+                            ? 'bg-[#22C55E]/10 text-[#4ade80]'
+                            : (sidebarTheme === 'dark' ? 'text-[#86efac] hover:bg-[#22C55E]/10 hover:text-[#4ade80]' : 'text-[#16a34a] hover:bg-[#22C55E]/10 hover:text-[#15803d]')
+                        }`}
                       >
-                        <div className="w-6 h-6 rounded-full bg-brand-purple/20 text-brand-purple flex items-center justify-center shrink-0 mt-0.5">
-                          <span className="font-lexend text-[10px] font-bold">#</span>
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-lexend text-[13px] text-white/90 leading-tight mb-1 line-clamp-2">
-                            {thread.title}
-                          </p>
-                          <p className="font-lexend text-[11px] text-[#A0A0A0]">
-                            {thread.reply_count} replies
-                          </p>
-                        </div>
-                      </div>
+                        {item.icon}
+                        {item.label}
+                      </button>
                     ))}
-                    {threads.length === 0 && (
-                      <p className="font-lexend text-[13px] text-[#555] italic px-2">No pinned threads</p>
-                    )}
                   </div>
-                </div>
+                </details>
+
+                <div className={`h-px w-full ${sidebarTheme === 'dark' ? 'bg-white/[0.07]' : 'bg-black/[0.07]'}`} />
+
+                {/* ── TEAM MEMBERS ── */}
+                <details className="group" open>
+                  <summary className={`font-lexend font-semibold text-[11px] uppercase tracking-widest px-1 py-1.5 cursor-pointer list-none flex items-center justify-between rounded-md select-none ${sidebarTheme === 'dark' ? 'text-[#888] hover:text-white' : 'text-gray-500 hover:text-gray-800'}`}>
+                    <span className="flex items-center gap-2">
+                      <Hash className="w-3.5 h-3.5" />
+                      Team Member
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 group-open:rotate-180 transition-transform" />
+                  </summary>
+                  <div className="mt-1 space-y-0.5 pl-1">
+                    {/* Owner */}
+                    {members.filter(m => m.role === 'owner').map(m => {
+                      const isOnline = onlineUsers.includes(m.user?.id || '')
+                      return (
+                        <div key={m.id} className={`flex items-center gap-2.5 px-3 py-2 rounded-md ${sidebarTheme === 'dark' ? 'text-white/80' : 'text-gray-800'}`}>
+                          <div className="relative shrink-0">
+                            <div className="w-7 h-7 rounded-full overflow-hidden border border-amber-500/40">
+                              {m.user?.avatar_url
+                                ? <img src={m.user.avatar_url} alt={m.user.full_name || ''} className="w-full h-full object-cover" />
+                                : <div className="w-full h-full bg-amber-500/20 flex items-center justify-center text-[10px] font-bold text-amber-400">{m.user?.full_name?.[0] || 'O'}</div>
+                              }
+                            </div>
+                            {isOnline && <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-[#22C55E] rounded-full border-2 border-[#0D0D0D]" />}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[13px] font-lexend font-semibold truncate">{m.user?.full_name || 'Owner'}</p>
+                            <p className="text-[10px] font-lexend text-amber-500">Owner</p>
+                          </div>
+                          <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                        </div>
+                      )
+                    })}
+                    {/* Active members */}
+                    {members.filter(m => m.role !== 'owner').map(m => {
+                      const isOnline = onlineUsers.includes(m.user?.id || '')
+                      return (
+                        <div key={m.id} className={`flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors cursor-pointer ${sidebarTheme === 'dark' ? 'text-white/70 hover:bg-white/[0.04]' : 'text-gray-700 hover:bg-black/[0.04]'}`}>
+                          <div className="relative shrink-0">
+                            <div className="w-7 h-7 rounded-full overflow-hidden border border-white/10">
+                              {m.user?.avatar_url
+                                ? <img src={m.user.avatar_url} alt={m.user.full_name || ''} className="w-full h-full object-cover" />
+                                : <div className={`w-full h-full flex items-center justify-center text-[10px] font-bold ${sidebarTheme === 'dark' ? 'bg-[#333] text-white' : 'bg-gray-200 text-gray-600'}`}>{m.user?.full_name?.[0] || '?'}</div>
+                              }
+                            </div>
+                            {isOnline && <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-[#22C55E] rounded-full border-2 border-[#0D0D0D]" />}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[13px] font-lexend font-medium truncate">{m.user?.full_name || 'Member'}</p>
+                            <p className={`text-[10px] font-lexend capitalize ${isOnline ? 'text-[#22C55E]' : (sidebarTheme === 'dark' ? 'text-white/30' : 'text-gray-400')}`}>
+                              {isOnline ? 'Online' : m.role}
+                            </p>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </details>
+
+                <div className={`h-px w-full ${sidebarTheme === 'dark' ? 'bg-white/[0.07]' : 'bg-black/[0.07]'}`} />
+
+                {/* ── PINNED ── */}
+                {threads.filter(t => !t.is_resolved).length > 0 && (
+                  <details className="group" open>
+                    <summary className={`font-lexend font-semibold text-[11px] uppercase tracking-widest px-1 py-1.5 cursor-pointer list-none flex items-center justify-between rounded-md select-none ${sidebarTheme === 'dark' ? 'text-[#888] hover:text-white' : 'text-gray-500 hover:text-gray-800'}`}>
+                      <span className="flex items-center gap-2">
+                        <Hash className="w-3.5 h-3.5" />
+                        Pinned
+                      </span>
+                      <ChevronDown className="w-3.5 h-3.5 group-open:rotate-180 transition-transform" />
+                    </summary>
+                    <div className="mt-1 space-y-0.5 pl-1">
+                      {threads.filter(t => !t.is_resolved).slice(0, 3).map(thread => (
+                        <button key={thread.id}
+                          onClick={() => { onTabChange?.('threads'); if (isMobileOrTabletSmall) setIsSidebarCollapsed(true) }}
+                          className={`w-full flex items-center gap-2 px-3 py-2 rounded-md transition-colors text-[13px] font-lexend text-left truncate ${sidebarTheme === 'dark' ? 'text-white/65 hover:bg-white/[0.04]' : 'text-gray-600 hover:bg-black/[0.04]'}`}
+                        >
+                          <Pin className="w-3.5 h-3.5 shrink-0 text-[#7B2FFF]" />
+                          {thread.title}
+                        </button>
+                      ))}
+                    </div>
+                  </details>
+                )}
 
                 {/* Pending Leave Requests (Authority only) */}
-                {(currentUserRole === 'owner' || currentUserRole === 'admin') && (
-                  <div className="pt-4 border-t border-white/[0.04] mt-auto">
+                {(currentUserRole === 'owner' || currentUserRole === 'admin') && pendingLeaveRequests.length > 0 && (
+                  <div className={`pt-2 border-t mt-auto ${sidebarTheme === 'dark' ? 'border-white/[0.06]' : 'border-black/[0.06]'}`}>
                     <button
                       suppressHydrationWarning
                       onClick={() => setIsLeaveRequestsOpen(true)}
-                      className="flex items-center gap-3 w-full px-4 py-3 rounded-xl bg-amber-500/5 border border-amber-500/10 hover:bg-amber-500/10 transition-all group relative"
+                      className={`flex items-center gap-2.5 w-full px-3 py-2.5 rounded-xl transition-all group ${sidebarTheme === 'dark' ? 'bg-amber-500/5 border border-amber-500/10 hover:bg-amber-500/10' : 'bg-amber-100 border border-amber-200 hover:bg-amber-200'}`}
                     >
-                      <div className="relative">
-                        <ShieldAlert className="w-4 h-4 text-amber-500/60 group-hover:text-amber-500 transition-colors" />
-                        {pendingLeaveRequests.length > 0 && (
-                          <span className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-amber-500 rounded-full border-2 border-[#0D0D0D] animate-pulse" />
-                        )}
-                      </div>
-                      <span className="font-mona text-[13px] font-bold text-amber-500/60 group-hover:text-amber-500 flex-1 text-left">
+                      <ShieldAlert className={`w-4 h-4 shrink-0 ${sidebarTheme === 'dark' ? 'text-amber-500' : 'text-amber-600'}`} />
+                      <span className={`font-lexend text-[13px] font-semibold flex-1 text-left ${sidebarTheme === 'dark' ? 'text-amber-400' : 'text-amber-700'}`}>
                         Leave Requests
                       </span>
-                      {pendingLeaveRequests.length > 0 && (
-                        <span className="font-jetbrains text-[10px] font-bold text-amber-500/40">
-                          {pendingLeaveRequests.length}
-                        </span>
-                      )}
+                      <span className={`font-jetbrains text-[11px] font-bold px-1.5 py-0.5 rounded-md ${sidebarTheme === 'dark' ? 'bg-amber-500/20 text-amber-400' : 'bg-amber-200 text-amber-700'}`}>
+                        {pendingLeaveRequests.length}
+                      </span>
                     </button>
                   </div>
                 )}
+              </div>
 
-                {/* Sidebar Footer / Leave Button */}
-                {currentUserRole !== 'owner' && (
-                  <div className={`pt-4 ${!(currentUserRole === 'owner' || currentUserRole === 'admin') ? 'border-t border-white/[0.04]' : ''} mt-auto`}>
-                    <button
-                      suppressHydrationWarning
-                      onClick={() => setIsLeaveModalOpen(true)}
-                      className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-brand-red/5 border border-brand-red/10 hover:bg-brand-red/10 transition-all font-mona text-[13px] font-bold text-brand-red/60 hover:text-brand-red group"
-                    >
-                      <LogOut className="w-4 h-4 group-hover:rotate-12 transition-transform" />
-                      {currentUserRole === 'admin' ? "Leave Admin Role" : "Leave Team"}
+              {/* ── SIDEBAR FOOTER / User Profile ── */}
+              <div className={`p-3 border-t ${sidebarTheme === 'dark' ? 'border-white/[0.06]' : 'border-black/[0.06]'}`}>
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger asChild>
+                    <button className={`w-full flex items-center gap-3 p-2.5 rounded-xl transition-all ${sidebarTheme === 'dark' ? 'hover:bg-white/[0.05]' : 'hover:bg-black/[0.05]'}`}>
+                      <div className="relative shrink-0">
+                        <div className="w-9 h-9 rounded-full overflow-hidden border-2 border-[#7B2FFF]/40">
+                          {members.find(m => m.user_id === currentUserId)?.user?.avatar_url
+                            ? <img src={members.find(m => m.user_id === currentUserId)?.user?.avatar_url!} alt="me" className="w-full h-full object-cover" />
+                            : <div className={`w-full h-full flex items-center justify-center text-[12px] font-bold ${sidebarTheme === 'dark' ? 'bg-[#7B2FFF]/20 text-[#a78bfa]' : 'bg-[#7B2FFF]/10 text-[#7B2FFF]'}`}>
+                                {members.find(m => m.user_id === currentUserId)?.user?.full_name?.[0] || 'U'}
+                              </div>
+                          }
+                        </div>
+                        {/* online dot */}
+                        <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-[#22C55E] rounded-full border-2 border-[#0D0D0D]" />
+                      </div>
+                      <div className="flex-1 min-w-0 text-left">
+                        <p className={`text-[13px] font-lexend font-semibold truncate ${sidebarTheme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                          {members.find(m => m.user_id === currentUserId)?.user?.full_name || 'My Profile'}
+                        </p>
+                        <p className={`text-[10px] font-lexend capitalize ${sidebarTheme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>
+                          {currentUserRole}
+                        </p>
+                      </div>
+                      <ChevronDown className={`w-3.5 h-3.5 shrink-0 ${sidebarTheme === 'dark' ? 'text-white/30' : 'text-gray-400'}`} />
                     </button>
-                  </div>
-                )}
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.Content 
+                      className={`z-[250] rounded-xl p-1.5 shadow-2xl border min-w-[210px] ${sidebarTheme === 'dark' ? 'bg-[#161616] border-white/10 text-white' : 'bg-white border-black/10 text-gray-900'}`}
+                      sideOffset={6}
+                      align="start"
+                    >
+                      {/* Profile → user's profile page */}
+                      <DropdownMenu.Item 
+                        onClick={() => router.push(`/profile`)}
+                        className={`px-3 py-2.5 font-lexend text-[13px] cursor-pointer outline-none rounded-lg flex items-center gap-2.5 ${sidebarTheme === 'dark' ? 'hover:bg-white/[0.06] text-white' : 'hover:bg-gray-100 text-gray-800'}`}
+                      >
+                        <UserCircle2 className="w-4 h-4 shrink-0 text-[#7B2FFF]" />
+                        Profile
+                      </DropdownMenu.Item>
+                      {/* Sidebar Theme */}
+                      <DropdownMenu.Item 
+                        onClick={(e) => { e.preventDefault(); setSidebarTheme(prev => prev === 'dark' ? 'light' : 'dark') }}
+                        className={`px-3 py-2.5 font-lexend text-[13px] cursor-pointer outline-none rounded-lg flex justify-between items-center ${sidebarTheme === 'dark' ? 'hover:bg-white/[0.06] text-white' : 'hover:bg-gray-100 text-gray-800'}`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Settings2 className="w-4 h-4 shrink-0 text-gray-400" />
+                          Sidebar Theme
+                        </span>
+                        <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${sidebarTheme === 'dark' ? 'bg-gray-700 text-gray-300' : 'bg-gray-200 text-gray-600'}`}>
+                          {sidebarTheme === 'dark' ? 'Dark' : 'Light'}
+                        </span>
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Separator className={`h-px my-1 ${sidebarTheme === 'dark' ? 'bg-white/[0.08]' : 'bg-gray-200'}`} />
+                      {currentUserRole !== 'owner' && (
+                        <DropdownMenu.Item 
+                          onClick={() => setIsLeaveModalOpen(true)}
+                          className="px-3 py-2.5 font-lexend text-[13px] text-red-400 cursor-pointer outline-none hover:bg-red-500/10 rounded-lg flex items-center gap-2.5"
+                        >
+                          <LogOut className="w-4 h-4 shrink-0" />
+                          Leave Workspace
+                        </DropdownMenu.Item>
+                      )}
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
               </div>
             </motion.aside>
           )}
@@ -747,7 +819,7 @@ export function WorkspaceLayout({
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed top-0 right-0 z-[70] h-full w-full max-w-[400px] bg-[#0A0A0A] border-l border-white/[0.08] shadow-2xl flex flex-col pt-[52px] lg:pt-[72px]"
+              className="fixed top-0 right-0 z-[70] h-full w-full lg:w-[60vw] bg-[#0A0A0A] border-l border-white/[0.08] shadow-2xl flex flex-col pt-[52px] lg:pt-[72px]"
             >
               <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.04]">
                 <div className="flex items-center gap-3">

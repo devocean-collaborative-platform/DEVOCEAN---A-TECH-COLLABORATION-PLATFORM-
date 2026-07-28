@@ -2,7 +2,7 @@
 
 import React from 'react'
 import Link from 'next/link'
-import { Briefcase, ExternalLink, Activity, CheckCircle2, Lock } from 'lucide-react'
+import { Briefcase, ExternalLink, Activity, CheckCircle2, Lock, Box } from 'lucide-react'
 import { getDomainBySlug } from '@/constants/domains'
 import { cn } from '@/lib/utils/cn'
 
@@ -82,11 +82,11 @@ export default function WorkspacesSection({ workspaces, isOwner, currentUserId }
             return (
               <div 
                 key={ws.id}
-                className="group relative rounded-3xl bg-[#0d0d11]/60 border border-white/5 p-6 backdrop-blur-xl transition-all duration-300 hover:border-white/10 hover:shadow-[0_20px_50px_rgba(0,0,0,0.5)] hover:-translate-y-1 flex flex-col justify-between"
+                className="group relative rounded-sm bg-[#0d0d11]/60 border border-white/5 p-6 backdrop-blur-xl transition-all duration-300 hover:border-white/10 hover:shadow-[0_20px_50px_rgba(0,0,0,0.5)] hover:-translate-y-1 flex flex-col justify-between"
               >
                 {/* Neon glow effect on hover */}
                 <div 
-                  className="absolute -inset-px rounded-3xl bg-gradient-to-r opacity-0 transition-opacity duration-300 group-hover:opacity-10 pointer-events-none"
+                  className="absolute -inset-px rounded-sm bg-gradient-to-r opacity-0 transition-opacity duration-300 group-hover:opacity-10 pointer-events-none"
                   style={{
                     backgroundImage: `linear-gradient(135deg, ${accent}, transparent)`
                   }}
@@ -95,14 +95,14 @@ export default function WorkspacesSection({ workspaces, isOwner, currentUserId }
                 <div className="flex items-start gap-4">
                   {/* Domain Badge/Icon */}
                   <div 
-                    className="w-12 h-12 rounded-2xl flex items-center justify-center text-xl font-bold shrink-0 shadow-lg border border-white/5 relative"
+                    className="w-12 h-12 rounded-lg flex items-center justify-center text-xl shrink-0 shadow-lg border border-white/5 relative"
                     style={{ 
                       backgroundColor: `${accent}12`, 
                       color: accent,
                       boxShadow: `0 0 20px ${accent}10`
                     }}
                   >
-                    {domain?.icon || '🔧'}
+                    <Box className="w-5 h-5" />
                   </div>
 
                   <div className="flex-1 min-w-0">

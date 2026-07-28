@@ -6,9 +6,7 @@ import { deriveTeamKey } from '@/lib/encryption/keyDerive'
 import { getEncryptionSalt } from '@/app/actions/encryption'
 import { decryptMessage } from '@/lib/encryption/crypto'
 import * as keyCache from '@/lib/encryption/keyCache'
-import { useTeamChat } from '@/lib/realtime/useTeamChat'
-import { useTeamMembers } from '@/lib/realtime/useTeamMembers'
-import { useLegalDocs } from '@/lib/realtime/useLegalDocs'
+import { useWorkspaceRealtime } from '@/lib/realtime/useWorkspaceRealtime'
 
 import { WorkspaceLayout } from '@/components/active-team/WorkspaceLayout'
 import { TeamChat } from '@/components/active-team/TeamChat'
@@ -16,7 +14,7 @@ import { CodeReviewsPanel } from '@/components/active-team/CodeReviewsPanel'
 import { LegalDocumentsPanel } from '@/components/active-team/LegalDocumentsPanel'
 import { FilesPanel } from '@/components/active-team/FilesPanel'
 import { ProjectUpdatePanel } from '@/components/active-team/ProjectUpdatePanel'
-import { GitHubActivity } from '@/components/workspace/github/GitHubActivity'
+import { GitHubActivityTab } from '@/features/github-activity/components/GitHubActivityTab'
 import { KanbanBoard } from '@/components/workspace/tasks/KanbanBoard'
 import { SuggestionBox } from '@/components/workspace/SuggestionBox'
 import WorkspaceBlockedBanner from '@/components/workspace/WorkspaceBlockedBanner'
@@ -171,6 +169,10 @@ export function WorkspaceClient({
   }, [workspaceId])
 
   // ── 1. Hydrate store with server-prefetched data ────────────────────────────
+  // Runs once per workspaceId. Server-fetched props are stable references from
+  // the RSC boundary — they never change on the client, so it's safe (and
+  // correct) to omit them from the dependency array. Including them caused
+  // re-hydration on every render, cascading through TeamChat into useTeamChat.
 
   useEffect(() => {
     setActiveWorkspace(workspaceId)
@@ -181,54 +183,22 @@ export function WorkspaceClient({
     setPolls(workspaceId, initialPolls)
     setEvents(workspaceId, initialEvents)
 
-    // Hydrate poll options and responses
     Object.entries(initialPollOptions).forEach(([pollId, options]) => {
       setPollOptions(pollId, options)
     })
     Object.entries(initialPollResponses).forEach(([pollId, responses]) => {
       setPollResponses(pollId, responses)
     })
-
-    // Hydrate reactions
     Object.entries(initialReactions).forEach(([msgId, reactionsList]) => {
       setReactions(msgId, reactionsList)
     })
 
     // Mark workspace as read
-    const markAsRead = async () => {
-      try {
-        await fetch(`/api/workspaces/${workspaceId}/read`, { method: 'PATCH' });
-      } catch (err) {
-        console.error('[Workspace] Mark as read failed:', err);
-      }
-    };
-    markAsRead();
+    fetch(`/api/workspaces/${workspaceId}/read`, { method: 'PATCH' }).catch(() => {})
 
-    return () => {
-      setActiveWorkspace(null)
-    }
-  }, [
-    workspaceId,
-    members,
-    threads,
-    sharedLinks,
-    legalDocuments,
-    initialPolls,
-    initialPollOptions,
-    initialPollResponses,
-    initialEvents,
-    initialReactions,
-    setActiveWorkspace,
-    setMembers,
-    setThreads,
-    setSharedLinks,
-    setLegalDocs,
-    setPolls,
-    setPollOptions,
-    setPollResponses,
-    setEvents,
-    setReactions,
-  ])
+    return () => { setActiveWorkspace(null) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId]) // ← intentional: server props are stable; re-run only on workspace change
 
   // ── 2. Derive key + decrypt messages ────────────────────────────────────────
 
@@ -363,18 +333,10 @@ export function WorkspaceClient({
 
   // ── 3. Realtime subscriptions ───────────────────────────────────────────────
 
-  const { isConnected: chatConnected, sendTypingIndicator, broadcastMessage } = useTeamChat({
+  const { isConnected: chatConnected, sendTypingIndicator, broadcastMessage } = useWorkspaceRealtime({
     workspaceId,
     currentUserId,
     teamKey,
-  })
-
-  const { isConnected: membersConnected } = useTeamMembers({
-    workspaceId,
-  })
-
-  const { isConnected: legalConnected } = useLegalDocs({
-    workspaceId,
     onDocumentFinalized: (doc) => {
       console.log(`[WorkspaceClient] Document finalized: ${doc.document_name}`)
     },
@@ -383,8 +345,9 @@ export function WorkspaceClient({
   const currentMessages = storeMessages[workspaceId] ?? []
   const storeLegalDocsArray = useTeamStore(s => s.legalDocs[workspaceId]) ?? []
   
-  // Real-time members from store
-  const liveMembers = useTeamStore(s => s.members[workspaceId]) as MemberWithUser[] ?? members
+  // Real-time members from store — fall back to server-fetched members if store is empty
+  const storeMembers = useTeamStore(s => s.members[workspaceId])
+  const liveMembers: MemberWithUser[] = (storeMembers && storeMembers.length > 0) ? storeMembers : members
 
   // Real-time typing users for this workspace
   const typingUsers = useTeamStore(s => s.typingUsers[workspaceId]) ?? []
@@ -596,7 +559,7 @@ export function WorkspaceClient({
           </div>
         )}
 
-        {!isDecrypting && !decryptionError && currentTab === 'chat' && (
+        {!isDecrypting && !decryptionError && ['chat', 'threads', 'polls', 'events', 'links'].includes(currentTab) && (
            <TeamChat 
              workspace={workspace}
              currentUserId={currentUserId}
@@ -608,7 +571,9 @@ export function WorkspaceClient({
              sendTypingIndicator={sendTypingIndicator}
              broadcastMessage={broadcastMessage}
              isConnected={chatConnected}
-             isReadOnly={subLimits?.is_effectively_blocked || isCompleted || false}
+             isReadOnly={subLimits?.show_blocked_banner || isCompleted || false}
+             activeTab={currentTab}
+             onTabChange={setCurrentTab}
            />
         )}
 
@@ -618,7 +583,7 @@ export function WorkspaceClient({
             currentUserId={currentUserId}
             members={liveMembers}
             messages={currentMessages}
-            isReadOnly={subLimits?.is_effectively_blocked || isCompleted || false}
+            isReadOnly={subLimits?.show_blocked_banner || isCompleted || false}
           />
         )}
 
@@ -649,7 +614,12 @@ export function WorkspaceClient({
                 <p className="font-mona text-sm text-white/40 max-w-sm">Your workspace subscription has expired. Renew to access GitHub Activity and all other features.</p>
               </div>
             ) : (
-              <GitHubActivity workspaceId={workspace.id} />
+              <GitHubActivityTab 
+                workspaceId={workspace.id}
+                myRole={currentUserRole}
+                currentUserId={currentUserId}
+                members={liveMembers.map(m => ({ id: m.user?.id ?? '', full_name: m.user?.full_name ?? '', avatar_url: m.user?.avatar_url ?? undefined }))}
+              />
             )}
           </div>
         )}
@@ -691,7 +661,7 @@ export function WorkspaceClient({
                   avatar_url: m.user.avatar_url || null,
                 } : undefined,
               }))}
-              isBlocked={subLimits?.is_effectively_blocked || isCompleted || false}
+              isBlocked={subLimits?.show_blocked_banner || isCompleted || false}
             />
           </div>
         )}
@@ -903,9 +873,7 @@ export function WorkspaceClient({
         <div className="fixed bottom-0 left-0 right-0 z-50 bg-black/80 border-t border-white/[0.06] px-4 py-1.5 flex items-center gap-4 font-jetbrains text-[10px] text-white/40">
           <span>WS: {workspaceId.slice(0, 8)}…</span>
           <span>Key: {teamKey ? '✓' : '✗'}</span>
-          <span>Chat: {chatConnected ? '🟢' : '🟡'}</span>
-          <span>Members: {membersConnected ? '🟢' : '🟡'}</span>
-          <span>Legal: {legalConnected ? '🟢' : '🟡'}</span>
+          <span>Sync: {chatConnected ? '🟢' : '🟡'}</span>
           <span>Msgs: {currentMessages.length}</span>
           <span>Role: {currentUserRole}</span>
         </div>

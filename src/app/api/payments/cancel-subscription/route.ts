@@ -67,20 +67,31 @@ export async function POST(request: Request) {
         return Response.json({ error: 'No subscription record found for this workspace' }, { status: 404 })
       }
 
-      // If no Razorpay ID (manual/admin subscription), cancel locally
+      // If no Razorpay ID (manual/admin subscription), schedule cancellation locally.
+      // Do NOT set status='cancelled' immediately — the workspace should stay usable
+      // until billing_cycle_end. We mark it as 'pending_cancellation' so the UI
+      // can show the yellow banner while all features remain enabled.
       if (!wsSub.razorpay_subscription_id) {
+        const now = new Date().toISOString()
         const { error: localCancelErr } = await supabase
           .from('workspace_subscriptions')
-          .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+          .update({
+            status:       'pending_cancellation',
+            auto_renew:   false,
+            cancelled_at: now,
+            updated_at:   now,
+          })
           .eq('workspace_id', workspace_id)
-        if (localCancelErr) throw new Error('Failed to cancel subscription: ' + localCancelErr.message)
-        return Response.json({ success: true })
+        if (localCancelErr) throw new Error('Failed to schedule cancellation: ' + localCancelErr.message)
+        return Response.json({ success: true, message: 'Workspace plan scheduled for cancellation at end of billing cycle.' })
       }
 
       subscriptionId = wsSub.razorpay_subscription_id
     }
 
-    // 2. Cancel at end of current billing cycle — workspace stays active until then, only next renewal is stopped
+    // 2. Cancel at end of current billing cycle (cancel_at_cycle_end = true).
+    //    This tells Razorpay to stop auto-renewal but NOT to terminate immediately.
+    //    The workspace remains fully active until billing_cycle_end.
     try {
       await razorpay.subscriptions.cancel(subscriptionId, true)
     } catch (rzpErr: any) {
@@ -88,19 +99,35 @@ export async function POST(request: Request) {
       // Proceed to update local DB even if Razorpay says it's already completed/cancelled
     }
 
-    // 3. Immediately update the database to reflect the cancellation intent so UI updates properly on refresh
+    // 3. Record cancellation intent in DB.
+    //
+    //    • developer_pro  → set status='cancelled' immediately (DevPro has no
+    //      workspace-lock concept; the user just loses Pro features at cycle end)
+    //
+    //    • workspace_plan → do NOT set status='cancelled' yet.
+    //      Instead set auto_renew=false + cancelled_at=now so the UI shows
+    //      the yellow "cancellation scheduled" banner while ALL workspace inputs
+    //      remain active.  The Razorpay webhook (subscription.cancelled) will
+    //      fire AFTER billing_cycle_end and set status='cancelled' at that point,
+    //      which is when useWorkspaceLimits correctly locks the workspace.
+    const now = new Date().toISOString()
     if (plan_key === 'developer_pro') {
       await supabase
         .from('user_developer_subscriptions')
-        .update({ status: 'cancelled' })
+        .update({ status: 'cancelled', cancelled_at: now, updated_at: now })
         .eq('razorpay_subscription_id', subscriptionId)
     } else {
-      // Update workspace_subscriptions — this is the source of truth read by /api/payments/workspace/limits
+      // Source of truth read by /api/payments/workspace/limits
       const { error: updateError } = await supabase
         .from('workspace_subscriptions')
-        .update({ status: 'cancelled' })
+        .update({
+          status:       'pending_cancellation', // <-- stays active until cycle end
+          auto_renew:   false,
+          cancelled_at: now,
+          updated_at:   now,
+        })
         .eq('razorpay_subscription_id', subscriptionId)
-        
+
       if (updateError) {
         throw new Error('Failed to update subscription status in database: ' + updateError.message)
       }

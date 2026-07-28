@@ -21,6 +21,12 @@ export interface WorkspaceTask {
   parent_task_id?: string
   metadata: Record<string, any>
   
+  // GitHub Two-Way Sync fields
+  github_issue_number?: number | null
+  github_issue_id?: number | null
+  github_issue_url?: string | null
+  is_github_sync: boolean
+  
   // Decrypted fields (client-side only)
   decryptedDescription?: string
 }
@@ -33,6 +39,7 @@ export interface TaskComment {
   created_at: string
   updated_at: string
   is_deleted: boolean
+  github_comment_id?: number | null
   
   // Decrypted fields
   decryptedContent?: string

@@ -111,7 +111,7 @@ export async function POST(
       body: JSON.stringify({
         name: 'web',
         active: true,
-        events: ['push', 'pull_request', 'pull_request_review', 'issue_comment'],
+        events: ['push', 'pull_request', 'pull_request_review', 'issues', 'issue_comment'],
         config: {
           url: webhookUrl,
           content_type: 'json',

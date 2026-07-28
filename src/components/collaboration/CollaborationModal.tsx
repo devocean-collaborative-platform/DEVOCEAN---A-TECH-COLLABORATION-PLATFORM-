@@ -115,6 +115,11 @@ export function CollaborationModal({ isOpen, onClose, receiver, existingWorkspac
   }
 
   const handleSubmit = async () => {
+    if (!projectPurpose) {
+      toast.error('Project Purpose is missing. Please go back to Project Details and select one.', { duration: 5000 })
+      setStep(2)
+      return
+    }
     if (!canSubmit()) return
     setIsSubmitting(true)
 
