@@ -524,7 +524,7 @@ export function Navbar() {
                       prefetch={true}
                       onClick={() => setIsMobileMenuOpen(false)}
                       className={cn(
-                        "flex items-center gap-4 py-4 border-b border-white/5 transition-all relative group",
+                        "flex items-center gap-4 py-4 border-b border-white/20 transition-all relative group",
                         isActive ? "text-white" : "text-[#A0A0A0] hover:text-white"
                       )}
                     >
@@ -534,7 +534,6 @@ export function Navbar() {
                           className="absolute left-[-24px] top-4 bottom-4 w-[3px] bg-brand-purple" 
                         />
                       )}
-                      {item.name === 'Expertise Hub' && <Layers className="w-5 h-5 text-zinc-400 shrink-0" />}
                       <span className="text-[16px] font-lexend font-medium">{item.name}</span>
                       {item.name === 'Expertise Hub' && hasPendingProposals && (
                         <div className="w-[6px] h-[6px] rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)] ml-auto shrink-0" />

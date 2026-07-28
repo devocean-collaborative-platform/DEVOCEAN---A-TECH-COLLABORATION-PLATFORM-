@@ -8,7 +8,7 @@ import { ShinyButton } from '@/components/ui/ShinyButton'
 import {
   Star, Shield, Users, Github, Linkedin, Globe, Twitter,
   Edit3, Share2, Bookmark, Flag, MessageCircle, MessageSquare, CheckCircle,
-  Activity, Zap, Rocket, Copy, Chrome, ChevronDown, Ban, ShieldAlert, Settings, Settings2
+  Activity, Zap, Rocket, Copy, Chrome, ChevronDown, Ban, ShieldAlert, Settings, Settings2, Pencil, Send
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { createClient } from '@/lib/supabase/client'
@@ -388,6 +388,7 @@ export default function ProfileHeader({
       const data = await res.json()
       if (!res.ok) {
         if (res.status === 403 && data.code === 'UPGRADE_REQUIRED') {
+          toast.error('This is a premium feature, need to upgrade to save this profile.')
           window.dispatchEvent(new CustomEvent('DEVOCEAN-upgrade-trigger', { detail: 'save_profile_attempt' }))
           setIsSaved(originalState)
           setIsSaving(false)
@@ -450,6 +451,14 @@ export default function ProfileHeader({
       </div>
 
       <div className="px-6 md:px-10 pb-8 relative">
+        {/* Mobile Edit Icon */}
+        {isOwner && mounted && (
+          <Link href="/settings" className="absolute top-4 right-6 sm:hidden z-40">
+             <button type="button" className="w-10 h-10 rounded-full bg-black/60 border border-white/20 flex items-center justify-center text-white shadow-lg backdrop-blur-md active:scale-95 transition-all">
+                <Pencil className="w-4 h-4" />
+             </button>
+          </Link>
+        )}
         <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start justify-between">
           
           <div className="flex flex-col items-start gap-4 sm:gap-6 w-full">
@@ -896,7 +905,7 @@ export default function ProfileHeader({
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mt-4 pt-4 border-t border-white/5 relative z-40">
               {mounted && (
                 isOwner ? (
-                  <div className="w-full">
+                  <div className="w-full hidden sm:block">
                     <Link href="/settings" className="w-full block">
                       <button
                         type="button"
@@ -915,28 +924,29 @@ export default function ProfileHeader({
 
 
                       {!isDevViewingClient && (
-                        <ShinyButton
+                        <button
+                          type="button"
                           onClick={() => setIsDMOpen(true)}
-                          className="flex-1 h-[52px] bg-brand-purple/10 hover:bg-brand-purple/20 border-[#00e5ff]/30 text-[#00e5ff] flex items-center justify-center gap-2 group shadow-[0_0_20px_rgba(0,229,255,0.15)]"
+                          className="flex-1 h-[40px] bg-[#0070f3] hover:bg-[#0060df] text-white rounded-full flex items-center justify-center gap-2 group transition-all font-semibold px-6 shadow-md"
                         >
-                          <MessageSquare className="w-4 h-4 transition-transform group-hover:scale-110 text-[#00e5ff]" />
-                          MESSAGE
-                        </ShinyButton>
+                          <Send className="w-4 h-4 fill-white -rotate-45 -mt-1 group-hover:scale-110 transition-transform" />
+                          Message
+                        </button>
                       )}
 
-                      <ShinyButton
+                      <button
+                        type="button"
                         onClick={handleToggleSave}
                         disabled={isSaving}
-                        className={cn(
-                          "flex-1 h-[52px] flex items-center justify-center gap-2 group transition-all duration-300",
-                          isSaved 
-                            ? "bg-brand-amber/10 border-brand-amber/30 text-brand-amber shadow-glow-amber/10" 
-                            : "bg-white/5 hover:bg-white/10 border-white/10 text-[#A0A0A0] hover:text-white"
-                        )}
+                        className={cn("bookmarkBtn", isSaved && "!bg-brand-amber/10 !border-brand-amber/30")}
                       >
-                        <Bookmark className={cn("w-4 h-4 transition-all duration-300", isSaved && "fill-brand-amber scale-110")} />
-                        {isSaving ? "..." : (isSaved ? "SAVED" : "SAVE")}
-                      </ShinyButton>
+                        <span className="IconContainer">
+                          <Bookmark className={cn("icon w-4 h-4 text-white", isSaved && "fill-white scale-110")} />
+                        </span>
+                        <p className="text font-lexend">
+                          {isSaving ? "..." : (isSaved ? "Saved" : "Save")}
+                        </p>
+                      </button>
                     </div>
                 )
               )}
