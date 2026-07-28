@@ -5,7 +5,10 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Heart, MessageCircle, ArrowRight, LinkIcon, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
+import { Manrope } from 'next/font/google'
 import { cn } from '@/lib/utils/cn'
+
+const manrope = Manrope({ subsets: ['latin'] })
 
 interface Opinion {
   id: string
@@ -97,7 +100,7 @@ export default function OpinionsPreview({ opinions, userId, isOwner }: OpinionsP
         {comments.map(c => (
           <div key={c.id} className="flex gap-3">
             <img src={c.user?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${c.user?.id || c.id}`} className="w-8 h-8 rounded-full object-cover shrink-0" alt="avatar" />
-            <div className="flex-1 bg-white/5 rounded-2xl p-4 text-[13px] text-gray-300">
+            <div className={cn("flex-1 bg-white/5 rounded-2xl p-4 text-[11px] text-gray-300", manrope.className)}>
               <span className="font-bold text-white block mb-1">{c.user?.full_name || 'User'}</span>
               <p className="font-medium">{c.body}</p>
             </div>
@@ -179,7 +182,7 @@ export default function OpinionsPreview({ opinions, userId, isOwner }: OpinionsP
               return (
                 <div 
                   key={opinion.id} 
-                  className="snap-center shrink-0 w-full group p-6 sm:p-8 rounded-md bg-[#0a0a0a] border border-white/[0.05] shadow-[0_20px_50px_rgba(0,0,0,0.3)] transition-all relative overflow-hidden flex flex-col"
+                  className="snap-center shrink-0 w-full group p-6 sm:p-8 rounded-md bg-[#0a0a0a] border border-white/[0.05] shadow-[0_20px_50px_rgba(0,0,0,0.3)] transition-all relative overflow-hidden flex flex-col h-fit"
                 >
                 {/* Subtle accent glow */}
                 <div className="absolute top-0 right-0 w-64 h-64 bg-purple-500/5 blur-[100px] -mr-32 -mt-32 rounded-full pointer-events-none" />

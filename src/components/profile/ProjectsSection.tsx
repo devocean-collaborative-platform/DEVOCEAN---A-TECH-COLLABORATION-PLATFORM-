@@ -93,7 +93,7 @@ export default function ProjectsSection({ projects, isOwner, currentUserId }: Pr
               return (
                 <div 
                   key={project.id} 
-                  className="group relative flex flex-col bg-[#161616] rounded-[24px] border border-white/5 overflow-hidden transition-all duration-500 hover:shadow-[0_20px_40px_-10px_rgba(255,255,255,0.05)] hover:-translate-y-2"
+                  className="group relative flex flex-col bg-[#161616] rounded-sm border border-white/5 overflow-hidden transition-all duration-500 hover:shadow-[0_20px_40px_-10px_rgba(255,255,255,0.05)] hover:-translate-y-2"
                 >
                   {/* Thumbnail Section (Top) */}
                   <div className="relative w-full h-52 overflow-hidden">

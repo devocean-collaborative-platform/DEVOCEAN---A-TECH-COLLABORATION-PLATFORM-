@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { getCachedData, invalidateCacheByPrefix } from '@/lib/redis'
+import { checkOnboarding } from '@/lib/auth'
 
 // Cache TTL for opinions feed: 30 seconds for popular sorts, 10 for search
 const OPINIONS_CACHE_TTL = 30
@@ -192,6 +193,9 @@ export async function POST(req: Request) {
   try {
     const { userId } = await auth()
     if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const onboardingResp = await checkOnboarding(userId)
+    if (onboardingResp) return onboardingResp
 
     const bodyData = await req.json()
     const { title, body, category, hashtags = [], link_urls = [], image_urls = [] } = bodyData

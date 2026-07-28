@@ -180,7 +180,11 @@ export function CreateOpinionModal({ isOpen, onClose, profile }: CreateOpinionMo
       // ── Moderation gate — not an error, just a platform restriction ──
       if (res.status === 403) {
         const data = await res.json()
-        toast.warning(data.error || 'Your account is restricted from sharing opinions.', { duration: 5000 })
+        if (data.error === 'GO TO PROFILE AND FILL INFO FIRST') {
+          toast.warning('Please go to your profile and set up your role first!', { duration: 5000 })
+        } else {
+          toast.warning(data.error || 'Your account is restricted from sharing opinions.', { duration: 5000 })
+        }
         return
       }
 

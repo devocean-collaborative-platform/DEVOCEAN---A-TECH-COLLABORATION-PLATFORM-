@@ -19,6 +19,7 @@ import { Pill } from '@/components/ui/Pill'
 import { cn } from '@/lib/utils/cn'
 import { ShieldAlert } from 'lucide-react'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
+import { EditOpinionModal } from '@/components/opinions/EditOpinionModal'
 
 interface OpinionCardProps {
   opinion: OpinionFeedItem
@@ -117,6 +118,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
   const [replyingTo, setReplyingTo] = useState<{ id: string, name: string } | null>(null)
   const [showOptions, setShowOptions] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [isSaved, setIsSaved] = useState(!!opinion.user_saved)
   const [visibleCommentsCount, setVisibleCommentsCount] = useState(3)
   const [showEmojiPicker, setShowEmojiPicker] = useState(false)
@@ -177,7 +179,13 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ body: text, parent_id: parentId })
       })
-      if (!res.ok) throw new Error('Failed to post comment')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null)
+        if (res.status === 403 && errData?.error === 'GO TO PROFILE AND FILL INFO FIRST') {
+           throw new Error(errData.error)
+        }
+        throw new Error('Failed to post comment')
+      }
       return res.json() as Promise<UIComment>
     },
     onSuccess: (newComment) => {
@@ -187,6 +195,13 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
       queryClient.invalidateQueries({ queryKey: ['opinions'] })
       setCommentInput('')
       setReplyingTo(null)
+    },
+    onError: (err: any) => {
+      if (err.message === 'GO TO PROFILE AND FILL INFO FIRST') {
+        toast.error('Please go to your profile and set up your role first!')
+      } else {
+        toast.error(err.message || 'Failed to post comment')
+      }
     }
   })
 
@@ -197,7 +212,13 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
          headers: { 'Content-Type': 'application/json' },
          body: JSON.stringify({ comment_id: commentId })
       })
-      if (!res.ok) throw new Error('Failed to like comment')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null)
+        if (res.status === 403 && errData?.error === 'GO TO PROFILE AND FILL INFO FIRST') {
+           throw new Error(errData.error)
+        }
+        throw new Error('Failed to like comment')
+      }
       return { id: commentId, ...(await res.json()) }
     },
     onMutate: async ({ commentId, isLiked }) => {
@@ -218,9 +239,14 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
       })
       return { previousComments }
     },
-    onError: (err, variables, context) => {
+    onError: (err: any, variables, context) => {
       if (context?.previousComments) {
         queryClient.setQueryData(['opinions', opinion.id, 'comments'], context.previousComments)
+      }
+      if (err.message === 'GO TO PROFILE AND FILL INFO FIRST') {
+        toast.error('Please go to your profile and set up your role first!')
+      } else {
+        toast.error(err.message || 'Failed to update like')
       }
     }
   })
@@ -443,7 +469,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                   )}
                 >
                   <button 
-                    onClick={() => { setShowOptions(false); alert("Edit post functionality coming soon!") }}
+                    onClick={() => { setShowOptions(false); setIsEditModalOpen(true) }}
                     className={cn(
                       "w-full text-left px-4 py-2.5 text-sm transition-colors font-medium flex items-center gap-2",
                       isDayMode ? "text-black/60 hover:bg-black/5 hover:text-black" : "text-foreground/70 hover:text-foreground hover:bg-foreground/5"
@@ -1091,6 +1117,13 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* ── Edit Opinion Modal ─────────────────────────────────────────── */}
+      <EditOpinionModal
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        opinion={opinion}
+      />
     </>
   )
 }

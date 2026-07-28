@@ -60,6 +60,10 @@ export function useOptimisticOpinionLike({
       })
 
       if (!response.ok) {
+        const errData = await response.json().catch(() => null)
+        if (response.status === 403 && errData?.error === 'GO TO PROFILE AND FILL INFO FIRST') {
+           throw new Error(errData.error)
+        }
         throw new Error(`Like request failed: ${response.status}`)
       }
 
@@ -69,12 +73,16 @@ export function useOptimisticOpinionLike({
         setLikeCount(data.like_count)
       }
 
-    } catch (err) {
+    } catch (err: any) {
       setIsLiked(prevIsLiked)
       setLikeCount(prevLikeCount)
-      toast.error('Could not update like', {
-        duration: 3000,
-      })
+      if (err.message === 'GO TO PROFILE AND FILL INFO FIRST') {
+        toast.error('Please go to your profile and set up your role first!')
+      } else {
+        toast.error('Could not update like', {
+          duration: 3000,
+        })
+      }
     } finally {
       setIsPending(false)
     }

@@ -1,11 +1,15 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
+import { checkOnboarding } from '@/lib/auth'
 
 export async function POST(req: Request) {
   try {
     const { userId } = await auth()
     if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const onboardingResp = await checkOnboarding(userId)
+    if (onboardingResp) return onboardingResp
 
     const { opinionId } = await req.json()
     if (!opinionId) return NextResponse.json({ error: 'Opinion ID required' }, { status: 400 })
