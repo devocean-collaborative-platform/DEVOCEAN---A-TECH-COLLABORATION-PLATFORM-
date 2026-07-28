@@ -7,6 +7,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 interface HubHeaderProps {
   onShareBuild: () => void;
   hasWorkspaces?: boolean;
+  userRole?: string | null;
+  hasProjects?: boolean;
   stats?: {
     activeBuilds: number;
     openRoles: number;
@@ -17,11 +19,23 @@ interface HubHeaderProps {
 export const HubHeader: React.FC<HubHeaderProps> = ({ 
   onShareBuild, 
   hasWorkspaces = true, 
+  userRole,
+  hasProjects = false,
   stats 
 }) => {
   const router = useRouter();
   const [showGuide, setShowGuide] = useState(false);
+  const [showEligibilityMsg, setShowEligibilityMsg] = useState(false);
   const guideRef = useRef<HTMLDivElement>(null);
+
+  const handleShareClick = () => {
+    if (hasProjects || hasWorkspaces) {
+      onShareBuild();
+    } else {
+      setShowEligibilityMsg(true);
+      setTimeout(() => setShowEligibilityMsg(false), 4000);
+    }
+  };
 
   // Close guide popup when clicking outside
   useEffect(() => {
@@ -101,6 +115,11 @@ export const HubHeader: React.FC<HubHeaderProps> = ({
                       <ul className="space-y-3">
                         {[
                           {
+                            icon: '🔨',
+                            label: 'Who can share a build?',
+                            desc: 'Only developers who have at least one active workspace or at least one published project on their profile can share build cards.',
+                          },
+                          {
                             icon: '📋',
                             label: 'Apply to one role only',
                             desc: 'You can only submit one proposal per build card at a time. Choose the role that best matches your skills.',
@@ -160,26 +179,38 @@ export const HubHeader: React.FC<HubHeaderProps> = ({
           </div>
 
           <div>
-            {hasWorkspaces ? (
-              <button
-                suppressHydrationWarning
-                onClick={onShareBuild}
-                className="flex items-center gap-2 px-5 h-[44px] md:h-[48px] rounded-lg text-white bg-[#7B2FFF]/10 border border-[#7B2FFF] shadow-[0_0_15px_rgba(123,47,255,0.3)] hover:shadow-[0_0_25px_rgba(123,47,255,0.5)] hover:bg-[#7B2FFF]/20 transition-all"
-                style={{ fontFamily: 'Lexend, sans-serif', fontWeight: 500, fontSize: '14px' }}
-              >
-                <Hammer size={16} />
-                Share Your Build
-              </button>
-            ) : (
-              <button
-                suppressHydrationWarning
-                onClick={() => router.push('/active-team')}
-                className="flex items-center gap-2 px-5 h-[44px] md:h-[48px] rounded-lg text-white bg-[#7B2FFF]/10 border border-[#7B2FFF] shadow-[0_0_15px_rgba(123,47,255,0.3)] hover:shadow-[0_0_25px_rgba(123,47,255,0.5)] hover:bg-[#7B2FFF]/20 transition-all"
-                style={{ fontFamily: 'Lexend, sans-serif', fontWeight: 500, fontSize: '14px' }}
-              >
-                <Plus size={16} />
-                Create a Workspace First
-              </button>
+            {userRole !== 'client' && (
+              <div className="relative">
+                <button
+                  suppressHydrationWarning
+                  onClick={handleShareClick}
+                  className="flex items-center gap-2 px-5 h-[44px] md:h-[48px] rounded-lg text-white bg-[#7B2FFF]/10 border border-[#7B2FFF] shadow-[0_0_15px_rgba(123,47,255,0.3)] hover:shadow-[0_0_25px_rgba(123,47,255,0.5)] hover:bg-[#7B2FFF]/20 transition-all"
+                  style={{ fontFamily: 'Lexend, sans-serif', fontWeight: 500, fontSize: '14px' }}
+                >
+                  <Hammer size={16} />
+                  Share Your Build
+                </button>
+                
+                <AnimatePresence>
+                  {showEligibilityMsg && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 5 }}
+                      className="absolute top-[calc(100%+8px)] right-0 w-[240px] p-3 rounded-lg z-[100]"
+                      style={{
+                        background: 'rgba(255, 0, 0, 0.15)',
+                        border: '1px solid rgba(255, 0, 0, 0.3)',
+                        backdropFilter: 'blur(10px)',
+                      }}
+                    >
+                      <p className="text-[12px] text-red-200 leading-tight font-medium" style={{ fontFamily: '"Mona Sans", sans-serif' }}>
+                        You need to have either one active workspace or at least one uploaded project.
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             )}
           </div>
         </div>

@@ -207,6 +207,24 @@ export default function WorkspacePlanModal({ isOpen, onClose, workspaceId, onSuc
                       </div>
                     </label>
 
+                    <AnimatePresence>
+                      {paymentMode === 'automatic' && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          className="overflow-hidden col-span-1 sm:col-span-2"
+                        >
+                          <div className="bg-brand-purple/10 border border-brand-purple/20 rounded-lg p-3 mt-1 flex items-start gap-2.5">
+                            <CheckCircle2 className="w-4 h-4 text-brand-purple shrink-0 mt-0.5" />
+                            <p className="text-xs text-brand-purple/90 leading-relaxed font-medium">
+                              Congratulations, you are ready to create your own workspace and you can anytime cancel your auto-renewal subscription.
+                            </p>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
                     <label 
                       className={`relative flex items-start p-3 sm:p-4 cursor-pointer rounded-xl border transition-all ${
                         paymentMode === 'manual' 
@@ -242,7 +260,7 @@ export default function WorkspacePlanModal({ isOpen, onClose, workspaceId, onSuc
                         <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3 mt-3 flex items-start gap-2.5">
                           <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                           <p className="text-xs text-amber-500/90 leading-relaxed font-medium">
-                            If payment is missed, workspace locks after 5 days. All data remains viewable.
+                            If the payment accidentally misses, the workspace will go into read-only mode, which will be fully restored after renewal of payment.
                           </p>
                         </div>
                       </motion.div>

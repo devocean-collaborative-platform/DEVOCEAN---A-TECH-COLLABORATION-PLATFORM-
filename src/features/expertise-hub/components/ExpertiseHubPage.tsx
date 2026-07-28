@@ -135,11 +135,20 @@ export const ExpertiseHubPage: React.FC = () => {
 
   // Resolve supabase user id from Clerk for ownership checks
   const [supabaseUserId, setSupabaseUserId] = useState<string | null>(null);
+  const [userRole, setUserRole] = useState<string | null>(null);
+  const [hasProjects, setHasProjects] = useState<boolean>(false);
+
   useEffect(() => {
     if (!clerkId) return;
-    fetch('/api/auth/me').then(r => r.ok ? r.json() : null).then(d => {
-      if (d?.supabaseId) setSupabaseUserId(d.supabaseId);
-    }).catch(() => {});
+    fetch('/api/users/me?full=true')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d?.data) {
+          setSupabaseUserId(d.data.id);
+          setUserRole(d.data.user_role);
+          setHasProjects(d.data.projects && d.data.projects.length > 0);
+        }
+      }).catch(() => {});
   }, [clerkId]);
 
   const [ownedWorkspaces, setOwnedWorkspaces] = useState<any[]>([]);
@@ -338,6 +347,9 @@ export const ExpertiseHubPage: React.FC = () => {
       <HubHeader
         onShareBuild={() => setIsPostModalOpen(true)}
         stats={stats}
+        userRole={userRole}
+        hasProjects={hasProjects}
+        hasWorkspaces={ownedWorkspaces.length > 0}
       />
 
       <HubFiltersComponent

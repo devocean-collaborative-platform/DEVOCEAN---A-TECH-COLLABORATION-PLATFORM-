@@ -15,20 +15,20 @@ const FAQS = [
     a: "Yes, entirely free. The free tier gives you a professional profile, the ability to browse all domains, upload 3 portfolio projects, and join unlimited teams. You only need PRO for advanced workspace ownership and high-volume requests."
   },
   {
+    q: "How does the pricing work for developers and workspaces?",
+    a: "We offer clear, transparent pricing. The Pro Developer tier is just ₹99/month, which unlocks advanced profile features and higher visibility. If you want to create and manage your own workspace to host projects and invite collaborators, it is ₹399/month. You can cancel these subscriptions at any time."
+  },
+  {
+    q: "Can I join a workspace for free?",
+    a: "Yes! Joining existing workspaces as a collaborator or team member is entirely free. The ₹399/month fee applies only if you want to create and own your own workspace to lead a project."
+  },
+  {
+    q: "What happens if I miss a payment for my workspace?",
+    a: "If your workspace subscription payment is missed, the workspace will transition into a read-only mode. All your data, code, and chat history remain safely stored and viewable. Once the payment is renewed, full read/write access is instantly restored."
+  },
+  {
     q: "How is this different from LinkedIn or GitHub?",
-    a: "LinkedIn is for resumes. GitHub is for code. DEVOCEAN is for team formation. We bridge the gap by allowing you to find builders based on specific project needs and spinning up encrypted environments to work together immediately."
-  },
-  {
-    q: "How secure is the team chat?",
-    a: "Every workspace chat uses AES-256-GCM encryption. The keys are managed exclusively on the client side, meaning DEVOCEAN cannot read your private messages or IP code even if we wanted to."
-  },
-  {
-    q: "Can I parallelize multiple projects?",
-    a: "Absolutely. PRO users can own and manage multiple workspaces simultaneously, while free users can join as many teams as they can handle."
-  },
-  {
-    q: "What is the ₹199/month deal?",
-    a: "It is our founder-tier pricing. By joining now, you lock in this low rate for all future enterprise features, including advanced project tracking and AI-powered team matching."
+    a: "LinkedIn is for resumes and networking. GitHub is for code hosting. DEVOCEAN is specifically designed for team formation and project building. We bridge the gap by allowing you to find builders based on specific project needs, spin up encrypted environments, and actually build together."
   }
 ]
 
