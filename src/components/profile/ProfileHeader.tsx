@@ -20,7 +20,7 @@ import { DirectMessageModal } from './DirectMessageModal'
 import { useSearchParams } from 'next/navigation'
 import { ProfileImageOverlay } from './ProfileImageOverlay'
 import { useFollow } from '@/hooks/useFollow'
-import { UserPlus, UserCheck, Search, UserMinus, MoreHorizontal } from 'lucide-react'
+import { UserPlus, UserCheck, Search, UserMinus, MoreHorizontal, MoreVertical, X } from 'lucide-react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 
 interface SubRating {
@@ -363,6 +363,20 @@ export default function ProfileHeader({
   const [showShareMenu, setShowShareMenu] = useState(false)
   const [isDMOpen, setIsDMOpen] = useState(false)
   const [isZoomed, setIsZoomed] = useState(false)
+  const [showMobileMenu, setShowMobileMenu] = useState(false)
+  const [showContactInfo, setShowContactInfo] = useState(false)
+  const [showAllUrls, setShowAllUrls] = useState(false)
+  const [showMobileDM, setShowMobileDM] = useState(false)
+  const [mobileDMMessage, setMobileDMMessage] = useState('')
+
+  useEffect(() => {
+    if (showMobileMenu || showContactInfo || showAllUrls || showMobileDM) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = 'unset'
+    }
+    return () => { document.body.style.overflow = 'unset' }
+  }, [showMobileMenu, showContactInfo, showAllUrls, showMobileDM])
 
   const receiverData = {
     id: profile.id,
@@ -451,14 +465,19 @@ export default function ProfileHeader({
       </div>
 
       <div className="px-6 md:px-10 pb-8 relative">
-        {/* Mobile Edit Icon */}
-        {isOwner && mounted && (
-          <Link href="/settings" className="absolute top-4 right-6 sm:hidden z-40">
-             <button type="button" className="w-10 h-10 rounded-full bg-black/60 border border-white/20 flex items-center justify-center text-white shadow-lg backdrop-blur-md active:scale-95 transition-all">
-                <Pencil className="w-4 h-4" />
-             </button>
-          </Link>
-        )}
+        {/* Mobile Edit & Menu Icons */}
+        <div className="absolute top-4 right-6 sm:hidden z-40 flex items-center gap-2">
+          {isOwner && mounted && (
+            <Link href="/settings">
+               <button type="button" className="w-10 h-10 rounded-full bg-black/60 border border-white/20 flex items-center justify-center text-white shadow-lg backdrop-blur-md active:scale-95 transition-all">
+                  <Pencil className="w-4 h-4" />
+               </button>
+            </Link>
+          )}
+          <button type="button" onClick={() => setShowMobileMenu(true)} className="w-10 h-10 rounded-full bg-black/60 border border-white/20 flex items-center justify-center text-white shadow-lg backdrop-blur-md active:scale-95 transition-all">
+             <MoreVertical className="w-4 h-4" />
+          </button>
+        </div>
         <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start justify-between">
           
           <div className="flex flex-col items-start gap-4 sm:gap-6 w-full">
@@ -517,15 +536,40 @@ export default function ProfileHeader({
                       <span className="text-[11px] font-mono font-black uppercase tracking-widest">Suspended</span>
                     </div>
                   ) : null}
+                  
+                  {reviewCount > 0 && (
+                    <div className="hidden sm:flex items-center gap-1 ml-auto text-sm text-white/80">
+                      <span className="font-medium text-white">{overallRating.toFixed(1)}</span>
+                      <Star className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400" />
+                    </div>
+                  )}
                   {domain?.name && (
                     <span 
-                      className="text-[13px] sm:text-base font-lexend font-medium tracking-wide px-4 py-1.5 rounded-xl bg-white/[0.03] border border-[#00e5ff]/20 text-[#00e5ff] shadow-[inner_0_1px_0_rgba(255,255,255,0.05),6px_6px_12px_rgba(0,0,0,0.4)] mx-auto sm:mx-0"
+                      className="hidden sm:inline-block text-[13px] sm:text-base font-medium tracking-wide px-4 py-1.5 rounded-xl bg-white/[0.03] border border-[#00e5ff]/20 text-[#00e5ff] shadow-[inner_0_1px_0_rgba(255,255,255,0.05),6px_6px_12px_rgba(0,0,0,0.4)] mx-auto sm:mx-0"
+                      style={{ fontFamily: 'Manrope, sans-serif' }}
                     >
                       {domain.name}
                     </span>
                   )}
                 </h1>
               </div>
+
+              {domain?.name && (
+                <div className="sm:hidden mt-2 mb-2 flex items-center justify-between w-full">
+                  <span 
+                    className="inline-block text-[12px] font-medium tracking-wide px-3 py-1 rounded-lg bg-white/[0.03] border border-[#00e5ff]/20 text-[#00e5ff]"
+                    style={{ fontFamily: 'Manrope, sans-serif' }}
+                  >
+                    {domain.name}
+                  </span>
+                  {reviewCount > 0 && (
+                    <div className="flex items-center gap-1 text-sm text-white/80">
+                      <span className="font-medium text-white">{overallRating.toFixed(1)}</span>
+                      <Star className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400" />
+                    </div>
+                  )}
+                </div>
+              )}
 
               {profile.primary_profession && (
                 <div className="text-emerald-400 font-medium text-sm md:text-base mt-2 tracking-tight uppercase flex items-center justify-start gap-2">
@@ -536,8 +580,21 @@ export default function ProfileHeader({
 
               {/* Tagline / About */}
               {profile.tagline && (
-                <p className="text-white text-[12px] sm:text-[15px] font-lexend font-medium leading-relaxed max-w-2xl opacity-80 mt-2 mx-0">
+                <p 
+                  className="text-white text-[12px] sm:text-[15px] font-medium leading-relaxed max-w-2xl opacity-80 mt-2 mx-0"
+                  style={{ fontFamily: 'Manrope, sans-serif' }}
+                >
                   {profile.tagline || profile.about || "Crafting the future of collaborative architectures on the DEVOCEAN network."}
+                </p>
+              )}
+
+              {/* Mobile Location */}
+              {profile.location && (
+                <p 
+                  className="sm:hidden text-gray-400 text-[11px] mt-1.5"
+                  style={{ fontFamily: 'Manrope, sans-serif' }}
+                >
+                  {profile.location}
                 </p>
               )}
 
@@ -557,7 +614,7 @@ export default function ProfileHeader({
               </div>
 
 
-              <div className="mt-6 flex items-center justify-between w-full max-w-md mb-6 bg-white/[0.02] rounded-md p-4 sm:bg-transparent sm:p-0">
+              <div className="mt-3 flex items-center justify-between w-full max-w-md mb-2 bg-white/[0.02] rounded-md p-3 sm:bg-transparent sm:p-0">
                 <div className="flex flex-col items-center flex-1">
                   <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
                     {followerCount}
@@ -585,7 +642,7 @@ export default function ProfileHeader({
               </div>
               
               {/* Social Links — GitHub | LeetCode | Portfolio | Share */}
-              <div className="flex items-center justify-center sm:justify-start gap-3 flex-wrap relative z-30">
+              <div className="hidden sm:flex items-center justify-center sm:justify-start gap-3 flex-wrap relative z-30">
                 {profile.github_url && (
                   <div className="group/tip relative">
                     <a
@@ -825,41 +882,7 @@ export default function ProfileHeader({
           </div>
 
           {/* ── Action Buttons & Ratings ── */}
-          <div className="w-full md:w-auto pt-3 sm:pt-4 flex flex-col gap-4 justify-start min-w-[300px] relative z-40">
-            {/* Overall Rating Premium Badge — only shown when there are reviews */}
-            {reviewCount > 0 && (
-              <div className="flex flex-col items-end w-full mb-2">
-                <div className="flex items-center gap-4 bg-white/[0.03] border border-white/10 rounded-2xl p-2 px-5 min-h-[64px] group/rating transition-all hover:bg-white/[0.05]">
-                  <div className="flex flex-col items-end">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[22px] font-black text-white font-lexend">
-                        {overallRating.toFixed(1)}
-                      </span>
-                      <div className="flex gap-0.5">
-                        {[1, 2, 3, 4, 5].map((i) => (
-                          <Star
-                            key={i}
-                            className={cn(
-                              "w-3.5 h-3.5",
-                              i <= Math.round(overallRating)
-                                ? "text-amber-400 fill-amber-400 drop-shadow-[0_0_5px_rgba(251,191,36,0.5)]"
-                                : "text-white/10"
-                            )}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                    <span className="text-[9px] font-lexend font-black text-white/30 uppercase tracking-[0.2em]">
-                      From {reviewCount} Professional Peer Reviews
-                    </span>
-                  </div>
-                  <div className="relative group-hover/rating:scale-105 transition-transform shrink-0 ml-2 w-14 h-14">
-                    <Image src="/logo-original.png" alt="DevOcean" fill className="object-contain drop-shadow-[0_0_15px_rgba(0,229,255,0.3)]" />
-                  </div>
-                </div>
-              </div>
-            )}
-
+          <div className="w-full md:w-auto pt-3 sm:pt-4 flex flex-col gap-2 justify-start min-w-[300px] relative z-40">
             {/* Active Workspaces Badge */}
             <div className="w-full flex items-center justify-center px-4 py-2.5 rounded-full border border-[#00e5ff]/20 bg-[var(--card-bg)] shadow-[inset_2px_2px_5px_rgba(0,0,0,0.1),0_0_20px_rgba(0,229,255,0.05)] dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.4),0_0_20px_rgba(0,229,255,0.1)]">
                <div className="flex items-center gap-2">
@@ -868,20 +891,9 @@ export default function ProfileHeader({
                </div>
             </div>
 
-            {/* Location Badge (If Available) */}
-            {profile.location && (
-              <div className="w-full flex items-center justify-center px-4 py-2.5 rounded-full border border-white/5 bg-white/[0.02] mt-2 shadow-inner">
-                <div className="flex items-center gap-2">
-                  <span className="text-white/60 text-[10px] font-lexend font-bold tracking-widest uppercase text-center">
-                    📍 Belongs To {" "}<span className="text-emerald-400">{profile.location}</span>
-                  </span>
-                </div>
-              </div>
-            )}
-
             {/* Main Action Button */}
             {!isOwner && !isDevViewingClient && (
-              <div className="w-full relative overflow-hidden group rounded-lg mt-3">
+              <div className="w-full relative overflow-hidden group rounded-lg mt-1">
                 <CollaborationButton
                   receiver={receiverData}
                   currentUserId={currentUserId}
@@ -894,7 +906,7 @@ export default function ProfileHeader({
             )}
 
             {isDevViewingClient && (
-              <div className="w-full mt-3 p-4 rounded-xl bg-white/[0.03] border border-white/10 text-center">
+              <div className="w-full mt-1 p-4 rounded-xl bg-white/[0.03] border border-white/10 text-center">
                 <span className="text-[10px] font-black text-white/40 uppercase tracking-[0.2em]">
                   Direct contact restricted. Clients will reach out to you if interested.
                 </span>
@@ -902,7 +914,7 @@ export default function ProfileHeader({
             )}
 
             {/* Secondary Action Buttons */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mt-4 pt-4 border-t border-white/5 relative z-40">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mt-2 pt-2 border-t border-white/5 relative z-40">
               {mounted && (
                 isOwner ? (
                   <div className="w-full hidden sm:block">
@@ -926,7 +938,7 @@ export default function ProfileHeader({
                       {!isDevViewingClient && (
                         <button
                           type="button"
-                          onClick={() => setIsDMOpen(true)}
+                          onClick={() => { if (window.innerWidth < 640) { setShowMobileDM(true) } else { setIsDMOpen(true) } }}
                           className="flex-1 h-[40px] bg-[#0070f3] hover:bg-[#0060df] text-white rounded-full flex items-center justify-center gap-2 group transition-all font-semibold px-6 shadow-md"
                         >
                           <Send className="w-4 h-4 fill-white -rotate-45 -mt-1 group-hover:scale-110 transition-transform" />
@@ -964,6 +976,273 @@ export default function ProfileHeader({
           </div>
         </div>
       </div>
+
+      {/* Mobile Menus */}
+      <AnimatePresence>
+        {showMobileMenu && (
+          <>
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowMobileMenu(false)}
+              className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm sm:hidden"
+            />
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: "spring", bounce: 0, duration: 0.4 }}
+              className="fixed bottom-0 left-0 right-0 z-[110] sm:hidden flex flex-col gap-1"
+              style={{
+                fontFamily: 'Lexend, sans-serif',
+                background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)',
+                boxShadow: '0 -4px 40px rgba(0,0,0,0.8), 0 -1px 0 rgba(255,255,255,0.06)'
+              }}
+            >
+              <div className="px-6 pt-5 pb-8">
+              <div className="w-12 h-1 bg-white/20 rounded-full mx-auto mb-5" />
+              
+              <button onClick={() => { setShowMobileMenu(false); handleShare(); }} className="w-full flex items-center gap-4 py-3 text-white transition-all text-left">
+                <Share2 className="w-5 h-5 text-gray-300 shrink-0" />
+                <span className="font-semibold text-lg">Share via</span>
+              </button>
+              
+              <button onClick={() => { setShowMobileMenu(false); setShowContactInfo(true); }} className="w-full flex items-center gap-4 py-3 text-white transition-all text-left">
+                <MessageCircle className="w-5 h-5 text-gray-300 shrink-0" />
+                <span className="font-semibold text-lg">Contact Info</span>
+              </button>
+              
+              <button onClick={() => { setShowMobileMenu(false); setShowAllUrls(true); }} className="w-full flex items-center gap-4 py-3 text-white transition-all text-left">
+                <Globe className="w-5 h-5 text-gray-300 shrink-0" />
+                <span className="font-semibold text-lg">Digital Footprint</span>
+              </button>
+              
+              {!isOwner && (
+                <button onClick={() => { toggleFollow(); }} disabled={isActionLoading} className="w-full flex items-center gap-4 py-3 text-white transition-all text-left">
+                  {isFollowing ? <UserCheck className="w-5 h-5 text-emerald-400 shrink-0" /> : <UserPlus className="w-5 h-5 text-gray-300 shrink-0" />}
+                  <span className="font-semibold text-lg">{isFollowing ? 'Following' : 'Follow'}</span>
+                  <span className="ml-auto text-sm text-gray-500 font-semibold">{followerCount}</span>
+                </button>
+              )}
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Contact Info Modal */}
+      <AnimatePresence>
+        {showContactInfo && (
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }} 
+            animate={{ opacity: 1, y: 0 }} 
+            exit={{ opacity: 0, y: 20 }} 
+            className="fixed inset-0 z-[120] sm:hidden flex flex-col p-4"
+            style={{
+              fontFamily: 'Lexend, sans-serif',
+              background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)'
+            }}
+          >
+            <div className="flex items-center gap-4 mb-6">
+              <button onClick={() => setShowContactInfo(false)} className="text-white hover:bg-white/10 p-2 rounded-full transition-colors">
+                <X className="w-6 h-6" />
+              </button>
+              <h3 className="text-xl font-semibold text-white">Contact info</h3>
+            </div>
+            
+            <div className="flex flex-col gap-4 px-2">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-3">
+                  <Globe className="w-5 h-5 text-gray-400" />
+                  <span className="text-base font-semibold text-white">Your profile</span>
+                </div>
+                <a href={typeof window !== 'undefined' ? window.location.href : '#'} className="text-[#0070f3] text-sm break-all ml-8 font-normal">{typeof window !== 'undefined' ? window.location.href : ''}</a>
+              </div>
+              
+              {(profile.show_email_publicly || isOwner) && profile.email && (
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center gap-3">
+                    <MessageCircle className="w-5 h-5 text-gray-400" />
+                    <span className="text-base font-semibold text-white">Email</span>
+                  </div>
+                  <a href={`mailto:${profile.email}`} className="text-[#0070f3] text-sm break-all ml-8 font-normal">{profile.email}</a>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Digital Footprint Modal */}
+      <AnimatePresence>
+        {showAllUrls && (
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }} 
+            animate={{ opacity: 1, y: 0 }} 
+            exit={{ opacity: 0, y: 20 }} 
+            className="fixed inset-0 z-[120] sm:hidden flex flex-col p-4 overflow-y-auto"
+            style={{
+              fontFamily: 'Lexend, sans-serif',
+              background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)'
+            }}
+          >
+            <div className="flex items-center gap-4 mb-6 shrink-0">
+              <button onClick={() => setShowAllUrls(false)} className="text-white hover:bg-white/10 p-2 rounded-full transition-colors">
+                <X className="w-6 h-6" />
+              </button>
+              <h3 className="text-xl font-semibold text-white">Digital Footprint</h3>
+            </div>
+            
+            <div className="flex flex-col gap-4 px-2">
+              {profile.github_url && (
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center gap-3">
+                    <Github className="w-5 h-5 text-gray-300 shrink-0" />
+                    <span className="text-base font-semibold text-white">Github profile</span>
+                  </div>
+                  <a href={formatUrl(profile.github_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-sm break-all ml-8 font-normal">
+                    {formatUrl(profile.github_url)}
+                  </a>
+                </div>
+              )}
+              {profile.linkedin_url && (
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center gap-3">
+                    <Linkedin className="w-5 h-5 text-gray-300 shrink-0" />
+                    <span className="text-base font-semibold text-white">LinkedIn profile</span>
+                  </div>
+                  <a href={formatUrl(profile.linkedin_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-sm break-all ml-8 font-normal">
+                    {formatUrl(profile.linkedin_url)}
+                  </a>
+                </div>
+              )}
+              {profile.leetcode_url && (
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center gap-3">
+                    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor" className="w-5 h-5 text-gray-300 shrink-0">
+                      <path d="M13.483 0a1.374 1.374 0 0 0-.961.438L7.116 6.226l-3.854 4.126a5.266 5.266 0 0 0-1.209 2.104 5.35 5.35 0 0 0-.125.513 5.527 5.527 0 0 0 .062 2.362 5.83 5.83 0 0 0 .349 1.017 5.938 5.938 0 0 0 1.271 1.818l4.277 4.193.039.038c2.248 2.165 5.852 2.133 8.063-.074l2.396-2.392c.54-.54.54-1.414.003-1.955a1.378 1.378 0 0 0-1.951-.003l-2.396 2.392a3.021 3.021 0 0 1-4.205.038l-.02-.019-4.276-4.193c-.652-.64-.972-1.469-.948-2.263a2.68 2.68 0 0 1 .066-.523 2.545 2.545 0 0 1 .619-1.164L9.13 8.114c1.058-1.134 3.204-1.27 4.43-.278l3.501 2.831c.593.48 1.461.387 1.956-.207a1.384 1.384 0 0 0-.207-1.953l-3.5-2.831c-2.293-1.854-5.76-1.554-7.66.721l-1.026 1.099-2.093-2.24a1.373 1.373 0 0 0-1.951.018 1.383 1.383 0 0 0-.018 1.955l2.093 2.24L22.44 2.11C23.085 1.5 23.13 0.5 22.5.092c-.63-.408-1.55-.308-2.062.224l-3.235 3.364-1.28-1.109-2.09-1.814a1.365 1.365 0 0 0-.961-.438z"/>
+                    </svg>
+                    <span className="text-base font-semibold text-white">LeetCode profile</span>
+                  </div>
+                  <a href={formatUrl(profile.leetcode_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-sm break-all ml-8 font-normal">
+                    {formatUrl(profile.leetcode_url)}
+                  </a>
+                </div>
+              )}
+              {profile.twitter_url && (
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center gap-3">
+                    <Twitter className="w-5 h-5 text-gray-300 shrink-0" />
+                    <span className="text-base font-semibold text-white">X profile</span>
+                  </div>
+                  <a href={formatUrl(profile.twitter_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-sm break-all ml-8 font-normal">
+                    {formatUrl(profile.twitter_url)}
+                  </a>
+                </div>
+              )}
+              {profile.portfolio_url && (
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center gap-3">
+                    <Globe className="w-5 h-5 text-gray-300 shrink-0" />
+                    <span className="text-base font-semibold text-white">Portfolio profile</span>
+                  </div>
+                  <a href={formatUrl(profile.portfolio_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-sm break-all ml-8 font-normal">
+                    {formatUrl(profile.portfolio_url)}
+                  </a>
+                </div>
+              )}
+              {!profile.github_url && !profile.linkedin_url && !profile.leetcode_url && !profile.twitter_url && !profile.portfolio_url && (
+                 <div className="text-gray-400 text-sm py-4">No Digital Footprint added yet.</div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Mobile Direct Message Bottom Sheet */}
+      <AnimatePresence>
+        {showMobileDM && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => { setShowMobileDM(false); setMobileDMMessage(''); }}
+              className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-sm sm:hidden"
+            />
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
+              className="fixed bottom-0 left-0 right-0 z-[130] sm:hidden flex flex-col"
+              style={{
+                fontFamily: 'Lexend, sans-serif',
+                background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)',
+                boxShadow: '0 -4px 40px rgba(0,0,0,0.9), 0 -1px 0 rgba(255,255,255,0.06)'
+              }}
+            >
+              {/* Header */}
+              <div className="flex items-center gap-3 px-4 pt-5 pb-3 border-b border-white/[0.06]">
+                <div className="relative">
+                  <div className="w-9 h-9 rounded-full overflow-hidden bg-white/10">
+                    <Image src={profile.avatar_url || '/default-avatar.png'} alt={profile.full_name} fill className="object-cover" />
+                  </div>
+                  <div className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0d0e10]" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-white font-semibold text-sm truncate">{profile.full_name}</p>
+                  {profile.primary_profession && <p className="text-gray-400 text-xs truncate">{profile.primary_profession}</p>}
+                </div>
+                <button onClick={() => { setShowMobileDM(false); setMobileDMMessage(''); }} className="text-gray-400 hover:text-white p-1.5 transition-colors">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Message Input Area */}
+              <div className="px-4 py-3">
+                <div className="flex items-end gap-2 bg-white/[0.05] border border-white/10 rounded-2xl px-4 py-3 min-h-[52px]">
+                  <textarea
+                    value={mobileDMMessage}
+                    onChange={(e) => setMobileDMMessage(e.target.value)}
+                    placeholder="Write a message..."
+                    rows={2}
+                    className="flex-1 bg-transparent text-sm text-white placeholder-gray-500 resize-none outline-none leading-relaxed"
+                    style={{ fontFamily: 'Lexend, sans-serif' }}
+                  />
+                  <button
+                    onClick={() => {
+                      if (mobileDMMessage.trim()) {
+                        setIsDMOpen(false);
+                        setShowMobileDM(false);
+                        setMobileDMMessage('');
+                      }
+                    }}
+                    disabled={!mobileDMMessage.trim()}
+                    className="w-9 h-9 rounded-full bg-[#0070f3] disabled:bg-white/10 disabled:text-gray-600 text-white flex items-center justify-center transition-all shrink-0 mb-0.5"
+                  >
+                    <Send className="w-4 h-4 fill-white -rotate-45" />
+                  </button>
+                </div>
+                {/* Emoji bar */}
+                <div className="flex items-center gap-4 mt-2 px-1 text-xl">
+                  {['😊','👍','🙏','🔥','💡','🚀','✅','❤️'].map(emoji => (
+                    <button
+                      key={emoji}
+                      onClick={() => setMobileDMMessage(prev => prev + emoji)}
+                      className="transition-transform active:scale-75"
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+                <div className="h-4" />
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
       <ProfileImageOverlay 
         isOpen={isZoomed}

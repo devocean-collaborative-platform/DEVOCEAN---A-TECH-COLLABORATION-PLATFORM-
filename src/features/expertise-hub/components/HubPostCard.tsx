@@ -44,6 +44,23 @@ const getDomainColor = (domain: string) => {
   return map[domain] || '#A0A0A0';
 };
 
+const PROJECT_STATUS_META: Record<string, { label: string; color: string; bg: string }> = {
+  planning:    { label: 'Planning',    color: '#A78BFA', bg: 'rgba(167,139,250,0.12)' },
+  building:    { label: 'Building',    color: '#00D4FF', bg: 'rgba(0,212,255,0.12)'   },
+  beta:        { label: 'Beta',        color: '#F59E0B', bg: 'rgba(245,158,11,0.12)'  },
+  live:        { label: 'Live',        color: '#22C55E', bg: 'rgba(34,197,94,0.12)'   },
+  maintenance: { label: 'Maintenance', color: '#64748B', bg: 'rgba(100,116,139,0.12)' },
+  bug_fix:     { label: 'Bug Fix',     color: '#EF4444', bg: 'rgba(239,68,68,0.12)'   },
+};
+
+const PROJECT_TYPE_META: Record<string, { label: string; icon: string }> = {
+  open_source: { label: 'Open Source', icon: '🌐' },
+  hackathon:   { label: 'Hackathon',   icon: '⚡' },
+  startup:     { label: 'Startup',     icon: '🚀' },
+  paid:        { label: 'Paid',        icon: '💰' },
+  other:       { label: 'Project',     icon: '📦' },
+};
+
 export const HubPostCard: React.FC<HubPostCardProps> = React.memo(({
   post,
   currentUserId,
@@ -320,11 +337,25 @@ export const HubPostCard: React.FC<HubPostCardProps> = React.memo(({
                 className="hover:underline truncate"
                 onClick={e => e.stopPropagation()}
               >
-                <span
-                  className="text-white truncate"
-                  style={{ fontFamily: 'Lexend, sans-serif', fontWeight: 500, fontSize: '14px' }}
-                >
-                  {ownerProfile?.full_name || 'Team Owner'}
+                <span className="flex items-center gap-1.5">
+                  <span
+                    className="text-white truncate"
+                    style={{ fontFamily: 'Lexend, sans-serif', fontWeight: 500, fontSize: '14px' }}
+                  >
+                    {ownerProfile?.full_name || 'Team Owner'}
+                  </span>
+                  {/* Pro developer badge — blurred blue verified tick */}
+                  {(ownerProfile as any)?.developer_plan === 'developer_pro' && (
+                    <span
+                      title="Pro Developer"
+                      className="relative inline-flex items-center justify-center w-[16px] h-[16px] shrink-0"
+                      style={{
+                        filter: 'drop-shadow(0 0 4px rgba(0,212,255,0.9))',
+                      }}
+                    >
+                      <BadgeCheck size={16} className="text-[#00D4FF]" strokeWidth={2.5} />
+                    </span>
+                  )}
                 </span>
               </Link>
               {ownerProfile?.primary_domain && (
@@ -419,6 +450,55 @@ export const HubPostCard: React.FC<HubPostCardProps> = React.memo(({
             )}
           </div>
         </div>
+
+        {/* ── Project Status + Type badges ── */}
+        {((post as any).project_status || (post as any).project_type) && (
+          <div className="flex items-center gap-2 mb-[10px] flex-wrap">
+            {(post as any).project_status && (() => {
+              const meta = PROJECT_STATUS_META[(post as any).project_status] || { label: (post as any).project_status, color: '#A0A0A0', bg: 'rgba(160,160,160,0.1)' };
+              return (
+                <span
+                  className="inline-flex items-center gap-1 px-[8px] py-[2px] rounded-full"
+                  style={{
+                    fontFamily: '"JetBrains Mono", monospace',
+                    fontSize: '9px',
+                    fontWeight: 700,
+                    color: meta.color,
+                    background: meta.bg,
+                    border: `1px solid ${meta.color}40`,
+                    letterSpacing: '0.05em',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  <span
+                    className="w-[5px] h-[5px] rounded-full"
+                    style={{ background: meta.color, boxShadow: `0 0 4px ${meta.color}` }}
+                  />
+                  {meta.label}
+                </span>
+              );
+            })()}
+            {(post as any).project_type && (() => {
+              const meta = PROJECT_TYPE_META[(post as any).project_type] || { label: (post as any).project_type, icon: '📦' };
+              return (
+                <span
+                  className="inline-flex items-center gap-1 px-[8px] py-[2px] rounded-full"
+                  style={{
+                    fontFamily: 'Lexend, sans-serif',
+                    fontSize: '9px',
+                    fontWeight: 500,
+                    color: '#A0A0A0',
+                    background: 'rgba(255,255,255,0.05)',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    letterSpacing: '0.03em',
+                  }}
+                >
+                  {meta.icon} {meta.label}
+                </span>
+              );
+            })()}
+          </div>
+        )}
 
         {/* ── Title ── */}
         <h3

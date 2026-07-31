@@ -44,6 +44,8 @@ export interface HubPost {
   tech_stack: string[];
   status: PostStatus;
   visibility: 'all_developers' | 'verified_only';
+  project_status?: string;
+  project_type?: string;
   interest_count: number;
   proposal_count: number;
   view_count: number;

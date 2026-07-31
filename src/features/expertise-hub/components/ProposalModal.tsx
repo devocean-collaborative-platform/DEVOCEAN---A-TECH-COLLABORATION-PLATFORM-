@@ -94,11 +94,11 @@ export const ProposalModal: React.FC<ProposalModalProps> = ({ post, role, isOpen
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-4">
+          {/* Backdrop — clicking does NOT close the modal, only X/Back/Cancel buttons do */}
           <motion.div 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
             className="absolute inset-0 bg-black/78 backdrop-blur-[10px]"
           />
 

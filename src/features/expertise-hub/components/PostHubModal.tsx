@@ -14,6 +14,23 @@ interface PostHubModalProps {
 
 const DOMAINS = ['Frontend', 'Backend', 'Fullstack', 'Mobile', 'AI/ML', 'Data Science', 'Cybersecurity', 'Web3', 'Game Dev', 'DevOps', 'Design', 'Research'];
 
+const PROJECT_STATUSES = [
+  { value: 'planning',     label: 'Planning',     color: '#A78BFA', bg: 'rgba(167,139,250,0.12)', border: 'rgba(167,139,250,0.35)' },
+  { value: 'building',     label: 'Building',     color: '#00D4FF', bg: 'rgba(0,212,255,0.12)',   border: 'rgba(0,212,255,0.35)' },
+  { value: 'beta',         label: 'Beta',         color: '#F59E0B', bg: 'rgba(245,158,11,0.12)', border: 'rgba(245,158,11,0.35)' },
+  { value: 'live',         label: 'Live',         color: '#22C55E', bg: 'rgba(34,197,94,0.12)',  border: 'rgba(34,197,94,0.35)' },
+  { value: 'maintenance',  label: 'Maintenance',  color: '#64748B', bg: 'rgba(100,116,139,0.12)',border: 'rgba(100,116,139,0.35)' },
+  { value: 'bug_fix',      label: 'Bug Fix',      color: '#EF4444', bg: 'rgba(239,68,68,0.12)', border: 'rgba(239,68,68,0.35)' },
+];
+
+const PROJECT_TYPES = [
+  { value: 'open_source', label: 'Open Source' },
+  { value: 'hackathon',   label: 'Hackathon' },
+  { value: 'startup',     label: 'Startup' },
+  { value: 'paid',        label: 'Paid' },
+  { value: 'other',       label: 'More / Other' },
+];
+
 export const PostHubModal: React.FC<PostHubModalProps> = ({ isOpen, onClose, ownerId }) => {
   const queryClient = useQueryClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -25,6 +42,8 @@ export const PostHubModal: React.FC<PostHubModalProps> = ({ isOpen, onClose, own
     tech_domain: 'Frontend',
     tech_stack: [] as string[],
     visibility: 'verified_only' as 'verified_only' | 'all_developers',
+    project_status: 'building',
+    project_type: 'open_source',
   });
   const [techInput, setTechInput] = useState('');
 
@@ -90,15 +109,17 @@ export const PostHubModal: React.FC<PostHubModalProps> = ({ isOpen, onClose, own
                   formData.short_description.length <= DESC_MAX &&
                   roles.some(r => r.title.length >= 2 && r.title.length <= ROLE_TITLE_MAX && r.req.length >= ROLE_REQ_MIN && r.req.length <= ROLE_REQ_MAX);
 
+  const selectedStatus = PROJECT_STATUSES.find(s => s.value === formData.project_status) || PROJECT_STATUSES[0];
+
   return (
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          {/* Backdrop — clicking does NOT close the modal */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
             className="absolute inset-0 bg-black/78 backdrop-blur-[10px]"
           />
 
@@ -123,6 +144,7 @@ export const PostHubModal: React.FC<PostHubModalProps> = ({ isOpen, onClose, own
                   Post your project to the Expertise Hub to find collaborators
                 </p>
               </div>
+              {/* Only the X button closes the modal */}
               <button onClick={onClose} className="text-[#555] hover:text-white transition-colors">
                 <X size={20} />
               </button>
@@ -199,6 +221,57 @@ export const PostHubModal: React.FC<PostHubModalProps> = ({ isOpen, onClose, own
                       <option value="all_developers">All Developers</option>
                     </select>
                   </div>
+                </div>
+
+                {/* ── NEW: Project Status dropdown ── */}
+                <div>
+                  <label className="block text-[#A0A0A0] mb-2" style={{ fontFamily: 'Lexend, sans-serif', fontSize: '13px' }}>
+                    Current Project Status
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={formData.project_status}
+                      onChange={e => setFormData(p => ({ ...p, project_status: e.target.value }))}
+                      className="w-full h-[44px] px-3 pr-10 bg-[#111] border rounded-lg text-white outline-none appearance-none"
+                      style={{
+                        fontFamily: 'Lexend, sans-serif',
+                        fontSize: '14px',
+                        borderColor: selectedStatus.border,
+                        color: selectedStatus.color,
+                        background: selectedStatus.bg,
+                      }}
+                    >
+                      {PROJECT_STATUSES.map(s => (
+                        <option key={s.value} value={s.value} style={{ background: '#111', color: s.color }}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                    {/* coloured dot indicator */}
+                    <span
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full pointer-events-none"
+                      style={{ background: selectedStatus.color }}
+                    />
+                  </div>
+                </div>
+
+                {/* ── NEW: Project Type dropdown ── */}
+                <div>
+                  <label className="block text-[#A0A0A0] mb-2" style={{ fontFamily: 'Lexend, sans-serif', fontSize: '13px' }}>
+                    Project Type
+                  </label>
+                  <select
+                    value={formData.project_type}
+                    onChange={e => setFormData(p => ({ ...p, project_type: e.target.value }))}
+                    className="w-full h-[44px] px-3 bg-[#111] border border-white/[0.1] rounded-lg text-white outline-none focus:border-[#00D4FF] appearance-none"
+                    style={{ fontFamily: 'Lexend, sans-serif', fontSize: '14px' }}
+                  >
+                    {PROJECT_TYPES.map(t => (
+                      <option key={t.value} value={t.value} style={{ background: '#111' }}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
@@ -341,4 +414,3 @@ export const PostHubModal: React.FC<PostHubModalProps> = ({ isOpen, onClose, own
     </AnimatePresence>
   );
 };
-

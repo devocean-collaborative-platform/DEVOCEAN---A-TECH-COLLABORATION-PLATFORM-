@@ -22,6 +22,8 @@ const CreateHubPostSchema = z.object({
   tech_domain: z.string().min(1),
   tech_stack: z.array(z.string()).default([]),
   visibility: z.enum(['all_developers', 'verified_only']).default('verified_only'),
+  project_status: z.enum(['planning', 'building', 'beta', 'live', 'maintenance', 'bug_fix']).default('building'),
+  project_type: z.enum(['open_source', 'hackathon', 'startup', 'paid', 'other']).default('open_source'),
   roles: z.array(z.object({
     role_title: z.string().min(2).max(100),
     key_requirement: z.string().min(10).max(200),
@@ -82,9 +84,10 @@ export async function GET(request: NextRequest) {
         id, owner_id, workspace_id,
         project_title, team_name, short_description, full_description,
         tech_domain, tech_stack, status, visibility,
+        project_status, project_type,
         interest_count, proposal_count, view_count,
         created_at, updated_at,
-        owner:owner_id ( id, full_name, avatar_url, primary_domain, username ),
+        owner:owner_id ( id, full_name, avatar_url, primary_domain, username, developer_plan ),
         roles:expertise_hub_roles (
           id, role_title, key_requirement, full_requirements,
           status, filled_by_developer_id, filled_at, sort_order
