@@ -368,15 +368,41 @@ export default function ProfileHeader({
   const [showAllUrls, setShowAllUrls] = useState(false)
   const [showMobileDM, setShowMobileDM] = useState(false)
   const [mobileDMMessage, setMobileDMMessage] = useState('')
+  const [isSendingDM, setIsSendingDM] = useState(false)
 
-  useEffect(() => {
-    if (showMobileMenu || showContactInfo || showAllUrls || showMobileDM) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = 'unset'
+  const handleMobileSend = async () => {
+    if (!mobileDMMessage.trim()) return
+    setIsSendingDM(true)
+    try {
+      const res = await fetch('/api/messages/direct', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          receiver_id: profile.id,
+          message: mobileDMMessage.trim(),
+        }),
+      })
+
+      if (!res.ok) {
+        if (res.status === 403) {
+          const data = await res.json()
+          toast.warning(data.message || 'Your account is restricted from sending messages.', { duration: 5000 })
+          return
+        }
+        const error = await res.json()
+        throw new Error(error.message || 'Failed to send message')
+      }
+
+      toast.success('Message sent directly to ' + profile.full_name)
+      setMobileDMMessage('')
+      setShowMobileDM(false)
+    } catch (err: any) {
+      console.error(err)
+      toast.error(err.message || 'Something went wrong while sending message')
+    } finally {
+      setIsSendingDM(false)
     }
-    return () => { document.body.style.overflow = 'unset' }
-  }, [showMobileMenu, showContactInfo, showAllUrls, showMobileDM])
+  }
 
   const receiverData = {
     id: profile.id,
@@ -588,13 +614,13 @@ export default function ProfileHeader({
                 </p>
               )}
 
-              {/* Desktop & Mobile Location */}
+              {/* Mobile Location */}
               {profile.location && (
                 <p 
                   className="sm:hidden text-gray-400 text-[11px] mt-1.5"
                   style={{ fontFamily: 'Manrope, sans-serif' }}
                 >
-                  {profile.location}
+                  📍 {profile.location}
                 </p>
               )}
               {profile.location && (
@@ -622,7 +648,7 @@ export default function ProfileHeader({
               </div>
 
 
-              <div className="mt-3 flex items-center justify-between w-full max-w-md mb-2 bg-white/[0.02] rounded-md p-3 sm:bg-transparent sm:p-0 sm:mt-5 sm:mb-4">
+              <div className="mt-3 flex items-center justify-between w-full max-w-md mb-2 bg-white/[0.02] rounded-md p-3 sm:bg-white/[0.04] sm:p-4 sm:rounded-xl sm:mt-10 sm:mb-6 sm:border sm:border-white/10 sm:shadow-lg">
                 <div className="flex flex-col items-center flex-1">
                   <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
                     {followerCount}
@@ -650,7 +676,7 @@ export default function ProfileHeader({
               </div>
               
               {/* Social Links — GitHub | LeetCode | Portfolio | Share */}
-              <div className="hidden sm:flex items-center justify-center sm:justify-start gap-3 flex-wrap relative z-30 sm:mt-3">
+              <div className="hidden sm:flex items-center justify-center sm:justify-start gap-3 flex-wrap relative z-30 sm:mt-6">
                 {profile.github_url && (
                   <div className="group/tip relative">
                     <a
@@ -890,7 +916,7 @@ export default function ProfileHeader({
           </div>
 
           {/* ── Action Buttons & Ratings ── */}
-          <div className="w-full md:w-auto md:pt-16 flex flex-col gap-2 justify-start min-w-[300px] relative z-40">
+          <div className="w-full md:w-auto md:pt-[105px] flex flex-col gap-2 justify-start min-w-[300px] relative z-40">
             {/* Active Workspaces Badge */}
             <div className="w-full flex items-center justify-center px-4 py-2.5 rounded-full border border-[#00e5ff]/20 bg-[var(--card-bg)] shadow-[inset_2px_2px_5px_rgba(0,0,0,0.1),0_0_20px_rgba(0,229,255,0.05)] dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.4),0_0_20px_rgba(0,229,255,0.1)]">
                <div className="flex items-center gap-2">
@@ -1217,22 +1243,20 @@ export default function ProfileHeader({
                     value={mobileDMMessage}
                     onChange={(e) => setMobileDMMessage(e.target.value)}
                     placeholder="Write a message..."
-                    rows={5}
+                    rows={8}
                     className="flex-1 bg-transparent text-sm text-white placeholder-gray-500 resize-none outline-none leading-relaxed"
-                    style={{ fontFamily: 'Lexend, sans-serif', minHeight: '100px' }}
+                    style={{ fontFamily: 'Lexend, sans-serif', minHeight: '150px' }}
                   />
                   <button
-                    onClick={() => {
-                      if (mobileDMMessage.trim()) {
-                        setIsDMOpen(false);
-                        setShowMobileDM(false);
-                        setMobileDMMessage('');
-                      }
-                    }}
-                    disabled={!mobileDMMessage.trim()}
+                    onClick={handleMobileSend}
+                    disabled={!mobileDMMessage.trim() || isSendingDM}
                     className="w-9 h-9 rounded-full bg-[#0070f3] disabled:bg-white/10 disabled:text-gray-600 text-white flex items-center justify-center transition-all shrink-0 mb-0.5"
                   >
-                    <Send className="w-4 h-4 fill-white -rotate-45" />
+                    {isSendingDM ? (
+                      <div className="w-3 h-3 border border-white/30 border-t-white/80 rounded-full animate-spin" />
+                    ) : (
+                      <Send className="w-4 h-4 fill-white -rotate-45" />
+                    )}
                   </button>
                 </div>
                 {/* Emoji bar */}
