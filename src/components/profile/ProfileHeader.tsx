@@ -464,18 +464,18 @@ export default function ProfileHeader({
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_120%,rgba(0,229,255,0.1),transparent_70%)]"></div>
       </div>
 
-      <div className="px-6 md:px-10 pb-8 relative">
-        {/* Mobile Edit & Menu Icons */}
-        <div className="absolute top-4 right-6 sm:hidden z-40 flex items-center gap-2">
+      <div className="px-3 sm:px-6 md:px-10 pb-8 relative">
+        {/* Mobile Edit & Menu Icons — smaller buttons, shifted up */}
+        <div className="absolute -top-0 right-3 sm:hidden z-40 flex items-center gap-1.5">
           {isOwner && mounted && (
             <Link href="/settings">
-               <button type="button" className="w-10 h-10 rounded-full bg-black/60 border border-white/20 flex items-center justify-center text-white shadow-lg backdrop-blur-md active:scale-95 transition-all">
-                  <Pencil className="w-4 h-4" />
+               <button type="button" className="w-7 h-7 rounded-full bg-black/60 border border-white/20 flex items-center justify-center text-white shadow-lg backdrop-blur-md active:scale-95 transition-all">
+                  <Pencil className="w-3 h-3" />
                </button>
             </Link>
           )}
-          <button type="button" onClick={() => setShowMobileMenu(true)} className="w-10 h-10 rounded-full bg-black/60 border border-white/20 flex items-center justify-center text-white shadow-lg backdrop-blur-md active:scale-95 transition-all">
-             <MoreVertical className="w-4 h-4" />
+          <button type="button" onClick={() => setShowMobileMenu(true)} className="w-7 h-7 rounded-full bg-black/60 border border-white/20 flex items-center justify-center text-white shadow-lg backdrop-blur-md active:scale-95 transition-all">
+             <MoreVertical className="w-3 h-3" />
           </button>
         </div>
         <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start justify-between">
@@ -588,13 +588,21 @@ export default function ProfileHeader({
                 </p>
               )}
 
-              {/* Mobile Location */}
+              {/* Desktop & Mobile Location */}
               {profile.location && (
                 <p 
                   className="sm:hidden text-gray-400 text-[11px] mt-1.5"
                   style={{ fontFamily: 'Manrope, sans-serif' }}
                 >
                   {profile.location}
+                </p>
+              )}
+              {profile.location && (
+                <p 
+                  className="hidden sm:block text-gray-400 text-[12px] mt-1.5"
+                  style={{ fontFamily: 'Manrope, sans-serif' }}
+                >
+                  📍 {profile.location}
                 </p>
               )}
 
@@ -614,7 +622,7 @@ export default function ProfileHeader({
               </div>
 
 
-              <div className="mt-3 flex items-center justify-between w-full max-w-md mb-2 bg-white/[0.02] rounded-md p-3 sm:bg-transparent sm:p-0">
+              <div className="mt-3 flex items-center justify-between w-full max-w-md mb-2 bg-white/[0.02] rounded-md p-3 sm:bg-transparent sm:p-0 sm:mt-5 sm:mb-4">
                 <div className="flex flex-col items-center flex-1">
                   <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
                     {followerCount}
@@ -642,7 +650,7 @@ export default function ProfileHeader({
               </div>
               
               {/* Social Links — GitHub | LeetCode | Portfolio | Share */}
-              <div className="hidden sm:flex items-center justify-center sm:justify-start gap-3 flex-wrap relative z-30">
+              <div className="hidden sm:flex items-center justify-center sm:justify-start gap-3 flex-wrap relative z-30 sm:mt-3">
                 {profile.github_url && (
                   <div className="group/tip relative">
                     <a
@@ -882,7 +890,7 @@ export default function ProfileHeader({
           </div>
 
           {/* ── Action Buttons & Ratings ── */}
-          <div className="w-full md:w-auto pt-3 sm:pt-4 flex flex-col gap-2 justify-start min-w-[300px] relative z-40">
+          <div className="w-full md:w-auto md:pt-16 flex flex-col gap-2 justify-start min-w-[300px] relative z-40">
             {/* Active Workspaces Badge */}
             <div className="w-full flex items-center justify-center px-4 py-2.5 rounded-full border border-[#00e5ff]/20 bg-[var(--card-bg)] shadow-[inset_2px_2px_5px_rgba(0,0,0,0.1),0_0_20px_rgba(0,229,255,0.05)] dark:shadow-[inset_2px_2px_5px_rgba(0,0,0,0.4),0_0_20px_rgba(0,229,255,0.1)]">
                <div className="flex items-center gap-2">
@@ -986,14 +994,14 @@ export default function ProfileHeader({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowMobileMenu(false)}
-              className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm sm:hidden"
+              className="fixed inset-0 z-[9998] bg-black/60 backdrop-blur-sm sm:hidden"
             />
             <motion.div
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-              className="fixed bottom-0 left-0 right-0 z-[110] sm:hidden flex flex-col gap-1"
+              className="fixed bottom-0 left-0 right-0 z-[9999] sm:hidden flex flex-col gap-1"
               style={{
                 fontFamily: 'Lexend, sans-serif',
                 background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)',
@@ -1003,26 +1011,26 @@ export default function ProfileHeader({
               <div className="px-6 pt-5 pb-8">
               <div className="w-12 h-1 bg-white/20 rounded-full mx-auto mb-5" />
               
-              <button onClick={() => { setShowMobileMenu(false); handleShare(); }} className="w-full flex items-center gap-4 py-3 text-white transition-all text-left">
-                <Share2 className="w-5 h-5 text-gray-300 shrink-0" />
-                <span className="font-semibold text-lg">Share via</span>
+              <button onClick={() => { setShowMobileMenu(false); handleShare(); }} className="w-full flex items-center gap-4 py-2.5 text-white transition-all text-left">
+                <Share2 className="w-4 h-4 text-gray-300 shrink-0" />
+                <span className="font-medium text-sm">Share via</span>
               </button>
               
-              <button onClick={() => { setShowMobileMenu(false); setShowContactInfo(true); }} className="w-full flex items-center gap-4 py-3 text-white transition-all text-left">
-                <MessageCircle className="w-5 h-5 text-gray-300 shrink-0" />
-                <span className="font-semibold text-lg">Contact Info</span>
+              <button onClick={() => { setShowMobileMenu(false); setShowContactInfo(true); }} className="w-full flex items-center gap-4 py-2.5 text-white transition-all text-left">
+                <MessageCircle className="w-4 h-4 text-gray-300 shrink-0" />
+                <span className="font-medium text-sm">Contact Info</span>
               </button>
               
-              <button onClick={() => { setShowMobileMenu(false); setShowAllUrls(true); }} className="w-full flex items-center gap-4 py-3 text-white transition-all text-left">
-                <Globe className="w-5 h-5 text-gray-300 shrink-0" />
-                <span className="font-semibold text-lg">Digital Footprint</span>
+              <button onClick={() => { setShowMobileMenu(false); setShowAllUrls(true); }} className="w-full flex items-center gap-4 py-2.5 text-white transition-all text-left">
+                <Globe className="w-4 h-4 text-gray-300 shrink-0" />
+                <span className="font-medium text-sm">Digital Footprint</span>
               </button>
               
               {!isOwner && (
-                <button onClick={() => { toggleFollow(); }} disabled={isActionLoading} className="w-full flex items-center gap-4 py-3 text-white transition-all text-left">
-                  {isFollowing ? <UserCheck className="w-5 h-5 text-emerald-400 shrink-0" /> : <UserPlus className="w-5 h-5 text-gray-300 shrink-0" />}
-                  <span className="font-semibold text-lg">{isFollowing ? 'Following' : 'Follow'}</span>
-                  <span className="ml-auto text-sm text-gray-500 font-semibold">{followerCount}</span>
+                <button onClick={() => { toggleFollow(); }} disabled={isActionLoading} className="w-full flex items-center gap-4 py-2.5 text-white transition-all text-left">
+                  {isFollowing ? <UserCheck className="w-4 h-4 text-emerald-400 shrink-0" /> : <UserPlus className="w-4 h-4 text-gray-300 shrink-0" />}
+                  <span className="font-medium text-sm">{isFollowing ? 'Following' : 'Follow'}</span>
+                  <span className="ml-auto text-xs text-gray-500">{followerCount}</span>
                 </button>
               )}
               </div>
@@ -1031,14 +1039,15 @@ export default function ProfileHeader({
         )}
       </AnimatePresence>
 
-      {/* Contact Info Modal */}
+      {/* Contact Info Modal — full screen, fixed, top z */}
       <AnimatePresence>
         {showContactInfo && (
           <motion.div 
-            initial={{ opacity: 0, y: 20 }} 
+            initial={{ opacity: 0, y: '100%' }} 
             animate={{ opacity: 1, y: 0 }} 
-            exit={{ opacity: 0, y: 20 }} 
-            className="fixed inset-0 z-[120] sm:hidden flex flex-col p-4"
+            exit={{ opacity: 0, y: '100%' }}
+            transition={{ type: 'spring', bounce: 0, duration: 0.35 }}
+            className="fixed inset-0 z-[9999] sm:hidden flex flex-col p-4"
             style={{
               fontFamily: 'Lexend, sans-serif',
               background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)'
@@ -1048,25 +1057,25 @@ export default function ProfileHeader({
               <button onClick={() => setShowContactInfo(false)} className="text-white hover:bg-white/10 p-2 rounded-full transition-colors">
                 <X className="w-6 h-6" />
               </button>
-              <h3 className="text-xl font-semibold text-white">Contact info</h3>
+              <h3 className="text-base font-semibold text-white">Contact info</h3>
             </div>
             
             <div className="flex flex-col gap-4 px-2">
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <div className="flex items-center gap-3">
-                  <Globe className="w-5 h-5 text-gray-400" />
-                  <span className="text-base font-semibold text-white">Your profile</span>
+                  <Globe className="w-4 h-4 text-gray-400" />
+                  <span className="text-sm font-semibold text-white">Your profile</span>
                 </div>
-                <a href={typeof window !== 'undefined' ? window.location.href : '#'} className="text-[#0070f3] text-sm break-all ml-8 font-normal">{typeof window !== 'undefined' ? window.location.href : ''}</a>
+                <a href={typeof window !== 'undefined' ? window.location.href : '#'} className="text-[#0070f3] text-xs break-all ml-7 font-normal">{typeof window !== 'undefined' ? window.location.href : ''}</a>
               </div>
               
               {(profile.show_email_publicly || isOwner) && profile.email && (
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-0.5">
                   <div className="flex items-center gap-3">
-                    <MessageCircle className="w-5 h-5 text-gray-400" />
-                    <span className="text-base font-semibold text-white">Email</span>
+                    <MessageCircle className="w-4 h-4 text-gray-400" />
+                    <span className="text-sm font-semibold text-white">Email</span>
                   </div>
-                  <a href={`mailto:${profile.email}`} className="text-[#0070f3] text-sm break-all ml-8 font-normal">{profile.email}</a>
+                  <a href={`mailto:${profile.email}`} className="text-[#0070f3] text-xs break-all ml-7 font-normal">{profile.email}</a>
                 </div>
               )}
             </div>
@@ -1074,14 +1083,15 @@ export default function ProfileHeader({
         )}
       </AnimatePresence>
 
-      {/* Digital Footprint Modal */}
+      {/* Digital Footprint Modal — full screen, fixed, top z, slide from bottom */}
       <AnimatePresence>
         {showAllUrls && (
           <motion.div 
-            initial={{ opacity: 0, y: 20 }} 
+            initial={{ opacity: 0, y: '100%' }} 
             animate={{ opacity: 1, y: 0 }} 
-            exit={{ opacity: 0, y: 20 }} 
-            className="fixed inset-0 z-[120] sm:hidden flex flex-col p-4 overflow-y-auto"
+            exit={{ opacity: 0, y: '100%' }}
+            transition={{ type: 'spring', bounce: 0, duration: 0.35 }}
+            className="fixed inset-0 z-[9999] sm:hidden flex flex-col p-4 overflow-y-auto"
             style={{
               fontFamily: 'Lexend, sans-serif',
               background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)'
@@ -1091,17 +1101,17 @@ export default function ProfileHeader({
               <button onClick={() => setShowAllUrls(false)} className="text-white hover:bg-white/10 p-2 rounded-full transition-colors">
                 <X className="w-6 h-6" />
               </button>
-              <h3 className="text-xl font-semibold text-white">Digital Footprint</h3>
+              <h3 className="text-base font-semibold text-white">Digital Footprint</h3>
             </div>
             
             <div className="flex flex-col gap-4 px-2">
               {profile.github_url && (
                 <div className="flex flex-col gap-0.5">
                   <div className="flex items-center gap-3">
-                    <Github className="w-5 h-5 text-gray-300 shrink-0" />
-                    <span className="text-base font-semibold text-white">Github profile</span>
+                    <Github className="w-4 h-4 text-gray-300 shrink-0" />
+                    <span className="text-sm font-semibold text-white">Github profile</span>
                   </div>
-                  <a href={formatUrl(profile.github_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-sm break-all ml-8 font-normal">
+                  <a href={formatUrl(profile.github_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-xs break-all ml-7 font-normal">
                     {formatUrl(profile.github_url)}
                   </a>
                 </div>
@@ -1109,10 +1119,10 @@ export default function ProfileHeader({
               {profile.linkedin_url && (
                 <div className="flex flex-col gap-0.5">
                   <div className="flex items-center gap-3">
-                    <Linkedin className="w-5 h-5 text-gray-300 shrink-0" />
-                    <span className="text-base font-semibold text-white">LinkedIn profile</span>
+                    <Linkedin className="w-4 h-4 text-gray-300 shrink-0" />
+                    <span className="text-sm font-semibold text-white">LinkedIn profile</span>
                   </div>
-                  <a href={formatUrl(profile.linkedin_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-sm break-all ml-8 font-normal">
+                  <a href={formatUrl(profile.linkedin_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-xs break-all ml-7 font-normal">
                     {formatUrl(profile.linkedin_url)}
                   </a>
                 </div>
@@ -1120,12 +1130,12 @@ export default function ProfileHeader({
               {profile.leetcode_url && (
                 <div className="flex flex-col gap-0.5">
                   <div className="flex items-center gap-3">
-                    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor" className="w-5 h-5 text-gray-300 shrink-0">
+                    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor" className="w-4 h-4 text-gray-300 shrink-0">
                       <path d="M13.483 0a1.374 1.374 0 0 0-.961.438L7.116 6.226l-3.854 4.126a5.266 5.266 0 0 0-1.209 2.104 5.35 5.35 0 0 0-.125.513 5.527 5.527 0 0 0 .062 2.362 5.83 5.83 0 0 0 .349 1.017 5.938 5.938 0 0 0 1.271 1.818l4.277 4.193.039.038c2.248 2.165 5.852 2.133 8.063-.074l2.396-2.392c.54-.54.54-1.414.003-1.955a1.378 1.378 0 0 0-1.951-.003l-2.396 2.392a3.021 3.021 0 0 1-4.205.038l-.02-.019-4.276-4.193c-.652-.64-.972-1.469-.948-2.263a2.68 2.68 0 0 1 .066-.523 2.545 2.545 0 0 1 .619-1.164L9.13 8.114c1.058-1.134 3.204-1.27 4.43-.278l3.501 2.831c.593.48 1.461.387 1.956-.207a1.384 1.384 0 0 0-.207-1.953l-3.5-2.831c-2.293-1.854-5.76-1.554-7.66.721l-1.026 1.099-2.093-2.24a1.373 1.373 0 0 0-1.951.018 1.383 1.383 0 0 0-.018 1.955l2.093 2.24L22.44 2.11C23.085 1.5 23.13 0.5 22.5.092c-.63-.408-1.55-.308-2.062.224l-3.235 3.364-1.28-1.109-2.09-1.814a1.365 1.365 0 0 0-.961-.438z"/>
                     </svg>
-                    <span className="text-base font-semibold text-white">LeetCode profile</span>
+                    <span className="text-sm font-semibold text-white">LeetCode profile</span>
                   </div>
-                  <a href={formatUrl(profile.leetcode_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-sm break-all ml-8 font-normal">
+                  <a href={formatUrl(profile.leetcode_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-xs break-all ml-7 font-normal">
                     {formatUrl(profile.leetcode_url)}
                   </a>
                 </div>
@@ -1133,10 +1143,10 @@ export default function ProfileHeader({
               {profile.twitter_url && (
                 <div className="flex flex-col gap-0.5">
                   <div className="flex items-center gap-3">
-                    <Twitter className="w-5 h-5 text-gray-300 shrink-0" />
-                    <span className="text-base font-semibold text-white">X profile</span>
+                    <Twitter className="w-4 h-4 text-gray-300 shrink-0" />
+                    <span className="text-sm font-semibold text-white">X profile</span>
                   </div>
-                  <a href={formatUrl(profile.twitter_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-sm break-all ml-8 font-normal">
+                  <a href={formatUrl(profile.twitter_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-xs break-all ml-7 font-normal">
                     {formatUrl(profile.twitter_url)}
                   </a>
                 </div>
@@ -1144,10 +1154,10 @@ export default function ProfileHeader({
               {profile.portfolio_url && (
                 <div className="flex flex-col gap-0.5">
                   <div className="flex items-center gap-3">
-                    <Globe className="w-5 h-5 text-gray-300 shrink-0" />
-                    <span className="text-base font-semibold text-white">Portfolio profile</span>
+                    <Globe className="w-4 h-4 text-gray-300 shrink-0" />
+                    <span className="text-sm font-semibold text-white">Portfolio profile</span>
                   </div>
-                  <a href={formatUrl(profile.portfolio_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-sm break-all ml-8 font-normal">
+                  <a href={formatUrl(profile.portfolio_url)} target="_blank" rel="noopener noreferrer" className="text-[#0070f3] text-xs break-all ml-7 font-normal">
                     {formatUrl(profile.portfolio_url)}
                   </a>
                 </div>
@@ -1169,14 +1179,14 @@ export default function ProfileHeader({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => { setShowMobileDM(false); setMobileDMMessage(''); }}
-              className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-sm sm:hidden"
+              className="fixed inset-0 z-[9998] bg-black/70 backdrop-blur-sm sm:hidden"
             />
             <motion.div
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
-              className="fixed bottom-0 left-0 right-0 z-[130] sm:hidden flex flex-col"
+              className="fixed bottom-0 left-0 right-0 z-[9999] sm:hidden flex flex-col"
               style={{
                 fontFamily: 'Lexend, sans-serif',
                 background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)',
@@ -1185,9 +1195,9 @@ export default function ProfileHeader({
             >
               {/* Header */}
               <div className="flex items-center gap-3 px-4 pt-5 pb-3 border-b border-white/[0.06]">
-                <div className="relative">
-                  <div className="w-9 h-9 rounded-full overflow-hidden bg-white/10">
-                    <Image src={profile.avatar_url || '/default-avatar.png'} alt={profile.full_name} fill className="object-cover" />
+                <div className="relative shrink-0">
+                  <div className="w-10 h-10 rounded-full overflow-hidden bg-white/10 relative">
+                    <Image src={profile.avatar_url || '/default-avatar.png'} alt={profile.full_name} fill className="object-cover rounded-full" />
                   </div>
                   <div className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0d0e10]" />
                 </div>
@@ -1200,16 +1210,16 @@ export default function ProfileHeader({
                 </button>
               </div>
 
-              {/* Message Input Area */}
+              {/* Message Input Area — taller */}
               <div className="px-4 py-3">
-                <div className="flex items-end gap-2 bg-white/[0.05] border border-white/10 rounded-2xl px-4 py-3 min-h-[52px]">
+                <div className="flex items-end gap-2 bg-white/[0.05] border border-white/10 rounded-2xl px-4 py-3">
                   <textarea
                     value={mobileDMMessage}
                     onChange={(e) => setMobileDMMessage(e.target.value)}
                     placeholder="Write a message..."
-                    rows={2}
+                    rows={5}
                     className="flex-1 bg-transparent text-sm text-white placeholder-gray-500 resize-none outline-none leading-relaxed"
-                    style={{ fontFamily: 'Lexend, sans-serif' }}
+                    style={{ fontFamily: 'Lexend, sans-serif', minHeight: '100px' }}
                   />
                   <button
                     onClick={() => {
