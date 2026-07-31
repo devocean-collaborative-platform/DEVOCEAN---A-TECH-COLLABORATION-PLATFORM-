@@ -155,7 +155,9 @@ This platform is built *by* developers, *for* developers. Contributions, issues,
 
 ## 📄 License
 
-Distributed under the MIT License. See `LICENSE` for more information.
+**Proprietary & Confidential**
+Copyright © 2026 Jai Ram. All Rights Reserved.
+This repository and its contents are proprietary. No permission is granted to reproduce, distribute, or modify this code without explicit, written consent from the author.
 
 ---
 <div align="center">
