@@ -491,8 +491,8 @@ export default function ProfileHeader({
       </div>
 
       <div className="px-3 sm:px-6 md:px-10 pb-8 relative">
-        {/* Mobile Edit & Menu Icons — smaller buttons, shifted up */}
-        <div className="absolute -top-0 right-3 sm:hidden z-40 flex items-center gap-1.5">
+        {/* Mobile Edit & Menu Icons — smaller buttons, shifted down slightly */}
+        <div className="absolute top-4 right-3 sm:hidden z-40 flex items-center gap-1.5">
           {isOwner && mounted && (
             <Link href="/settings">
                <button type="button" className="w-7 h-7 rounded-full bg-black/60 border border-white/20 flex items-center justify-center text-white shadow-lg backdrop-blur-md active:scale-95 transition-all">
