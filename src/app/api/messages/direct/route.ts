@@ -1,7 +1,7 @@
 import { auth } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { checkOnboarding, unauthorizedResponse } from '@/lib/auth'
-import { checkRateLimit, ratelimit } from '@/lib/rate-limit'
+import { checkRateLimit, messageRatelimit } from '@/lib/rate-limit'
 import { z } from 'zod'
 import type { NextRequest } from 'next/server'
 
