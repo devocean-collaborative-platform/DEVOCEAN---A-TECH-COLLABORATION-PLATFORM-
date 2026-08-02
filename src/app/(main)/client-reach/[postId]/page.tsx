@@ -48,6 +48,7 @@ interface HiringPostDetail {
   view_count: number;
   is_liked_by_me: boolean;
   created_at: string;
+  expires_at?: string;
   expires_in_days: number;
 
   has_submitted_proposal: boolean;
@@ -183,6 +184,7 @@ export default function ClientReachDetailPage() {
             view_count: postData.view_count,
             is_liked_by_me: !!likeData,
             created_at: postData.created_at,
+            expires_at: postData.expires_at,
             expires_in_days: expiresDays,
             has_submitted_proposal: !!proposalData,
             my_proposal_status: proposalData?.status as any
@@ -323,12 +325,8 @@ export default function ClientReachDetailPage() {
                           {post.client_avatar ? (
                             <img src={post.client_avatar} alt={post.client_name} className="w-full h-full object-cover" />
                           ) : (
-                            <div className="w-full h-full bg-gradient-to-br from-brand-purple/20 to-brand-cyan/20 flex items-center justify-center p-2">
-                              <img 
-                                src="https://api.dicebear.com/7.x/adventurer/svg?seed=Gentleman&backgroundColor=transparent" 
-                                alt="Animated Gentleman Avatar" 
-                                className="w-full h-full object-contain animate-[pulse_4s_ease-in-out_infinite]"
-                              />
+                            <div className="w-full h-full bg-gradient-to-br from-brand-purple/20 to-brand-cyan/20 flex items-center justify-center font-bold text-3xl text-white">
+                              {post.client_name?.charAt(0) || "C"}
                             </div>
                           )}
                         </div>
@@ -578,10 +576,10 @@ export default function ClientReachDetailPage() {
                   </div>
                   <div className="flex items-center justify-between pt-1">
                     <div className="flex items-center gap-2 font-mona text-[14px] text-[#A0A0A0]">
-                      <Calendar className="w-4 h-4" /> Expires in
+                      <Calendar className="w-4 h-4" /> {post.expires_in_days < 0 ? 'Expired on' : 'Expires in'}
                     </div>
-                    <div className={`font-mono text-[13px] font-bold ${post.expires_in_days <= 3 ? 'text-brand-amber' : 'text-brand-green'}`}>
-                      {post.expires_in_days} days
+                    <div className={`font-mono text-[13px] font-bold ${post.expires_in_days < 0 ? 'text-[#A0A0A0]' : post.expires_in_days <= 3 ? 'text-brand-amber' : 'text-brand-green'}`}>
+                      {post.expires_in_days < 0 ? (post as any).expires_at ? new Date((post as any).expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Expired' : `${post.expires_in_days} days`}
                     </div>
                   </div>
                 </div>

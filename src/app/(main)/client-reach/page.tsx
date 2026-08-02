@@ -26,12 +26,14 @@ export default function ClientReachPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [stats, setStats] = useState({ openPosts: 0, hiringThisWeek: 0, proposalsToday: 0 });
   const [optimisticLikes, setOptimisticLikes] = useState<Record<string, { isLiked: boolean, count: number }>>({});
+  const [visibleCount, setVisibleCount] = useState(10);
   const router = useRouter();
   const { user } = useUser();
   const { profile } = useUserStore();
   const { posts, isLoading } = useHiringPosts({ 
     openOnly: true,
-    currentUserId: profile?.id
+    currentUserId: profile?.id,
+    limit: visibleCount
   });
 
   // Fetch real stats
@@ -436,9 +438,12 @@ export default function ClientReachPage() {
         )}
 
         {/* Load More */}
-        {filteredPosts.length > 0 && (
+        {filteredPosts.length >= visibleCount && (
           <div className="mt-10 mb-10 flex justify-center">
-            <button className="px-6 py-2.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 font-mona text-sm text-white transition-colors flex items-center gap-2">
+            <button 
+              onClick={() => setVisibleCount(prev => prev + 10)}
+              className="px-6 py-2.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 font-mona text-sm text-white transition-colors flex items-center gap-2"
+            >
               Load More <ChevronRight className="w-4 h-4" />
             </button>
           </div>

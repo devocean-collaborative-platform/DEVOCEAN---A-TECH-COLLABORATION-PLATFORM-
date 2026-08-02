@@ -37,6 +37,7 @@ interface UseHiringPostsOptions {
   clientId?: string | null;     // Filter by client
   openOnly?: boolean;           // Only fetch 'open' or 'approved' posts (for developers)
   currentUserId?: string | null; // To check is_liked_by_me
+  limit?: number;               // Pagination limit
 }
 
 export function useHiringPosts(options: UseHiringPostsOptions = {}) {
@@ -65,6 +66,10 @@ export function useHiringPosts(options: UseHiringPostsOptions = {}) {
           .from("hiring_posts")
           .select(selectQuery)
           .order("created_at", { ascending: false });
+          
+        if (optionsRef.current.limit) {
+          query = query.limit(optionsRef.current.limit);
+        }
 
         if (optionsRef.current.currentUserId) {
           // This filters the joined hiring_post_likes table to only include the current user's like

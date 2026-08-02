@@ -214,7 +214,7 @@ export default function SettingsIdentityForm({ profile }: { profile: Profile }) 
               <option value="busy">Busy</option>
             </select>
           </Field>
-          <Field label="Tagline">
+          <Field label="Vision/Headline">
             <Input
               value={form.tagline}
               onChange={v => setForm({ ...form, tagline: v })}

@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import Image from 'next/image'
 import Link from 'next/link'
 import { getDomainBySlug } from '@/constants/domains'
@@ -598,7 +599,7 @@ export default function ProfileHeader({
               )}
 
               {profile.primary_profession && (
-                <div className="text-emerald-400 font-medium text-sm md:text-base mt-2 tracking-tight uppercase flex items-center justify-start gap-2">
+                <div className="text-emerald-400 font-medium text-sm md:text-base mt-2 tracking-tight flex items-center justify-start gap-2">
                   <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.6)]"></div>
                   {profile.primary_profession}
                 </div>
@@ -1012,28 +1013,29 @@ export default function ProfileHeader({
       </div>
 
       {/* Mobile Menus */}
-      <AnimatePresence>
-        {showMobileMenu && (
-          <>
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowMobileMenu(false)}
-              className="fixed inset-0 z-[9998] bg-black/60 backdrop-blur-sm sm:hidden"
-            />
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-              className="fixed bottom-0 left-0 right-0 z-[9999] sm:hidden flex flex-col gap-1"
-              style={{
-                fontFamily: 'Lexend, sans-serif',
-                background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)',
-                boxShadow: '0 -4px 40px rgba(0,0,0,0.8), 0 -1px 0 rgba(255,255,255,0.06)'
-              }}
-            >
+      {mounted && createPortal(
+        <AnimatePresence>
+          {showMobileMenu && (
+            <>
+              <motion.div 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setShowMobileMenu(false)}
+                className="fixed inset-0 z-[9998] bg-black/60 backdrop-blur-sm sm:hidden"
+              />
+              <motion.div
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ type: "spring", bounce: 0, duration: 0.4 }}
+                className="fixed bottom-0 left-0 right-0 z-[9999] sm:hidden flex flex-col gap-1 rounded-t-[24px] overflow-hidden"
+                style={{
+                  fontFamily: 'Lexend, sans-serif',
+                  background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)',
+                  boxShadow: '0 -4px 40px rgba(0,0,0,0.8), 0 -1px 0 rgba(255,255,255,0.06)'
+                }}
+              >
               <div className="px-6 pt-5 pb-8">
               <div className="w-12 h-1 bg-white/20 rounded-full mx-auto mb-5" />
               
@@ -1062,23 +1064,26 @@ export default function ProfileHeader({
               </div>
             </motion.div>
           </>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* Contact Info Modal — full screen, fixed, top z */}
-      <AnimatePresence>
-        {showContactInfo && (
-          <motion.div 
-            initial={{ opacity: 0, y: '100%' }} 
-            animate={{ opacity: 1, y: 0 }} 
-            exit={{ opacity: 0, y: '100%' }}
-            transition={{ type: 'spring', bounce: 0, duration: 0.35 }}
-            className="fixed inset-0 z-[9999] sm:hidden flex flex-col p-4"
-            style={{
-              fontFamily: 'Lexend, sans-serif',
-              background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)'
-            }}
-          >
+      {mounted && createPortal(
+        <AnimatePresence>
+          {showContactInfo && (
+            <motion.div 
+              initial={{ opacity: 0, y: '100%' }} 
+              animate={{ opacity: 1, y: 0 }} 
+              exit={{ opacity: 0, y: '100%' }}
+              transition={{ type: 'spring', bounce: 0, duration: 0.35 }}
+              className="fixed inset-0 z-[9999] sm:hidden flex flex-col p-4"
+              style={{
+                fontFamily: 'Lexend, sans-serif',
+                background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)'
+              }}
+            >
             <div className="flex items-center gap-4 mb-6">
               <button onClick={() => setShowContactInfo(false)} className="text-white hover:bg-white/10 p-2 rounded-full transition-colors">
                 <X className="w-6 h-6" />
@@ -1106,23 +1111,26 @@ export default function ProfileHeader({
               )}
             </div>
           </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* Digital Footprint Modal — full screen, fixed, top z, slide from bottom */}
-      <AnimatePresence>
-        {showAllUrls && (
-          <motion.div 
-            initial={{ opacity: 0, y: '100%' }} 
-            animate={{ opacity: 1, y: 0 }} 
-            exit={{ opacity: 0, y: '100%' }}
-            transition={{ type: 'spring', bounce: 0, duration: 0.35 }}
-            className="fixed inset-0 z-[9999] sm:hidden flex flex-col p-4 overflow-y-auto"
-            style={{
-              fontFamily: 'Lexend, sans-serif',
-              background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)'
-            }}
-          >
+      {mounted && createPortal(
+        <AnimatePresence>
+          {showAllUrls && (
+            <motion.div 
+              initial={{ opacity: 0, y: '100%' }} 
+              animate={{ opacity: 1, y: 0 }} 
+              exit={{ opacity: 0, y: '100%' }}
+              transition={{ type: 'spring', bounce: 0, duration: 0.35 }}
+              className="fixed inset-0 z-[9999] sm:hidden flex flex-col p-4 overflow-y-auto"
+              style={{
+                fontFamily: 'Lexend, sans-serif',
+                background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)'
+              }}
+            >
             <div className="flex items-center gap-4 mb-6 shrink-0">
               <button onClick={() => setShowAllUrls(false)} className="text-white hover:bg-white/10 p-2 rounded-full transition-colors">
                 <X className="w-6 h-6" />
@@ -1193,32 +1201,35 @@ export default function ProfileHeader({
               )}
             </div>
           </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* Mobile Direct Message Bottom Sheet */}
-      <AnimatePresence>
-        {showMobileDM && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => { setShowMobileDM(false); setMobileDMMessage(''); }}
-              className="fixed inset-0 z-[9998] bg-black/70 backdrop-blur-sm sm:hidden"
-            />
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
-              className="fixed bottom-0 left-0 right-0 z-[9999] sm:hidden flex flex-col"
-              style={{
-                fontFamily: 'Lexend, sans-serif',
-                background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)',
-                boxShadow: '0 -4px 40px rgba(0,0,0,0.9), 0 -1px 0 rgba(255,255,255,0.06)'
-              }}
-            >
+      {mounted && createPortal(
+        <AnimatePresence>
+          {showMobileDM && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => { setShowMobileDM(false); setMobileDMMessage(''); }}
+                className="fixed inset-0 z-[9998] bg-black/70 backdrop-blur-sm sm:hidden"
+              />
+              <motion.div
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
+                className="fixed bottom-0 left-0 right-0 z-[9999] sm:hidden flex flex-col rounded-t-[24px] overflow-hidden"
+                style={{
+                  fontFamily: 'Lexend, sans-serif',
+                  background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)',
+                  boxShadow: '0 -4px 40px rgba(0,0,0,0.9), 0 -1px 0 rgba(255,255,255,0.06)'
+                }}
+              >
               {/* Header */}
               <div className="flex items-center gap-3 px-4 pt-5 pb-3 border-b border-white/[0.06]">
                 <div className="relative shrink-0">
@@ -1275,8 +1286,10 @@ export default function ProfileHeader({
               </div>
             </motion.div>
           </>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
 
       <ProfileImageOverlay 
         isOpen={isZoomed}
