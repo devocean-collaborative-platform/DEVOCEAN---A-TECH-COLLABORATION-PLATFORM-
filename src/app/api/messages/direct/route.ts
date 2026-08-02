@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Rate limit
-    const rateLimitResp = await checkRateLimit(ratelimit, sender.id)
+    const rateLimitResp = await checkRateLimit(messageRatelimit, sender.id)
     if (rateLimitResp) return rateLimitResp
 
     // Resolve receiver (just to ensure they exist and aren't suspended)

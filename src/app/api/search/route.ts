@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { auth } from '@clerk/nextjs/server'
 import { z } from 'zod'
 import type { NextRequest } from 'next/server'
+import { checkRateLimit, searchRatelimit } from '@/lib/rate-limit'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Validation schema for GET /api/search query params
@@ -110,6 +111,12 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
 
+    // ── Rate limit: 60 searches / 60s per user (or IP if anonymous) ───────────
+    const { userId: currentClerkId } = await auth()
+    const rateLimitKey = currentClerkId ?? (request.headers.get('x-forwarded-for') ?? 'anonymous')
+    const rateLimitResp = await checkRateLimit(searchRatelimit, rateLimitKey)
+    if (rateLimitResp) return rateLimitResp
+
     // ── Validate query params ─────────────────────────────────────────────
     const rawParams = {
       q:      searchParams.get('q') ?? '',
@@ -128,7 +135,6 @@ export async function GET(request: NextRequest) {
 
     const { q, type, domain, limit } = parsed.data
 
-    const { userId: currentClerkId } = await auth()
     const supabase = await createClient()
 
     let currentRole: string | null = null
