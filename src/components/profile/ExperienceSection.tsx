@@ -35,7 +35,7 @@ export default function ExperienceSection({ experience, isOwner }: ExperienceSec
 
       <div className="relative z-10">
         <div className="flex items-center justify-between mb-8 w-full">
-          <h2 className="text-[#39ff14] text-[12px] sm:text-[16px] font-semibold md:font-medium flex items-center gap-3 tracking-tight">
+          <h2 className="text-white text-[12px] sm:text-[16px] font-semibold md:font-medium flex items-center gap-3 tracking-tight">
             <div className="w-2.5 h-2.5 sm:w-4 sm:h-4 rounded-full bg-green-500 shadow-[0_0_12px_rgba(34,197,94,0.3)] dark:shadow-[0_0_12px_rgba(34,197,94,0.6)] border border-[var(--card-border)]"></div>
             Professional Experience
           </h2>
@@ -84,7 +84,7 @@ export default function ExperienceSection({ experience, isOwner }: ExperienceSec
                     )}
 
                     <div className="flex flex-col gap-1 mb-4">
-                      <h3 className="text-foreground font-semibold md:font-medium text-[12px] sm:text-lg tracking-tight group-hover/item:text-green-500 transition-colors">
+                      <h3 className="text-[#39ff14] font-semibold md:font-medium text-[12px] sm:text-lg tracking-tight transition-colors">
                         {exp.role}
                       </h3>
                       <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">

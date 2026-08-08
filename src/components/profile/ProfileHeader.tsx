@@ -649,7 +649,7 @@ export default function ProfileHeader({
               </div>
 
 
-              <div className="mt-3 flex items-center justify-between w-full max-w-md mb-2 bg-white/[0.02] rounded-md p-3 sm:bg-white/[0.04] sm:p-4 sm:rounded-xl sm:mt-10 sm:mb-6 sm:border sm:border-white/10 sm:shadow-lg">
+              <div className="mt-3 flex items-center justify-between w-full max-w-md mb-2 bg-black/40 rounded-md p-3 sm:bg-black/50 sm:p-4 sm:rounded-xl sm:mt-10 sm:mb-6 sm:border sm:border-white/10 sm:shadow-lg">
                 <div className="flex flex-col items-center flex-1">
                   <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
                     {followerCount}

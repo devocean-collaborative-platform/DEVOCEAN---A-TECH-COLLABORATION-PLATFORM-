@@ -70,7 +70,7 @@ export function HeroSection({
           <div className="absolute inset-0">
             <Particles
               particleColors={["#ffffff"]}
-              particleCount={200}
+              particleCount={400}
               particleSpread={10}
               speed={0.1}
               particleBaseSize={100}
