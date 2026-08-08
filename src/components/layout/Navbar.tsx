@@ -57,6 +57,7 @@ export function Navbar() {
   
   // User profile and admin status from store
   const { profile, isAdmin, adminLevel } = useUserStore()
+  const role = profile?.user_role || user?.publicMetadata?.role
 
   // Real-time notifications setup
   const { notifications } = useNotificationStore()
@@ -113,7 +114,6 @@ export function Navbar() {
     if (!isHydrated) return base
 
     let navigation = [...base]
-    const role = profile?.user_role || user?.publicMetadata?.role
 
     if (role === 'client') {
       navigation = [
@@ -421,11 +421,11 @@ export function Navbar() {
                       <span className="font-mono text-[11px] text-blue-600 font-semibold truncate leading-tight mt-0.5">
                         {activeDomain.name}
                       </span>
-                    ) : (
+                    ) : role !== 'client' ? (
                       <span className="font-mona text-[10px] text-zinc-400 uppercase tracking-widest mt-0.5">
                         No domain set
                       </span>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               ) : (

@@ -13,7 +13,7 @@ const hexToRgb = (hex: string) => {
       .map(c => c + c)
       .join('');
   }
-  const int = parseInt(hex, 16);
+  const int = parseInt(hex.slice(0, 6), 16);
   const r = ((int >> 16) & 255) / 255;
   const g = ((int >> 8) & 255) / 255;
   const b = (int & 255) / 255;
@@ -114,7 +114,7 @@ const Particles = ({
   cameraDistance = 20,
   disableRotation = false,
   pixelRatio = 1,
-  className = ""
+  className = ''
 }: ParticlesProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mouseRef = useRef({ x: 0, y: 0 });
@@ -162,7 +162,7 @@ const Particles = ({
     const palette = particleColors && particleColors.length > 0 ? particleColors : defaultColors;
 
     for (let i = 0; i < count; i++) {
-      let x, y, z, len;
+      let x = 0, y = 0, z = 0, len = 0;
       do {
         x = Math.random() * 2 - 1;
         y = Math.random() * 2 - 1;

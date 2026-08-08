@@ -163,11 +163,13 @@ export default function ProfileContentSwitcher({
                 
                 <OpenSourceSection contributions={openSource} isOwner={isOwner} userId={userId} />
 
-                <ReviewsSection
-                  reviews={reviews}
-                  profile={profile}
-                  currentUserId={currentUserId}
-                />
+                <div className="hidden lg:block">
+                  <ReviewsSection
+                    reviews={reviews}
+                    profile={profile}
+                    currentUserId={currentUserId}
+                  />
+                </div>
               </div>
             )}
 

@@ -129,7 +129,7 @@ export default function SettingsQualificationsForm({ education: initEdu, certifi
               </div>
               <button
                 onClick={() => handleDeleteEdu(edu.id)}
-                className="absolute top-3 right-3 text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
+                className="absolute top-3 right-3 text-gray-400 hover:text-red-400 opacity-100 transition-all"
               >
                 <Trash2 className="w-4 h-4" />
               </button>

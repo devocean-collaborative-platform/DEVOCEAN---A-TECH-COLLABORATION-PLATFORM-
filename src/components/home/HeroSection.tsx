@@ -6,7 +6,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import { ArrowRight, Play } from 'lucide-react'
-import LaserFlow from '@/components/ui/LaserFlow'
+import Particles from '@/components/ui/Particles'
 import { useAuth } from '@clerk/nextjs'
 import { useUserStore } from '@/store/useUserStore'
 import { useRouter } from 'next/navigation'
@@ -63,23 +63,21 @@ export function HeroSection({
   const router = useRouter()
 
   return (
-    <section ref={containerRef} className="relative min-h-screen w-full flex flex-col items-center justify-center pt-20 pb-20 px-6 bg-[#0B0B10] overflow-hidden">
-      {/* Background Laser Glow Effect */}
-      {/* Background LaserFlow Effect */}
-      <div className="absolute inset-0 z-0 bg-[#0B0B10] pointer-events-none overflow-hidden flex justify-center">
+    <section ref={containerRef} className="relative min-h-screen w-full flex flex-col items-center justify-center pt-20 pb-20 px-6 bg-black overflow-hidden">
+      {/* Background Particle Effect */}
+      <div className="absolute inset-0 z-0 bg-black pointer-events-none overflow-hidden flex justify-center">
         <div className="w-full max-w-[1400px] h-full relative">
-          <div className="absolute inset-0 -translate-y-36 sm:-translate-y-44 md:-translate-y-56 lg:-translate-y-56 xl:-translate-y-44">
-            <LaserFlow 
-              color="#22d3ee"
-              horizontalBeamOffset={0}
-              verticalBeamOffset={-0.18}
-              verticalSizing={4.5}
-              horizontalSizing={0.9}
-              wispDensity={1.5}
-              fogIntensity={0.6}
-              flowSpeed={-0.4}
-              wispSpeed={-15.0}
-              style={{ opacity: 0.85 }}
+          <div className="absolute inset-0">
+            <Particles
+              particleColors={["#ffffff"]}
+              particleCount={200}
+              particleSpread={10}
+              speed={0.1}
+              particleBaseSize={100}
+              moveParticlesOnHover
+              alphaParticles={false}
+              disableRotation={false}
+              pixelRatio={1}
             />
           </div>
         </div>
@@ -94,7 +92,7 @@ export function HeroSection({
         />
         
         {/* Bottom Fade to match other sections */}
-        <div className="absolute bottom-0 inset-x-0 h-40 bg-gradient-to-t from-[#0B0B10] to-transparent z-10" />
+        <div className="absolute bottom-0 inset-x-0 h-40 bg-gradient-to-t from-black to-transparent z-10" />
       </div>
 
       <div className="w-full relative z-10 flex flex-col items-center pt-8 sm:pt-12">
@@ -131,7 +129,7 @@ export function HeroSection({
 
         {/* Platform Preview Card */}
         <div
-          className="order-3 md:order-4 relative z-20 w-full max-w-6xl mx-auto rounded-[20px] md:rounded-[40px] overflow-hidden border-[4px] md:border-[12px] border-white/5 shadow-2xl bg-[#0B0B10] scale-[1.02] sm:scale-100 mb-12 sm:mb-20 mt-12 sm:mt-16 md:mt-24 -translate-y-5 lg:translate-y-0"
+          className="order-3 md:order-4 relative z-20 w-full max-w-6xl mx-auto rounded-[20px] md:rounded-[40px] overflow-hidden border-[4px] md:border-[12px] border-white/5 shadow-2xl bg-black scale-[1.02] sm:scale-100 mb-12 sm:mb-20 mt-12 sm:mt-16 md:mt-24 -translate-y-5 lg:translate-y-0"
         >
           <div className="absolute inset-0 bg-gradient-to-tr from-blue-900/10 to-transparent pointer-events-none z-0" />
           <div className="relative w-full h-full">
@@ -142,7 +140,7 @@ export function HeroSection({
             />
           </div>
           {/* Glass Overlay on Bottom */}
-          <div className="absolute bottom-0 inset-x-0 h-1/4 bg-gradient-to-t from-[#0B0B10] via-[#0B0B10]/20 to-transparent z-10 pointer-events-none" />
+          <div className="absolute bottom-0 inset-x-0 h-1/4 bg-gradient-to-t from-black via-black/20 to-transparent z-10 pointer-events-none" />
         </div>
 
         {/* CTA Buttons */}

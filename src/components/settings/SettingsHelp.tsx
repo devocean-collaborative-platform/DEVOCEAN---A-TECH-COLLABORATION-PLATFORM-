@@ -60,7 +60,7 @@ export default function SettingsHelp() {
           </div>
         </div>
         
-        <a href="#" className="p-4 md:p-6 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] hover:border-[#00D4FF]/50 transition-colors flex flex-col items-center text-center gap-3 group">
+        <a href="/api-docs" className="p-4 md:p-6 rounded-2xl bg-[var(--card-bg)] border border-[var(--card-border)] hover:border-[#00D4FF]/50 transition-colors flex flex-col items-center text-center gap-3 group">
           <div className="w-12 h-12 rounded-full bg-[#00D4FF]/10 flex items-center justify-center text-[#00D4FF] group-hover:scale-110 transition-transform">
             <ExternalLink className="w-6 h-6" />
           </div>

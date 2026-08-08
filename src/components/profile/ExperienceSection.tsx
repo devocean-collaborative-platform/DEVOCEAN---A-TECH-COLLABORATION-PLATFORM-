@@ -34,8 +34,8 @@ export default function ExperienceSection({ experience, isOwner }: ExperienceSec
       <div className="absolute top-0 right-0 w-64 h-64 bg-green-500/5 rounded-full blur-[100px] -mr-32 -mt-32 pointer-events-none"></div>
 
       <div className="relative z-10">
-        <div className="flex items-center justify-between mb-8">
-          <h2 className="text-[12px] sm:text-[16px] font-semibold md:font-medium text-foreground flex items-center gap-3 tracking-tight">
+        <div className="flex items-center justify-between mb-8 w-full">
+          <h2 className="text-[#39ff14] text-[12px] sm:text-[16px] font-semibold md:font-medium flex items-center gap-3 tracking-tight">
             <div className="w-2.5 h-2.5 sm:w-4 sm:h-4 rounded-full bg-green-500 shadow-[0_0_12px_rgba(34,197,94,0.3)] dark:shadow-[0_0_12px_rgba(34,197,94,0.6)] border border-[var(--card-border)]"></div>
             Professional Experience
           </h2>
@@ -54,28 +54,23 @@ export default function ExperienceSection({ experience, isOwner }: ExperienceSec
             <p className="text-sm text-gray-500 max-w-[200px]">Detail your career path and key contributions.</p>
           </div>
         ) : (
-          <div className="space-y-6 relative">
+          <div className="space-y-6 relative w-full">
             {/* Timeline Line */}
-            <div className="absolute left-[18px] sm:left-[23px] top-6 bottom-6 w-px bg-gradient-to-b from-green-500/50 via-white/10 to-transparent pointer-events-none"></div>
+            <div className="absolute left-[6px] top-6 bottom-6 w-px bg-gradient-to-b from-green-500/50 via-white/10 to-transparent pointer-events-none"></div>
 
             {experience.map((exp, index) => (
               <React.Fragment key={exp.id}>
-                <div className="relative pl-11 sm:pl-14 group/item">
+                <div className="relative pl-6 sm:pl-8 group/item w-full">
                   {/* Timeline Node */}
                   <div className={cn(
-                    "absolute left-0 top-0 w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl border transition-all duration-300 flex items-center justify-center z-10",
+                    "absolute left-0 top-1.5 w-3.5 h-3.5 rounded-full border-2 transition-all duration-300 z-10",
                     exp.is_current 
-                      ? "bg-[var(--card-bg)] border-green-500 shadow-[0_0_15px_rgba(34,197,94,0.1)]" 
-                      : "bg-[var(--card-bg)] border-[var(--card-border)] group-hover/item:border-green-500/50 shadow-[4px_4px_10px_rgba(0,0,0,0.05)] dark:shadow-[4px_4px_10px_rgba(0,0,0,0.8)]"
-                  )}>
-                    <Building2 className={cn(
-                      "w-4 h-4 sm:w-6 sm:h-6 transition-colors",
-                      exp.is_current ? "text-green-500" : "text-muted-foreground group-hover/item:text-green-500/70"
-                    )} />
-                  </div>
+                      ? "bg-green-500 border-green-500 shadow-[0_0_10px_rgba(34,197,94,0.5)]" 
+                      : "bg-[var(--card-bg)] border-gray-600 group-hover/item:border-green-500/50"
+                  )} />
 
                   <div className={cn(
-                    "p-4 sm:p-5 rounded-md transition-all duration-300 relative overflow-hidden bg-transparent border-none",
+                    "p-0 sm:p-2 rounded-md transition-all duration-300 relative overflow-hidden bg-transparent border-none w-full",
                     exp.is_current 
                       ? "shadow-none" 
                       : "shadow-none"
@@ -126,7 +121,7 @@ export default function ExperienceSection({ experience, isOwner }: ExperienceSec
                     )}
                   </div>
                 </div>
-                {index < experience.length - 1 && <div className="h-px w-full bg-gray-500/20 my-4 ml-11 sm:ml-14" />}
+                {index < experience.length - 1 && <div className="h-px w-full bg-gray-500/20 my-4 ml-6 sm:ml-8" />}
               </React.Fragment>
             ))}
           </div>

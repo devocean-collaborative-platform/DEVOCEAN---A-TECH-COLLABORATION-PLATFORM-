@@ -3,6 +3,7 @@ import { auth } from '@clerk/nextjs/server'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { getCachedData, invalidateCacheByPrefix } from '@/lib/redis'
 import { checkOnboarding } from '@/lib/auth'
+import { checkRateLimit, writeRatelimit } from '@/lib/rate-limit'
 
 // Cache TTL for opinions feed: 30 seconds for popular sorts, 10 for search
 const OPINIONS_CACHE_TTL = 30
@@ -193,6 +194,9 @@ export async function POST(req: Request) {
   try {
     const { userId } = await auth()
     if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const rateLimitResp = await checkRateLimit(writeRatelimit, userId)
+    if (rateLimitResp) return rateLimitResp
 
     const onboardingResp = await checkOnboarding(userId)
     if (onboardingResp) return onboardingResp

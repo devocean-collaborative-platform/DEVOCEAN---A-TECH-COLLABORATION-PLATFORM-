@@ -389,6 +389,16 @@ export default async function ProfilePage({ params, searchParams }: Props) {
               languages={languages as any || []}
               activeWorkspaces={workspacesList}
             />
+
+            <div className="block lg:hidden mt-6">
+              {currentTab === 'overview' && (
+                <ReviewsSection
+                  reviews={reviews as any || []}
+                  profile={profile as any}
+                  currentUserId={currentUserId}
+                />
+              )}
+            </div>
           </div>
         </div>
       </div>

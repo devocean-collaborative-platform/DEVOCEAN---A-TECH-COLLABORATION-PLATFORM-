@@ -25,14 +25,16 @@ export let ratelimit: Ratelimit | null = null;
 /**
  * Public read limiter (per IP).
  * Used for: public feeds, listings, hiring posts, profiles, opinions.
- * 500 requests / 60 seconds — very generous; won't affect real users.
+ * 800 requests / 60 seconds — very generous; real users won't hit this.
+ * Raised from 500 → 800 to allow realistic concurrent read load.
  */
 export let publicReadRatelimit: Ratelimit | null = null;
 
 /**
  * Search limiter (per userId or IP).
  * Used for: /api/search, /api/search-users-opinions
- * 60 requests / 60 seconds — prevents scraping while allowing fast typing.
+ * 100 requests / 60 seconds — prevents scraping while allowing fast typing.
+ * Raised from 60 → 100 to allow power users / autocomplete heavy usage.
  */
 export let searchRatelimit: Ratelimit | null = null;
 
@@ -46,7 +48,8 @@ export let writeRatelimit: Ratelimit | null = null;
 /**
  * Message limiter (per userId).
  * Used for: /api/messages/send, /api/messages/direct
- * 60 requests / 60 seconds — allows fast chat without abuse.
+ * 120 requests / 60 seconds — allows fast real-time chat without abuse.
+ * Raised from 60 → 120 because DevOcean is collaboration-first.
  */
 export let messageRatelimit: Ratelimit | null = null;
 
@@ -71,6 +74,22 @@ export let authRatelimit: Ratelimit | null = null;
  */
 export let uploadRatelimit: Ratelimit | null = null;
 
+/**
+ * Notification read limiter (per userId).
+ * Used for: /api/notifications (GET polling)
+ * 30 requests / 60 seconds — prevents notification endpoint hammering.
+ * Polling clients should use Supabase Realtime instead of polling.
+ */
+export let notificationRatelimit: Ratelimit | null = null;
+
+/**
+ * GitHub sync limiter (per userId).
+ * Used for: /api/github/sync, /api/sync/*
+ * 5 requests / 60 minutes — GitHub API has a 5000 req/hr quota.
+ * This prevents one user from exhausting the shared quota.
+ */
+export let githubSyncRatelimit: Ratelimit | null = null;
+
 if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
   const redis = Redis.fromEnv();
 
@@ -81,16 +100,18 @@ if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) 
     prefix: 'rl:general',
   });
 
+  // Raised 500 → 800: public reads should be very open for discovery
   publicReadRatelimit = new Ratelimit({
     redis,
-    limiter: Ratelimit.slidingWindow(500, '60 s'),
+    limiter: Ratelimit.slidingWindow(800, '60 s'),
     analytics: true,
     prefix: 'rl:public-read',
   });
 
+  // Raised 60 → 100: supports autocomplete and power searchers
   searchRatelimit = new Ratelimit({
     redis,
-    limiter: Ratelimit.slidingWindow(60, '60 s'),
+    limiter: Ratelimit.slidingWindow(100, '60 s'),
     analytics: true,
     prefix: 'rl:search',
   });
@@ -102,9 +123,10 @@ if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) 
     prefix: 'rl:write',
   });
 
+  // Raised 60 → 120: DevOcean is collaboration-heavy; chat is high-frequency
   messageRatelimit = new Ratelimit({
     redis,
-    limiter: Ratelimit.slidingWindow(60, '60 s'),
+    limiter: Ratelimit.slidingWindow(120, '60 s'),
     analytics: true,
     prefix: 'rl:messages',
   });
@@ -128,6 +150,22 @@ if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) 
     limiter: Ratelimit.slidingWindow(10, '60 s'),
     analytics: true,
     prefix: 'rl:upload',
+  });
+
+  // NEW: notification endpoint guard
+  notificationRatelimit = new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(30, '60 s'),
+    analytics: true,
+    prefix: 'rl:notifications',
+  });
+
+  // NEW: GitHub sync quota guard (per-user)
+  githubSyncRatelimit = new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(5, '60 m'),
+    analytics: true,
+    prefix: 'rl:github-sync',
   });
 }
 

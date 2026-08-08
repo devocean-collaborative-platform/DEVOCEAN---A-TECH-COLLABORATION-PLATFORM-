@@ -340,7 +340,7 @@ export default function SettingsOpenSourceForm({
                   
                   <button
                     onClick={() => handleDelete(item.id)}
-                    className="p-2 text-gray-700 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                    className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-all opacity-100"
                     title="Remove"
                   >
                     <Trash2 className="w-4 h-4" />
