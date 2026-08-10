@@ -134,7 +134,7 @@ export function HeroSection({
           <div className="absolute inset-0 bg-gradient-to-tr from-blue-900/10 to-transparent pointer-events-none z-0 rounded-[16px] md:rounded-[36px]" />
           <div className="relative w-full h-full rounded-[16px] md:rounded-[32px] overflow-hidden">
             <img 
-              src="/image copy 32.png"
+              src="/devocean-platform.png"
               alt="DEVOCEAN Platform"
               className="w-full h-auto opacity-90 block object-cover"
             />
