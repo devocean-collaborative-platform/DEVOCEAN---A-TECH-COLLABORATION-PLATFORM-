@@ -94,6 +94,7 @@ export function ProfessionDropdown({ isOpen, onMouseEnter, onMouseLeave }: Profe
                 <Link
                   key={domain.id}
                   href={`/profession/${domain.id}`}
+                  prefetch={true}
                   onMouseEnter={() => setActiveDomainSlug(domain.id)}
                   className="flex items-center gap-3 w-full p-3 rounded-lg transition-all duration-200 group"
                   style={{
@@ -133,6 +134,7 @@ export function ProfessionDropdown({ isOpen, onMouseEnter, onMouseLeave }: Profe
                   <Link
                     key={tech}
                     href={`/profession/${activeDomain.id}?sub=${encodeURIComponent(tech)}`}
+                    prefetch={true}
                     className="flex flex-col items-center justify-center gap-3 p-4 rounded-xl border border-transparent hover:border-white/10 hover:bg-white/[0.02] transition-all duration-300 group"
                   >
                     {deviconPath ? (
@@ -161,6 +163,7 @@ export function ProfessionDropdown({ isOpen, onMouseEnter, onMouseLeave }: Profe
             <div className="mt-auto pt-8 flex justify-end">
               <Link 
                 href={`/profession/${activeDomain.id}`}
+                prefetch={true}
                 className="text-sm font-mona font-medium flex items-center gap-1 hover:gap-2 transition-all"
                 style={{ color: activeDomain.accentColor }}
               >

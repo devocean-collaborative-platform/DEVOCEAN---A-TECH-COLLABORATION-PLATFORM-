@@ -495,7 +495,7 @@ export default function ProfileHeader({
         {/* Mobile Edit & Menu Icons — smaller buttons, shifted down slightly */}
         <div className="absolute top-4 right-3 sm:hidden z-40 flex items-center gap-1.5">
           {isOwner && mounted && (
-            <Link href="/settings">
+            <Link href="/settings" prefetch={true}>
                <button type="button" className="w-7 h-7 rounded-full bg-black/60 border border-white/20 flex items-center justify-center text-white shadow-lg backdrop-blur-md active:scale-95 transition-all">
                   <Pencil className="w-3 h-3" />
                </button>
@@ -507,7 +507,7 @@ export default function ProfileHeader({
         </div>
         <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start justify-between">
           
-          <div className="flex flex-col items-start gap-4 sm:gap-6 w-full">
+          <div className="flex flex-col items-start gap-2 sm:gap-3 w-full">
             {/* ── Avatar (Overlapping) ── */}
             <div className="relative mx-0 sm:mx-0 -mt-12 sm:-mt-20 z-20 shrink-0 w-fit">
               <div 
@@ -540,7 +540,7 @@ export default function ProfileHeader({
             </div>
 
             {/* ── Main Info Column ── */}
-            <div className="flex-1 min-w-0 pt-0 sm:pt-4 relative z-20 text-left">
+            <div className="flex-1 min-w-0 pt-0 relative z-20 text-left">
               <div className="flex flex-wrap items-start justify-start gap-3 mb-1">
                 <h1 className="text-[22px] sm:text-3xl font-medium text-foreground flex flex-wrap items-center justify-start gap-3">
                   {profile.full_name}

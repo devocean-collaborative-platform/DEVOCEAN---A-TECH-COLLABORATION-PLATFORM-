@@ -129,18 +129,18 @@ export function HeroSection({
 
         {/* Platform Preview Card */}
         <div
-          className="order-3 md:order-4 relative z-20 w-full max-w-6xl mx-auto rounded-[20px] md:rounded-[40px] overflow-hidden border-[4px] md:border-[12px] border-white/5 shadow-2xl bg-black scale-[1.02] sm:scale-100 mb-12 sm:mb-20 mt-12 sm:mt-16 md:mt-24 -translate-y-5 lg:translate-y-0"
+          className="order-3 md:order-4 relative z-20 w-full max-w-6xl mx-auto rounded-[20px] md:rounded-[40px] border-[4px] md:border-[12px] border-white/10 shadow-2xl bg-black/50 backdrop-blur-sm p-2 md:p-4 scale-[1.02] sm:scale-100 mb-12 sm:mb-20 mt-4 sm:mt-8 md:mt-12 -translate-y-8 lg:-translate-y-12"
         >
-          <div className="absolute inset-0 bg-gradient-to-tr from-blue-900/10 to-transparent pointer-events-none z-0" />
-          <div className="relative w-full h-full">
+          <div className="absolute inset-0 bg-gradient-to-tr from-blue-900/10 to-transparent pointer-events-none z-0 rounded-[16px] md:rounded-[36px]" />
+          <div className="relative w-full h-full rounded-[16px] md:rounded-[32px] overflow-hidden">
             <img 
-              src="/Screenshot 2026-05-17 012801.png"
+              src="/image copy 32.png"
               alt="DEVOCEAN Platform"
-              className="w-full h-auto opacity-90 rounded-[16px] md:rounded-[32px] block"
+              className="w-full h-auto opacity-90 block object-cover"
             />
           </div>
           {/* Glass Overlay on Bottom */}
-          <div className="absolute bottom-0 inset-x-0 h-1/4 bg-gradient-to-t from-black via-black/20 to-transparent z-10 pointer-events-none" />
+          <div className="absolute bottom-0 inset-x-0 h-1/4 bg-gradient-to-t from-black via-black/20 to-transparent z-10 pointer-events-none rounded-b-[20px] md:rounded-b-[40px]" />
         </div>
 
         {/* CTA Buttons */}

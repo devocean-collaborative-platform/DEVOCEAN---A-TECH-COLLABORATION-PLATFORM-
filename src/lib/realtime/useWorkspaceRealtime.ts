@@ -283,7 +283,7 @@ export function useWorkspaceRealtime({
       .on<MessageRow>('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `workspace_id=eq.${workspaceId}` }, (p) => {
         useTeamStore.getState().updateMessage(workspaceId, p.new.id, { is_deleted: p.new.is_deleted ?? false, is_pinned: p.new.is_pinned ?? false })
       })
-      .on<MessageRow>('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages', filter: `workspace_id=eq.${workspaceId}` }, (p) => {
+      .on<MessageRow>('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, (p) => {
         if (p.old?.id) useTeamStore.getState().deleteMessage(workspaceId, p.old.id)
       })
       .on<ReactionRow>('postgres_changes', { event: 'INSERT', schema: 'public', table: 'message_reactions' }, (p) => {

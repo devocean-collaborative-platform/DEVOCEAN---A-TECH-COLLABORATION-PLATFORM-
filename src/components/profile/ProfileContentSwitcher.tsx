@@ -121,7 +121,7 @@ export default function ProfileContentSwitcher({
                         <div className="w-4 h-4 rounded-full bg-[#a352ff] shadow-[0_0_12px_rgba(163,82,255,0.6)] border border-white/20"></div>
                         About
                       </h2>
-                      <p className="text-gray-300/90 leading-[1.7] whitespace-pre-line text-[13px] md:text-[15px] font-medium">{profile.about}</p>
+                      <p className="text-gray-300/90 leading-[1.7] whitespace-pre-line text-[13px] md:text-[15px] font-medium" style={{ fontFamily: 'Manrope, sans-serif' }}>{profile.about}</p>
                     </div>
                   </section>
                 )}
