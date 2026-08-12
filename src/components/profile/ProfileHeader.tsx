@@ -633,23 +633,10 @@ export default function ProfileHeader({
                 </p>
               )}
 
-              {/* Email Visibility */}
-              <div className="mt-3 flex items-center justify-start gap-2">
-                {(profile.show_email_publicly || isOwner) && profile.email ? (
-                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/5 shadow-inner group/email transition-all hover:bg-white/[0.06]">
-                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.6)]" />
-                    <span className="text-[11px] sm:text-[13px] font-medium text-gray-300 truncate max-w-[200px]">
-                      {profile.email}
-                    </span>
-                    {isOwner && !profile.show_email_publicly && (
-                      <span className="text-[9px] font-black text-red-400/60 uppercase tracking-tighter ml-1 border border-red-500/20 px-1.5 rounded bg-red-500/5">Private to you</span>
-                    )}
-                  </div>
-                ) : null}
-              </div>
+              {/* Email block removed per request */}
 
 
-              <div className="mt-3 flex items-center justify-between w-full max-w-md mb-2 bg-black/40 rounded-md p-3 sm:bg-black/50 sm:p-4 sm:rounded-xl sm:mt-10 sm:mb-6 sm:border sm:border-white/10 sm:shadow-lg">
+              <div className="mt-1 flex items-center justify-between w-full max-w-md mb-2 bg-black/40 rounded-md p-3 sm:bg-black/50 sm:p-4 sm:rounded-xl sm:mt-6 sm:mb-6 sm:border sm:border-white/10 sm:shadow-lg">
                 <div className="flex flex-col items-center flex-1">
                   <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
                     {followerCount}
@@ -1109,6 +1096,16 @@ export default function ProfileHeader({
                   <a href={`mailto:${profile.email}`} className="text-[#0070f3] text-xs break-all ml-7 font-normal">{profile.email}</a>
                 </div>
               )}
+              
+              <div className="flex flex-col gap-0.5">
+                <div className="flex items-center gap-3">
+                  <Globe className="w-4 h-4 text-gray-400" />
+                  <span className="text-sm font-semibold text-white">Joined Date</span>
+                </div>
+                <div className="text-[#0070f3] text-xs ml-7 font-normal">
+                  {new Date((profile as any).created_at || new Date()).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                </div>
+              </div>
             </div>
           </motion.div>
           )}

@@ -205,7 +205,7 @@ export function SolutionSection() {
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1000px] h-[1000px] bg-blue-900/10 blur-[150px] rounded-full" />
       </div>
 
-      <div className="max-w-7xl mx-auto px-8 relative z-10">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-8 relative z-10">
         <div className="flex flex-col items-center text-center mb-20">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -236,7 +236,7 @@ export function SolutionSection() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.1 }}
-              className="group relative bg-gradient-to-br from-white/10 via-white/5 to-black/40 backdrop-blur-[40px] rounded-xl p-8 overflow-hidden flex flex-col shadow-[inset_0_1px_2px_rgba(255,255,255,0.5),inset_0_-1px_4px_rgba(0,0,0,0.5),0_20px_40px_rgba(0,0,0,0.8)] transition-all duration-500 border border-white/10 border-t-white/30 border-l-white/20"
+              className="group relative mx-[2px] bg-gradient-to-br from-white/10 via-white/5 to-black/40 backdrop-blur-[40px] rounded-xl p-6 sm:p-8 overflow-hidden flex flex-col shadow-[inset_0_1px_2px_rgba(255,255,255,0.5),inset_0_-1px_4px_rgba(0,0,0,0.5),0_20px_40px_rgba(0,0,0,0.8)] transition-all duration-500 border border-white/10 border-t-white/30 border-l-white/20"
             >
               {/* 3D Shiny Glare */}
               <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-white/10 to-transparent pointer-events-none" />

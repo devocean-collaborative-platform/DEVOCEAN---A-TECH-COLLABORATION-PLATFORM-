@@ -59,8 +59,8 @@ export default function ProfileContentSwitcher({
       {/* ── Tabs Navigation Switcher — Horizontally Scrollable ── */}
       <div className="mt-4 mb-8 w-full">
         {/* Scroll wrapper: scrollable on mobile, centered on desktop */}
-        <div className="overflow-x-auto scrollbar-hide pb-1">
-          <div className="flex items-center gap-1 sm:gap-2 px-4 sm:px-6 py-2.5 rounded-full bg-[#0a0a0a] border border-white/[0.05] shadow-[0_20px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl relative w-max mx-auto min-w-full sm:min-w-0">
+        <div className="pb-1">
+          <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 px-4 sm:px-6 py-2.5 rounded-[24px] bg-[#0a0a0a] border border-white/[0.05] shadow-[0_20px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl relative w-full sm:w-max mx-auto">
             {tabs.map((tab) => (
               <button 
                 key={tab.id}
@@ -111,7 +111,7 @@ export default function ProfileContentSwitcher({
             transition={{ duration: 0.2 }}
           >
             {currentTab === 'overview' && (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {/* About */}
                 {profile.about && (
                   <section className="shiny-3d-card p-5 lg:p-6 group relative overflow-hidden">
@@ -121,7 +121,27 @@ export default function ProfileContentSwitcher({
                         <div className="w-4 h-4 rounded-full bg-[#a352ff] shadow-[0_0_12px_rgba(163,82,255,0.6)] border border-white/20"></div>
                         About
                       </h2>
-                      <p className="text-gray-300/90 leading-[1.7] whitespace-pre-line text-[13px] md:text-[15px] font-medium" style={{ fontFamily: 'Manrope, sans-serif' }}>{profile.about}</p>
+                      <div className="text-gray-300/90 leading-[1.7] whitespace-pre-line text-[13px] md:text-[15px] font-medium" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                        {profile.about.length > 250 ? (
+                          <div x-data="{ expanded: false }">
+                            <p className="line-clamp-4" id={`about-${profile.id}`}>{profile.about}</p>
+                            <button 
+                              onClick={(e) => {
+                                const el = document.getElementById(`about-${profile.id}`);
+                                if(el) {
+                                  el.classList.toggle('line-clamp-4');
+                                  e.currentTarget.innerText = el.classList.contains('line-clamp-4') ? 'MORE' : 'LESS';
+                                }
+                              }}
+                              className="text-emerald-400 font-bold mt-2 hover:underline text-xs tracking-widest uppercase"
+                            >
+                              MORE
+                            </button>
+                          </div>
+                        ) : (
+                          <p>{profile.about}</p>
+                        )}
+                      </div>
                     </div>
                   </section>
                 )}

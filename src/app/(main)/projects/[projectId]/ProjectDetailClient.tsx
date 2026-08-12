@@ -86,7 +86,7 @@ export default function ProjectDetailClient({ project, otherProjects, currentUse
       </div>
       
       {/* Top Banner Image - Responsive Height */}
-      <div className="relative w-full h-[250px] sm:h-[350px] md:h-[480px] lg:h-[540px] rounded-[32px] overflow-hidden mb-10 border border-white/5 bg-[#1b1b20] shadow-2xl">
+      <div className="relative w-full h-[250px] sm:h-[350px] md:h-[480px] lg:h-[540px] overflow-hidden mb-10 border border-white/5 bg-[#1b1b20] shadow-2xl">
         {project.image_url ? (
           <Image 
             src={project.image_url} 
@@ -111,7 +111,7 @@ export default function ProjectDetailClient({ project, otherProjects, currentUse
           
           {/* Header Info */}
           <div className="flex flex-col gap-4">
-            <h1 className="text-[28px] sm:text-[36px] md:text-[48px] lg:text-[56px] font-black font-lexend text-white leading-[1.1] tracking-tight">
+            <h1 className="text-[24px] sm:text-[28px] md:text-[40px] lg:text-[48px] font-black font-lexend text-white leading-[1.1] tracking-tight" style={{ fontFamily: 'Manrope, sans-serif' }}>
               {project.title}
             </h1>
             <div className="flex flex-wrap items-center gap-4 text-sm font-medium">
@@ -134,9 +134,9 @@ export default function ProjectDetailClient({ project, otherProjects, currentUse
               <section className="space-y-4">
                 <div className="flex items-center gap-3">
                   <div className="w-1 h-5 bg-[#b490ff] rounded-full" />
-                  <h2 className="text-[18px] md:text-[22px] font-black font-lexend text-white tracking-wide">Overview</h2>
+                  <h2 className="text-[16px] md:text-[20px] font-black font-lexend text-white tracking-wide" style={{ fontFamily: 'Manrope, sans-serif' }}>Overview</h2>
                 </div>
-                <div className="text-gray-400 leading-relaxed text-[14px] md:text-[15px] whitespace-pre-wrap pl-4">
+                <div className="text-gray-400 leading-relaxed text-[13px] md:text-[14px] whitespace-pre-wrap pl-4" style={{ fontFamily: 'Manrope, sans-serif' }}>
                   {project.detailed_desc || project.description}
                 </div>
               </section>
@@ -147,9 +147,9 @@ export default function ProjectDetailClient({ project, otherProjects, currentUse
               <section className="space-y-4">
                 <div className="flex items-center gap-3">
                   <div className="w-1.5 h-6 bg-[#00E5FF] rounded-full" />
-                  <h2 className="text-[22px] font-black font-lexend text-white tracking-wide">What I learned</h2>
+                  <h2 className="text-[18px] md:text-[20px] font-black font-lexend text-white tracking-wide" style={{ fontFamily: 'Manrope, sans-serif' }}>What I learned</h2>
                 </div>
-                <div className="text-[#a1a1aa] leading-relaxed text-[15px] whitespace-pre-wrap pl-[18px]">
+                <div className="text-[#a1a1aa] leading-relaxed text-[13px] md:text-[14px] whitespace-pre-wrap pl-[18px]" style={{ fontFamily: 'Manrope, sans-serif' }}>
                   {project.what_i_learned}
                 </div>
               </section>
@@ -160,12 +160,12 @@ export default function ProjectDetailClient({ project, otherProjects, currentUse
               <section className="space-y-4">
                 <div className="flex items-center gap-3">
                   <div className="w-1.5 h-6 bg-[#ec4899] rounded-full" />
-                  <h2 className="text-[22px] font-black font-lexend text-white tracking-wide">What it solves</h2>
+                  <h2 className="text-[18px] md:text-[20px] font-black font-lexend text-white tracking-wide" style={{ fontFamily: 'Manrope, sans-serif' }}>What it solves</h2>
                 </div>
-                <div className="bg-[#1b1b20] border border-white/5 rounded-2xl shadow-[8px_8px_16px_rgba(0,0,0,0.5),-8px_-8px_16px_rgba(255,255,255,0.01)] p-6 md:p-8 relative overflow-hidden group transition-all duration-500">
+                <div className="bg-[#1b1b20] border border-white/5 rounded-2xl shadow-[8px_8px_16px_rgba(0,0,0,0.5),-8px_-8px_16px_rgba(255,255,255,0.01)] p-5 md:p-8 relative overflow-hidden group transition-all duration-500">
                   {/* Subtle top-left light source reflection */}
                   <div className="absolute inset-0 block pointer-events-none bg-[linear-gradient(135deg,rgba(255,255,255,0.05)_0%,rgba(255,255,255,0)_40%)] z-0 mix-blend-overlay"></div>
-                  <p className="text-[#a1a1aa] leading-relaxed text-[15px] whitespace-pre-wrap relative z-10">
+                  <p className="text-[#a1a1aa] leading-relaxed text-[13px] md:text-[14px] whitespace-pre-wrap relative z-10" style={{ fontFamily: 'Manrope, sans-serif' }}>
                     {project.description}
                   </p>
                 </div>
@@ -177,12 +177,12 @@ export default function ProjectDetailClient({ project, otherProjects, currentUse
               <section className="space-y-4">
                 <div className="flex items-center gap-3">
                   <div className="w-1.5 h-6 bg-[#3b82f6] rounded-full" />
-                  <h2 className="text-[22px] font-black font-lexend text-white tracking-wide">Experience notes</h2>
+                  <h2 className="text-[18px] md:text-[20px] font-black font-lexend text-white tracking-wide" style={{ fontFamily: 'Manrope, sans-serif' }}>Experience notes</h2>
                 </div>
-                <div className="shiny-3d-card p-6 md:p-8 relative overflow-hidden group transition-all duration-500">
+                <div className="shiny-3d-card p-5 md:p-8 relative overflow-hidden group transition-all duration-500">
                   {/* Subtle top-left light source reflection */}
                   <div className="absolute inset-0 block pointer-events-none bg-[linear-gradient(135deg,rgba(255,255,255,0.05)_0%,rgba(255,255,255,0)_40%)] z-0 mix-blend-overlay"></div>
-                  <p className="text-[#a1a1aa] italic leading-relaxed text-[15px] font-light relative z-10">
+                  <p className="text-[#a1a1aa] italic leading-relaxed text-[13px] md:text-[14px] font-light relative z-10" style={{ fontFamily: 'Manrope, sans-serif' }}>
                     "{project.challenge_note}"
                   </p>
                 </div>
@@ -258,7 +258,7 @@ export default function ProjectDetailClient({ project, otherProjects, currentUse
               <div className="absolute inset-0 block pointer-events-none bg-[linear-gradient(135deg,rgba(255,255,255,0.05)_0%,rgba(255,255,255,0)_40%)] z-0 mix-blend-overlay"></div>
               
               <div className="relative z-10">
-                <h3 className="text-[15px] font-black font-lexend text-white mb-6 tracking-wide">Tech Stack</h3>
+                <h3 className="text-[14px] font-black font-lexend text-white mb-6 tracking-wide" style={{ fontFamily: 'Manrope, sans-serif' }}>Tech Stack</h3>
                 <div className="flex flex-wrap gap-2.5">
                   {project.project_tech_stack.map((t, idx) => {
                     const colors = [
@@ -283,7 +283,7 @@ export default function ProjectDetailClient({ project, otherProjects, currentUse
 
           {/* Links */}
           <div className="bg-[#1b1b20] border border-white/5 rounded-[24px] shadow-[12px_12px_24px_rgba(0,0,0,0.6),-8px_-8px_16px_rgba(255,255,255,0.01)] p-6">
-            <h3 className="text-[15px] font-black font-lexend text-white mb-5 tracking-wide">Links</h3>
+            <h3 className="text-[14px] font-black font-lexend text-white mb-5 tracking-wide" style={{ fontFamily: 'Manrope, sans-serif' }}>Links</h3>
             <div className="space-y-3">
               <a 
                 href={normalizeUrl(project.github_url)} 
@@ -320,7 +320,7 @@ export default function ProjectDetailClient({ project, otherProjects, currentUse
           {/* Relevant Resources */}
           {project.project_resources && project.project_resources.length > 0 && (
             <div className="bg-[#1b1b20] border border-white/5 rounded-[24px] shadow-[12px_12px_24px_rgba(0,0,0,0.6),-8px_-8px_16px_rgba(255,255,255,0.01)] p-6">
-              <h3 className="text-[15px] font-black font-lexend text-white mb-5 tracking-wide">Relevant Resources</h3>
+              <h3 className="text-[14px] font-black font-lexend text-white mb-5 tracking-wide" style={{ fontFamily: 'Manrope, sans-serif' }}>Relevant Resources</h3>
               <div className="space-y-3">
                 {project.project_resources.map((resource) => (
                   <a 
