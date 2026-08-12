@@ -572,10 +572,19 @@ export default function ProfileHeader({
                   )}
                   {domain?.name && (
                     <span 
-                      className="hidden sm:inline-block text-[13px] sm:text-base font-medium tracking-wide px-4 py-1.5 rounded-xl bg-white/[0.03] border border-[#00e5ff]/20 text-[#00e5ff] shadow-[inner_0_1px_0_rgba(255,255,255,0.05),6px_6px_12px_rgba(0,0,0,0.4)] mx-auto sm:mx-0"
+                      className="hidden sm:inline-flex items-center gap-2 text-[13px] sm:text-base font-medium tracking-wide px-4 py-1.5 rounded-xl bg-white/[0.03] border border-[#00e5ff]/20 text-[#00e5ff] shadow-[inner_0_1px_0_rgba(255,255,255,0.05),6px_6px_12px_rgba(0,0,0,0.4)] mx-auto sm:mx-0"
                       style={{ fontFamily: 'Manrope, sans-serif' }}
                     >
                       {domain.name}
+                      {profile.github_verified && profile.github_stars !== undefined && profile.github_stars !== null && (
+                        <span className="inline-flex items-center gap-1 bg-[#2ea44f]/10 border border-[#2ea44f]/30 rounded-md px-1.5 py-0.5 ml-1">
+                          <Github className="w-2.5 h-2.5 text-[#2ea44f]" />
+                          <span className="text-[9px] font-black text-[#2ea44f]">
+                            {(profile.github_stars ?? 0) >= 1000 ? ((profile.github_stars ?? 0) / 1000).toFixed((profile.github_stars ?? 0) % 1000 === 0 ? 0 : 1) + 'K' : profile.github_stars}
+                          </span>
+                          <Star className="w-2 h-2 text-[#2ea44f] fill-[#2ea44f]" />
+                        </span>
+                      )}
                     </span>
                   )}
                 </h1>
@@ -584,10 +593,19 @@ export default function ProfileHeader({
               {domain?.name && (
                 <div className="sm:hidden mt-2 mb-2 flex items-center justify-between w-full">
                   <span 
-                    className="inline-block text-[12px] font-medium tracking-wide px-3 py-1 rounded-lg bg-white/[0.03] border border-[#00e5ff]/20 text-[#00e5ff]"
+                    className="inline-flex items-center gap-2 text-[12px] font-medium tracking-wide px-3 py-1 rounded-lg bg-white/[0.03] border border-[#00e5ff]/20 text-[#00e5ff]"
                     style={{ fontFamily: 'Manrope, sans-serif' }}
                   >
                     {domain.name}
+                    {profile.github_verified && profile.github_stars !== undefined && profile.github_stars !== null && (
+                      <span className="inline-flex items-center gap-1 bg-[#2ea44f]/10 border border-[#2ea44f]/30 rounded-md px-1.5 py-0.5">
+                        <Github className="w-2.5 h-2.5 text-[#2ea44f]" />
+                        <span className="text-[9px] font-black text-[#2ea44f]">
+                          {(profile.github_stars ?? 0) >= 1000 ? ((profile.github_stars ?? 0) / 1000).toFixed((profile.github_stars ?? 0) % 1000 === 0 ? 0 : 1) + 'K' : profile.github_stars}
+                        </span>
+                        <Star className="w-2 h-2 text-[#2ea44f] fill-[#2ea44f]" />
+                      </span>
+                    )}
                   </span>
                   {reviewCount > 0 && (
                     <div className="flex items-center gap-1 text-sm text-white/80">
@@ -635,8 +653,7 @@ export default function ProfileHeader({
 
               {/* Email block removed per request */}
 
-
-              <div className="mt-1 flex items-center justify-between w-full max-w-md mb-2 bg-black/40 rounded-md p-3 sm:bg-black/50 sm:p-4 sm:rounded-xl sm:mt-6 sm:mb-6 sm:border sm:border-white/10 sm:shadow-lg">
+              <div className="mt-1 flex items-center justify-between w-full max-w-md mb-2 bg-black/40 rounded-md p-3 sm:bg-black/50 sm:p-4 sm:rounded-xl sm:mt-3 sm:mb-4 sm:border sm:border-white/10 sm:shadow-lg">
                 <div className="flex flex-col items-center flex-1">
                   <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
                     {followerCount}

@@ -60,7 +60,7 @@ export function VerifiedBadge({
     <div className={cn("inline-flex items-center gap-1.5", className)}>
       <div className="group relative flex items-center">
         {isPro && !isAdminBadge ? (
-          <Shield className={cn("shrink-0", sizeMap[size], "text-[#1D9BF0] fill-[#1D9BF0]/20")} />
+          <Shield className={cn("shrink-0", sizeMap[size], "text-[#1D9BF0] fill-[#1D9BF0]")} />
         ) : (
           <BadgeCheck className={cn("shrink-0", sizeMap[size], colorClass)} />
         )}
@@ -88,23 +88,6 @@ export function VerifiedBadge({
             </div>
           </div>
         )}
-      </div>
-
-      {activeGithubVerified && githubStars !== undefined && githubStars !== null && (
-        <div className="flex items-center gap-1 bg-[#2ea44f]/10 border border-[#2ea44f]/20 rounded-full px-1.5 py-0.5 max-sm:px-2 max-sm:py-0.5 group/gh relative">
-          <Github className="w-2.5 h-2.5 max-sm:w-3 max-sm:h-3 text-[#2ea44f]" />
-          <span className="text-[8px] max-sm:text-[9px] font-black text-[#2ea44f]">
-            {githubStars >= 1000 ? (githubStars / 1000).toFixed(githubStars % 1000 === 0 ? 0 : 1) + 'K' : githubStars}
-          </span>
-          <Star className="w-2 h-2 max-sm:w-2.5 max-sm:h-2.5 text-[#2ea44f] fill-[#2ea44f]" />
-          
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/gh:block z-50 whitespace-nowrap pointer-events-none">
-            <div className="bg-[#0d1117]/90 border border-[#2ea44f]/30 rounded px-2.5 py-1 flex flex-col items-center backdrop-blur-md shadow-xl">
-              <span className="font-lexend text-[9px] font-black text-[#2ea44f] uppercase tracking-widest">GitHub Proof of Work Verified</span>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

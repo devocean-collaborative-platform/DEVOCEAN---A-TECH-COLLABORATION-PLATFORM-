@@ -56,11 +56,11 @@ export function FeatureHighlights() {
               }`}
             >
               {/* Content */}
-              <div className="w-full lg:w-1/2 space-y-6 order-1 lg:order-none pt-4 lg:pt-0">
-                <h2 className={`text-2xl md:text-3xl font-bold text-foreground ${nunito.className}`}>
+              <div className="w-full lg:w-1/2 space-y-4 order-1 lg:order-none pt-4 lg:pt-0">
+                <h2 className={`text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold text-foreground ${nunito.className}`}>
                   {feature.title}
                 </h2>
-                <p className="text-base text-muted-foreground leading-relaxed">
+                <p className="text-xs sm:text-sm md:text-base text-muted-foreground leading-relaxed" style={{ fontFamily: 'Manrope, sans-serif' }}>
                   {feature.description}
                 </p>
               </div>

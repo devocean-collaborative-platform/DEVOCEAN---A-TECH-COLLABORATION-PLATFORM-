@@ -49,18 +49,18 @@ export default function ProfileContentSwitcher({
 
   const tabs = [
     { id: 'overview', label: 'Overview', color: 'bg-brand-cyan shadow-[0_0_15px_rgba(0,229,255,0.5)]' },
-    { id: 'opinions', label: 'Opinions', color: 'bg-brand-purple shadow-[0_0_15px_rgba(163,82,255,0.5)]', count: opinions?.length || 0 },
-    { id: 'projects', label: 'Projects', color: 'bg-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.5)]', count: projects?.length || 0 },
-    { id: 'workspaces', label: 'Workspaces', color: 'bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.5)]', count: workspaces?.length || 0 }
+    { id: 'opinions', label: 'Opinions', color: 'bg-brand-purple shadow-[0_0_15px_rgba(163,82,255,0.5)]' },
+    { id: 'projects', label: 'Projects', color: 'bg-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.5)]' },
+    { id: 'workspaces', label: 'Workspaces', color: 'bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.5)]' }
   ]
 
   return (
     <>
       {/* ── Tabs Navigation Switcher — Horizontally Scrollable ── */}
-      <div className="mt-4 mb-8 w-full">
-        {/* Scroll wrapper: scrollable on mobile, centered on desktop */}
-        <div className="pb-1">
-          <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2 px-4 sm:px-6 py-2.5 rounded-[24px] bg-[#0a0a0a] border border-white/[0.05] shadow-[0_20px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl relative w-full sm:w-max mx-auto">
+      <div className="mt-2 mb-4 w-full">
+        {/* Scroll wrapper: scrollable, centered, no scrollbar */}
+        <div className="overflow-x-auto scrollbar-hide pb-1">
+          <div className="flex items-center gap-1 sm:gap-2 px-4 sm:px-6 py-2.5 rounded-full bg-[#0a0a0a] border border-white/[0.05] shadow-[0_20px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl relative w-max mx-auto min-w-full sm:min-w-0">
             {tabs.map((tab) => (
               <button 
                 key={tab.id}
@@ -78,14 +78,6 @@ export default function ProfileContentSwitcher({
                   <span className="text-[10px] font-lexend font-medium tracking-widest uppercase">
                     {tab.label}
                   </span>
-                  {tab.count !== undefined && (
-                    <span className={cn(
-                      "text-[10px] font-black px-1.5 py-0.5 rounded-md transition-all duration-300",
-                      currentTab === tab.id ? "bg-white/10 text-white" : "bg-white/5 text-gray-700"
-                    )}>
-                      {tab.count}
-                    </span>
-                  )}
                 </div>
                 
                 {/* Underline Indicator */}
@@ -130,12 +122,12 @@ export default function ProfileContentSwitcher({
                                 const el = document.getElementById(`about-${profile.id}`);
                                 if(el) {
                                   el.classList.toggle('line-clamp-4');
-                                  e.currentTarget.innerText = el.classList.contains('line-clamp-4') ? 'MORE' : 'LESS';
+                                  e.currentTarget.innerText = el.classList.contains('line-clamp-4') ? 'more' : 'less';
                                 }
                               }}
-                              className="text-emerald-400 font-bold mt-2 hover:underline text-xs tracking-widest uppercase"
+                              className="text-gray-400/70 font-medium mt-1.5 hover:text-gray-300 text-[10px] tracking-wide lowercase"
                             >
-                              MORE
+                              more
                             </button>
                           </div>
                         ) : (

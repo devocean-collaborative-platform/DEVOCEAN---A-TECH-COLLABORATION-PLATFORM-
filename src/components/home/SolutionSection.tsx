@@ -242,11 +242,11 @@ export function SolutionSection() {
               <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-white/10 to-transparent pointer-events-none" />
               
               <div className="relative z-10 flex-1">
-                <Image src="/image_copy_27.png" alt="Card Avatar" width={48} height={48} className="rounded-full object-cover mb-6 shadow-lg" />
-                <h3 className="text-xl font-lexend font-bold text-white mb-3 group-hover:text-blue-400 transition-colors">
+                <Image src="/image_copy_27.png" alt="Card Avatar" width={40} height={40} className="rounded-full object-cover mb-4 sm:mb-6 shadow-lg" />
+                <h3 className="text-[15px] sm:text-[16px] font-bold text-white mb-2 sm:mb-3 group-hover:text-blue-400 transition-colors" style={{ fontFamily: 'Manrope, sans-serif' }}>
                   {solution.title}
                 </h3>
-                <p className="text-[15px] font-fredoka text-zinc-400 leading-relaxed">
+                <p className="text-[12px] sm:text-[13px] text-zinc-400 leading-relaxed" style={{ fontFamily: 'Manrope, sans-serif' }}>
                   {solution.description}
                 </p>
               </div>
