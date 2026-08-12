@@ -88,7 +88,7 @@ export function VerifiedBadge({
             </div>
           </div>
         )}
+      </div>
     </div>
   )
 }
-
