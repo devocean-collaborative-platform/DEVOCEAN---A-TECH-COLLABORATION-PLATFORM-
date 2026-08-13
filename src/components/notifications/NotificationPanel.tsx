@@ -541,7 +541,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
 
         <div className="flex-1 min-w-0">
           <div className="flex justify-between items-start gap-2">
-            <div className="font-lexend text-[13px] text-gray-900 leading-snug">
+            <div className="font-lexend text-[12px] text-gray-900 leading-snug">
               {type === 'collab_request' && (
                 <div 
                   className="cursor-pointer hover:underline inline-block"
@@ -647,11 +647,11 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
           </div>
 
           <div className="flex items-center gap-2 mt-1">
-            <span className="text-[11px] text-gray-400">{timestampStr}</span>
+            <span className="text-[10px] text-gray-400">{timestampStr}</span>
           </div>
 
           {content && type !== 'new_follower' && (
-            <div className="text-[12px] text-gray-500 mt-2 line-clamp-2">
+            <div className="text-[11px] text-gray-500 mt-2 line-clamp-2">
               {content}
             </div>
           )}
