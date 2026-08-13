@@ -384,8 +384,8 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
         )}
         
         {/* ── Header ──────────────────────────────────────────────────────── */}
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
             <Link href={`/profile/${opinion.user.id}`} className={cn(
               "shrink-0 w-8 h-8 sm:w-10 sm:h-10 shadow-lg relative overflow-hidden rounded-full",
               !isDayMode && "avatar-glow"
@@ -398,7 +398,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                   className="object-cover border-none relative z-10"
                 />
             </Link>
-            <div>
+            <div className="flex-1 min-w-0">
               <Link href={`/profile/${opinion.user.id}`} className="truncate block max-w-[200px] sm:max-w-[300px]">
                 <h4 className={cn(
                   "font-semibold text-[11px] sm:text-sm leading-tight flex items-center gap-1 sm:gap-1.5",
@@ -416,15 +416,15 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               <div className="flex items-center gap-1 sm:gap-2 mt-0.5">
                 {opinion.user.primary_domain && (
                   <span className={cn(
-                    "text-[9px] sm:text-[11px] font-bold tracking-wider uppercase truncate max-w-[100px] sm:max-w-[120px]",
+                    "text-[9px] sm:text-[11px] font-bold tracking-wider uppercase",
                     isDayMode ? "text-[#0A66C2]" : "text-purple-400/90"
                   )}>
                     {opinion.user.primary_domain}
                   </span>
                 )}
-                {opinion.user.primary_domain && <span className={cn("text-[9px] sm:text-xs", isDayMode ? "text-black/10" : "text-white/20")}>•</span>}
+                {opinion.user.primary_domain && <span className={cn("text-[9px] sm:text-xs shrink-0", isDayMode ? "text-black/10" : "text-white/20")}>•</span>}
                 <span className={cn(
-                  "text-[9px] sm:text-xs whitespace-nowrap",
+                  "text-[9px] sm:text-xs whitespace-nowrap shrink-0",
                   isDayMode ? "text-black/40" : "text-muted-foreground"
                 )}>
                   {formatDistanceToNow(new Date(opinion.created_at), { addSuffix: true })}
@@ -432,7 +432,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               </div>
               {(opinion.user as any).tagline && (
                 <p className={cn(
-                  "text-[9px] sm:text-[11px] mt-0.5 sm:mt-1 line-clamp-1 italic max-w-[200px] sm:max-w-[250px]",
+                  "text-[9px] sm:text-[11px] mt-0.5 sm:mt-1 line-clamp-1 italic w-full",
                   isDayMode ? "text-black/30" : "text-white/40"
                 )}>
                   "{opinion.user.tagline}"
@@ -560,8 +560,8 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               <button 
                 onClick={() => setIsReadMore(!isReadMore)}
                 className={cn(
-                  "text-[15px] font-semibold mt-2",
-                  isDayMode ? "text-[#0A66C2] hover:text-[#004182]" : "text-purple-400 hover:text-purple-300"
+                  "text-[13px] font-medium mt-2 transition-colors",
+                  isDayMode ? "text-gray-500 hover:text-gray-700" : "text-gray-400 hover:text-gray-300"
                 )}
               >
                 {isReadMore ? 'Show less' : '...see more'}
@@ -850,7 +850,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                                 )}
                               </Link>
                               {comment.user && (comment.user as any).tagline && (
-                                <span className={cn("text-[11.5px] mt-0.5 line-clamp-1", isDayMode ? "text-[#00000070]" : "text-white/60")}>
+                                <span className={cn("text-[9px] sm:text-[10px] mt-0.5 line-clamp-1", isDayMode ? "text-[#00000070]" : "text-white/60")}>
                                   {(comment.user as any).tagline}
                                 </span>
                               )}
@@ -974,7 +974,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                                             />
                                           </Link>
                                           {reply.user && (reply.user as any).tagline && (
-                                            <span className={cn("text-[11px] mt-0.5 line-clamp-1", isDayMode ? "text-[#00000070]" : "text-white/60")}>
+                                            <span className={cn("text-[9px] sm:text-[10px] mt-0.5 line-clamp-1", isDayMode ? "text-[#00000070]" : "text-white/60")}>
                                               {(reply.user as any).tagline}
                                             </span>
                                           )}

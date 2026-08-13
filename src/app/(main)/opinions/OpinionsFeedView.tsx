@@ -86,6 +86,28 @@ export default function OpinionsFeedView() {
   const [isDayMode, setIsDayMode] = useState(false)
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const debouncedSearchQuery = useDebounce(searchQuery, 300)
+  
+  const [touchStartX, setTouchStartX] = useState<number | null>(null)
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    setTouchStartX(e.targetTouches[0].clientX)
+  }
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX === null) return
+    const touchEndX = e.changedTouches[0].clientX
+    const distance = touchEndX - touchStartX
+    
+    // Swipe Right to open (from left edge)
+    if (distance > 50 && !isSidebarOpen) {
+      setIsSidebarOpen(true)
+    }
+    // Swipe Left to close
+    if (distance < -50 && isSidebarOpen) {
+      setIsSidebarOpen(false)
+    }
+    setTouchStartX(null)
+  }
 
   const [lastSeen, setLastSeen] = useState<Record<string, string>>({})
   const [isClient, setIsClient] = useState(false)
@@ -307,41 +329,20 @@ export default function OpinionsFeedView() {
   if (!isClient) return null
 
   return (
-    <div className={cn(
-      "min-h-screen pt-0 font-lexend relative transition-colors duration-300",
-      isDayMode ? "bg-[#FFFAEF] text-gray-900" : "dark bg-[#050505]"
-    )}>
+    <div 
+      className={cn(
+        "min-h-screen pt-0 font-lexend relative transition-colors duration-300",
+        isDayMode ? "bg-[#FFFAEF] text-gray-900" : "dark bg-[#050505]"
+      )}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
       
       <CreateOpinionModal 
         isOpen={isModalOpen} 
         onClose={() => setIsModalOpen(false)} 
         profile={myProfile}
       />
-
-      {/* ── Sidebar Toggle Button (Mobile/Tablet Only) ── */}
-      <div className="2xl:hidden fixed left-[12px] top-1/2 -translate-y-1/2 z-[300]">
-        <button 
-          onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-          className={cn(
-            "w-[32px] h-[64px] rounded-r-xl flex items-center justify-center cursor-pointer group transition-all transform hover:scale-[1.05]",
-            isDayMode
-              ? "bg-white border-y border-r border-gray-200 shadow-sm"
-              : "bg-gradient-to-r from-[#111] to-[#000] border-y border-r border-white/40 shadow-[3px_0_20px_rgba(255,255,255,0.25),inset_1px_1px_15px_rgba(255,255,255,0.3)] backdrop-blur-md"
-          )}
-        >
-          {isSidebarOpen ? (
-            <ChevronLeft className={cn(
-              "w-5 h-5 transition-transform",
-              isDayMode ? "text-gray-600" : "text-white drop-shadow-[0_0_12px_rgba(255,255,255,1)] group-hover:drop-shadow-[0_0_15px_rgba(255,255,255,1)]"
-            )} />
-          ) : (
-            <ChevronRight className={cn(
-              "w-5 h-5 transition-transform",
-              isDayMode ? "text-gray-600" : "text-white drop-shadow-[0_0_12px_rgba(255,255,255,1)] group-hover:drop-shadow-[0_0_15px_rgba(255,255,255,1)]"
-            )} />
-          )}
-        </button>
-      </div>
 
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 relative flex gap-8 lg:gap-10 items-start pt-[72px] justify-center 2xl:justify-start">
         

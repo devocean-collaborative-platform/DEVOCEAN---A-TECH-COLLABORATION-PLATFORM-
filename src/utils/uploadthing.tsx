@@ -3,8 +3,11 @@
 import React, { useState, useRef } from 'react'
 import { UploadCloud, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
+import imageCompression from 'browser-image-compression'
 
-// ─── Types ───────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Types
+// ─────────────────────────────────────────────────────────────────────────────
 
 export interface UploadResult {
   url: string
@@ -19,16 +22,88 @@ interface UploadThingOptions {
   onUploadError?: (error: Error) => void
 }
 
-// ─── Core upload helper ───────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Compression Config per Endpoint
+//
+// These targets are applied BEFORE the file hits the network.
+// EXIF stripping is handled automatically by browser-image-compression.
+// GIFs are excluded — compression breaks animation frames.
+// Non-image files (PDF, DOCX, etc.) are always passed through unchanged.
+// ─────────────────────────────────────────────────────────────────────────────
 
-async function uploadFileToR2(
-  file: File,
-  endpoint: string
-): Promise<UploadResult> {
-  console.log(`[uploadFileToR2] Starting direct upload via API...`)
-  
+interface CompressionConfig {
+  maxSizeMB: number      // Target max output size in megabytes
+  maxWidthOrHeight: number // Target max dimension in pixels (aspect ratio preserved)
+}
+
+const COMPRESSION_CONFIG: Record<string, CompressionConfig> = {
+  avatarUploader:             { maxSizeMB: 0.3,  maxWidthOrHeight: 512  },
+  opinionImageUploader:       { maxSizeMB: 0.8,  maxWidthOrHeight: 1920 },
+  imageUploader:              { maxSizeMB: 0.8,  maxWidthOrHeight: 1920 },
+  feedbackAttachmentUploader: { maxSizeMB: 0.5,  maxWidthOrHeight: 1280 },
+  messageAttachmentUploader:  { maxSizeMB: 1.0,  maxWidthOrHeight: 1920 },
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Client-Side Compression
+//
+// Runs entirely in the browser — no server bandwidth used for raw files.
+// Skips GIFs (animation would break) and non-image files (PDFs, DOCX, etc.)
+// ─────────────────────────────────────────────────────────────────────────────
+
+async function compressIfImage(file: File, endpoint: string): Promise<File> {
+  // Only compress raster images — skip GIF (animation) and non-images
+  const isCompressibleImage =
+    file.type.startsWith('image/') && file.type !== 'image/gif'
+
+  if (!isCompressibleImage) {
+    return file
+  }
+
+  const config = COMPRESSION_CONFIG[endpoint] ?? COMPRESSION_CONFIG.imageUploader
+
+  try {
+    const originalSizeMB = file.size / 1024 / 1024
+
+    // Skip compression if file is already smaller than the target
+    if (originalSizeMB <= config.maxSizeMB) {
+      return file
+    }
+
+    const compressed = await imageCompression(file, {
+      maxSizeMB: config.maxSizeMB,
+      maxWidthOrHeight: config.maxWidthOrHeight,
+      useWebWorker: true,       // Non-blocking — UI never freezes
+      preserveExif: false,  // ✅ EXIF stripped: removes GPS coords, camera model, etc.
+      fileType: file.type,      // Preserve original format
+    })
+
+    console.log(
+      `[compressIfImage] ${endpoint}: ${originalSizeMB.toFixed(2)}MB → ${(compressed.size / 1024 / 1024).toFixed(2)}MB`
+    )
+
+    // Return as File with original filename preserved
+    return new File([compressed], file.name, { type: compressed.type })
+  } catch (err) {
+    // Compression failed — fall back to original file (server checks will still run)
+    console.warn('[compressIfImage] Compression failed, using original file:', err)
+    return file
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Core Upload Helper
+//
+// Flow: compress (browser) → POST to /api/media/direct (server validates + uploads to R2)
+// ─────────────────────────────────────────────────────────────────────────────
+
+async function uploadFileToR2(file: File, endpoint: string): Promise<UploadResult> {
+  // Step 1: Compress in browser (EXIF stripped, dimensions reduced, size reduced)
+  const processedFile = await compressIfImage(file, endpoint)
+
+  // Step 2: Send compressed file to the hardened backend route
   const formData = new FormData()
-  formData.append('file', file)
+  formData.append('file', processedFile)
   formData.append('endpoint', endpoint)
 
   const res = await fetch('/api/media/direct', {
@@ -52,10 +127,12 @@ async function uploadFileToR2(
     throw new Error('Server returned invalid upload response')
   }
 
-  return { url, key, name: file.name, size: file.size }
+  return { url, key, name: processedFile.name, size: processedFile.size }
 }
 
-// ─── useUploadThing hook ──────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// useUploadThing Hook
+// ─────────────────────────────────────────────────────────────────────────────
 
 export function useUploadThing(endpoint: string, options?: UploadThingOptions) {
   const [isUploading, setIsUploading] = useState(false)
@@ -85,7 +162,9 @@ export function useUploadThing(endpoint: string, options?: UploadThingOptions) {
   return { startUpload, isUploading }
 }
 
-// ─── UploadDropzone ───────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// UploadDropzone Component
+// ─────────────────────────────────────────────────────────────────────────────
 
 interface UploadDropzoneProps {
   endpoint: string
@@ -157,7 +236,7 @@ export function UploadDropzone({
             {isUploading ? (
               <>
                 <Loader2 className="w-7 h-7 text-white/50 animate-spin" />
-                <div className="text-[14px] text-gray-400">Uploading...</div>
+                <div className="text-[14px] text-gray-400">Compressing & uploading...</div>
               </>
             ) : (
               <>
@@ -172,7 +251,9 @@ export function UploadDropzone({
   )
 }
 
-// ─── UploadButton ─────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// UploadButton Component
+// ─────────────────────────────────────────────────────────────────────────────
 
 interface UploadButtonProps {
   endpoint: string
@@ -230,7 +311,7 @@ export function UploadButton({
         {isUploading ? (
           <span className="flex items-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin" />
-            Uploading...
+            Compressing...
           </span>
         ) : (
           content?.button?.({ ready: true }) ?? 'Upload'
@@ -240,7 +321,9 @@ export function UploadButton({
   )
 }
 
-// ─── Standalone uploadFiles helper ───────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Standalone uploadFiles Helper
+// ─────────────────────────────────────────────────────────────────────────────
 
 export async function uploadFiles(endpoint: string, files: File[]): Promise<UploadResult[]> {
   const results: UploadResult[] = []
