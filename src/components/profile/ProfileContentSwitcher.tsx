@@ -59,7 +59,7 @@ export default function ProfileContentSwitcher({
       {/* ── Tabs Navigation Switcher — Horizontally Scrollable ── */}
       <div className="mt-2 mb-4 w-full">
         {/* Scroll wrapper: scrollable, centered, no scrollbar */}
-        <div className="overflow-x-auto scrollbar-hide pb-1">
+        <div className="overflow-x-auto scrollbar-hide pb-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           <div className="flex items-center gap-1 sm:gap-2 px-4 sm:px-6 py-2.5 rounded-full bg-[#0a0a0a] border border-white/[0.05] shadow-[0_20px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl relative w-max mx-auto min-w-full sm:min-w-0">
             {tabs.map((tab) => (
               <button 

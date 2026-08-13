@@ -626,7 +626,7 @@ export default function ProfileHeader({
               {/* Tagline / About */}
               {profile.tagline && (
                 <p 
-                  className="text-white text-[12px] sm:text-[15px] font-medium leading-relaxed max-w-2xl opacity-80 mt-2 mx-0"
+                  className="text-white text-[12px] sm:text-[15px] font-medium leading-relaxed max-w-2xl mt-2 mx-0"
                   style={{ fontFamily: 'Manrope, sans-serif' }}
                 >
                   {profile.tagline || profile.about || "Crafting the future of collaborative architectures on the DEVOCEAN network."}
