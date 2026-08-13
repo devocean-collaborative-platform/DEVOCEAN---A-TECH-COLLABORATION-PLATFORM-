@@ -30,9 +30,9 @@ export function VerifiedBadge({
   if (!showsBadge) return null
 
   const sizeMap = {
-    sm: 'w-[14px] h-[14px]',
-    md: 'w-[18px] h-[18px]',
-    lg: 'w-6 h-6'
+    sm: 'w-[12px] h-[12px]',
+    md: 'w-[14px] h-[14px]',
+    lg: 'w-[18px] h-[18px]'
   }
 
   // Admin always gets cyan badge with priority over pro (even if also pro)
@@ -41,11 +41,11 @@ export function VerifiedBadge({
   const isAdminBadge = !!isAdmin
   
   let colorClass = isAdminBadge
-    ? 'text-[#00D4FF] drop-shadow-[0_0_6px_rgba(0,212,255,0.8)]'
+    ? 'text-white fill-[#00D4FF] drop-shadow-[0_0_6px_rgba(0,212,255,0.8)]'
     : isPro
-    ? 'text-[#3B82F6] drop-shadow-[0_0_6px_rgba(59,130,246,0.7)]'
+    ? 'text-white fill-[#3B82F6] drop-shadow-[0_0_6px_rgba(59,130,246,0.7)]'
     : activeGithubVerified
-    ? 'text-[#2ea44f] drop-shadow-[0_0_6px_rgba(46,164,79,0.5)]'
+    ? 'text-white fill-[#2ea44f] drop-shadow-[0_0_6px_rgba(46,164,79,0.5)]'
     : 'text-gray-400'
 
   let tooltipText = isAdminBadge
@@ -59,11 +59,7 @@ export function VerifiedBadge({
   return (
     <div className={cn("inline-flex items-center gap-1.5", className)}>
       <div className="group relative flex items-center">
-        {isPro && !isAdminBadge ? (
-          <Shield className={cn("shrink-0", sizeMap[size], "text-[#3B82F6] fill-[#3B82F6] drop-shadow-[0_0_6px_rgba(59,130,246,0.7)]")} />
-        ) : (
-          <BadgeCheck className={cn("shrink-0", sizeMap[size], colorClass)} />
-        )}
+        <BadgeCheck className={cn("shrink-0", sizeMap[size], colorClass)} />
 
         {showTooltip && (
           <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block z-50 whitespace-nowrap pointer-events-none">

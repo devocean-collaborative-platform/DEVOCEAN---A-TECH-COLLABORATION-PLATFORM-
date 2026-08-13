@@ -385,9 +385,9 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
         
         {/* ── Header ──────────────────────────────────────────────────────── */}
         <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <Link href={`/profile/${opinion.user.id}`} className={cn(
-              "shrink-0 w-10 h-10 shadow-lg relative overflow-hidden rounded-full",
+              "shrink-0 w-8 h-8 sm:w-10 sm:h-10 shadow-lg relative overflow-hidden rounded-full",
               !isDayMode && "avatar-glow"
             )}>
                 <Image 
@@ -401,7 +401,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
             <div>
               <Link href={`/profile/${opinion.user.id}`} className="truncate block max-w-[200px] sm:max-w-[300px]">
                 <h4 className={cn(
-                  "font-semibold text-[13px] sm:text-sm leading-tight flex items-center gap-1.5",
+                  "font-semibold text-[11px] sm:text-sm leading-tight flex items-center gap-1 sm:gap-1.5",
                   isDayMode ? "text-black" : "text-foreground"
                 )}>
                   {opinion.user.full_name}
@@ -413,18 +413,18 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                   />
                 </h4>
               </Link>
-              <div className="flex items-center gap-2 mt-0.5">
+              <div className="flex items-center gap-1 sm:gap-2 mt-0.5">
                 {opinion.user.primary_domain && (
                   <span className={cn(
-                    "text-[11px] font-bold tracking-wider uppercase truncate max-w-[120px]",
+                    "text-[9px] sm:text-[11px] font-bold tracking-wider uppercase truncate max-w-[100px] sm:max-w-[120px]",
                     isDayMode ? "text-[#0A66C2]" : "text-purple-400/90"
                   )}>
                     {opinion.user.primary_domain}
                   </span>
                 )}
-                {opinion.user.primary_domain && <span className={isDayMode ? "text-black/10" : "text-white/20"}>•</span>}
+                {opinion.user.primary_domain && <span className={cn("text-[9px] sm:text-xs", isDayMode ? "text-black/10" : "text-white/20")}>•</span>}
                 <span className={cn(
-                  "text-xs whitespace-nowrap",
+                  "text-[9px] sm:text-xs whitespace-nowrap",
                   isDayMode ? "text-black/40" : "text-muted-foreground"
                 )}>
                   {formatDistanceToNow(new Date(opinion.created_at), { addSuffix: true })}
@@ -432,7 +432,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               </div>
               {(opinion.user as any).tagline && (
                 <p className={cn(
-                  "text-[11px] mt-1 line-clamp-1 italic max-w-[250px]",
+                  "text-[9px] sm:text-[11px] mt-0.5 sm:mt-1 line-clamp-1 italic max-w-[200px] sm:max-w-[250px]",
                   isDayMode ? "text-black/30" : "text-white/40"
                 )}>
                   "{opinion.user.tagline}"
