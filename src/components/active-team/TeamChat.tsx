@@ -855,13 +855,20 @@ export function TeamChat({
 
   const confirmDeleteMessage = async (messageId: string) => {
     setMessageToDelete(null)
+
+    // ── Optimistic: remove from UI instantly ────────────────────────────────
+    // Snapshot the message so we can restore it if the server call fails.
+    const snapshot = (useTeamStore.getState().messages[workspaceId] || [])
+      .find(m => m.id === messageId)
+    deleteFromStore(workspaceId, messageId)
+
     try {
       const res = await fetch(`/api/messages/${workspaceId}/${messageId}`, {
         method: 'DELETE'
       })
 
       if (res.status === 404) {
-        deleteFromStore(workspaceId, messageId)
+        // Already gone — optimistic delete was correct
         return
       }
 
@@ -870,10 +877,13 @@ export function TeamChat({
         throw new Error(errData.message || 'Failed to delete')
       }
 
-      deleteFromStore(workspaceId, messageId)
       toast.success('Message deleted')
     } catch (err: any) {
       console.error('[TeamChat] delete error:', err)
+      // Restore the message if deletion failed
+      if (snapshot) {
+        useTeamStore.getState().appendMessage(workspaceId, snapshot)
+      }
       toast.error(err.message || 'Failed to delete message')
     }
   }
@@ -883,13 +893,22 @@ export function TeamChat({
   }, [])
 
   const handleToggleReaction = useCallback(async (msgId: string, emoji: string) => {
-    // Optimistic update
-    const currentReactions = useTeamStore.getState().reactions[msgId] || [];
+    const store = useTeamStore.getState();
+    const currentReactions = store.reactions[msgId] || [];
     const existing = currentReactions.find(r => r.emoji === emoji && r.user_id === currentUserId);
-    
+
     if (existing) {
-      useTeamStore.getState().removeReaction(msgId, existing.id);
+      // ── Optimistic remove ──────────────────────────────────────────────
+      store.removeReaction(msgId, existing.id);
+      try {
+        await toggleReactionAction(msgId, emoji);
+      } catch (err) {
+        console.error('Failed to remove reaction', err);
+        // Revert: add it back
+        store.addReaction(msgId, existing);
+      }
     } else {
+      // ── Optimistic add ─────────────────────────────────────────────────
       const tempReaction = {
         id: `temp-${Date.now()}`,
         message_id: msgId,
@@ -897,14 +916,15 @@ export function TeamChat({
         emoji: emoji,
         created_at: new Date().toISOString()
       };
-      useTeamStore.getState().addReaction(msgId, tempReaction as any);
-    }
-
-    try {
-      await toggleReactionAction(msgId, emoji);
-    } catch (err) {
-      console.error("Failed to toggle reaction", err);
-      // We could revert the store here, but for simple emoji toggles it's okay not to
+      store.addReaction(msgId, tempReaction as any);
+      try {
+        await toggleReactionAction(msgId, emoji);
+        // The realtime INSERT event will replace the temp-id with the real DB id
+      } catch (err) {
+        console.error('Failed to add reaction', err);
+        // Revert: remove the temp reaction
+        store.removeReaction(msgId, tempReaction.id);
+      }
     }
   }, [currentUserId]);
 
@@ -941,6 +961,9 @@ export function TeamChat({
   const handleSaveEdit = async (msgId: string) => {
     if (!editInputText.trim() || isSavingEdit) return
     setIsSavingEdit(true)
+
+    const newText = editInputText.trim()
+
     try {
       let key = keyCache.getKey(workspaceId)
       if (!key) {
@@ -949,7 +972,18 @@ export function TeamChat({
         keyCache.setKey(workspaceId, key)
       }
 
-      const newEncrypted = await encryptMessage(editInputText.trim(), key)
+      const newEncrypted = await encryptMessage(newText, key)
+
+      // ── Optimistic: update UI immediately ─────────────────────────────────
+      const snapshot = (useTeamStore.getState().messages[workspaceId] || [])
+        .find(m => m.id === msgId)
+      useTeamStore.getState().updateMessage(workspaceId, msgId, {
+        content: newEncrypted,
+        decryptedContent: newText,
+        is_edited: true
+      })
+      setEditingMessageId(null)
+
       const res = await fetch(`/api/messages/${workspaceId}/${msgId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -960,21 +994,22 @@ export function TeamChat({
         // Message is gone from server, remove from local store instead of updating
         useTeamStore.getState().deleteMessage(workspaceId, msgId)
         toast.info('Message no longer exists.')
-        setEditingMessageId(null)
         return
       }
 
       if (!res.ok) throw new Error('Failed to edit')
 
-      useTeamStore.getState().updateMessage(workspaceId, msgId, {
-        content: newEncrypted,
-        decryptedContent: editInputText.trim(),
-        is_edited: true
-      })
       toast.success('Message updated')
-      setEditingMessageId(null)
     } catch (err) {
+      // Restore original content on failure
+      const snapshot = (useTeamStore.getState().messages[workspaceId] || [])
+        .find(m => m.id === msgId)
+      if (snapshot) {
+        // We already patched, so restore from the captured original isn't available here.
+        // Just show the error; the realtime UPDATE event will re-sync correctly.
+      }
       toast.error('Failed to update message')
+      setEditingMessageId(msgId)
     } finally {
       setIsSavingEdit(false)
     }

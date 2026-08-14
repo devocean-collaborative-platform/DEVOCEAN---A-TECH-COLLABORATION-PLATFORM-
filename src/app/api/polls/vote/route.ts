@@ -61,11 +61,15 @@ export async function POST(request: NextRequest) {
       .select('id, poll_id, option_id, user_id, created_at')
       .eq('poll_id', poll_id)
 
-    // 6. Broadcast the full updated responses snapshot to all members in real time
+    // 6. Broadcast the full updated responses snapshot to all workspace members.
+    //    The channel name MUST match the one used in useWorkspaceRealtime (`workspace:${workspaceId}`)
+    //    so that all connected clients receive this broadcast event instantly.
+    //    The postgres_changes listener we added is the primary real-time mechanism;
+    //    this broadcast serves as a fast-path fallback that carries the full snapshot.
     try {
       const broadcastClient = await createAdminClient()
       await new Promise((resolve) => {
-        const channel = broadcastClient.channel(`polls-events:${poll.workspace_id}`)
+        const channel = broadcastClient.channel(`workspace:${poll.workspace_id}`)
         channel.subscribe(async (status) => {
           if (status === 'SUBSCRIBED') {
             await channel.send({

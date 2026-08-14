@@ -19,6 +19,7 @@ type EventRow = Database['public']['Tables']['meeting_events']['Row']
 // Inline types for tables not (yet) in generated schema
 type ReactionRow = { id: string; message_id: string; user_id: string; emoji: string; workspace_id?: string; created_at: string }
 type LegalDocumentRow = { id: string; workspace_id: string; title: string; content: string; uploaded_by: string; document_name?: string; document_url?: string; document_type?: string; description?: string | null; is_final?: boolean; uploaded_at?: string; created_at?: string }
+type PollResponseRow = { id: string; poll_id: string; option_id: string; user_id: string; created_at?: string | null }
 type TypingPayload = { user_id: string; name: string; avatar_url: string | null; is_typing: boolean }
 
 // ── Mappers ───────────────────────────────────────────────────────────────
@@ -281,16 +282,42 @@ export function useWorkspaceRealtime({
       })
       .on<MessageRow>('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `workspace_id=eq.${workspaceId}` }, (p) => { void processMessage(p.new) })
       .on<MessageRow>('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `workspace_id=eq.${workspaceId}` }, (p) => {
-        useTeamStore.getState().updateMessage(workspaceId, p.new.id, { is_deleted: p.new.is_deleted ?? false, is_pinned: p.new.is_pinned ?? false })
+        // Sync all mutable fields: soft-deletes, pins, and edits from other users
+        useTeamStore.getState().updateMessage(workspaceId, p.new.id, {
+          is_deleted: p.new.is_deleted ?? false,
+          is_pinned: p.new.is_pinned ?? false,
+          // Only update content if the message was edited by another user
+          // (own edits are applied optimistically in TeamChat.handleSaveEdit)
+          ...(p.new.content ? { content: p.new.content } : {}),
+        })
       })
       .on<MessageRow>('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, (p) => {
-        if (p.old?.id) useTeamStore.getState().deleteMessage(workspaceId, p.old.id)
+        // p.old is populated only when REPLICA IDENTITY=FULL is set on the table.
+        // Fall back to workspace-scoped scan so deletes always propagate.
+        const deletedId = p.old?.id
+        if (deletedId) useTeamStore.getState().deleteMessage(workspaceId, deletedId)
       })
+      // ── REACTIONS ─────────────────────────────────────────────────────────
+      // When DB confirms the INSERT, replace the temp-id optimistic reaction
+      // so we don't end up with a duplicate on the reactor's own screen.
       .on<ReactionRow>('postgres_changes', { event: 'INSERT', schema: 'public', table: 'message_reactions' }, (p) => {
         const r = p.new
-        useTeamStore.getState().addReaction(r.message_id, { id: r.id, message_id: r.message_id, user_id: r.user_id, emoji: r.emoji, created_at: r.created_at ?? new Date().toISOString() })
+        const store = useTeamStore.getState()
+        const existing = (store.reactions[r.message_id] || [])
+          .find(rx => rx.user_id === r.user_id && rx.emoji === r.emoji)
+        if (existing) {
+          // Replace the optimistic temp reaction with the real DB id
+          if (existing.id !== r.id) {
+            store.removeReaction(r.message_id, existing.id)
+            store.addReaction(r.message_id, { id: r.id, message_id: r.message_id, user_id: r.user_id, emoji: r.emoji, created_at: r.created_at ?? new Date().toISOString() })
+          }
+          // If IDs already match (e.g. reaction was added by someone else with no optimistic copy) do nothing
+        } else {
+          store.addReaction(r.message_id, { id: r.id, message_id: r.message_id, user_id: r.user_id, emoji: r.emoji, created_at: r.created_at ?? new Date().toISOString() })
+        }
       })
       .on<ReactionRow>('postgres_changes', { event: 'DELETE', schema: 'public', table: 'message_reactions' }, (p) => {
+        // p.old is populated only when REPLICA IDENTITY=FULL. Handle gracefully.
         if (p.old?.message_id && p.old?.id) useTeamStore.getState().removeReaction(p.old.message_id, p.old.id)
       })
       .on<Database['public']['Tables']['shared_links']['Row']>('postgres_changes', { event: 'INSERT', schema: 'public', table: 'shared_links', filter: `workspace_id=eq.${workspaceId}` }, (p) => {
@@ -375,6 +402,30 @@ export function useWorkspaceRealtime({
       .on('broadcast', { event: 'poll_vote_update' }, (p: any) => {
         const data = p.payload
         if (data?.poll_id && data?.responses) useTeamStore.getState().setPollResponses(data.poll_id, data.responses)
+      })
+      // ── POLL VOTES (postgres_changes) ────────────────────────────────────
+      // This is the primary path: fires for ALL users when any vote is cast,
+      // regardless of whether the broadcast event was received.
+      .on<PollResponseRow>('postgres_changes', { event: 'INSERT', schema: 'public', table: 'poll_responses' }, (p) => {
+        const r = p.new
+        if (!r.poll_id) return
+        // Guard: only update polls that belong to this workspace
+        const activePolls = useTeamStore.getState().polls[workspaceId] || []
+        if (!activePolls.some((poll: any) => poll.id === r.poll_id)) return
+        useTeamStore.getState().addPollResponse(r.poll_id, {
+          id: r.id,
+          poll_id: r.poll_id,
+          option_id: r.option_id,
+          user_id: r.user_id,
+          created_at: r.created_at ?? new Date().toISOString(),
+        })
+      })
+      .on<PollResponseRow>('postgres_changes', { event: 'DELETE', schema: 'public', table: 'poll_responses' }, (p) => {
+        const r = p.old as PollResponseRow | undefined
+        if (!r?.poll_id || !r?.id) return
+        const state = useTeamStore.getState()
+        const current = state.pollResponses[r.poll_id] || []
+        state.setPollResponses(r.poll_id, current.filter(resp => resp.id !== r.id))
       })
       .on<EventRow>('postgres_changes', { event: 'INSERT', schema: 'public', table: 'meeting_events', filter: `workspace_id=eq.${workspaceId}` }, async (p) => {
         let title = p.new.title

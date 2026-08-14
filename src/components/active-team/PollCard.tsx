@@ -36,8 +36,19 @@ export function PollCard({ id, question, options, responses, currentUserId, expi
 
   const handleVote = async (optionId: string) => {
     if (isVoting || isExpired) return
+    // Prevent double-clicking the same option the user already voted on
+    if (userVote?.option_id === optionId) return
     setIsVoting(true)
 
+    const store = useTeamStore.getState()
+
+    // ── Snapshot for rollback ──────────────────────────────────────────────
+    const prevResponses = store.pollResponses[id] ?? []
+
+    // ── Optimistic: remove old vote + add new vote immediately ────────────
+    // 1. Remove any existing vote by this user for this poll
+    const filtered = prevResponses.filter(r => r.user_id !== currentUserId)
+    // 2. Add the new vote
     const optimisticResponse = {
       id: `temp-${Date.now()}`,
       poll_id: id,
@@ -45,7 +56,7 @@ export function PollCard({ id, question, options, responses, currentUserId, expi
       user_id: currentUserId,
       created_at: new Date().toISOString(),
     }
-    useTeamStore.getState().addPollResponse(id, optimisticResponse)
+    store.setPollResponses(id, [...filtered, optimisticResponse])
 
     try {
       const res = await fetch('/api/polls/vote', {
@@ -57,6 +68,8 @@ export function PollCard({ id, question, options, responses, currentUserId, expi
       if (!res.ok) throw new Error('Failed to vote')
       toast.success('Vote recorded!')
     } catch {
+      // ── Rollback on failure ────────────────────────────────────────────
+      useTeamStore.getState().setPollResponses(id, prevResponses)
       toast.error('Could not cast vote. Please try again.')
     } finally {
       setIsVoting(false)
