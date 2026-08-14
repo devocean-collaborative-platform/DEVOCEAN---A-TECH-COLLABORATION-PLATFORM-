@@ -63,6 +63,7 @@ interface TeamState {
   setReactions: (messageId: string, reactions: MessageReaction[]) => void;
   addReaction: (messageId: string, reaction: MessageReaction) => void;
   removeReaction: (messageId: string, reactionId: string) => void;
+  removeReactionById: (reactionId: string) => void;
 
   setThreads: (workspaceId: string, threads: DiscussionThread[]) => void;
   addThread: (workspaceId: string, thread: DiscussionThread) => void;
@@ -245,6 +246,18 @@ export const useTeamStore = create<TeamState>((set, get) => ({
       [messageId]: (state.reactions[messageId] || []).filter(r => r.id !== reactionId)
     }
   })),
+  removeReactionById: (reactionId) => set((state) => {
+    const newReactions = { ...state.reactions };
+    let changed = false;
+    for (const [msgId, rxns] of Object.entries(newReactions)) {
+      const filtered = rxns.filter(r => r.id !== reactionId);
+      if (filtered.length !== rxns.length) {
+        newReactions[msgId] = filtered;
+        changed = true;
+      }
+    }
+    return changed ? { reactions: newReactions } : state;
+  }),
 
   setThreads: (workspaceId, threads) => set((state) => ({
     threads: { ...state.threads, [workspaceId]: threads }

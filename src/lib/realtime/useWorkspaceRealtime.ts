@@ -280,6 +280,11 @@ export function useWorkspaceRealtime({
       .on('broadcast', { event: 'new_message' }, (payload: any) => {
         if (payload.payload?.sender_id !== currentUserId) void processMessage(payload.payload)
       })
+      .on('broadcast', { event: 'message_deleted' }, (payload: any) => {
+        if (payload.payload?.messageId) {
+          useTeamStore.getState().deleteMessage(workspaceId, payload.payload.messageId)
+        }
+      })
       .on<MessageRow>('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `workspace_id=eq.${workspaceId}` }, (p) => { void processMessage(p.new) })
       .on<MessageRow>('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `workspace_id=eq.${workspaceId}` }, (p) => {
         // Sync all mutable fields: soft-deletes, pins, and edits from other users
@@ -317,8 +322,10 @@ export function useWorkspaceRealtime({
         }
       })
       .on<ReactionRow>('postgres_changes', { event: 'DELETE', schema: 'public', table: 'message_reactions' }, (p) => {
-        // p.old is populated only when REPLICA IDENTITY=FULL. Handle gracefully.
-        if (p.old?.message_id && p.old?.id) useTeamStore.getState().removeReaction(p.old.message_id, p.old.id)
+        // p.old is populated only when REPLICA IDENTITY=FULL. Usually it only has the primary key (id).
+        if (p.old?.id) {
+          useTeamStore.getState().removeReactionById(p.old.id)
+        }
       })
       .on<Database['public']['Tables']['shared_links']['Row']>('postgres_changes', { event: 'INSERT', schema: 'public', table: 'shared_links', filter: `workspace_id=eq.${workspaceId}` }, (p) => {
         const l = p.new

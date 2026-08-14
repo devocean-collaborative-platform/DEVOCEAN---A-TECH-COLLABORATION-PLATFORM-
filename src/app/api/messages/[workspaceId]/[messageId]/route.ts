@@ -99,6 +99,28 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       }
     }
 
+    // 5. Broadcast deletion to other workspace members manually
+    try {
+      await new Promise((resolve) => {
+        const channel = adminClient.channel(`workspace:${workspaceId}`)
+        channel.subscribe(async (status) => {
+          if (status === 'SUBSCRIBED') {
+            await channel.send({
+              type: 'broadcast',
+              event: 'message_deleted',
+              payload: { messageId }
+            })
+            await adminClient.removeChannel(channel)
+            resolve(true)
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            resolve(false)
+          }
+        })
+      })
+    } catch (broadcastErr) {
+      console.warn('[messages/delete] Broadcast failed:', broadcastErr)
+    }
+
     return new Response(JSON.stringify({ success: true }), { status: 200 })
   } catch (error: any) {
     console.error('[messages/delete] Unhandled error:', error)
