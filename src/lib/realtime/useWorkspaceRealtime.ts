@@ -285,6 +285,22 @@ export function useWorkspaceRealtime({
           useTeamStore.getState().deleteMessage(workspaceId, payload.payload.messageId)
         }
       })
+      .on('broadcast', { event: 'reaction_toggled' }, (payload: any) => {
+        const data = payload.payload
+        if (!data) return
+        if (data.action === 'removed') {
+          useTeamStore.getState().removeReactionById(data.id)
+        } else if (data.action === 'added' && data.reaction) {
+          const r = data.reaction
+          useTeamStore.getState().addReaction(r.message_id, {
+            id: r.id,
+            message_id: r.message_id,
+            user_id: r.user_id,
+            emoji: r.emoji,
+            created_at: r.created_at ?? new Date().toISOString()
+          })
+        }
+      })
       .on<MessageRow>('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `workspace_id=eq.${workspaceId}` }, (p) => { void processMessage(p.new) })
       .on<MessageRow>('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `workspace_id=eq.${workspaceId}` }, (p) => {
         // Sync all mutable fields: soft-deletes, pins, and edits from other users

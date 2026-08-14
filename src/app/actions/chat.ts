@@ -111,7 +111,18 @@ export async function toggleReactionAction(messageId: string, emoji: string) {
       throw new Error('User profile not found')
     }
 
-    // 2. Check if this exact reaction already exists
+    // 2. Fetch the message to get its workspace_id
+    const { data: message } = await admin
+      .from('messages')
+      .select('workspace_id')
+      .eq('id', messageId)
+      .single()
+
+    if (!message) {
+      throw new Error('Message not found')
+    }
+
+    // 3. Check if this exact reaction already exists
     const { data: existingReaction } = await admin
       .from('message_reactions')
       .select('id')
@@ -120,24 +131,61 @@ export async function toggleReactionAction(messageId: string, emoji: string) {
       .eq('emoji', emoji)
       .maybeSingle()
 
+    let broadcastPayload: any = null
+
     if (existingReaction) {
       // Delete existing
       await admin
         .from('message_reactions')
         .delete()
         .eq('id', existingReaction.id)
-      return { success: true, removed: true }
+
+      broadcastPayload = {
+        action: 'removed',
+        id: existingReaction.id,
+        message_id: messageId
+      }
     } else {
       // Insert new
-      await admin
+      const { data: newReaction } = await admin
         .from('message_reactions')
         .insert({
           message_id: messageId,
           user_id: dbUser.id,
           emoji: emoji
         })
-      return { success: true, added: true }
+        .select('*')
+        .single()
+
+      broadcastPayload = {
+        action: 'added',
+        reaction: newReaction
+      }
     }
+
+    // 4. Manually broadcast the event to bypass RLS limitations on postgres_changes DELETE
+    try {
+      await new Promise((resolve) => {
+        const channel = admin.channel(`workspace:${message.workspace_id}`)
+        channel.subscribe(async (status) => {
+          if (status === 'SUBSCRIBED') {
+            await channel.send({
+              type: 'broadcast',
+              event: 'reaction_toggled',
+              payload: broadcastPayload
+            })
+            await admin.removeChannel(channel)
+            resolve(true)
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            resolve(false)
+          }
+        })
+      })
+    } catch (broadcastErr) {
+      console.warn('[toggleReactionAction] Broadcast failed:', broadcastErr)
+    }
+
+    return { success: true, removed: !!existingReaction, added: !existingReaction }
   } catch (err: any) {
     console.error('[toggleReactionAction] error:', err)
     return { success: false, error: err.message }
