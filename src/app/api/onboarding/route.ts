@@ -1,4 +1,4 @@
-import { auth, currentUser } from '@clerk/nextjs/server'
+import { auth, currentUser, clerkClient } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { unauthorizedResponse } from '@/lib/auth'
 import { safeRelinkClerkId } from '@/lib/auth-relink'
@@ -267,7 +267,28 @@ export async function POST(request: Request) {
       }, { status: 500 })
     }
 
-    // STEP 4: Secondary table initialization
+    // STEP 4: Stamp role into Clerk publicMetadata (server-trusted source of truth for middleware)
+    //
+    // WHY: The middleware must enforce role-based page access (client-portal, client-reach)
+    // WITHOUT making a DB call on every request. publicMetadata is set server-side only
+    // and is available in middleware via auth().sessionClaims — zero extra latency.
+    //
+    // SECURITY: publicMetadata can ONLY be written by the backend (clerkClient). The
+    // browser cannot forge or modify it. This is the correct server-authoritative approach.
+    try {
+      const clerk = await clerkClient()
+      await clerk.users.updateUserMetadata(clerkId, {
+        publicMetadata: {
+          role: user_role,           // 'developer' | 'client'
+          onboarding_done: true,
+        },
+      })
+    } catch (metaErr) {
+      // Non-fatal — DB is the source of truth. Middleware will fall back gracefully.
+      console.error('[Onboarding] Failed to stamp Clerk publicMetadata (non-fatal):', metaErr)
+    }
+
+    // STEP 5: Secondary table initialization
     await supabase
       .from('platform_settings')
       .upsert({ user_id: finalUserId }, { onConflict: 'user_id', ignoreDuplicates: true })

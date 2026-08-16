@@ -24,7 +24,7 @@ export const proposalService = {
       .update({ status: ProposalStatus.WITHDRAWN })
       .eq('id', proposalId)
       .select()
-      .single();
+      .maybeSingle();
     if (error) throw error;
     return data as HubProposal;
   },

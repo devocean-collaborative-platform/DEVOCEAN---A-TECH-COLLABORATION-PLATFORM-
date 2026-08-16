@@ -22,12 +22,16 @@ export async function POST(request: NextRequest, { params }: Params) {
 
     const adminClient = await createAdminClient()
     
-    // 1. Verify requester is OWNER (Case-insensitive & Status-agnostic)
+    // 1. Verify requester is the ACTIVE OWNER.
+    //    SECURITY: We MUST filter by status='active' here.
+    //    A removed or transferred user can still have role='owner' in a stale
+    //    DB row. Without this filter, they would pass the isOwner check below.
     const { data: membership } = await adminClient
       .from('workspace_members')
       .select('role')
       .eq('workspace_id', workspaceId)
       .eq('user_id', supabaseUserId)
+      .eq('status', 'active')          // ← SECURITY FIX: only active members qualify
       .maybeSingle()
 
     const { data: workspaceInfo } = await adminClient

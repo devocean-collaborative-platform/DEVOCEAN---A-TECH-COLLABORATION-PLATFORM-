@@ -179,7 +179,7 @@ export async function POST(request: NextRequest) {
         .select('id, role, status')
         .eq('workspace_id', workspace_id)
         .eq('user_id', currentUser.id)
-        .in('status', ['active', 'joined'])
+        .eq('status', 'active')   // SECURITY FIX: 'joined' (pending) users must NOT post — active members only
         .maybeSingle()
 
       if (memberError) {

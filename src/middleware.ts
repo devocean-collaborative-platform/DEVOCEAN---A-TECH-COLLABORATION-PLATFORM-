@@ -29,9 +29,25 @@ const isProtectedRoute = createRouteMatcher([
   '/notifications(.*)',       // Notifications page
   '/saved(.*)',               // Saved profiles
   '/client-reach(.*)',        // Hiring / Job board (developer role)
-  '/client-portal(.*)',       // Client dashboard (client role) — was missing!
+  '/client-portal(.*)',       // Client dashboard (client role)
   '/settings(.*)',            // Settings pages
   '/admin(.*)',               // Admin dashboard and management
+])
+
+// ─── Role-restricted page routes ─────────────────────────────────────────────
+// SECURITY: These matchers enforce server-side role access at the edge.
+// The user's role is read from Clerk publicMetadata (set server-side during
+// onboarding via clerkClient — cannot be forged by the browser).
+// This is a ZERO-LATENCY check: no DB call, no async lookup.
+
+/** Only users with role='client' may access the client portal */
+const isClientOnlyRoute = createRouteMatcher([
+  '/client-portal(.*)',
+])
+
+/** Only users with role='developer' (or 'admin') may access the developer hiring board */
+const isDeveloperOnlyRoute = createRouteMatcher([
+  '/client-reach(.*)',
 ])
 
 // ─── API mutation routes (return 401 JSON if not authenticated) ───────────────
@@ -52,7 +68,7 @@ const isProtectedApiRoute = createRouteMatcher([
 ])
 
 export default clerkMiddleware(async (auth, request) => {
-  // 1. Skip ALL logic for UploadThing immediately. 
+  // 1. Skip ALL logic for UploadThing immediately.
   // This prevents any potential body-parsing or header interference.
   if (request.nextUrl.pathname.startsWith('/api/uploadthing')) {
     return NextResponse.next()
@@ -80,9 +96,9 @@ export default clerkMiddleware(async (auth, request) => {
     }
   }
 
-  const { userId, redirectToSignIn } = await auth()
+  const { userId, redirectToSignIn, sessionClaims } = await auth()
 
-  // 1. Block unauthenticated access to protected API routes
+  // 4. Block unauthenticated access to protected API routes
   if (isProtectedApiRoute(request) && !userId) {
     return NextResponse.json(
       { error: 'Unauthorized', message: 'You must be signed in to perform this action.' },
@@ -90,12 +106,43 @@ export default clerkMiddleware(async (auth, request) => {
     )
   }
 
-  // 2. Redirect unauthenticated users away from protected pages
+  // 5. Redirect unauthenticated users away from protected pages
   if (isProtectedRoute(request) && !userId) {
     return redirectToSignIn({ returnBackUrl: request.url })
   }
 
-  // 3. Refresh Supabase session for PAGE routes only.
+  // ─────────────────────────────────────────────────────────────────────────
+  // 6. ROLE-BASED PAGE ACCESS ENFORCEMENT (server-side, edge-level)
+  //
+  // Reads role from Clerk publicMetadata — set authoritatively by the server
+  // during onboarding. The browser cannot forge publicMetadata.
+  //
+  // If the user hasn't completed onboarding (no metadata yet), we let them
+  // through to the onboarding page; role guards don't apply to that route.
+  // ─────────────────────────────────────────────────────────────────────────
+  if (userId) {
+    // sessionClaims contains the Clerk JWT payload including publicMetadata
+    const userRole = (sessionClaims?.metadata as { role?: string } | undefined)?.role
+
+    // Only enforce once the user has a known role (post-onboarding)
+    if (userRole) {
+      // /client-portal is CLIENT-ONLY — block developers & non-clients
+      if (isClientOnlyRoute(request) && userRole !== 'client') {
+        const redirectUrl = new URL('/client-reach', request.url)
+        redirectUrl.searchParams.set('blocked', 'role')
+        return NextResponse.redirect(redirectUrl)
+      }
+
+      // /client-reach is DEVELOPER-ONLY — block clients
+      if (isDeveloperOnlyRoute(request) && userRole !== 'developer' && userRole !== 'admin') {
+        const redirectUrl = new URL('/client-portal', request.url)
+        redirectUrl.searchParams.set('blocked', 'role')
+        return NextResponse.redirect(redirectUrl)
+      }
+    }
+  }
+
+  // 7. Refresh Supabase session for PAGE routes only.
   // IMPORTANT: Skip this for API routes — this app uses Clerk for auth, not Supabase Auth.
   // Running updateSession on API routes causes the Supabase client to issue redirects
   // when it finds no Supabase session cookie, hijacking authenticated API calls.
@@ -127,4 +174,3 @@ export const config = {
     '/(api|trpc)(.*)',
   ],
 }
-
