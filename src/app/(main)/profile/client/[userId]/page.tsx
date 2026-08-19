@@ -522,7 +522,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
         {/* ═══ SECTION 2: ABOUT CLIENT ═══ */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
           {/* Personal Bio */}
-          <div className="w-full rounded-[24px] p-6 md:p-8 bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] relative overflow-hidden group">
+          <div className="profile-section-card w-full rounded-[24px] p-6 md:p-8 bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] relative overflow-hidden group">
             <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
             <div className="relative z-10">
             <div className="flex items-center gap-2 mb-4">
@@ -536,7 +536,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
           </div>
 
           {/* Company Description */}
-          <div className="w-full rounded-[24px] p-6 md:p-8 bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] relative overflow-hidden group">
+          <div className="profile-section-card w-full rounded-[24px] p-6 md:p-8 bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] relative overflow-hidden group">
             <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
             <div className="relative z-10">
             <div className="flex items-center gap-2 mb-4">

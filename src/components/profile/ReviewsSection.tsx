@@ -165,7 +165,7 @@ export default function ReviewsSection({ reviews, profile, currentUserId, isComp
 
   return (
     <section className={cn(
-      !isCompact && "shiny-3d-card p-8 group relative overflow-hidden font-['Manrope'] max-sm:!bg-[#202A44]"
+      !isCompact && "profile-section-card shiny-3d-card p-8 group relative overflow-hidden font-['Manrope'] max-sm:!bg-[#202A44]"
     )}>
       {!isCompact && (
         <div className="absolute inset-0 block pointer-events-none bg-[linear-gradient(135deg,rgba(255,255,255,0.05)_0%,rgba(255,255,255,0)_40%)] z-0 mix-blend-overlay"></div>

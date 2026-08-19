@@ -33,7 +33,7 @@ export default function OpenSourceSection({ contributions, isOwner, userId }: Op
   if (contributions.length === 0 && !isOwner) return null
 
   return (
-    <section className="shiny-3d-card p-5 sm:p-8 relative overflow-hidden group transition-all duration-500 font-['Manrope'] max-sm:!bg-[#202A44]">
+    <section className="profile-section-card shiny-3d-card p-5 sm:p-8 relative overflow-hidden group transition-all duration-500 font-['Manrope'] max-sm:!bg-[#202A44]">
       
       <div className="relative z-10">
         <div className="flex items-center justify-between mb-8">

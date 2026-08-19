@@ -125,25 +125,25 @@ export function ClientRealtimeStats({
     <>
       {/* ═══ SECTION 3: HIRING PERFORMANCE ═══ */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="rounded-xl p-5 bg-[#111] border border-white/10 shadow-lg flex flex-col justify-center">
+        <div className="profile-section-card rounded-xl p-5 bg-[#111] border border-white/10 shadow-lg flex flex-col justify-center">
           <div className="font-lexend font-bold text-[30px] md:text-[36px] text-brand-cyan leading-none mb-1">
             {totalPosts}
           </div>
           <div className="font-mona text-[13px] text-[#A0A0A0]">Total Posts</div>
         </div>
-        <div className="rounded-xl p-5 bg-[#111] border border-white/10 shadow-lg flex flex-col justify-center">
+        <div className="profile-section-card rounded-xl p-5 bg-[#111] border border-white/10 shadow-lg flex flex-col justify-center">
           <div className="font-lexend font-bold text-[30px] md:text-[36px] text-brand-green leading-none mb-1">
             {totalApproved}
           </div>
           <div className="font-mona text-[13px] text-[#A0A0A0]">Approved Projects</div>
         </div>
-        <div className="rounded-xl p-5 bg-[#111] border border-white/10 shadow-lg flex flex-col justify-center">
+        <div className="profile-section-card rounded-xl p-5 bg-[#111] border border-white/10 shadow-lg flex flex-col justify-center">
           <div className="font-lexend font-bold text-[30px] md:text-[36px] text-brand-purple leading-none mb-1">
             {totalCompleted}
           </div>
           <div className="font-mona text-[13px] text-[#A0A0A0]">Completed Projects</div>
         </div>
-        <div className="rounded-xl p-5 bg-[#111] border border-white/10 shadow-lg flex flex-col justify-center">
+        <div className="profile-section-card rounded-xl p-5 bg-[#111] border border-white/10 shadow-lg flex flex-col justify-center">
           <div className="flex items-end gap-1 mb-1">
             <div className="font-lexend font-bold text-[30px] md:text-[36px] text-brand-amber leading-none">
               {Number(avgRating).toFixed(1)}
@@ -183,7 +183,7 @@ export function ClientRealtimeStats({
         {activePosts.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {activePosts.slice(0, 3).map((post: any) => (
-              <div key={post.id} className="rounded-xl p-5 bg-[#111] border border-brand-purple/20 shadow-lg flex flex-col hover:border-brand-purple/50 transition-colors">
+              <div key={post.id} className="profile-section-card rounded-xl p-5 bg-[#111] border border-brand-purple/20 shadow-lg flex flex-col hover:border-brand-purple/50 transition-colors">
                 <h3 className="font-lexend font-bold text-[15px] text-white mb-2 line-clamp-1">{post.title}</h3>
                 <p className="font-mona text-[13px] text-[#A0A0A0] line-clamp-1 mb-4">{post.summary}</p>
                 <div className="flex flex-wrap gap-1.5 mb-4">
@@ -217,7 +217,7 @@ export function ClientRealtimeStats({
             ))}
           </div>
         ) : (
-          <div className="rounded-xl p-8 bg-[#111] border border-white/10 flex flex-col items-center justify-center text-center">
+          <div className="profile-section-card rounded-xl p-8 bg-[#111] border border-white/10 flex flex-col items-center justify-center text-center">
             <Briefcase className="w-8 h-8 text-[#555555] mb-3" />
             <p className="font-mona text-[#555555]">No active hiring posts at the moment.</p>
           </div>

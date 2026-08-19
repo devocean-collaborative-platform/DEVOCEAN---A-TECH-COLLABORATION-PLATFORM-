@@ -271,6 +271,15 @@
   z-index: 1;
 }
 
+/* ───────────────────────────────────────────────────────────────────────────── */
+/* PROFILE PAGE — Mobile section background (≤ 400px)                           */
+/* ───────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 400px) {
+  .profile-section-card {
+    background-color: #252C35 !important;
+  }
+}
+
 /* Lenis scroll normalization */
 html.lenis, html.lenis body {
   height: auto;

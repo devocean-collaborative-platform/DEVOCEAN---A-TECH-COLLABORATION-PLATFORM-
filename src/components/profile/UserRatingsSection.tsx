@@ -111,7 +111,7 @@ export default function UserRatingsSection({ userId, isOwner }: UserRatingsSecti
 
   return (
     <>
-      <div className="shiny-3d-card p-6 relative overflow-hidden group max-sm:!bg-[#202A44]">
+      <div className="profile-section-card shiny-3d-card p-6 relative overflow-hidden group max-sm:!bg-[#202A44]">
         {/* Top Shine */}
         <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
         
