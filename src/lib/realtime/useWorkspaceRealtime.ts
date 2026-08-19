@@ -317,7 +317,7 @@ export function useWorkspaceRealtime({
         useTeamStore.getState().updateMessage(workspaceId, p.new.id, {
           is_deleted: p.new.is_deleted ?? false,
           is_pinned: p.new.is_pinned ?? false,
-          pinned_by: p.new.pinned_by ?? null,
+          pinned_by: (p.new as any).pinned_by ?? null,
           // Only update content if the message was edited by another user
           // (own edits are applied optimistically in TeamChat.handleSaveEdit)
           ...(p.new.content ? { content: p.new.content } : {}),
