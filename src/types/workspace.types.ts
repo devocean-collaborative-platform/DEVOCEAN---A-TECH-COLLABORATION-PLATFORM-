@@ -16,7 +16,7 @@ export interface Workspace {
   
   // Status
   workspace_status: 'pending' | 'active' | 'completed' | 'cancelled' | 'archived'
-  subscription_status?: 'trial' | 'active' | 'grace_period' | 'warning' | 'blocked' | 'cancelled'
+  subscription_status?: 'trial' | 'active' | 'grace_period' | 'warning' | 'blocked' | 'cancelled' | 'pending_cancellation'
   
   // Project Completion
   completion_message?: string | null
