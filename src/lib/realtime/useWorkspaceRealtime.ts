@@ -319,7 +319,7 @@ export function useWorkspaceRealtime({
           is_pinned: p.new.is_pinned ?? false,
           pinned_by: (p.new as any).pinned_by ?? null,
           is_edited: (p.new as any).is_edited ?? false,
-          updated_at: p.new.updated_at ?? undefined,
+          updated_at: (p.new as any).updated_at ?? undefined,
           // Only update content if the message was edited by another user
           // (own edits are applied optimistically in TeamChat.handleSaveEdit)
           ...(p.new.content ? { content: p.new.content } : {}),
