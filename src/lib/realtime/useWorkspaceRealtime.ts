@@ -302,14 +302,26 @@ export function useWorkspaceRealtime({
         }
       })
       .on<MessageRow>('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `workspace_id=eq.${workspaceId}` }, (p) => { void processMessage(p.new) })
-      .on<MessageRow>('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `workspace_id=eq.${workspaceId}` }, (p) => {
+      .on<MessageRow>('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `workspace_id=eq.${workspaceId}` }, async (p) => {
+        let plaintext = null;
+        if (p.new.content && p.new.is_encrypted) {
+           const key = teamKeyRef.current;
+           if (key) {
+               try { plaintext = await decryptMessage(p.new.content, key); } catch (e) { console.warn('Failed to decrypt updated message', e) }
+           }
+        } else if (p.new.content && !p.new.is_encrypted) {
+           plaintext = p.new.content;
+        }
+
         // Sync all mutable fields: soft-deletes, pins, and edits from other users
         useTeamStore.getState().updateMessage(workspaceId, p.new.id, {
           is_deleted: p.new.is_deleted ?? false,
           is_pinned: p.new.is_pinned ?? false,
+          pinned_by: p.new.pinned_by ?? null,
           // Only update content if the message was edited by another user
           // (own edits are applied optimistically in TeamChat.handleSaveEdit)
           ...(p.new.content ? { content: p.new.content } : {}),
+          ...(plaintext !== null ? { decryptedContent: plaintext } : {}),
         })
       })
       .on<MessageRow>('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, (p) => {

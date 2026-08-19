@@ -358,15 +358,24 @@ async function handleDevProCancelled(
     console.error('[webhook] handleDevProCancelled: sub update failed', subError)
   }
 
-  // Notify user
+  // Notify user and downgrade to free tier
   if (userId) {
+    await supabase
+      .from('users')
+      .update({
+        developer_plan: 'developer_free',
+        is_verified:    false,
+        updated_at:     now,
+      })
+      .eq('id', userId)
+
     await supabase
       .from('notifications')
       .insert({
         user_id:    userId,
         type:       'system_alert',
         title:      'Developer Pro cancelled',
-        message:    'Your Developer Pro subscription has been cancelled. You will retain access until the end of your current billing period.',
+        message:    'Your Developer Pro subscription has been cancelled and you have been moved to the free tier.',
         is_read:    false,
         created_at: now,
       })

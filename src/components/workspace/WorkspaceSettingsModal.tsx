@@ -33,7 +33,7 @@ export function WorkspaceSettingsModal({
   const [isCancelling, setIsCancelling] = useState(false)
   const [showPlanModal, setShowPlanModal] = useState(false)
   // True if subscription is cancelled — seeded from workspace prop, refreshed from DB on open
-  const [isCancelled, setIsCancelled] = useState(workspace.subscription_status === 'cancelled')
+  const [isCancelled, setIsCancelled] = useState(workspace.subscription_status === 'cancelled' || workspace.subscription_status === 'pending_cancellation')
   // null = loading (not yet fetched). After fetch it becomes 'automatic' or 'manual'.
   const [paymentMode, setPaymentMode] = useState<'automatic' | 'manual' | null>(null)
 
@@ -45,7 +45,7 @@ export function WorkspaceSettingsModal({
         .then(res => res.ok ? res.json() : null)
         .then(data => {
           if (data) {
-            setIsCancelled(data.status === 'cancelled')
+            setIsCancelled(data.status === 'cancelled' || data.status === 'pending_cancellation')
             if (data.payment_mode) setPaymentMode(data.payment_mode)
           }
         })

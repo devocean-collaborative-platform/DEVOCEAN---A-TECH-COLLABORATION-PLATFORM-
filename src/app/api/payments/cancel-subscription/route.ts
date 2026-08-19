@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     if (plan_key === 'developer_pro') {
       await supabase
         .from('user_developer_subscriptions')
-        .update({ status: 'cancelled', cancelled_at: now, updated_at: now })
+        .update({ status: 'pending_cancellation', cancelled_at: now, updated_at: now })
         .eq('razorpay_subscription_id', subscriptionId)
     } else {
       // Source of truth read by /api/payments/workspace/limits

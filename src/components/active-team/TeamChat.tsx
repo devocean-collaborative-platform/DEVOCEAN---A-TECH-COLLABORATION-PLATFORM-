@@ -692,7 +692,7 @@ export function TeamChat({
   }, [isRefreshing, workspaceId, isConnected, router]);
 
   const handleCopyMessage = useCallback((msg: DecryptedMessage) => {
-    const textToCopy = msg.decryptedContent || msg.content;
+    const textToCopy = msg.is_encrypted && !msg.decryptedContent ? '🔒 Encrypted Message' : (msg.decryptedContent || msg.content);
     navigator.clipboard.writeText(textToCopy)
       .then(() => toast.success('Message copied to clipboard'))
       .catch(() => toast.error('Failed to copy message'));
@@ -930,7 +930,7 @@ export function TeamChat({
 
   const handleStartEdit = (msg: DecryptedMessage) => {
     setEditingMessageId(msg.id)
-    setEditInputText(msg.decryptedContent || msg.content)
+    setEditInputText(msg.is_encrypted && !msg.decryptedContent ? '' : (msg.decryptedContent || msg.content))
   }
 
   
@@ -1500,7 +1500,7 @@ export function TeamChat({
                       Pinned Message {pinnedMsgs.length > 1 ? `(${(activePinIndex % pinnedMsgs.length) + 1}/${pinnedMsgs.length})` : ''}
                     </span>
                     <span className="text-[13px] text-white/80 font-mona truncate w-full">
-                      {pinnedMsg.message_type === 'image' ? '📸 Image' : pinnedMsg.decryptedContent || pinnedMsg.content}
+                      {pinnedMsg.message_type === 'image' ? '📸 Image' : (pinnedMsg.is_encrypted && !pinnedMsg.decryptedContent ? '🔒 Encrypted Message' : (pinnedMsg.decryptedContent || pinnedMsg.content))}
                     </span>
                   </div>
                   {pinnedMsg.pinned_by === currentUserId && (
@@ -1597,7 +1597,7 @@ export function TeamChat({
                           <div className="shrink-0 flex items-center gap-2 bg-[#1A1A1A] border border-white/10 px-5 py-2 rounded-2xl shadow-xl">
                             <ShieldAlert className="w-3.5 h-3.5 text-brand-purple animate-pulse" />
                             <span className="font-sans text-[14px] md:text-[15px] text-white/90 leading-tight">
-                              {msg.decryptedContent || msg.content}
+                              {msg.is_encrypted && !msg.decryptedContent ? '🔒 Encrypted Message' : (msg.decryptedContent || msg.content)}
                             </span>
                           </div>
                           <div className="flex-1 h-px bg-white/6" />
@@ -1935,7 +1935,7 @@ export function TeamChat({
                                     repliedMsg.decryptedContent?.includes('"type":"code_review_request"') || 
                                     repliedMsg.content?.includes('"type":"code_review_request"')
                                     
-                                  const previewText = isCodeReview ? 'Requested a code review' : (repliedMsg.decryptedContent || repliedMsg.content || 'Original message...')
+                                  const previewText = isCodeReview ? 'Requested a code review' : ((repliedMsg.is_encrypted && !repliedMsg.decryptedContent) ? '🔒 Encrypted Message' : (repliedMsg.decryptedContent || repliedMsg.content || 'Original message...'))
 
                                   return (
                                     <div
@@ -2051,7 +2051,7 @@ export function TeamChat({
                                           (msg.message_type === 'code_review' || 
                                            msg.decryptedContent?.includes('"type":"code_review_request"') || 
                                            msg.content?.includes('"type":"code_review_request"')) ? 'Requested a code review ↓' :
-                                            <ChatTextContent text={msg.decryptedContent || msg.content} />}
+                                            <ChatTextContent text={msg.is_encrypted && !msg.decryptedContent ? '🔒 Encrypted Message' : (msg.decryptedContent || msg.content)} />}
                                     </div>
                                   )}
 
@@ -2128,7 +2128,7 @@ export function TeamChat({
                                                 <span className="font-lexend font-medium text-[10px] text-white/80">{reply.sender?.full_name}</span>
                                                 <span className="font-mona text-[9px] text-white/30">{new Date(reply.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                                               </div>
-                                              <p className="font-sans text-[12px] text-white/90 whitespace-pre-wrap leading-relaxed break-words">{reply.decryptedContent || reply.content}</p>
+                                              <p className="font-sans text-[12px] text-white/90 whitespace-pre-wrap leading-relaxed break-words">{reply.is_encrypted && !reply.decryptedContent ? '🔒 Encrypted Message' : (reply.decryptedContent || reply.content)}</p>
                                             </div>
                                           </div>
                                         ))}
@@ -2162,7 +2162,7 @@ export function TeamChat({
                                     <div className="mt-3">
                                       <MeetingEventCard
                                         eventId={event?.id}
-                                        title={event?.title || msg.decryptedContent || 'Encrypted Event'}
+                                        title={event?.title || (msg.is_encrypted && !msg.decryptedContent ? '🔒 Encrypted Message' : msg.decryptedContent) || 'Encrypted Event'}
                                         description={event?.description}
                                         startTime={event?.starts_at || msg.created_at || new Date().toISOString()}
                                         endTime={event?.ends_at}
@@ -2275,7 +2275,7 @@ export function TeamChat({
                           <span className="font-lexend font-bold text-[11px] text-[#7B2FFF] uppercase tracking-wide">Replying to {replyingToMessage.sender?.full_name || 'Someone'}</span>
                         </div>
                         <p className="font-sans text-[12px] text-white/60 line-clamp-2 break-words leading-snug">
-                          {replyingToMessage.decryptedContent || replyingToMessage.content}
+                          {replyingToMessage.is_encrypted && !replyingToMessage.decryptedContent ? '🔒 Encrypted Message' : (replyingToMessage.decryptedContent || replyingToMessage.content)}
                         </p>
                       </div>
                       <button onClick={() => setReplyingToMessage(null)} className="p-1 text-white/40 hover:text-white hover:bg-white/10 rounded transition-colors shrink-0" title="Cancel Reply">

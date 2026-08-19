@@ -344,7 +344,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                           <button 
                             className="flex items-center gap-2 px-3 py-2 text-xs text-white/80 hover:bg-white/5 hover:text-white w-full text-left transition-colors"
                             onClick={() => {
-                              const content = msg.decryptedContent || msg.content;
+                              const content = msg.is_encrypted && !msg.decryptedContent ? '🔒 Encrypted Message' : (msg.decryptedContent || msg.content);
                               if (content && !content.includes('"type":"code_review_request"')) {
                                 navigator.clipboard.writeText(content);
                                 toast.success('Copied!');
@@ -404,7 +404,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                   >
                     {msg.decryptedContent?.includes('"type":"code_review_request"') || msg.content?.includes('"type":"code_review_request"') 
                       ? 'Requested a code review ↓'
-                      : (msg.decryptedContent || msg.content)
+                      : (msg.is_encrypted && !msg.decryptedContent ? '🔒 Encrypted Message' : (msg.decryptedContent || msg.content))
                     }
                   </div>
 
@@ -442,7 +442,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
           <div className="flex items-center justify-between bg-white/5 border-l-2 border-brand-purple px-4 py-2 rounded-t-xl mb-1 text-xs">
             <div className="flex flex-col max-w-[80%]">
               <span className="font-bold text-brand-purple">Replying to {replyingTo.sender?.full_name || 'Someone'}</span>
-              <span className="text-white/60 truncate">{replyingTo.decryptedContent || replyingTo.content}</span>
+              <span className="text-white/60 truncate">{replyingTo.is_encrypted && !replyingTo.decryptedContent ? '🔒 Encrypted Message' : (replyingTo.decryptedContent || replyingTo.content)}</span>
             </div>
             <button onClick={() => setReplyingTo(null)} className="text-white/40 hover:text-white p-1">
               <X className="w-4 h-4" />
@@ -539,7 +539,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                       </span>
                     </div>
                     <div className="px-4 py-2.5 rounded-2xl rounded-tl-none bg-white/5 border border-white/5 text-[15px] text-white/90 whitespace-pre-wrap break-words max-w-full">
-                      {parentMsg.decryptedContent || parentMsg.content}
+                      {parentMsg.is_encrypted && !parentMsg.decryptedContent ? '🔒 Encrypted Message' : (parentMsg.decryptedContent || parentMsg.content)}
                     </div>
                   </div>
                 </div>
@@ -565,7 +565,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
                         </span>
                       </div>
                       <div className="text-[15px] text-white/90 whitespace-pre-wrap break-words max-w-full pl-1">
-                        {reply.decryptedContent || reply.content}
+                        {reply.is_encrypted && !reply.decryptedContent ? '🔒 Encrypted Message' : (reply.decryptedContent || reply.content)}
                       </div>
                     </div>
                   </div>

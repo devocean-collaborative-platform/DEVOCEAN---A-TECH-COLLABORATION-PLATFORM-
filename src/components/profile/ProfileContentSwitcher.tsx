@@ -106,7 +106,7 @@ export default function ProfileContentSwitcher({
               <div className="space-y-3">
                 {/* About */}
                 {profile.about && (
-                  <section className="shiny-3d-card p-5 lg:p-6 group relative overflow-hidden">
+                  <section className="shiny-3d-card p-5 lg:p-6 group relative overflow-hidden font-['Manrope'] max-sm:bg-[#202A44]">
                     <div className="absolute inset-0 block pointer-events-none bg-[linear-gradient(135deg,rgba(255,255,255,0.05)_0%,rgba(255,255,255,0)_40%)] z-0 mix-blend-overlay"></div>
                     <div className="relative z-10">
                       <h2 className="text-[16px] font-medium text-white mb-5 flex items-center gap-3 tracking-wide">
@@ -140,7 +140,7 @@ export default function ProfileContentSwitcher({
 
                 {/* Hobbies / Extra Talents */}
                 {hobbies.length > 0 && (
-                  <section className="shiny-3d-card p-5 lg:p-6 group relative overflow-hidden font-lexend">
+                  <section className="shiny-3d-card p-5 lg:p-6 group relative overflow-hidden font-['Manrope'] max-sm:bg-[#202A44]">
                     <div className="absolute inset-0 block pointer-events-none bg-[linear-gradient(135deg,rgba(255,255,255,0.05)_0%,rgba(255,255,255,0)_40%)] z-0 mix-blend-overlay"></div>
                     <div className="relative z-10">
                       <h2 className="text-[16px] font-medium text-white mb-5 flex items-center gap-3 tracking-wide">

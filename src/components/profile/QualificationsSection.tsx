@@ -35,7 +35,7 @@ export default function QualificationsSection({ education, certificates, isOwner
   if (education.length === 0 && certificates.length === 0 && !isOwner) return null
 
   return (
-    <section className="shiny-3d-card p-5 sm:p-8 group transition-all duration-500 relative overflow-hidden">
+    <section className="shiny-3d-card p-5 sm:p-8 group transition-all duration-500 relative overflow-hidden font-['Manrope'] max-sm:bg-[#202A44]">
       {/* Subtle top-left light source reflection */}
       <div className="absolute inset-0 block pointer-events-none bg-[linear-gradient(135deg,rgba(255,255,255,0.05)_0%,rgba(255,255,255,0)_40%)] z-0 mix-blend-overlay"></div>
       
