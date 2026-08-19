@@ -124,7 +124,7 @@ export default function TechEcosystemSidebar({ userId, techStack, skills, langua
     <div className="space-y-5">
       {/* Core Stack */}
       {coreStack.length > 0 && (
-        <div className="shiny-3d-card p-5 group transition-all max-sm:bg-[#202A44]">
+        <div className="shiny-3d-card p-5 group transition-all max-sm:!bg-[#202A44]">
           <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 transition-opacity duration-500"></div>
           <div className="relative z-10">
           <h3 className="text-xs font-semibold text-white/50 uppercase tracking-widest mb-4">
@@ -223,7 +223,7 @@ export default function TechEcosystemSidebar({ userId, techStack, skills, langua
 
       {/* Active Collaborations */}
       {activeWorkspaces.length > 0 && (
-        <div className="shiny-3d-card p-5 group transition-all max-sm:bg-[#202A44]">
+        <div className="shiny-3d-card p-5 group transition-all max-sm:!bg-[#202A44]">
           <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 transition-opacity duration-500"></div>
           <div className="relative z-10">
             <h3 className="text-xs font-semibold text-white/50 uppercase tracking-widest mb-4">

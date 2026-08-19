@@ -111,7 +111,7 @@ export default function UserRatingsSection({ userId, isOwner }: UserRatingsSecti
 
   return (
     <>
-      <div className="shiny-3d-card p-6 relative overflow-hidden group max-sm:bg-[#202A44]">
+      <div className="shiny-3d-card p-6 relative overflow-hidden group max-sm:!bg-[#202A44]">
         {/* Top Shine */}
         <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
         
@@ -182,7 +182,7 @@ export default function UserRatingsSection({ userId, isOwner }: UserRatingsSecti
       {/* Rating Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="shiny-3d-card w-full max-w-sm overflow-hidden relative border-white/20 max-sm:bg-[#202A44]">
+          <div className="shiny-3d-card w-full max-w-sm overflow-hidden relative border-white/20 max-sm:!bg-[#202A44]">
             
             <div className="p-6">
               <h3 className="text-white font-bold text-lg mb-1">Evaluate Peer</h3>
