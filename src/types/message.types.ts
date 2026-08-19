@@ -28,6 +28,7 @@ export interface Message {
   is_system_message?: boolean
   
   created_at: string
+  updated_at?: string | null
 }
 
 export interface DiscussionThread {
