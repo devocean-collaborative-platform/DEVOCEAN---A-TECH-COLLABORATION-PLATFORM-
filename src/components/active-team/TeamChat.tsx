@@ -984,6 +984,15 @@ export function TeamChat({
       })
       setEditingMessageId(null)
 
+      if (broadcastMessage) {
+        broadcastMessage({
+          _event_name: 'message_edited',
+          id: msgId,
+          content: newEncrypted,
+          decryptedContent: newText
+        })
+      }
+
       const res = await fetch(`/api/messages/${workspaceId}/${msgId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },

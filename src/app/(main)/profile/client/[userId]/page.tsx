@@ -392,7 +392,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   return (
     <div className="min-h-screen bg-black text-white pt-24 pb-24">
       {/* ═══ SECTION 1: HEADER INFO ═══ */}
-      <div className="w-full relative">
+      <div className="w-full relative max-[400px]:bg-[#1A2028] max-[400px]:rounded-b-2xl max-[400px]:pb-4">
         {/* Banner */}
         <div 
           className="w-full h-[200px] sm:h-[280px] md:h-[350px] lg:h-[450px] relative overflow-hidden transition-all duration-500 group/banner"
@@ -402,7 +402,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
             backgroundPosition: 'center 40%',
           }}
         >
-          <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-100" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-100 max-[400px]:from-[#1A2028]" />
           <div className="absolute inset-0 bg-black/20 group-hover/banner:bg-black/0 transition-colors duration-700" />
         </div>
 
@@ -413,7 +413,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
             <div className="flex flex-col md:flex-row gap-4 md:gap-6 items-center md:items-end text-center md:text-left">
               {/* Avatar */}
               <div className="relative">
-                <div className="w-24 h-24 md:w-32 md:h-32 rounded-full border-4 border-black overflow-hidden bg-surface-dark flex-shrink-0 relative">
+                <div className="w-24 h-24 md:w-32 md:h-32 rounded-full border-4 border-black max-[400px]:border-[#1A2028] overflow-hidden bg-surface-dark flex-shrink-0 relative">
                   {profile.avatar_url ? (
                     <img 
                       src={profile.avatar_url} 
@@ -518,11 +518,11 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 md:space-y-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 md:space-y-8 max-[400px]:px-2 max-[400px]:mt-4">
         {/* ═══ SECTION 2: ABOUT CLIENT ═══ */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
           {/* Personal Bio */}
-          <div className="profile-section-card w-full rounded-[24px] p-6 md:p-8 bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] relative overflow-hidden group">
+          <div className="profile-section-card w-full rounded-[24px] p-6 md:p-8 bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] relative overflow-hidden group max-[400px]:bg-[#1A2028]">
             <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
             <div className="relative z-10">
             <div className="flex items-center gap-2 mb-4">
@@ -536,7 +536,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
           </div>
 
           {/* Company Description */}
-          <div className="profile-section-card w-full rounded-[24px] p-6 md:p-8 bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] relative overflow-hidden group">
+          <div className="profile-section-card w-full rounded-[24px] p-6 md:p-8 bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] relative overflow-hidden group max-[400px]:bg-[#1A2028]">
             <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
             <div className="relative z-10">
             <div className="flex items-center gap-2 mb-4">

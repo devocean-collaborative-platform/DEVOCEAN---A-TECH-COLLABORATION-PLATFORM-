@@ -280,6 +280,16 @@ export function useWorkspaceRealtime({
       .on('broadcast', { event: 'new_message' }, (payload: any) => {
         if (payload.payload?.sender_id !== currentUserId) void processMessage(payload.payload)
       })
+      .on('broadcast', { event: 'message_edited' }, (payload: any) => {
+        const data = payload.payload;
+        if (data && data.id) {
+           useTeamStore.getState().updateMessage(workspaceId, data.id, {
+             content: data.content,
+             decryptedContent: data.decryptedContent,
+             is_edited: true
+           });
+        }
+      })
       .on('broadcast', { event: 'message_deleted' }, (payload: any) => {
         if (payload.payload?.messageId) {
           useTeamStore.getState().deleteMessage(workspaceId, payload.payload.messageId)
@@ -528,12 +538,13 @@ export function useWorkspaceRealtime({
     })
   }, [isConnected, currentUserId])
 
-  const broadcastMessage = useCallback(async (msg: MessageRow) => {
+  const broadcastMessage = useCallback(async (msg: MessageRow | any) => {
     if (!channelRef.current || !isConnected) return false
     try {
+      const eventName = msg._event_name || 'new_message';
       const resp = await channelRef.current.send({
         type: 'broadcast',
-        event: 'new_message',
+        event: eventName,
         payload: msg
       })
       return resp === 'ok'

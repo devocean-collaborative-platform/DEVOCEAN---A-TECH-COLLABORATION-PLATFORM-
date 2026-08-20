@@ -334,29 +334,31 @@ export default async function ProfilePage({ params, searchParams }: Props) {
         <div className="px-0 md:px-12 lg:px-20 xl:px-32 py-0 sm:py-4 md:py-0">
 
         {/* ── Profile Header (Full Width) ── */}
-        <ProfileHeader
-          profile={{
-            ...profile,
-            is_admin: isAdmin,
-            subscription_tier: subscriptionTier,
-            overall_rating: computedOverallRating,
-            review_count: computedReviewCount,
-            email: profile.email,
-            show_email_publicly: profile.show_email_publicly
-          } as any}
-          isOwner={isOwner}
-          currentUserId={currentUserId}
-          currentUserRole={(viewerRole as "developer" | "client" | "admin") || undefined}
-          activeWorkspaceCount={activeWorkspacesCount}
-          totalWorkspaceCount={totalWorkspacesCount}
-          projectCount={totalProjectsCount || 0}
-          opinionCount={totalOpinionsCount || 0}
-        />
+        <div className="max-[400px]:bg-[#1A2028] max-[400px]:rounded-b-2xl">
+          <ProfileHeader
+            profile={{
+              ...profile,
+              is_admin: isAdmin,
+              subscription_tier: subscriptionTier,
+              overall_rating: computedOverallRating,
+              review_count: computedReviewCount,
+              email: profile.email,
+              show_email_publicly: profile.show_email_publicly
+            } as any}
+            isOwner={isOwner}
+            currentUserId={currentUserId}
+            currentUserRole={(viewerRole as "developer" | "client" | "admin") || undefined}
+            activeWorkspaceCount={activeWorkspacesCount}
+            totalWorkspaceCount={totalWorkspacesCount}
+            projectCount={totalProjectsCount || 0}
+            opinionCount={totalOpinionsCount || 0}
+          />
+        </div>
 
         {/* ── Content Switcher (Instant Tabs) ── */}
-        <div className="mt-4 flex flex-col lg:flex-row gap-8">
+        <div className="mt-4 flex flex-col lg:flex-row gap-8 max-[400px]:px-2">
           {/* LEFT: Main content */}
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 max-[400px]:bg-[#1A2028] max-[400px]:rounded-2xl max-[400px]:p-3">
             <ProfileContentSwitcher 
               userId={userId}
               isOwner={isOwner}
@@ -380,7 +382,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           </div>
 
           {/* RIGHT: Sidebar */}
-          <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 space-y-6 pt-0">
+          <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 space-y-6 pt-0 max-[400px]:bg-[#1A2028] max-[400px]:rounded-2xl max-[400px]:p-3">
             <TechEcosystemSidebar
               userId={userId}
               isOwner={isOwner}
