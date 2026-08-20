@@ -330,35 +330,48 @@ export default async function ProfilePage({ params, searchParams }: Props) {
 
   return (
     <div className="min-h-screen bg-[#060606] pt-16 md:pt-24 pb-20 font-lexend">
+      <style dangerouslySetInnerHTML={{__html: `
+        @media (max-width: 400px) {
+          .profile-mobile-content .profile-section-card,
+          .profile-mobile-content .shiny-3d-card,
+          .profile-mobile-content .reviews-section-container,
+          .profile-mobile-content [class*="bg-[#161616]"],
+          .profile-mobile-content [class*="bg-[#1b1b20]"],
+          .profile-mobile-content [class*="bg-[#0a0a0c]"],
+          .profile-mobile-content [class*="bg-[#111113]"],
+          .profile-mobile-content [class*="bg-[#202A44]"],
+          .profile-mobile-content [class*="bg-[#0a0a0a]"] {
+            background-color: #1A2028 !important;
+          }
+        }
+      `}} />
       <div className="max-w-[1440px] mx-auto">
         <div className="px-0 md:px-12 lg:px-20 xl:px-32 py-0 sm:py-4 md:py-0">
 
         {/* ── Profile Header (Full Width) ── */}
-        <div className="max-[400px]:bg-[#1A2028] max-[400px]:rounded-b-2xl">
-          <ProfileHeader
-            profile={{
-              ...profile,
-              is_admin: isAdmin,
-              subscription_tier: subscriptionTier,
-              overall_rating: computedOverallRating,
-              review_count: computedReviewCount,
-              email: profile.email,
-              show_email_publicly: profile.show_email_publicly
-            } as any}
-            isOwner={isOwner}
-            currentUserId={currentUserId}
-            currentUserRole={(viewerRole as "developer" | "client" | "admin") || undefined}
-            activeWorkspaceCount={activeWorkspacesCount}
-            totalWorkspaceCount={totalWorkspacesCount}
-            projectCount={totalProjectsCount || 0}
-            opinionCount={totalOpinionsCount || 0}
-          />
-        </div>
+        <ProfileHeader
+          profile={{
+            ...profile,
+            is_admin: isAdmin,
+            subscription_tier: subscriptionTier,
+            overall_rating: computedOverallRating,
+            review_count: computedReviewCount,
+            email: profile.email,
+            show_email_publicly: profile.show_email_publicly
+          } as any}
+          isOwner={isOwner}
+          currentUserId={currentUserId}
+          currentUserRole={(viewerRole as "developer" | "client" | "admin") || undefined}
+          activeWorkspaceCount={activeWorkspacesCount}
+          totalWorkspaceCount={totalWorkspacesCount}
+          projectCount={totalProjectsCount || 0}
+          opinionCount={totalOpinionsCount || 0}
+        />
 
         {/* ── Content Switcher (Instant Tabs) ── */}
-        <div className="mt-4 flex flex-col lg:flex-row gap-8 max-[400px]:px-2">
+        <div className="mt-4 flex flex-col lg:flex-row gap-8 max-[400px]:px-2 profile-mobile-content">
           {/* LEFT: Main content */}
-          <div className="flex-1 min-w-0 max-[400px]:bg-[#1A2028] max-[400px]:rounded-2xl max-[400px]:p-3">
+          <div className="flex-1 min-w-0">
             <ProfileContentSwitcher 
               userId={userId}
               isOwner={isOwner}
@@ -382,7 +395,7 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           </div>
 
           {/* RIGHT: Sidebar */}
-          <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 space-y-6 pt-0 max-[400px]:bg-[#1A2028] max-[400px]:rounded-2xl max-[400px]:p-3">
+          <div className="w-full lg:w-[360px] xl:w-[400px] shrink-0 space-y-6 pt-0">
             <TechEcosystemSidebar
               userId={userId}
               isOwner={isOwner}
