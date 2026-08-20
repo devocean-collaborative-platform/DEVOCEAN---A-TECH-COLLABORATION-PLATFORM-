@@ -392,15 +392,27 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
   return (
     <div className="min-h-screen bg-black text-white pt-24 pb-24">
       <style dangerouslySetInnerHTML={{__html: `
+        /* For ALL devices on Client Profile: tiny round corners */
+        .profile-mobile-content .profile-section-card,
+        .profile-mobile-content .shiny-3d-card,
+        .profile-mobile-content .reviews-section-container,
+        .profile-mobile-content .hiring-post-card {
+          border-radius: 4px !important;
+        }
+
+        /* Mobile specific backgrounds */
         @media (max-width: 400px) {
-          .profile-section-card,
-          .shiny-3d-card,
-          .reviews-section-container,
-          [class*="bg-[#111]"],
-          [class*="bg-[#202A44]"],
-          [class*="bg-[#111113]"] {
+          .profile-mobile-content .profile-section-card,
+          .profile-mobile-content .shiny-3d-card,
+          .profile-mobile-content .reviews-section-container,
+          .profile-mobile-content .hiring-post-card,
+          .profile-mobile-content [class*="bg-[#"],
+          .profile-mobile-content [class*="bg-white/"] {
             background-color: #1A2028 !important;
-            border-radius: 4px !important;
+            background-image: none !important;
+          }
+          .profile-mobile-content .absolute.inset-0.bg-gradient-to-br {
+            display: none !important;
           }
         }
       `}} />
@@ -531,11 +543,11 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 md:space-y-8 max-[400px]:px-2 max-[400px]:mt-4">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 md:space-y-8 max-[400px]:px-2 max-[400px]:mt-4 profile-mobile-content">
         {/* ═══ SECTION 2: ABOUT CLIENT ═══ */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
           {/* Personal Bio */}
-          <div className="profile-section-card w-full rounded-[24px] p-6 md:p-8 bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] relative overflow-hidden group max-[400px]:bg-[#1A2028] max-[400px]:rounded-[4px]">
+          <div className="profile-section-card w-full p-6 md:p-8 bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] relative overflow-hidden group">
             <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
             <div className="relative z-10">
             <div className="flex items-center gap-2 mb-4">
@@ -549,7 +561,7 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
           </div>
 
           {/* Company Description */}
-          <div className="profile-section-card w-full rounded-[24px] p-6 md:p-8 bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] relative overflow-hidden group max-[400px]:bg-[#1A2028] max-[400px]:rounded-[4px]">
+          <div className="profile-section-card w-full p-6 md:p-8 bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.37)] relative overflow-hidden group">
             <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
             <div className="relative z-10">
             <div className="flex items-center gap-2 mb-4">

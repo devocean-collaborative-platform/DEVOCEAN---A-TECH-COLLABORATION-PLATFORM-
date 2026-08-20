@@ -335,13 +335,17 @@ export default async function ProfilePage({ params, searchParams }: Props) {
           .profile-mobile-content .profile-section-card,
           .profile-mobile-content .shiny-3d-card,
           .profile-mobile-content .reviews-section-container,
-          .profile-mobile-content [class*="bg-[#161616]"],
-          .profile-mobile-content [class*="bg-[#1b1b20]"],
-          .profile-mobile-content [class*="bg-[#0a0a0c]"],
-          .profile-mobile-content [class*="bg-[#111113]"],
-          .profile-mobile-content [class*="bg-[#202A44]"],
-          .profile-mobile-content [class*="bg-[#0a0a0a]"] {
+          .profile-mobile-content [class*="bg-[#"],
+          .profile-mobile-content [class*="bg-white/"] {
             background-color: #1A2028 !important;
+            background-image: none !important;
+          }
+          /* Remove shiny gradients on mobile */
+          .profile-mobile-content .bg-\\[linear-gradient\\(135deg\\,rgba\\(255\\,255\\,255\\,0\\.05\\)_0\\%\\,rgba\\(255\\,255\\,255\\,0\\)_40\\%\\)\\] {
+            display: none !important;
+          }
+          .profile-mobile-content .absolute.inset-0.bg-gradient-to-br {
+            display: none !important;
           }
         }
       `}} />
