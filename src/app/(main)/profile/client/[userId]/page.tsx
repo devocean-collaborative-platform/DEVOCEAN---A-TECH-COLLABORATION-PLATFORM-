@@ -391,31 +391,6 @@ export default async function ClientProfilePage({ params: paramsPromise }: { par
 
   return (
     <div className="min-h-screen bg-black text-white pt-24 pb-24">
-      <style dangerouslySetInnerHTML={{__html: `
-        /* For ALL devices on Client Profile: tiny round corners */
-        .profile-mobile-content .profile-section-card,
-        .profile-mobile-content .shiny-3d-card,
-        .profile-mobile-content .reviews-section-container,
-        .profile-mobile-content .hiring-post-card {
-          border-radius: 4px !important;
-        }
-
-        /* Mobile specific backgrounds */
-        @media (max-width: 400px) {
-          .profile-mobile-content .profile-section-card,
-          .profile-mobile-content .shiny-3d-card,
-          .profile-mobile-content .reviews-section-container,
-          .profile-mobile-content .hiring-post-card,
-          .profile-mobile-content [class*="bg-[#"],
-          .profile-mobile-content [class*="bg-white/"] {
-            background-color: #1A2028 !important;
-            background-image: none !important;
-          }
-          .profile-mobile-content .absolute.inset-0.bg-gradient-to-br {
-            display: none !important;
-          }
-        }
-      `}} />
       {/* ═══ SECTION 1: HEADER INFO ═══ */}
       <div className="w-full relative">
         {/* Banner */}

@@ -28,7 +28,7 @@ export default function ExperienceSection({ experience, isOwner }: ExperienceSec
   if (experience.length === 0 && !isOwner) return null
 
   return (
-    <section className="profile-section-card shiny-3d-card p-5 sm:p-8 group transition-all duration-500 relative overflow-hidden font-['Manrope'] max-sm:!bg-[#202A44]">
+    <section className="profile-section-card shiny-3d-card p-5 sm:p-8 group transition-all duration-500 relative overflow-hidden font-['Manrope'] max-[400px]:!bg-[#1A2028]">
       
       {/* Background Decorative Element */}
       <div className="absolute top-0 right-0 w-64 h-64 bg-green-500/5 rounded-full blur-[100px] -mr-32 -mt-32 pointer-events-none"></div>

@@ -330,25 +330,6 @@ export default async function ProfilePage({ params, searchParams }: Props) {
 
   return (
     <div className="min-h-screen bg-[#060606] pt-16 md:pt-24 pb-20 font-lexend">
-      <style dangerouslySetInnerHTML={{__html: `
-        @media (max-width: 400px) {
-          .profile-mobile-content .profile-section-card,
-          .profile-mobile-content .shiny-3d-card,
-          .profile-mobile-content .reviews-section-container,
-          .profile-mobile-content [class*="bg-[#"],
-          .profile-mobile-content [class*="bg-white/"] {
-            background-color: #1A2028 !important;
-            background-image: none !important;
-          }
-          /* Remove shiny gradients on mobile */
-          .profile-mobile-content .bg-\\[linear-gradient\\(135deg\\,rgba\\(255\\,255\\,255\\,0\\.05\\)_0\\%\\,rgba\\(255\\,255\\,255\\,0\\)_40\\%\\)\\] {
-            display: none !important;
-          }
-          .profile-mobile-content .absolute.inset-0.bg-gradient-to-br {
-            display: none !important;
-          }
-        }
-      `}} />
       <div className="max-w-[1440px] mx-auto">
         <div className="px-0 md:px-12 lg:px-20 xl:px-32 py-0 sm:py-4 md:py-0">
 
