@@ -24,7 +24,7 @@ export function OpinionsRightSidebar({ isDayMode }: OpinionsRightSidebarProps) {
 
   const panelClass = isDayMode
     ? "bg-white border border-gray-200 rounded-lg shadow-sm p-6 transition-all duration-300"
-    : "bg-[#0a0a0a] rounded-[1.5rem] p-6 shadow-[8px_8px_16px_rgba(0,0,0,0.6),-4px_-4px_12px_rgba(255,255,255,0.02)] border border-white/[0.03] transition-all duration-300"
+    : "bg-[#1A2028] rounded-md p-6 shadow-[8px_8px_16px_rgba(0,0,0,0.6),-4px_-4px_12px_rgba(255,255,255,0.02)] border border-white/[0.03] transition-all duration-300"
 
   const skeletonBg = isDayMode ? "!bg-gray-100" : "!bg-white/5"
 

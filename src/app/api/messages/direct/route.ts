@@ -81,6 +81,7 @@ export async function POST(request: NextRequest) {
 
     // ── Access control ──────────────────────────────────────────────────────
     let hasAccess = canInitiateDM(sender)
+    let isReplyToNotification = false
 
     // Free developer: can reply if they received a DM from this person.
     // We do this by checking multiple sources in order of reliability.
@@ -147,7 +148,10 @@ export async function POST(request: NextRequest) {
         if (priorSentDM) grantedByReply = true
       }
 
-      if (grantedByReply) hasAccess = true
+      if (grantedByReply) {
+        hasAccess = true
+        isReplyToNotification = true
+      }
     }
 
     // Workspace owner (free developer who owns an active workspace)

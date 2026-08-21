@@ -189,7 +189,7 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
         "p-4 border transition-all duration-500",
         isDayMode 
           ? "bg-white border-gray-200 rounded-lg shadow-sm" 
-          : "rounded-3xl bg-white/[0.02] border-white/5 shadow-inner"
+          : "rounded-md bg-white/[0.02] border-white/5 shadow-inner"
       )}>
         <div className="flex gap-4 items-center">
           {userId ? (
