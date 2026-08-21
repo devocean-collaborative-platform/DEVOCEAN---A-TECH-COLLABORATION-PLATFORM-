@@ -476,7 +476,7 @@ export function DirectMessagePanel({
             exit={{ y: '100%', x: '-50%', opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 260 }}
             className="fixed z-[200] flex flex-col bg-[#0a0a0d] border border-white/5 shadow-[0_20px_60px_rgba(0,0,0,0.5)] font-['Manrope']
-                       bottom-0 left-1/2 w-full h-auto max-h-[90vh] rounded-t-3xl sm:rounded-2xl sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:w-[420px] sm:h-[600px]"
+                       bottom-0 left-1/2 w-full h-[100dvh] rounded-none sm:rounded-2xl sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:w-[420px] sm:h-[600px] sm:rounded-2xl"
           >
             {/* Ambient glows */}
             <div className="pointer-events-none absolute top-20 -left-10 w-40 h-40 rounded-full bg-[#0070f3]/5 blur-[60px]" />

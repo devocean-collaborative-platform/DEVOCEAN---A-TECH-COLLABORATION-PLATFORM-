@@ -553,14 +553,13 @@ export function Navbar() {
                   </Link>
                 )}
 
-                <div className="p-6 mt-auto space-y-3">
+                <div className="px-2 pt-6 pb-2 mt-auto space-y-2.5">
                   <Link
                     href="/settings"
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className="w-full flex items-center gap-3 px-4 py-3.5 rounded-[10px] bg-gradient-to-br from-[#222] via-[#000] to-[#1A1A1A] border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_4px_12px_rgba(0,0,0,0.8)] transition-transform active:scale-[0.98]"
+                    className="w-full flex items-center justify-center px-4 py-3 rounded-2xl bg-zinc-800/60 border border-zinc-700/40 transition-all active:scale-[0.98] hover:bg-zinc-700/60"
                   >
-                    <Settings className="w-[18px] h-[18px] text-[#A0A0A0]" />
-                    <span className="font-lexend font-medium text-[14px] text-white">Settings</span>
+                    <span className="font-lexend font-medium text-[14px] text-zinc-300">Settings</span>
                   </Link>
 
                   <button
@@ -568,10 +567,9 @@ export function Navbar() {
                       setIsFeedbackModalOpen(true)
                       setIsMobileMenuOpen(false)
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-3.5 rounded-[10px] bg-gradient-to-br from-[#222] via-[#000] to-[#1A1A1A] border border-red-500/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_4px_12px_rgba(0,0,0,0.8)] transition-transform active:scale-[0.98]"
+                    className="w-full flex items-center justify-center px-4 py-3 rounded-2xl bg-zinc-800/60 border border-zinc-700/40 transition-all active:scale-[0.98] hover:bg-zinc-700/60"
                   >
-                    <Flag className="w-[18px] h-[18px] text-red-500/50" />
-                    <span className="font-lexend font-medium text-[14px] text-[#A0A0A0]">Feedback & Report Issue</span>
+                    <span className="font-lexend font-medium text-[14px] text-zinc-300">Feedback & Report Issue</span>
                   </button>
                 </div>
               </div>
