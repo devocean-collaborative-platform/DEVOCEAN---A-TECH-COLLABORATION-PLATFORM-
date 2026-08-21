@@ -161,7 +161,7 @@ export default function OpinionsFeedView() {
 
   const panelClass = isDayMode
     ? "bg-white border border-gray-200 rounded-lg shadow-sm p-6 transition-all duration-300"
-    : "bg-[#0a0a0a] rounded-[1.5rem] p-6 shadow-[8px_8px_16px_rgba(0,0,0,0.6),-4px_-4px_12px_rgba(255,255,255,0.02)] border border-white/[0.03] transition-all duration-300"
+    : "bg-[#1A2028] rounded-[1.5rem] p-6 shadow-[8px_8px_16px_rgba(0,0,0,0.6),-4px_-4px_12px_rgba(255,255,255,0.02)] border border-white/[0.03] transition-all duration-300"
 
   const renderSidebarContent = () => (
     <div className={cn("flex flex-col gap-6 w-full", isDayMode ? "text-gray-900" : "text-white")}>
@@ -178,7 +178,7 @@ export default function OpinionsFeedView() {
             <div className="relative mb-4">
               <div className={cn(
                 "w-16 h-16 relative rounded-full overflow-hidden",
-                isDayMode ? "border border-gray-200" : "p-1 shadow-inner bg-[#0a0a0a]"
+                isDayMode ? "border border-gray-200" : "p-1 shadow-inner bg-[#1A2028]"
               )}>
                 <Image 
                   src={avatarUrl} 
@@ -332,7 +332,7 @@ export default function OpinionsFeedView() {
     <div 
       className={cn(
         "min-h-screen pt-0 font-lexend relative transition-colors duration-300",
-        isDayMode ? "bg-[#FFFAEF] text-gray-900" : "dark bg-[#050505]"
+        isDayMode ? "bg-[#FFFAEF] text-gray-900" : "dark bg-[#1A2028]"
       )}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
@@ -374,7 +374,7 @@ export default function OpinionsFeedView() {
                 "2xl:hidden fixed left-0 top-0 h-screen w-[90vw] z-[210] p-6 pt-24 overflow-y-auto scroll-hide",
                 isDayMode
                   ? "bg-white border-r border-gray-200 shadow-lg"
-                  : "bg-[#050505] border-r border-white/5 shadow-[20px_0_40px_rgba(0,0,0,0.8)]"
+                  : "bg-[#1A2028] border-r border-white/5 shadow-[20px_0_40px_rgba(0,0,0,0.8)]"
               )}
             >
               {renderSidebarContent()}
@@ -402,7 +402,7 @@ export default function OpinionsFeedView() {
             "fixed top-[60px] md:top-[72px] inset-x-0 z-[10] px-4 pt-3 pb-3 xl:sticky xl:left-auto xl:right-auto xl:top-[72px] xl:z-[20] xl:-mx-4 xl:px-4 xl:py-4 xl:mb-6 transition-colors duration-300",
             isDayMode
               ? "bg-white border-b border-gray-200 shadow-sm xl:bg-white"
-              : "bg-[#050505]/80 backdrop-blur-3xl border-b border-white/[0.05] shadow-[0_10px_30px_rgba(0,0,0,0.9)] xl:bg-[#050505]/95"
+              : "bg-[#1A2028]/80 backdrop-blur-3xl border-b border-white/[0.05] shadow-[0_10px_30px_rgba(0,0,0,0.9)] xl:bg-[#1A2028]/95"
           )}>
             <div className="flex flex-col gap-3 xl:gap-5 max-w-[800px] 2xl:max-w-none mx-auto 2xl:mx-0">
               <div className="flex items-center gap-3">

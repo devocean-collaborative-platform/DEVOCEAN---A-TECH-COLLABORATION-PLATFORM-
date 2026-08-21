@@ -81,61 +81,76 @@ export async function POST(request: NextRequest) {
 
     // ── Access control ──────────────────────────────────────────────────────
     let hasAccess = canInitiateDM(sender)
-    let isReplyToNotification = false
 
-    // Free developer: can reply if they received a DM from this person
-    // Check 1: specific notification_id provided
-    if (!hasAccess && notification_id) {
-      const { data: notif } = await adminClient
-        .from('notifications')
-        .select('id, sender_id, action_data')
-        .eq('id', notification_id)
-        .eq('user_id', sender.id)
-        .eq('type', 'direct_message')
-        .maybeSingle()
-
-      const actualSenderId = notif?.sender_id || notif?.action_data?.sender_id
-      if (actualSenderId && actualSenderId === receiver_id) {
-        hasAccess = true
-        isReplyToNotification = true
-      }
-    }
-
-    // Check 2: any DM notification from this receiver sent to the current user (broader fallback)
+    // Free developer: can reply if they received a DM from this person.
+    // We do this by checking multiple sources in order of reliability.
     if (!hasAccess) {
-      const { data: anyNotif } = await adminClient
-        .from('notifications')
-        .select('id')
-        .eq('user_id', sender.id)
-        .eq('type', 'direct_message')
-        .or(`sender_id.eq.${receiver_id},action_data->>sender_id.eq.${receiver_id}`)
-        .limit(1)
-        .maybeSingle()
+      let grantedByReply = false
 
-      if (anyNotif) {
-        hasAccess = true
-        isReplyToNotification = true
+      // Check A: specific notification_id provided — verify it belongs to current user and is a DM type
+      if (notification_id) {
+        const { data: notif } = await adminClient
+          .from('notifications')
+          .select('id, sender_id, action_data')
+          .eq('id', notification_id)
+          .eq('user_id', sender.id)
+          .eq('type', 'direct_message')
+          .maybeSingle()
+
+        if (notif) {
+          // The notification belongs to this user. Check the original sender matches the person they're replying to.
+          const actualSenderId = notif.sender_id || notif.action_data?.sender_id
+          if (!actualSenderId || actualSenderId === receiver_id) {
+            // either we can't determine sender (trust the user) or it matches
+            grantedByReply = true
+          }
+        }
       }
+
+      // Check B: any direct_message notification from that sender ever received by current user
+      if (!grantedByReply) {
+        const { data: notifBySender } = await adminClient
+          .from('notifications')
+          .select('id')
+          .eq('user_id', sender.id)
+          .eq('type', 'direct_message')
+          .eq('sender_id', receiver_id)
+          .limit(1)
+          .maybeSingle()
+
+        if (notifBySender) grantedByReply = true
+      }
+
+      // Check C: any prior DM sent TO this user FROM the receiver (prior conversation exists)
+      if (!grantedByReply) {
+        const { data: priorDM } = await adminClient
+          .from('direct_messages')
+          .select('id')
+          .eq('sender_id', receiver_id)
+          .eq('receiver_id', sender.id)
+          .limit(1)
+          .maybeSingle()
+
+        if (priorDM) grantedByReply = true
+      }
+
+      // Check D: current user has sent a message in the conversation before (they initiated first, other replied)
+      if (!grantedByReply) {
+        const { data: priorSentDM } = await adminClient
+          .from('direct_messages')
+          .select('id')
+          .eq('sender_id', sender.id)
+          .eq('receiver_id', receiver_id)
+          .limit(1)
+          .maybeSingle()
+
+        if (priorSentDM) grantedByReply = true
+      }
+
+      if (grantedByReply) hasAccess = true
     }
 
-    // Check 3: there is already a prior DM conversation between the two users
-    if (!hasAccess) {
-      const { data: priorDM } = await adminClient
-        .from('direct_messages')
-        .select('id')
-        .eq('sender_id', receiver_id)
-        .eq('receiver_id', sender.id)
-        .eq('is_deleted', false)
-        .limit(1)
-        .maybeSingle()
-
-      if (priorDM) {
-        hasAccess = true
-        isReplyToNotification = true
-      }
-    }
-
-    // Check 4: Workspace owner (free developer who owns an active workspace)
+    // Workspace owner (free developer who owns an active workspace)
     if (!hasAccess) {
       const { data: ws } = await adminClient
         .from('workspace_subscriptions')
