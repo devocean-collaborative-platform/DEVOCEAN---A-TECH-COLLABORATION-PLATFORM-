@@ -13,6 +13,9 @@ import { useRazorpay } from '@/hooks/useRazorpay'
 import { useAuth } from '@/hooks/useAuth'
 import { useRouter } from 'next/navigation'
 import type { DirectMessage } from '@/types/message.types'
+import { Manrope } from 'next/font/google'
+
+const manrope = Manrope({ subsets: ['latin'] })
 
 // ─── Emoji set (text-only) ────────────────────────────────────────────────────
 
@@ -254,6 +257,7 @@ function MessageBubble({
         <div
           className={cn(
             'px-3 py-2 rounded-2xl text-[13px] leading-relaxed break-words',
+            manrope.className,
             isMine
               ? 'bg-[#0070f3] text-white rounded-br-sm'
               : 'bg-white/8 text-white/90 border border-white/5 rounded-bl-sm',
@@ -403,21 +407,22 @@ export function DirectMessagePanel({
             className="fixed inset-0 z-[190] bg-black/40 backdrop-blur-sm"
           />
 
-          {/* Slide-in panel */}
+          {/* Modal / Bottom Sheet Panel */}
           <motion.div
             key="dmp-panel"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
+            initial={{ y: '100%', x: '-50%', opacity: 0 }}
+            animate={{ y: 0, x: '-50%', opacity: 1 }}
+            exit={{ y: '100%', x: '-50%', opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-            className="fixed right-0 top-0 h-full z-[200] w-full sm:w-[420px] flex flex-col bg-[#0a0a0d] border-l border-white/5 shadow-[-20px_0_60px_rgba(0,0,0,0.5)]"
+            className="fixed z-[200] flex flex-col bg-[#0a0a0d] border border-white/5 shadow-[0_20px_60px_rgba(0,0,0,0.5)] font-['Manrope']
+                       bottom-0 left-1/2 w-full h-[85vh] rounded-t-3xl sm:rounded-2xl sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:w-[420px] sm:h-[600px]"
           >
             {/* Ambient glows */}
             <div className="pointer-events-none absolute top-20 -left-10 w-40 h-40 rounded-full bg-[#0070f3]/5 blur-[60px]" />
             <div className="pointer-events-none absolute bottom-32 -left-10 w-32 h-32 rounded-full bg-brand-purple/5 blur-[60px]" />
 
             {/* Header */}
-            <div className="relative z-10 flex items-center gap-3 px-4 py-4 border-b border-white/5 bg-white/[0.02] shrink-0">
+            <div className="relative z-10 flex items-center gap-3 px-4 py-4 border-b border-white/5 bg-white/[0.02] shrink-0 sm:rounded-t-2xl rounded-t-3xl">
               <div className="relative w-9 h-9 rounded-full overflow-hidden shrink-0 border border-white/10 bg-white/5">
                 {receiver.avatar_url ? (
                   <Image src={receiver.avatar_url} alt={receiver.full_name} fill className="object-cover" unoptimized />

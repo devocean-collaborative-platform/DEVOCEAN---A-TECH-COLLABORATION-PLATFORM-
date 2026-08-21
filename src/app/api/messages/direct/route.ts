@@ -9,7 +9,7 @@ import type { NextRequest } from 'next/server'
 const SendDirectMessageSchema = z.object({
   receiver_id: z.string().uuid(),
   message: z.string().min(1).max(1000),
-  notification_id: z.string().uuid().optional(),
+  notification_id: z.string().optional(),
 })
 
 const DeleteMessageSchema = z.object({
@@ -87,13 +87,15 @@ export async function POST(request: NextRequest) {
     if (!hasAccess && notification_id) {
       const { data: notif } = await adminClient
         .from('notifications')
-        .select('id, sender_id')
+        .select('id, sender_id, action_data')
         .eq('id', notification_id)
         .eq('user_id', sender.id)        // notification must belong to this user
         .eq('type', 'direct_message')
-        .single()
+        .maybeSingle()
 
-      if (notif && notif.sender_id === receiver_id) {
+      const actualSenderId = notif?.sender_id || notif?.action_data?.sender_id
+
+      if (actualSenderId && actualSenderId === receiver_id) {
         hasAccess = true
         isReplyToNotification = true
       }
