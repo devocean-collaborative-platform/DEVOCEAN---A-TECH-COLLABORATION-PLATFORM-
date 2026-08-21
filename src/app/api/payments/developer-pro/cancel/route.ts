@@ -73,8 +73,8 @@ export async function POST() {
     }
 
     // ── STEP 3: Cancel in Razorpay at period end ──────────────────────────
-    // Second argument `false` = cancel_at_cycle_end (user keeps access until cycle ends)
-    await razorpay.subscriptions.cancel(sub.razorpay_subscription_id as string, false)
+    // Second argument `true` = cancel_at_cycle_end (user keeps Pro access until cycle ends)
+    await razorpay.subscriptions.cancel(sub.razorpay_subscription_id as string, true)
 
     // ── STEP 4: Update subscription status in DB ──────────────────────────
     const now = new Date().toISOString()
