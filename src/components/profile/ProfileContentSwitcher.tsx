@@ -71,7 +71,7 @@ export default function ProfileContentSwitcher({
                   window.history.replaceState(null, '', `?tab=${tab.id}`)
                 }}
                 className={cn(
-                  "relative px-3 sm:px-4 py-1.5 group transition-all duration-300 whitespace-nowrap shrink-0",
+                  "relative px-2 sm:px-3 py-1.5 group transition-all duration-300 whitespace-nowrap shrink-0",
                   currentTab === tab.id ? "text-white" : "text-gray-500 hover:text-gray-300"
                 )}
               >

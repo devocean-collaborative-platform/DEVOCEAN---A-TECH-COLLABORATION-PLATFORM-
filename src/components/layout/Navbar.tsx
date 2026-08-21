@@ -557,9 +557,9 @@ export function Navbar() {
                   <Link
                     href="/settings"
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className="w-full flex items-center justify-center px-4 py-3 rounded-2xl bg-zinc-800/60 border border-zinc-700/40 transition-all active:scale-[0.98] hover:bg-zinc-700/60"
+                    className="w-full flex items-center justify-center px-4 py-3 rounded-full bg-[#222222] hover:bg-[#333333] transition-colors"
                   >
-                    <span className="font-lexend font-medium text-[14px] text-zinc-300">Settings</span>
+                    <span className="font-lexend font-medium text-[14px] text-white">Settings</span>
                   </Link>
 
                   <button
@@ -567,9 +567,9 @@ export function Navbar() {
                       setIsFeedbackModalOpen(true)
                       setIsMobileMenuOpen(false)
                     }}
-                    className="w-full flex items-center justify-center px-4 py-3 rounded-2xl bg-zinc-800/60 border border-zinc-700/40 transition-all active:scale-[0.98] hover:bg-zinc-700/60"
+                    className="w-full flex items-center justify-center px-4 py-3 rounded-full bg-[#222222] hover:bg-[#333333] transition-colors"
                   >
-                    <span className="font-lexend font-medium text-[14px] text-zinc-300">Feedback & Report Issue</span>
+                    <span className="font-lexend font-medium text-[14px] text-white">Feedback & Report Issue</span>
                   </button>
                 </div>
               </div>

@@ -466,7 +466,7 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
 
       if (!res.ok) {
         const errData = await res.json()
-        throw new Error(errData.message || 'Failed to send reply')
+        throw new Error(errData.message || errData.error || errData.details || 'Failed to send reply')
       }
 
       toast.success('Reply sent successfully!')

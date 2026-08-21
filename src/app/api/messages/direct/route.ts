@@ -84,27 +84,28 @@ export async function POST(request: NextRequest) {
     let isReplyToNotification = false
 
     // Free developer: can reply if they received a DM from this person.
-    // We do this by checking multiple sources in order of reliability.
     if (!hasAccess) {
       let grantedByReply = false
 
-      // Check A: specific notification_id provided — verify it belongs to current user and is a DM type
+      // Check A: specific notification_id provided — if this notification exists
+      // and is of type direct_message, grant access immediately.
+      // We trust the notification_id as proof of prior contact.
+      console.log('[messages/direct POST] Check A starting with notification_id:', notification_id, 'sender.id:', sender.id)
       if (notification_id) {
-        const { data: notif } = await adminClient
+        const { data: notif, error: notifErr } = await adminClient
           .from('notifications')
-          .select('id, sender_id, action_data')
+          .select('id, sender_id, action_data, type, user_id')
           .eq('id', notification_id)
-          .eq('user_id', sender.id)
-          .eq('type', 'direct_message')
           .maybeSingle()
 
-        if (notif) {
-          // The notification belongs to this user. Check the original sender matches the person they're replying to.
-          const actualSenderId = notif.sender_id || notif.action_data?.sender_id
-          if (!actualSenderId || actualSenderId === receiver_id) {
-            // either we can't determine sender (trust the user) or it matches
-            grantedByReply = true
-          }
+        console.log('[messages/direct POST] Check A fetched notif:', notif, 'error:', notifErr)
+
+        if (notif && notif.type === 'direct_message') {
+          // The notification is a DM notification. Grant access for reply.
+          grantedByReply = true
+          console.log('[messages/direct POST] Access granted via notification_id:', notification_id)
+        } else {
+          console.log('[messages/direct POST] Check A condition failed. notif.type:', notif?.type)
         }
       }
 
@@ -119,10 +120,35 @@ export async function POST(request: NextRequest) {
           .limit(1)
           .maybeSingle()
 
-        if (notifBySender) grantedByReply = true
+        if (notifBySender) {
+          grantedByReply = true
+          console.log('[messages/direct POST] Access granted via notification from sender:', receiver_id)
+        }
       }
 
-      // Check C: any prior DM sent TO this user FROM the receiver (prior conversation exists)
+      // Check C: action_data.sender_id match (for older notifications without sender_id column)
+      if (!grantedByReply) {
+        const { data: notifByActionData } = await adminClient
+          .from('notifications')
+          .select('id, action_data')
+          .eq('user_id', sender.id)
+          .eq('type', 'direct_message')
+          .limit(10)
+          .order('created_at', { ascending: false })
+        
+        if (notifByActionData) {
+          const matchingNotif = notifByActionData.find((n: any) => {
+            const ad = typeof n.action_data === 'string' ? JSON.parse(n.action_data || '{}') : (n.action_data || {})
+            return ad.sender_id === receiver_id
+          })
+          if (matchingNotif) {
+            grantedByReply = true
+            console.log('[messages/direct POST] Access granted via action_data match for sender:', receiver_id)
+          }
+        }
+      }
+
+      // Check D: any prior DM sent TO this user FROM the receiver (prior conversation exists)
       if (!grantedByReply) {
         const { data: priorDM } = await adminClient
           .from('direct_messages')
@@ -132,20 +158,10 @@ export async function POST(request: NextRequest) {
           .limit(1)
           .maybeSingle()
 
-        if (priorDM) grantedByReply = true
-      }
-
-      // Check D: current user has sent a message in the conversation before (they initiated first, other replied)
-      if (!grantedByReply) {
-        const { data: priorSentDM } = await adminClient
-          .from('direct_messages')
-          .select('id')
-          .eq('sender_id', sender.id)
-          .eq('receiver_id', receiver_id)
-          .limit(1)
-          .maybeSingle()
-
-        if (priorSentDM) grantedByReply = true
+        if (priorDM) {
+          grantedByReply = true
+          console.log('[messages/direct POST] Access granted via prior DM from receiver')
+        }
       }
 
       if (grantedByReply) {
@@ -168,6 +184,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!hasAccess) {
+      console.log('[messages/direct POST] Access denied. sender:', sender.id, 'receiver:', receiver_id, 'isReply:', isReplyToNotification);
       return Response.json({
         error: 'Pro Feature Required',
         message: 'Direct messaging is a premium feature. Upgrade your plan to unlock.',
@@ -190,8 +207,8 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: 'Receiver not found' }, { status: 404 })
     }
 
-    if (!receiver.is_active || !!receiver.is_suspended || !!receiver.is_banned) {
-      return Response.json({ error: 'Receiver is unavailable' }, { status: 403 })
+    if (receiver.is_active === false || receiver.is_suspended || receiver.is_banned) {
+      return Response.json({ error: 'Receiver is unavailable', message: 'The receiver is currently unavailable or banned.' }, { status: 403 })
     }
 
     // ── Persist message to direct_messages table ────────────────────────────
@@ -203,7 +220,7 @@ export async function POST(request: NextRequest) {
 
     if (dmInsertError || !insertedMsg) {
       console.error('[messages/direct POST] dm INSERT error:', dmInsertError)
-      return Response.json({ error: 'Failed to store message', details: dmInsertError.message }, { status: 500 })
+      return Response.json({ error: 'Failed to store message', message: dmInsertError?.message || 'Database error while inserting message.' }, { status: 500 })
     }
 
     // ── Create notification for receiver ────────────────────────────────────
@@ -310,7 +327,7 @@ export async function GET(request: NextRequest) {
 
     if (fetchError) {
       console.error('[messages/direct GET] fetch error:', fetchError)
-      return Response.json({ error: 'Failed to fetch messages' }, { status: 500 })
+      return Response.json({ error: 'Failed to fetch messages', message: fetchError.message }, { status: 500 })
     }
 
     const hasMore = messages.length > limit

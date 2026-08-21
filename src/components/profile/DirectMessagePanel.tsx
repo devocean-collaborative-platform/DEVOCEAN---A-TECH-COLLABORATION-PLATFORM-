@@ -469,15 +469,16 @@ export function DirectMessagePanel({
           />
 
           {/* Modal / Bottom Sheet Panel */}
-          <motion.div
-            key="dmp-panel"
-            initial={{ y: '100%', x: '-50%', opacity: 0 }}
-            animate={{ y: 0, x: '-50%', opacity: 1 }}
-            exit={{ y: '100%', x: '-50%', opacity: 0 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-            className="fixed z-[200] flex flex-col bg-[#0a0a0d] border border-white/5 shadow-[0_20px_60px_rgba(0,0,0,0.5)] font-['Manrope']
-                       bottom-0 left-1/2 w-full h-[100dvh] rounded-none sm:rounded-2xl sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:w-[420px] sm:h-[600px] sm:rounded-2xl"
-          >
+          <div className="fixed inset-0 z-[200] flex flex-col justify-end sm:justify-center sm:items-center pointer-events-none">
+            <motion.div
+              key="dmp-panel"
+              initial={{ y: '100%', opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: '100%', opacity: 0 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 260 }}
+              className="relative flex flex-col bg-[#0a0a0d] border border-white/5 shadow-[0_20px_60px_rgba(0,0,0,0.5)] font-['Manrope'] pointer-events-auto
+                         w-full h-[100dvh] rounded-t-2xl sm:rounded-2xl sm:w-[600px] sm:h-[80vh] sm:max-h-[800px]"
+            >
             {/* Ambient glows */}
             <div className="pointer-events-none absolute top-20 -left-10 w-40 h-40 rounded-full bg-[#0070f3]/5 blur-[60px]" />
             <div className="pointer-events-none absolute bottom-32 -left-10 w-32 h-32 rounded-full bg-brand-purple/5 blur-[60px]" />
@@ -617,7 +618,8 @@ export function DirectMessagePanel({
                 <UpgradeCTA onClose={onClose} />
               </div>
             )}
-          </motion.div>
+            </motion.div>
+          </div>
         </>
       )}
     </AnimatePresence>,

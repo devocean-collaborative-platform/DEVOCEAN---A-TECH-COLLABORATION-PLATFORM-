@@ -571,7 +571,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
 
           {/* ── Images Grid ──────────────────────────────────────────────── */}
           {opinion.image_urls && (
-            <div className="mt-4 mb-2">
+            <div className="mt-4 mb-2 rounded-md overflow-hidden">
               <ImageGrid urls={opinion.image_urls} onImageClick={setLightboxImage} />
             </div>
           )}
