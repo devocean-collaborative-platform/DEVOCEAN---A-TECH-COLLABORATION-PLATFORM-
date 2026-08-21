@@ -5,18 +5,35 @@ import { checkRateLimit, messageRatelimit } from '@/lib/rate-limit'
 import { z } from 'zod'
 import type { NextRequest } from 'next/server'
 
+
 const SendDirectMessageSchema = z.object({
   receiver_id: z.string().uuid(),
-  message: z.string().min(1).max(400),
+  message: z.string().min(1).max(1000),
   notification_id: z.string().uuid().optional(),
 })
+
+const DeleteMessageSchema = z.object({
+  id: z.string().uuid(),
+})
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Returns true if sender is allowed to INITIATE (not just reply to) a DM. */
+function canInitiateDM(sender: { developer_plan: string; user_role: string }) {
+  return (
+    sender.developer_plan === 'developer_pro' ||
+    sender.user_role === 'client' ||
+    sender.user_role === 'admin'
+  )
+}
+
+// ─── POST — Send a direct message ─────────────────────────────────────────────
 
 export async function POST(request: NextRequest) {
   try {
     const { userId: clerkId } = await auth()
     if (!clerkId) return unauthorizedResponse()
 
-    // ── Onboarding Check ──────────────────────────────────────────────────
     const onboardingResp = await checkOnboarding(clerkId)
     if (onboardingResp) return onboardingResp
 
@@ -57,24 +74,32 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    let hasAccess = sender.developer_plan === 'developer_pro' || sender.user_role === 'client'
+    // Self-message guard
+    if (receiver_id === sender.id) {
+      return Response.json({ error: 'You cannot message yourself' }, { status: 400 })
+    }
+
+    // ── Access control ──────────────────────────────────────────────────────
+    let hasAccess = canInitiateDM(sender)
     let isReplyToNotification = false
 
-    if (notification_id) {
+    // Free developer: can ONLY reply to a notification addressed to them
+    if (!hasAccess && notification_id) {
       const { data: notif } = await adminClient
         .from('notifications')
         .select('id, sender_id')
         .eq('id', notification_id)
-        .eq('user_id', sender.id)
+        .eq('user_id', sender.id)        // notification must belong to this user
         .eq('type', 'direct_message')
         .single()
-      
+
       if (notif && notif.sender_id === receiver_id) {
         hasAccess = true
         isReplyToNotification = true
       }
     }
-    
+
+    // Workspace owner (free developer who owns an active workspace)
     if (!hasAccess) {
       const { data: ws } = await adminClient
         .from('workspace_subscriptions')
@@ -83,27 +108,23 @@ export async function POST(request: NextRequest) {
         .in('status', ['active', 'trialing'])
         .limit(1)
         .maybeSingle()
-        
+
       if (ws) hasAccess = true
     }
 
     if (!hasAccess) {
-      return Response.json({ 
-        error: 'Pro Feature Required', 
+      return Response.json({
+        error: 'Pro Feature Required',
         message: 'Direct messaging is a premium feature. Upgrade your plan to unlock.',
-        code: 'UPGRADE_REQUIRED'
+        code: 'UPGRADE_REQUIRED',
       }, { status: 403 })
-    }
-
-    if (receiver_id === sender.id) {
-      return Response.json({ error: 'You cannot message yourself' }, { status: 400 })
     }
 
     // Rate limit
     const rateLimitResp = await checkRateLimit(messageRatelimit, sender.id)
     if (rateLimitResp) return rateLimitResp
 
-    // Resolve receiver (just to ensure they exist and aren't suspended)
+    // Resolve receiver
     const { data: receiver, error: receiverError } = await adminClient
       .from('users')
       .select('id, is_active, is_suspended, is_banned, user_role')
@@ -114,15 +135,21 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: 'Receiver not found' }, { status: 404 })
     }
 
-    // ─── ROLE-BASED RESTRICTION ───
-    // [MODIFIED]: Relaxed for now to prevent 403 errors and allow testing across roles.
-    // if (sender.user_role === 'developer' && receiver.user_role === 'client') { ... }
-
     if (!receiver.is_active || !!receiver.is_suspended || !!receiver.is_banned) {
       return Response.json({ error: 'Receiver is unavailable' }, { status: 403 })
     }
 
-    // Insert Notification
+    // ── Persist message to direct_messages table ────────────────────────────
+    const { error: dmInsertError } = await adminClient
+      .from('direct_messages')
+      .insert({ sender_id: sender.id, receiver_id, message })
+
+    if (dmInsertError) {
+      console.error('[messages/direct POST] dm INSERT error:', dmInsertError)
+      return Response.json({ error: 'Failed to store message', details: dmInsertError.message }, { status: 500 })
+    }
+
+    // ── Create notification for receiver ────────────────────────────────────
     const actionData = {
       sender_id: sender.id,
       sender_name: sender.full_name,
@@ -136,7 +163,7 @@ export async function POST(request: NextRequest) {
       .from('notifications')
       .insert({
         user_id: receiver_id,
-        sender_id: sender.id, // [STABILITY] Explicit sender ID
+        sender_id: sender.id,
         type: 'direct_message',
         message: `${sender.full_name} sent you a direct message`,
         action_data: actionData,
@@ -145,17 +172,165 @@ export async function POST(request: NextRequest) {
       .single()
 
     if (notifError) {
-      console.error('[messages/direct] notification INSERT error:', notifError)
-      return Response.json({ error: 'Failed to send message', details: notifError.message }, { status: 500 })
+      console.error('[messages/direct POST] notification INSERT error:', notifError)
+      // Message already persisted — don't fail the whole request
+      return Response.json({ success: true, notification_id: null }, { status: 201 })
     }
 
+    // If replying to a notification: mark it read (keep it, don't delete)
+    // so both parties can still view full history in the panel
     if (isReplyToNotification && notification_id) {
-      await adminClient.from('notifications').delete().eq('id', notification_id)
+      await adminClient
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('id', notification_id)
     }
 
     return Response.json({ success: true, notification_id: notification.id }, { status: 201 })
   } catch (err: any) {
-    console.error('[messages/direct] Unexpected error:', err)
+    console.error('[messages/direct POST] Unexpected error:', err)
+    return Response.json({ error: 'Internal server error' }, { status: 500 })
+  }
+}
+
+// ─── GET — Fetch conversation history ─────────────────────────────────────────
+//
+// Query params:
+//   with    — UUID of the other party (required)
+//   cursor  — ISO timestamp for cursor-based pagination (optional)
+//   limit   — messages per page, default 40, max 60 (optional)
+
+export async function GET(request: NextRequest) {
+  try {
+    const { userId: clerkId } = await auth()
+    if (!clerkId) return unauthorizedResponse()
+
+    const onboardingResp = await checkOnboarding(clerkId)
+    if (onboardingResp) return onboardingResp
+
+    const { searchParams } = new URL(request.url)
+    const otherUserId = searchParams.get('with')
+    const cursor = searchParams.get('cursor')
+    const limitRaw = parseInt(searchParams.get('limit') ?? '40', 10)
+    const limit = Math.min(Math.max(limitRaw, 1), 60)
+
+    if (!otherUserId || !/^[0-9a-f-]{36}$/i.test(otherUserId)) {
+      return Response.json({ error: 'Missing or invalid `with` param' }, { status: 400 })
+    }
+
+    const adminClient = await createAdminClient()
+
+    const { data: me, error: meError } = await adminClient
+      .from('users')
+      .select('id, is_suspended, is_banned')
+      .eq('clerk_id', clerkId)
+      .single()
+
+    if (meError || !me) {
+      return Response.json({ error: 'User not found' }, { status: 404 })
+    }
+
+    if (!!me.is_suspended || !!me.is_banned) {
+      return Response.json({ error: 'Account restricted' }, { status: 403 })
+    }
+
+    // Security: only fetch messages where current user is sender OR receiver
+    let query = adminClient
+      .from('direct_messages')
+      .select('id, sender_id, receiver_id, message, is_deleted, created_at')
+      .or(
+        `and(sender_id.eq.${me.id},receiver_id.eq.${otherUserId}),` +
+        `and(sender_id.eq.${otherUserId},receiver_id.eq.${me.id})`
+      )
+      .order('created_at', { ascending: false })
+      .limit(limit + 1)   // fetch one extra to detect hasMore
+
+    if (cursor) {
+      query = query.lt('created_at', cursor)
+    }
+
+    const { data: messages, error: fetchError } = await query
+
+    if (fetchError) {
+      console.error('[messages/direct GET] fetch error:', fetchError)
+      return Response.json({ error: 'Failed to fetch messages' }, { status: 500 })
+    }
+
+    const hasMore = messages.length > limit
+    const page = hasMore ? messages.slice(0, limit) : messages
+
+    return Response.json({
+      messages: page.reverse(),  // chronological order for the UI
+      hasMore,
+    })
+  } catch (err: any) {
+    console.error('[messages/direct GET] Unexpected error:', err)
+    return Response.json({ error: 'Internal server error' }, { status: 500 })
+  }
+}
+
+// ─── DELETE — Soft-delete own message ─────────────────────────────────────────
+//
+// Query param: id — UUID of the direct_message to soft-delete
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const { userId: clerkId } = await auth()
+    if (!clerkId) return unauthorizedResponse()
+
+    const onboardingResp = await checkOnboarding(clerkId)
+    if (onboardingResp) return onboardingResp
+
+    const { searchParams } = new URL(request.url)
+    const parsed = DeleteMessageSchema.safeParse({ id: searchParams.get('id') })
+    if (!parsed.success) {
+      return Response.json({ error: 'Invalid or missing message `id`' }, { status: 400 })
+    }
+
+    const adminClient = await createAdminClient()
+
+    const { data: me, error: meError } = await adminClient
+      .from('users')
+      .select('id')
+      .eq('clerk_id', clerkId)
+      .single()
+
+    if (meError || !me) {
+      return Response.json({ error: 'User not found' }, { status: 404 })
+    }
+
+    // Verify ownership before soft-deleting
+    const { data: msg, error: fetchErr } = await adminClient
+      .from('direct_messages')
+      .select('id, sender_id, is_deleted')
+      .eq('id', parsed.data.id)
+      .single()
+
+    if (fetchErr || !msg) {
+      return Response.json({ error: 'Message not found' }, { status: 404 })
+    }
+
+    if (msg.sender_id !== me.id) {
+      return Response.json({ error: 'Forbidden — you can only delete your own messages' }, { status: 403 })
+    }
+
+    if (msg.is_deleted) {
+      return Response.json({ success: true })  // idempotent
+    }
+
+    const { error: updateErr } = await adminClient
+      .from('direct_messages')
+      .update({ is_deleted: true })
+      .eq('id', parsed.data.id)
+
+    if (updateErr) {
+      console.error('[messages/direct DELETE] update error:', updateErr)
+      return Response.json({ error: 'Failed to delete message' }, { status: 500 })
+    }
+
+    return Response.json({ success: true })
+  } catch (err: any) {
+    console.error('[messages/direct DELETE] Unexpected error:', err)
     return Response.json({ error: 'Internal server error' }, { status: 500 })
   }
 }

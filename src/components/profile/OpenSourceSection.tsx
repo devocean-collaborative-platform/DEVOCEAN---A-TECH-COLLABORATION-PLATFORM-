@@ -3,6 +3,7 @@
 import React from 'react'
 import { ExternalLink, GitBranch, Github, Code2, Globe } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
+import { ShowMoreText } from '@/components/ui/ShowMoreText'
 
 interface Contribution {
   id: string
@@ -87,9 +88,12 @@ export default function OpenSourceSection({ contributions, isOwner, userId }: Op
                       </div>
 
                       {contrib.description && (
-                        <p className="text-[12px] sm:text-[13px] text-gray-400 leading-[1.6] mb-3 group-hover/card:text-gray-300 transition-colors">
-                          {contrib.description}
-                        </p>
+                        <div className="mb-3">
+                          <ShowMoreText 
+                            text={contrib.description} 
+                            className="text-[12px] sm:text-[13px] text-gray-400 leading-[1.6] group-hover/card:text-gray-300 transition-colors"
+                          />
+                        </div>
                       )}
 
                       <div className="flex items-center gap-5">

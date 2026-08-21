@@ -17,7 +17,8 @@ import { cn } from '@/lib/utils/cn'
 import { toast } from 'sonner'
 import { CollaborationButton } from '@/components/collaboration/CollaborationButton'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
-import { DirectMessageModal } from './DirectMessageModal'
+import { DirectMessagePanel } from './DirectMessagePanel'
+import { useAuth } from '@/hooks/useAuth'
 import { useSearchParams } from 'next/navigation'
 import { ProfileImageOverlay } from './ProfileImageOverlay'
 import { useFollow } from '@/hooks/useFollow'
@@ -362,48 +363,19 @@ export default function ProfileHeader({
   }
 
   const [showShareMenu, setShowShareMenu] = useState(false)
-  const [isDMOpen, setIsDMOpen] = useState(false)
+  const [isDMPanelOpen, setIsDMPanelOpen] = useState(false)
   const [isZoomed, setIsZoomed] = useState(false)
   const [showMobileMenu, setShowMobileMenu] = useState(false)
   const [showContactInfo, setShowContactInfo] = useState(false)
   const [showAllUrls, setShowAllUrls] = useState(false)
-  const [showMobileDM, setShowMobileDM] = useState(false)
-  const [mobileDMMessage, setMobileDMMessage] = useState('')
-  const [isSendingDM, setIsSendingDM] = useState(false)
 
-  const handleMobileSend = async () => {
-    if (!mobileDMMessage.trim()) return
-    setIsSendingDM(true)
-    try {
-      const res = await fetch('/api/messages/direct', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          receiver_id: profile.id,
-          message: mobileDMMessage.trim(),
-        }),
-      })
-
-      if (!res.ok) {
-        if (res.status === 403) {
-          const data = await res.json()
-          toast.warning(data.message || 'Your account is restricted from sending messages.', { duration: 5000 })
-          return
-        }
-        const error = await res.json()
-        throw new Error(error.message || 'Failed to send message')
-      }
-
-      toast.success('Message sent directly to ' + profile.full_name)
-      setMobileDMMessage('')
-      setShowMobileDM(false)
-    } catch (err: any) {
-      console.error(err)
-      toast.error(err.message || 'Something went wrong while sending message')
-    } finally {
-      setIsSendingDM(false)
-    }
-  }
+  // Determine if the current user can initiate a DM (Pro / workspace owner / client / admin)
+  const { profile: authProfile } = useAuth()
+  const canInitiateDM = !isOwner && (
+    authProfile?.developer_plan === 'developer_pro' ||
+    authProfile?.user_role === 'client' ||
+    authProfile?.user_role === 'admin'
+  )
 
   const receiverData = {
     id: profile.id,
@@ -977,7 +949,7 @@ export default function ProfileHeader({
                       {!isDevViewingClient && (
                         <button
                           type="button"
-                          onClick={() => { if (window.innerWidth < 640) { setShowMobileDM(true) } else { setIsDMOpen(true) } }}
+                          onClick={() => setIsDMPanelOpen(true)}
                           className="flex-1 h-[40px] bg-[#0070f3] hover:bg-[#0060df] text-white rounded-full flex items-center justify-center gap-2 group transition-all font-semibold px-6 shadow-md"
                         >
                           <Send className="w-4 h-4 fill-white -rotate-45 -mt-1 group-hover:scale-110 transition-transform" />
@@ -1002,15 +974,18 @@ export default function ProfileHeader({
                 )
               )}
             </div>
-            
-            <DirectMessageModal 
-              isOpen={isDMOpen} 
-              onClose={() => setIsDMOpen(false)} 
+
+            {/* DM Panel — unified for mobile + desktop */}
+            <DirectMessagePanel
+              isOpen={isDMPanelOpen}
+              onClose={() => setIsDMPanelOpen(false)}
               receiver={{
                 id: profile.id,
                 full_name: profile.full_name,
-                avatar_url: profile.avatar_url ?? undefined
+                avatar_url: profile.avatar_url,
               }}
+              currentUserId={currentUserId ?? ''}
+              canInitiateDM={!!canInitiateDM}
             />
           </div>
         </div>
@@ -1220,90 +1195,7 @@ export default function ProfileHeader({
         document.body
       )}
 
-      {/* Mobile Direct Message Bottom Sheet */}
-      {mounted && createPortal(
-        <AnimatePresence>
-          {showMobileDM && (
-            <>
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => { setShowMobileDM(false); setMobileDMMessage(''); }}
-                className="fixed inset-0 z-[9998] bg-black/70 backdrop-blur-sm sm:hidden"
-              />
-              <motion.div
-                initial={{ y: '100%' }}
-                animate={{ y: 0 }}
-                exit={{ y: '100%' }}
-                transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
-                className="fixed bottom-0 left-0 right-0 z-[9999] sm:hidden flex flex-col rounded-t-[24px] overflow-hidden"
-                style={{
-                  fontFamily: 'Lexend, sans-serif',
-                  background: 'linear-gradient(180deg, #141518 0%, #0d0e10 100%)',
-                  boxShadow: '0 -4px 40px rgba(0,0,0,0.9), 0 -1px 0 rgba(255,255,255,0.06)'
-                }}
-              >
-              {/* Header */}
-              <div className="flex items-center gap-3 px-4 pt-5 pb-3 border-b border-white/[0.06]">
-                <div className="relative shrink-0">
-                  <div className="w-10 h-10 rounded-full overflow-hidden bg-white/10 relative">
-                    <Image src={profile.avatar_url || '/default-avatar.png'} alt={profile.full_name} fill className="object-cover rounded-full" />
-                  </div>
-                  <div className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0d0e10]" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-white font-semibold text-sm truncate">{profile.full_name}</p>
-                  {profile.primary_profession && <p className="text-gray-400 text-xs truncate">{profile.primary_profession}</p>}
-                </div>
-                <button onClick={() => { setShowMobileDM(false); setMobileDMMessage(''); }} className="text-gray-400 hover:text-white p-1.5 transition-colors">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Message Input Area — taller */}
-              <div className="px-4 py-3">
-                <div className="flex items-end gap-2 bg-white/[0.05] border border-white/10 rounded-2xl px-4 py-3">
-                  <textarea
-                    value={mobileDMMessage}
-                    onChange={(e) => setMobileDMMessage(e.target.value)}
-                    placeholder="Write a message..."
-                    rows={8}
-                    className="flex-1 bg-transparent text-sm text-white placeholder-gray-500 resize-none outline-none leading-relaxed"
-                    style={{ fontFamily: 'Lexend, sans-serif', minHeight: '150px' }}
-                  />
-                  <button
-                    onClick={handleMobileSend}
-                    disabled={!mobileDMMessage.trim() || isSendingDM}
-                    className="w-9 h-9 rounded-full bg-[#0070f3] disabled:bg-white/10 disabled:text-gray-600 text-white flex items-center justify-center transition-all shrink-0 mb-0.5"
-                  >
-                    {isSendingDM ? (
-                      <div className="w-3 h-3 border border-white/30 border-t-white/80 rounded-full animate-spin" />
-                    ) : (
-                      <Send className="w-4 h-4 fill-white -rotate-45" />
-                    )}
-                  </button>
-                </div>
-                {/* Emoji bar */}
-                <div className="flex items-center gap-4 mt-2 px-1 text-xl">
-                  {['😊','👍','🙏','🔥','💡','🚀','✅','❤️'].map(emoji => (
-                    <button
-                      key={emoji}
-                      onClick={() => setMobileDMMessage(prev => prev + emoji)}
-                      className="transition-transform active:scale-75"
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-                <div className="h-4" />
-              </div>
-            </motion.div>
-          </>
-          )}
-        </AnimatePresence>,
-        document.body
-      )}
+      {/* Mobile DM handled by DirectMessagePanel above — no separate bottom sheet needed */}
 
       <ProfileImageOverlay 
         isOpen={isZoomed}

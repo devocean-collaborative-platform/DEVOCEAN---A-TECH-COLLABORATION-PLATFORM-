@@ -11,6 +11,7 @@ import ReviewsSection from './ReviewsSection'
 import OpinionsPreview from './OpinionsPreview'
 import ProjectsSection from './ProjectsSection'
 import WorkspacesSection from './WorkspacesSection'
+import { ShowMoreText } from '@/components/ui/ShowMoreText'
 
 interface Props {
   userId: string
@@ -153,7 +154,10 @@ export default function ProfileContentSwitcher({
                             <div className="py-2">
                               <h3 className="text-sm font-medium text-gray-200">{hobby.title}</h3>
                               {hobby.description && (
-                                <p className="text-[13px] text-gray-400 mt-1.5 leading-relaxed">{hobby.description}</p>
+                                <ShowMoreText 
+                                  text={hobby.description} 
+                                  className="text-[13px] text-gray-400 mt-1.5 leading-relaxed" 
+                                />
                               )}
                               {hobby.link_url && (
                                 <a href={hobby.link_url} target="_blank" rel="noopener noreferrer" className="inline-block mt-2 text-[12px] text-emerald-400 hover:text-emerald-300 transition-colors font-medium">

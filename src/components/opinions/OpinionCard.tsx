@@ -547,10 +547,10 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               }}
             >
               <p className={cn(
-                "text-[12px] sm:text-[14px] leading-[1.7] tracking-[0.01em] whitespace-pre-wrap break-words",
+                "text-[11px] sm:text-[14px] leading-[1.7] tracking-[0.01em] whitespace-pre-wrap break-words max-sm:font-medium",
                 manrope.className,
                 "[word-spacing:0.04em]",
-                isDayMode ? "text-black font-normal" : "text-white font-light"
+                isDayMode ? "text-black sm:font-normal" : "text-white sm:font-light"
               )}>
                 {parseBodyText(opinion.body, isDayMode)}
               </p>

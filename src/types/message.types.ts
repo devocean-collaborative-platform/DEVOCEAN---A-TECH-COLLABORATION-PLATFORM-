@@ -122,6 +122,16 @@ export interface TypingUser {
   avatar_url?: string | null
 }
 
+// Persisted 1-to-1 direct message (maps to `direct_messages` table)
+export interface DirectMessage {
+  id: string
+  sender_id: string
+  receiver_id: string
+  message: string
+  is_deleted: boolean
+  created_at: string
+}
+
 // Legal document uploaded to a workspace
 export interface LegalDocument {
   id: string

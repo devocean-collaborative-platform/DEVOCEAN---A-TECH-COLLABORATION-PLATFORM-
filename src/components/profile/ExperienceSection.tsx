@@ -1,6 +1,6 @@
 'use client'
 
-import React from 'react'
+import React, { useState } from 'react'
 import { Briefcase, Building2, Calendar, Layout } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 
@@ -98,16 +98,7 @@ export default function ExperienceSection({ experience, isOwner }: ExperienceSec
                     </div>
 
                     {exp.description && (
-                      <div className="space-y-3">
-                        {exp.description.split('\n').filter(Boolean).map((line, i) => (
-                          <div key={i} className="flex items-start gap-3">
-                            <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-green-500/40 shrink-0 group-hover/item:bg-green-500 transition-colors"></div>
-                            <p className="text-muted-foreground text-[11px] sm:text-sm leading-[1.6] sm:leading-relaxed group-hover/item:text-foreground transition-all duration-300">
-                              {line}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
+                      <ShowMoreExperience description={exp.description} />
                     )}
 
                     {exp.tech_stack && exp.tech_stack.length > 0 && (
@@ -131,4 +122,44 @@ export default function ExperienceSection({ experience, isOwner }: ExperienceSec
   )
 }
 
+function ShowMoreExperience({ description }: { description: string }) {
+  const [isExpanded, setIsExpanded] = useState(false)
+  const lines = description.split('\n').filter(Boolean)
+  const MAX_LINES = 2
 
+  if (lines.length <= MAX_LINES) {
+    return (
+      <div className="space-y-3">
+        {lines.map((line, i) => (
+          <div key={i} className="flex items-start gap-3">
+            <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-green-500/40 shrink-0 group-hover/item:bg-green-500 transition-colors"></div>
+            <p className="text-muted-foreground text-[11px] sm:text-sm leading-[1.6] sm:leading-relaxed group-hover/item:text-foreground transition-all duration-300">
+              {line}
+            </p>
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  const visibleLines = isExpanded ? lines : lines.slice(0, MAX_LINES)
+
+  return (
+    <div className="space-y-3">
+      {visibleLines.map((line, i) => (
+        <div key={i} className="flex items-start gap-3">
+          <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-green-500/40 shrink-0 group-hover/item:bg-green-500 transition-colors"></div>
+          <p className="text-muted-foreground text-[11px] sm:text-sm leading-[1.6] sm:leading-relaxed group-hover/item:text-foreground transition-all duration-300">
+            {line}
+          </p>
+        </div>
+      ))}
+      <button
+        onClick={() => setIsExpanded(!isExpanded)}
+        className="text-gray-400 text-[12px] font-medium mt-1 hover:text-gray-300 transition-colors"
+      >
+        {isExpanded ? 'less' : 'more'}
+      </button>
+    </div>
+  )
+}
