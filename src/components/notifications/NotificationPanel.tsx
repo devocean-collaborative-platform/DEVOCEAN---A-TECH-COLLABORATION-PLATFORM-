@@ -449,7 +449,8 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
     e.preventDefault()
     e.stopPropagation()
 
-    if (!replyText.trim() || !sender?.id) return
+    const receiverId = sender?.id || action_data?.sender_id
+    if (!replyText.trim() || !receiverId) return
 
     setIsSubmittingReply(true)
     try {
@@ -457,13 +458,16 @@ function NotificationItem({ notification }: { notification: EnrichedNotification
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          receiver_id: sender.id,
+          receiver_id: receiverId,
           message: replyText.trim(),
           notification_id: notification.id,
         })
       })
 
-      if (!res.ok) throw new Error('Failed to send reply')
+      if (!res.ok) {
+        const errData = await res.json()
+        throw new Error(errData.message || 'Failed to send reply')
+      }
 
       toast.success('Reply sent successfully!')
       setIsReplying(false)

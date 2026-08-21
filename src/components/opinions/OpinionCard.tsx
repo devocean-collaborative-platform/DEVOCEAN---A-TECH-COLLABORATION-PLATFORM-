@@ -571,10 +571,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
 
           {/* ── Images Grid ──────────────────────────────────────────────── */}
           {opinion.image_urls && (
-            <div className={cn(
-              "mt-4 mb-2",
-              isDayMode ? "-mx-4 sm:-mx-5" : "-mx-4 sm:-mx-6"
-            )}>
+            <div className="mt-4 mb-2">
               <ImageGrid urls={opinion.image_urls} onImageClick={setLightboxImage} />
             </div>
           )}

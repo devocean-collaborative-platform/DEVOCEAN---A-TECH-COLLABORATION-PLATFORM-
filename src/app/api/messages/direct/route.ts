@@ -142,11 +142,13 @@ export async function POST(request: NextRequest) {
     }
 
     // ── Persist message to direct_messages table ────────────────────────────
-    const { error: dmInsertError } = await adminClient
+    const { data: insertedMsg, error: dmInsertError } = await adminClient
       .from('direct_messages')
       .insert({ sender_id: sender.id, receiver_id, message })
+      .select('id, created_at')
+      .single()
 
-    if (dmInsertError) {
+    if (dmInsertError || !insertedMsg) {
       console.error('[messages/direct POST] dm INSERT error:', dmInsertError)
       return Response.json({ error: 'Failed to store message', details: dmInsertError.message }, { status: 500 })
     }
@@ -176,7 +178,7 @@ export async function POST(request: NextRequest) {
     if (notifError) {
       console.error('[messages/direct POST] notification INSERT error:', notifError)
       // Message already persisted — don't fail the whole request
-      return Response.json({ success: true, notification_id: null }, { status: 201 })
+      return Response.json({ success: true, notification_id: null, message_id: insertedMsg.id, created_at: insertedMsg.created_at }, { status: 201 })
     }
 
     // If replying to a notification: mark it read (keep it, don't delete)
@@ -188,7 +190,7 @@ export async function POST(request: NextRequest) {
         .eq('id', notification_id)
     }
 
-    return Response.json({ success: true, notification_id: notification.id }, { status: 201 })
+    return Response.json({ success: true, notification_id: notification.id, message_id: insertedMsg.id, created_at: insertedMsg.created_at }, { status: 201 })
   } catch (err: any) {
     console.error('[messages/direct POST] Unexpected error:', err)
     return Response.json({ error: 'Internal server error' }, { status: 500 })

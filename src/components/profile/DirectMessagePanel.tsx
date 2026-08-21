@@ -14,6 +14,8 @@ import { useAuth } from '@/hooks/useAuth'
 import { useRouter } from 'next/navigation'
 import type { DirectMessage } from '@/types/message.types'
 import { Manrope } from 'next/font/google'
+import { createPortal } from 'react-dom'
+import { createClient } from '@/lib/supabase/client'
 
 const manrope = Manrope({ subsets: ['latin'] })
 
@@ -289,8 +291,15 @@ export function DirectMessagePanel({
   const [text, setText] = useState('')
   const [isSending, setIsSending] = useState(false)
   const [showEmojis, setShowEmojis] = useState(false)
+  const [mounted, setMounted] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const MAX = 1000
+
+  const supabase = createClient()
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   const fetchHistory = useCallback(async (cursor?: string) => {
     if (!receiver.id) return
@@ -331,6 +340,42 @@ export function DirectMessagePanel({
     fetchHistory(messages[0].created_at)
   }
 
+  // Real-time listener
+  useEffect(() => {
+    if (!isOpen || !receiver.id) return
+
+    const channel = supabase
+      .channel(`direct_messages_${currentUserId}_${receiver.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'direct_messages' },
+        (payload) => {
+          const newMsg = payload.new as DirectMessage
+          
+          if (payload.eventType === 'INSERT') {
+            if (
+              (newMsg.sender_id === currentUserId && newMsg.receiver_id === receiver.id) ||
+              (newMsg.sender_id === receiver.id && newMsg.receiver_id === currentUserId)
+            ) {
+              setMessages((prev) => {
+                if (prev.find((m) => m.id === newMsg.id)) return prev // Avoid duplicates from optimistic UI
+                return [...prev, newMsg]
+              })
+            }
+          }
+
+          if (payload.eventType === 'UPDATE') {
+            setMessages((prev) => prev.map((m) => (m.id === newMsg.id ? { ...m, ...newMsg } : m)))
+          }
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [isOpen, receiver.id, currentUserId, supabase])
+
   const handleSend = async () => {
     const trimmed = text.trim()
     if (!trimmed || isSending) return
@@ -339,6 +384,19 @@ export function DirectMessagePanel({
       return
     }
     setIsSending(true)
+
+    const optimistic: DirectMessage = {
+      id: `opt-${Date.now()}`,
+      sender_id: currentUserId,
+      receiver_id: receiver.id,
+      message: trimmed,
+      is_deleted: false,
+      created_at: new Date().toISOString(),
+    }
+    setMessages(prev => [...prev, optimistic])
+    setText('')
+    setShowEmojis(false)
+
     try {
       const res = await fetch('/api/messages/direct', {
         method: 'POST',
@@ -348,24 +406,25 @@ export function DirectMessagePanel({
       if (!res.ok) {
         if (res.status === 403) {
           const d = await res.json()
-          toast.warning(d.message || 'Upgrade required to send messages.')
-          return
+          toast.error(d.message || 'Pro required')
+        } else {
+          toast.error('Failed to send message')
         }
-        const err = await res.json()
-        throw new Error(err.message || 'Failed to send')
+        setMessages(prev => prev.filter(m => m.id !== optimistic.id))
+        return
       }
-      const optimistic: DirectMessage = {
-        id: `opt-${Date.now()}`,
-        sender_id: currentUserId,
-        receiver_id: receiver.id,
-        message: trimmed,
-        is_deleted: false,
-        created_at: new Date().toISOString(),
-      }
-      setMessages(prev => [...prev, optimistic])
-      setText('')
-      setShowEmojis(false)
+
+      const resData = await res.json()
+      
+      // Update optimistic message with real ID and timestamp from backend
+      setMessages(prev => prev.map(m => m.id === optimistic.id ? { 
+        ...m, 
+        id: resData.message_id, 
+        created_at: resData.created_at || m.created_at 
+      } : m))
+
     } catch (err: any) {
+      setMessages(prev => prev.filter(m => m.id !== optimistic.id))
       toast.error(err.message || 'Something went wrong')
     } finally {
       setIsSending(false)
@@ -393,7 +452,9 @@ export function DirectMessagePanel({
     }
   }
 
-  return (
+  if (!mounted) return null
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <>
@@ -415,7 +476,7 @@ export function DirectMessagePanel({
             exit={{ y: '100%', x: '-50%', opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 260 }}
             className="fixed z-[200] flex flex-col bg-[#0a0a0d] border border-white/5 shadow-[0_20px_60px_rgba(0,0,0,0.5)] font-['Manrope']
-                       bottom-0 left-1/2 w-full h-[85vh] rounded-t-3xl sm:rounded-2xl sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:w-[420px] sm:h-[600px]"
+                       bottom-0 left-1/2 w-full h-auto max-h-[90vh] rounded-t-3xl sm:rounded-2xl sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:w-[420px] sm:h-[600px]"
           >
             {/* Ambient glows */}
             <div className="pointer-events-none absolute top-20 -left-10 w-40 h-40 rounded-full bg-[#0070f3]/5 blur-[60px]" />
@@ -522,55 +583,32 @@ export function DirectMessagePanel({
                   )}
                 </AnimatePresence>
 
-                <div className="flex items-end gap-2">
+                {/* Input row perfectly horizontally aligned */}
+                <div className="flex items-center gap-2 relative h-10 w-full bg-white/5 border border-white/10 rounded-2xl overflow-hidden focus-within:border-white/20 focus-within:bg-white/8 transition-colors shrink-0">
                   <button
-                    onClick={() => setShowEmojis(prev => !prev)}
-                    className={cn(
-                      'p-2 rounded-xl transition-all shrink-0',
-                      showEmojis ? 'bg-[#0070f3]/20 text-[#0070f3]' : 'text-white/30 hover:text-white/60 hover:bg-white/5',
-                    )}
+                    onClick={() => setShowEmojis(!showEmojis)}
+                    className="h-full pl-3 pr-2 flex items-center justify-center text-white/30 hover:text-white transition-colors"
                   >
                     <Smile className="w-5 h-5" />
                   </button>
 
                   <div className="flex-1 relative">
-                    <textarea
+                    <input
                       value={text}
                       onChange={(e) => setText(e.target.value)}
                       onKeyDown={handleKeyDown}
-                      placeholder="Write a message... (Enter to send)"
-                      rows={1}
+                      placeholder="Message..."
                       maxLength={MAX}
-                      className={cn(
-                        'w-full resize-none rounded-xl border bg-white/5 px-3 py-2.5',
-                        'text-[13px] text-white placeholder:text-white/20',
-                        'focus:outline-none focus:ring-1 transition-all max-h-24 overflow-y-auto',
-                        text.length > MAX * 0.9
-                          ? 'border-orange-500/40 focus:ring-orange-500/30'
-                          : 'border-white/8 focus:ring-[#0070f3]/30 focus:border-[#0070f3]/40',
-                      )}
+                      className="w-full bg-transparent text-[13px] text-white outline-none placeholder:text-white/25 overflow-hidden min-w-0"
                     />
-                    {text.length > MAX * 0.8 && (
-                      <span className={cn(
-                        'absolute bottom-2 right-2 text-[9px] font-medium pointer-events-none',
-                        text.length > MAX * 0.9 ? 'text-orange-400' : 'text-white/20',
-                      )}>
-                        {text.length}/{MAX}
-                      </span>
-                    )}
                   </div>
 
                   <button
                     onClick={handleSend}
                     disabled={isSending || !text.trim()}
-                    className={cn(
-                      'p-2.5 rounded-xl shrink-0 transition-all',
-                      text.trim() && !isSending
-                        ? 'bg-[#0070f3] text-white hover:bg-[#0060df] shadow-[0_0_15px_rgba(0,112,243,0.3)]'
-                        : 'bg-white/5 text-white/20 cursor-not-allowed',
-                    )}
+                    className="h-full pr-3 pl-2 flex items-center justify-center text-[#0070f3] disabled:text-white/20 hover:scale-110 active:scale-95 transition-all"
                   >
-                    {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 -rotate-45 -mt-0.5" />}
+                    {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
@@ -582,6 +620,7 @@ export function DirectMessagePanel({
           </motion.div>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   )
 }
