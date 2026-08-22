@@ -550,7 +550,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               }}
             >
               <p className={cn(
-                "text-[11px] sm:text-[14px] leading-[1.7] tracking-[0.01em] whitespace-pre-wrap break-words max-sm:font-medium",
+                "text-[11px] min-[400px]:text-[14px] sm:text-[15px] leading-[1.7] tracking-[0.01em] whitespace-pre-wrap break-words font-medium min-[400px]:font-medium sm:font-normal",
                 manrope.className,
                 "[word-spacing:0.04em]",
                 isDayMode ? "text-black sm:font-normal" : "text-white sm:font-light"

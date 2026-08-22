@@ -367,7 +367,7 @@ export default function OpinionsFeedView() {
         profile={myProfile}
       />
 
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 2xl:px-12 relative flex gap-8 lg:gap-8 items-start pt-[72px] justify-center 2xl:justify-center">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 2xl:px-24 relative flex gap-8 lg:gap-8 2xl:gap-6 items-start pt-[72px] justify-center 2xl:justify-center">
         
         {/* ── Overlay for Mobile Sidebar ── */}
         <AnimatePresence>
@@ -416,13 +416,13 @@ export default function OpinionsFeedView() {
         {/* ── Main Feed ── */}
         <main 
           className={cn(
-            "flex-1 min-w-0 transition-all duration-500 relative pt-[130px] xl:pt-4 max-w-[700px] 2xl:max-w-[680px]",
+            "flex-1 min-w-0 transition-all duration-500 relative pt-[130px] xl:pt-4 max-w-[700px] 2xl:max-w-[600px]",
             isSidebarOpen && "blur-sm pointer-events-none 2xl:blur-0 2xl:pointer-events-auto"
           )}
         >
           {/* Feed Header / Controls - Fixed on Mobile, Sticky on Desktop */}
           <div className={cn(
-            "fixed top-[60px] md:top-[72px] inset-x-0 z-[10] px-4 pt-3 pb-3 xl:sticky xl:left-auto xl:right-auto xl:top-[72px] xl:z-[20] xl:-mx-4 xl:px-4 xl:py-4 xl:mb-6 transition-all duration-300 rounded-b-3xl xl:rounded-none",
+            "fixed top-[60px] md:top-[72px] inset-x-0 z-[10] px-4 pt-3 pb-3 xl:sticky xl:left-auto xl:right-auto xl:top-[72px] xl:z-[20] xl:px-0 xl:py-4 xl:mb-6 transition-all duration-300 rounded-b-3xl xl:rounded-xl",
             isDayMode
               ? "bg-white border-b border-gray-200 shadow-sm xl:bg-white"
               : "bg-[#1A2028]/80 backdrop-blur-3xl border-b border-white/[0.05] shadow-[0_10px_30px_rgba(0,0,0,0.9)] xl:bg-[#1A2028]/95",
@@ -486,7 +486,7 @@ export default function OpinionsFeedView() {
             </div>
           </div>
 
-          <div className="w-full max-w-[800px] 2xl:max-w-none mx-auto 2xl:ml-0 -mx-4 xl:mx-0">
+          <div className="w-full max-w-[800px] 2xl:max-w-none mx-auto 2xl:ml-0 xl:mx-0">
             <OpinionsFeed 
               sortOption={sortOption} 
               category={category} 
