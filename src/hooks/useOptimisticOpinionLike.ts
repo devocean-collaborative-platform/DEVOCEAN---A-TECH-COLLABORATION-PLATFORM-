@@ -26,11 +26,17 @@ export function useOptimisticOpinionLike({
   const [isLiked, setIsLiked] = useState<boolean>(initialIsLiked)
   const [likeCount, setLikeCount] = useState<number>(initialLikeCount)
   const [isPending, setIsPending] = useState<boolean>(false)
+  const hasModifiedLocally = useRef(false)
 
   // Sync state with props for realtime updates
   useEffect(() => {
     if (!isPending) {
-      setIsLiked(initialIsLiked)
+      if (!hasModifiedLocally.current) {
+        setIsLiked(initialIsLiked)
+      }
+      // Always sync like count as it may contain realtime updates from others
+      // but if we recently modified it, our local count might be more accurate temporarily.
+      // We'll trust the prop if it's different.
       setLikeCount(initialLikeCount)
     }
   }, [initialIsLiked, initialLikeCount, isPending])
@@ -68,6 +74,7 @@ export function useOptimisticOpinionLike({
       }
 
       const data = await response.json()
+      hasModifiedLocally.current = true
       setIsLiked(data.liked)
       if (typeof data.like_count === 'number') {
         setLikeCount(data.like_count)

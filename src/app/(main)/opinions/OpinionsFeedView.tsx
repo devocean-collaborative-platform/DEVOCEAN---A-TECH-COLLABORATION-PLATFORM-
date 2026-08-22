@@ -88,6 +88,34 @@ export default function OpinionsFeedView() {
   const debouncedSearchQuery = useDebounce(searchQuery, 300)
   
   const [touchStartX, setTouchStartX] = useState<number | null>(null)
+  
+  // Track scroll direction for mobile header
+  const [isHeaderVisible, setIsHeaderVisible] = useState(true)
+  const [lastScrollY, setLastScrollY] = useState(0)
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY
+      // Only apply scroll hiding on smaller devices (e.g. below xl breakpoint 1280px)
+      if (window.innerWidth < 1280) {
+        if (currentScrollY > lastScrollY && currentScrollY > 100) {
+          // Scrolling down
+          setIsHeaderVisible(false)
+        } else if (currentScrollY < lastScrollY) {
+          // Scrolling up
+          setIsHeaderVisible(true)
+        }
+      } else {
+        setIsHeaderVisible(true) // Always visible on desktop
+      }
+      setLastScrollY(currentScrollY)
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [lastScrollY])
 
   const handleTouchStart = (e: React.TouchEvent) => {
     setTouchStartX(e.targetTouches[0].clientX)
@@ -118,6 +146,14 @@ export default function OpinionsFeedView() {
     if (stored) {
       try { setLastSeen(JSON.parse(stored)) } catch (e) {}
     }
+
+    const handleSearchEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<string>;
+      setSearchQuery(customEvent.detail)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+    window.addEventListener('set-opinion-search', handleSearchEvent)
+    return () => window.removeEventListener('set-opinion-search', handleSearchEvent)
   }, [])
 
   const { data: unreadCounts } = useQuery({
@@ -161,7 +197,7 @@ export default function OpinionsFeedView() {
 
   const panelClass = isDayMode
     ? "bg-white border border-gray-200 rounded-lg shadow-sm p-6 transition-all duration-300"
-    : "bg-[#1A2028] rounded-md p-6 shadow-[8px_8px_16px_rgba(0,0,0,0.6),-4px_-4px_12px_rgba(255,255,255,0.02)] border border-white/[0.03] transition-all duration-300"
+    : "bg-[#1A2028] rounded-md p-6 shadow-md border border-white/[0.03] transition-all duration-300"
 
   const renderSidebarContent = () => (
     <div className={cn("flex flex-col gap-6 w-full", isDayMode ? "text-gray-900" : "text-white")}>
@@ -206,20 +242,7 @@ export default function OpinionsFeedView() {
                 "{myProfile?.user_role === 'client' ? (myProfile?.client_profiles?.[0]?.position_in_company || (myProfile?.client_profiles as any)?.position_in_company || myProfile?.tagline || 'Client') : (myProfile?.tagline || myProfile?.primary_domain || 'Developer')}"
               </p>
             )}
-            {myProfile?.user_tech_stack && myProfile.user_tech_stack.length > 0 && (
-              <div className="flex flex-wrap justify-center gap-1.5 mb-4 px-2">
-                {myProfile.user_tech_stack.map((tech: any, i: number) => (
-                  <span key={i} className={cn(
-                    "px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider rounded border",
-                    isDayMode
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                      : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                  )}>
-                    {tech.tech || tech.tech_name || tech.name}
-                  </span>
-                ))}
-              </div>
-            )}
+
             {user && myProfile?.user_role !== 'client' ? (
               <button 
                 onClick={() => setIsModalOpen(true)}
@@ -344,7 +367,7 @@ export default function OpinionsFeedView() {
         profile={myProfile}
       />
 
-      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 relative flex gap-8 lg:gap-10 items-start pt-[72px] justify-center 2xl:justify-start">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 2xl:px-12 relative flex gap-8 lg:gap-8 items-start pt-[72px] justify-center 2xl:justify-center">
         
         {/* ── Overlay for Mobile Sidebar ── */}
         <AnimatePresence>
@@ -385,7 +408,7 @@ export default function OpinionsFeedView() {
         {/* ── Fixed Sidebar (Desktop only - 1536px+) ── */}
         <aside 
           data-lenis-prevent
-          className="hidden 2xl:flex flex-col w-[350px] shrink-0 sticky top-[72px] h-[calc(100vh-72px)] overflow-y-auto scroll-hide pb-8 pt-4"
+          className="hidden 2xl:flex flex-col w-[320px] shrink-0 sticky top-[72px] h-[calc(100vh-72px)] overflow-y-auto scroll-hide pb-8 pt-4"
         >
           {renderSidebarContent()}
         </aside>
@@ -393,16 +416,17 @@ export default function OpinionsFeedView() {
         {/* ── Main Feed ── */}
         <main 
           className={cn(
-            "flex-1 min-w-0 transition-all duration-500 relative pt-[130px] xl:pt-4 max-w-[700px] 2xl:max-w-[750px]",
+            "flex-1 min-w-0 transition-all duration-500 relative pt-[130px] xl:pt-4 max-w-[700px] 2xl:max-w-[680px]",
             isSidebarOpen && "blur-sm pointer-events-none 2xl:blur-0 2xl:pointer-events-auto"
           )}
         >
           {/* Feed Header / Controls - Fixed on Mobile, Sticky on Desktop */}
           <div className={cn(
-            "fixed top-[60px] md:top-[72px] inset-x-0 z-[10] px-4 pt-3 pb-3 xl:sticky xl:left-auto xl:right-auto xl:top-[72px] xl:z-[20] xl:-mx-4 xl:px-4 xl:py-4 xl:mb-6 transition-colors duration-300",
+            "fixed top-[60px] md:top-[72px] inset-x-0 z-[10] px-4 pt-3 pb-3 xl:sticky xl:left-auto xl:right-auto xl:top-[72px] xl:z-[20] xl:-mx-4 xl:px-4 xl:py-4 xl:mb-6 transition-all duration-300 rounded-b-3xl xl:rounded-none",
             isDayMode
               ? "bg-white border-b border-gray-200 shadow-sm xl:bg-white"
-              : "bg-[#1A2028]/80 backdrop-blur-3xl border-b border-white/[0.05] shadow-[0_10px_30px_rgba(0,0,0,0.9)] xl:bg-[#1A2028]/95"
+              : "bg-[#1A2028]/80 backdrop-blur-3xl border-b border-white/[0.05] shadow-[0_10px_30px_rgba(0,0,0,0.9)] xl:bg-[#1A2028]/95",
+            !isHeaderVisible && "-translate-y-[200%] xl:translate-y-0"
           )}>
             <div className="flex flex-col gap-3 xl:gap-5 max-w-[800px] 2xl:max-w-none mx-auto 2xl:mx-0">
               <div className="flex items-center gap-3">
@@ -462,7 +486,7 @@ export default function OpinionsFeedView() {
             </div>
           </div>
 
-          <div className="w-full max-w-[800px] 2xl:max-w-none mx-auto 2xl:ml-0">
+          <div className="w-full max-w-[800px] 2xl:max-w-none mx-auto 2xl:ml-0 -mx-4 xl:mx-0">
             <OpinionsFeed 
               sortOption={sortOption} 
               category={category} 
@@ -475,7 +499,7 @@ export default function OpinionsFeedView() {
         {/* ── Right Sidebar ── */}
         <aside 
           data-lenis-prevent
-          className="hidden xl:flex flex-col w-[300px] 2xl:w-[350px] shrink-0 sticky top-[72px] h-[calc(100vh-72px)] overflow-y-auto scroll-hide pb-8 pt-4"
+          className="hidden xl:flex flex-col w-[300px] 2xl:w-[320px] shrink-0 sticky top-[72px] h-[calc(100vh-72px)] overflow-y-auto scroll-hide pb-8 pt-4"
         >
           <OpinionsRightSidebar isDayMode={isDayMode} />
         </aside>

@@ -34,10 +34,13 @@ function parseBodyText(text: string, isDayMode?: boolean) {
   return parts.map((part, i) => {
     if (part.startsWith('#')) {
       return (
-        <span key={i} className={cn(
-          "hover:underline cursor-pointer transition-colors font-bold",
-          isDayMode ? "text-[#0A66C2] hover:text-[#004182]" : "text-purple-400 hover:text-purple-300"
-        )}>
+        <span 
+          key={i} 
+          onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('set-opinion-search', { detail: part })); }}
+          className={cn(
+            "hover:underline cursor-pointer transition-colors font-bold tracking-tight",
+            isDayMode ? "text-[#0A66C2] hover:text-[#004182]" : "text-[#0A66C2] hover:text-[#004182]"
+          )}>
           {part}
         </span>
       )
@@ -367,10 +370,10 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
       <article 
         id={`opinion-${opinion.id}`}
         className={cn(
-          "relative group scroll-mt-24 transition-all duration-500",
+          "relative group scroll-mt-24 transition-all duration-500 mx-4 xl:mx-0 rounded-xl",
           isDayMode 
-            ? "bg-white border-b border-gray-200 sm:rounded-lg sm:border sm:shadow-sm py-4 px-2 sm:p-5" 
-            : "neumorphic-container sm:rounded-md py-4 px-2 sm:p-6"
+            ? "bg-white border border-gray-200/80 shadow-sm py-4 px-4 sm:p-5" 
+            : "neumorphic-container border border-white/[0.07] py-4 px-4 sm:p-6"
         )}
       >
         {/* Subtle top-left light source reflection (Dark Mode Only) */}
@@ -387,7 +390,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
             <Link href={`/profile/${opinion.user.id}`} className={cn(
-              "shrink-0 w-8 h-8 sm:w-10 sm:h-10 shadow-lg relative overflow-hidden rounded-full",
+              "shrink-0 w-10 h-10 sm:w-12 sm:h-12 shadow-lg relative overflow-hidden rounded-full",
               !isDayMode && "avatar-glow"
             )}>
                 <Image 
@@ -432,7 +435,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               </div>
               {(opinion.user as any).tagline && (
                 <p className={cn(
-                  "text-[9px] sm:text-[11px] mt-0.5 sm:mt-1 line-clamp-1 italic w-full",
+                  "text-[10px] sm:text-[12px] mt-0.5 sm:mt-1 line-clamp-1 w-full",
                   isDayMode ? "text-black/30" : "text-white/40"
                 )}>
                   "{opinion.user.tagline}"
@@ -571,7 +574,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
 
           {/* ── Images Grid ──────────────────────────────────────────────── */}
           {opinion.image_urls && (
-            <div className="mt-4 mb-2 rounded-md overflow-hidden">
+            <div className="mt-4 mb-2 rounded-none overflow-hidden">
               <ImageGrid urls={opinion.image_urls} onImageClick={setLightboxImage} />
             </div>
           )}
@@ -622,7 +625,13 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
           {opinion.hashtags && opinion.hashtags.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2">
                {opinion.hashtags.map((tag) => (
-                 <Pill key={tag} label={`#${tag}`} className="bg-purple-500/10 text-purple-400 text-[11px] hover:bg-purple-500/20 cursor-pointer font-bold tracking-wider" />
+                 <span 
+                   key={tag} 
+                   onClick={(e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('set-opinion-search', { detail: `#${tag}` })); }}
+                   className="text-[#0A66C2] hover:text-[#004182] text-[12px] hover:underline cursor-pointer font-bold tracking-tight"
+                 >
+                   #{tag}
+                 </span>
                ))}
             </div>
           )}

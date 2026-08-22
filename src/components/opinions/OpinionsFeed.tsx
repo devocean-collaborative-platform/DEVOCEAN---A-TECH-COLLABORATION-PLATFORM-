@@ -184,101 +184,6 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
         onClose={() => setIsModalOpen(false)} 
       />
 
-      {/* Share Opinion Trigger */}
-      <div className={cn(
-        "p-4 border transition-all duration-500",
-        isDayMode 
-          ? "bg-white border-gray-200 rounded-lg shadow-sm" 
-          : "rounded-md bg-white/[0.02] border-white/5 shadow-inner"
-      )}>
-        <div className="flex gap-4 items-center">
-          {userId ? (
-            <Link href={`/profile/${userId}`} className="relative w-12 h-12 block shrink-0">
-              <Image 
-                src={user?.imageUrl || "https://www.gravatar.com/avatar/?d=mp"} 
-                alt="Your avatar" 
-                fill
-                sizes="48px"
-                className={cn(
-                  "rounded-full object-cover hover:opacity-80 transition-opacity cursor-pointer",
-                  !isDayMode && "p-[1px] bubble-glow"
-                )}
-              />
-            </Link>
-          ) : (
-            <SignInButton mode="modal">
-              <div className={cn(
-                "relative w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-opacity hover:opacity-80",
-                !isDayMode && "p-[1px] bg-white/10"
-              )}>
-                <Image 
-                  src="https://www.gravatar.com/avatar/?d=mp" 
-                  alt="Guest avatar" 
-                  fill
-                  sizes="48px"
-                  className="rounded-full object-cover"
-                />
-              </div>
-            </SignInButton>
-          )}
-
-          {userId ? (
-            <button 
-              onClick={() => setIsModalOpen(true)}
-              className={cn(
-                "flex-1 transition-colors text-left text-xs sm:text-sm px-5 py-3.5 rounded-full truncate",
-                isDayMode 
-                  ? "bg-white border border-gray-300 hover:bg-gray-50 text-gray-500" 
-                  : "bg-white/5 hover:bg-white/10 text-white/40 shadow-inner border border-white/[0.05]"
-              )}
-            >
-              <span className="hidden sm:inline">What's on your mind? Share your knowledge...</span>
-              <span className="sm:hidden inline">What's on your mind?</span>
-            </button>
-          ) : (
-            <SignInButton mode="modal">
-              <button 
-                className={cn(
-                  "flex-1 transition-colors text-left text-xs sm:text-sm px-5 py-3.5 rounded-full truncate",
-                  isDayMode 
-                    ? "bg-white border border-gray-300 hover:bg-gray-50 text-gray-500" 
-                    : "bg-white/5 hover:bg-white/10 text-white/40 shadow-inner border border-white/[0.05]"
-                )}
-              >
-                <span className="hidden sm:inline">What's on your mind? Share your knowledge...</span>
-                <span className="sm:hidden inline">What's on your mind?</span>
-              </button>
-            </SignInButton>
-          )}
-
-          {userId ? (
-            <button 
-              onClick={() => setIsModalOpen(true)}
-              className={cn(
-                "w-10 h-10 flex items-center justify-center rounded-full transition-colors",
-                isDayMode 
-                  ? "bg-[#0A66C2] text-white hover:bg-[#004182] shadow-sm" 
-                  : "bg-purple-500/10 text-purple-400 hover:bg-purple-500/20"
-              )}
-            >
-              <ImageIcon className="w-5 h-5" />
-            </button>
-          ) : (
-            <SignInButton mode="modal">
-              <button 
-                className={cn(
-                  "w-10 h-10 flex items-center justify-center rounded-full transition-colors",
-                  isDayMode 
-                    ? "bg-[#0A66C2] text-white hover:bg-[#004182] shadow-sm" 
-                    : "bg-purple-500/10 text-purple-400 hover:bg-purple-500/20"
-                )}
-              >
-                <ImageIcon className="w-5 h-5" />
-              </button>
-            </SignInButton>
-          )}
-        </div>
-      </div>
 
       {/* ── Feed List ──────────────────────────────────────────────────────── */}
       {(status === 'pending' && userId) ? (
@@ -290,7 +195,7 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
       ) : (status === 'error' || isUnauthenticated) ? (
         <LoginRequiredCard />
       ) : (
-        <div className={cn("flex flex-col", isDayMode ? "sm:gap-3" : "sm:gap-5")}>
+        <div className={cn("flex flex-col", isDayMode ? "gap-3" : "gap-4")}>
           {opinions.map((opinion) => (
             <OpinionCard key={opinion.id} opinion={opinion} isDayMode={isDayMode} isAdmin={isAdmin} />
           ))}
