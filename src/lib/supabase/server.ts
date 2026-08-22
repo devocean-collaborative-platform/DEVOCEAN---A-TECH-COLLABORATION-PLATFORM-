@@ -20,8 +20,8 @@ export async function createClient() {
   }
 
   return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://dummy.supabase.co',
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'dummy_anon_key',
     {
       global: {
         headers: supabaseToken ? { Authorization: `Bearer ${supabaseToken}` } : {},
@@ -52,8 +52,8 @@ export async function createClient() {
 export async function createAdminClient() {
   // Service-role client doesn't need cookies for RLS bypass
   return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://dummy.supabase.co',
+    process.env.SUPABASE_SERVICE_ROLE_KEY || 'dummy_service_key',
     {
       cookies: {
         getAll() { return [] },
