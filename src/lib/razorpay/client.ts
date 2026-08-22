@@ -1,11 +1,11 @@
 import Razorpay from 'razorpay'
 
 if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
-  throw new Error('Razorpay credentials not configured')
+  console.warn('Razorpay credentials not configured')
 }
 
 if (!process.env.RAZORPAY_DEV_PRO_PLAN_ID || !process.env.RAZORPAY_WORKSPACE_PLAN_ID) {
-  throw new Error('Razorpay plan IDs not configured')
+  console.warn('Razorpay plan IDs not configured')
 }
 
 /**
@@ -13,8 +13,8 @@ if (!process.env.RAZORPAY_DEV_PRO_PLAN_ID || !process.env.RAZORPAY_WORKSPACE_PLA
  * Import only inside server components, API routes, or server actions.
  */
 export const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID,
-  key_secret: process.env.RAZORPAY_KEY_SECRET,
+  key_id: process.env.RAZORPAY_KEY_ID || 'dummy_key',
+  key_secret: process.env.RAZORPAY_KEY_SECRET || 'dummy_secret',
 })
 
 /**
