@@ -58,11 +58,11 @@ export function VerifiedBadge({
 
   return (
     <div className={cn("inline-flex items-center gap-1.5", className)}>
-      <div className="group relative flex items-center">
+      <div className="group/badge relative flex items-center">
         <BadgeCheck className={cn("shrink-0", sizeMap[size], colorClass)} />
 
         {showTooltip && (
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block z-50 whitespace-nowrap pointer-events-none">
+          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/badge:block z-50 whitespace-nowrap pointer-events-none">
             <div className={cn(
               "rounded px-2.5 py-1 flex flex-col items-center shadow-xl border backdrop-blur-md",
               isAdminBadge

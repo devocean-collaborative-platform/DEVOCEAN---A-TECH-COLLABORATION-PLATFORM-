@@ -195,7 +195,7 @@ export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: O
       ) : (status === 'error' || isUnauthenticated) ? (
         <LoginRequiredCard />
       ) : (
-        <div className={cn("flex flex-col", isDayMode ? "gap-3" : "gap-4")}>
+        <div className={cn("flex flex-col gap-0")}>
           {opinions.map((opinion) => (
             <OpinionCard key={opinion.id} opinion={opinion} isDayMode={isDayMode} isAdmin={isAdmin} />
           ))}

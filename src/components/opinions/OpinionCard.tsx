@@ -370,10 +370,10 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
       <article 
         id={`opinion-${opinion.id}`}
         className={cn(
-          "relative group scroll-mt-24 transition-all duration-500 rounded-none sm:rounded-xl",
+          "relative group scroll-mt-24 transition-all duration-500 rounded-none",
           isDayMode 
-            ? "bg-white border-y border-x-0 sm:border border-gray-200/80 shadow-sm py-4 px-0 sm:p-5" 
-            : "neumorphic-container border-y border-x-0 sm:border border-white/[0.07] py-4 px-0 sm:p-6"
+            ? "bg-white border-b border-x-0 border-t-0 border-gray-200/80 shadow-sm py-4 px-0 sm:p-5" 
+            : "neumorphic-container border-b border-x-0 border-t-0 border-white/[0.07] py-4 px-0 sm:p-6"
         )}
       >
         {/* Subtle top-left light source reflection (Dark Mode Only) */}
