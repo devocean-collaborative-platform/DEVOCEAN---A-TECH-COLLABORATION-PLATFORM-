@@ -80,18 +80,23 @@
   }
 
   .shiny-3d-card {
-    @apply bg-[var(--card-bg)] border border-[var(--card-border)] rounded-md isolate;
+    @apply bg-[var(--card-bg)] border border-[var(--card-border)] isolate;
+    border-radius: 0;
     transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 8px 8px 16px rgba(0,0,0,0.1),
-                -8px -8px 16px rgba(255,255,255,0.8);
+    box-shadow: none;
     backface-visibility: hidden;
     transform: translateZ(0);
+    @media (min-width: 640px) {
+      border-radius: 0.375rem; /* rounded-md */
+      box-shadow: 8px 8px 16px rgba(0,0,0,0.1), -8px -8px 16px rgba(255,255,255,0.8);
+    }
   }
 
   .dark .shiny-3d-card {
-    box-shadow: 8px 8px 16px rgba(0,0,0,0.5),
-                -8px -8px 16px rgba(255,255,255,0.02),
-                inset 0 1px 1px rgba(255,255,255,0.05);
+    box-shadow: none;
+    @media (min-width: 640px) {
+      box-shadow: 8px 8px 16px rgba(0,0,0,0.5), -8px -8px 16px rgba(255,255,255,0.02), inset 0 1px 1px rgba(255,255,255,0.05);
+    }
   }
 
   @keyframes border-rotate {

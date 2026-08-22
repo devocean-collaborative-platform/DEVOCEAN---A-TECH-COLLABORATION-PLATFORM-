@@ -372,8 +372,8 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
         className={cn(
           "relative group scroll-mt-24 transition-all duration-500 rounded-none sm:rounded-xl",
           isDayMode 
-            ? "bg-white border border-gray-200/80 shadow-sm py-4 px-4 sm:p-5" 
-            : "neumorphic-container border border-white/[0.07] py-4 px-4 sm:p-6"
+            ? "bg-white border-y border-x-0 sm:border border-gray-200/80 shadow-sm py-4 px-0 sm:p-5" 
+            : "neumorphic-container border-y border-x-0 sm:border border-white/[0.07] py-4 px-0 sm:p-6"
         )}
       >
         {/* Subtle top-left light source reflection (Dark Mode Only) */}
@@ -387,7 +387,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
         )}
         
         {/* ── Header ──────────────────────────────────────────────────────── */}
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start justify-between gap-4 px-3 sm:px-0">
           <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
             <Link href={`/profile/${opinion.user.id}`} className={cn(
               "shrink-0 w-10 h-10 sm:w-12 sm:h-12 shadow-lg relative overflow-hidden rounded-full",
@@ -402,43 +402,35 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
                 />
             </Link>
             <div className="flex-1 min-w-0">
-              <Link href={`/profile/${opinion.user.id}`} className="truncate block max-w-[200px] sm:max-w-[300px]">
-                <h4 className={cn(
-                  "font-semibold text-[11px] sm:text-sm leading-tight flex items-center gap-1 sm:gap-1.5",
-                  isDayMode ? "text-black" : "text-foreground"
-                )}>
-                  {opinion.user.full_name}
-                  <VerifiedBadge 
-                    tier={opinion.user.subscription_tier} 
-                    isAdmin={opinion.user.is_admin} 
-                    isVerified={opinion.user.is_verified}
-                    size="sm" 
-                  />
-                </h4>
-              </Link>
-              <div className="flex items-center gap-1 sm:gap-2 mt-0.5">
-                {opinion.user.primary_domain && (
-                  <span className={cn(
-                    "text-[9px] sm:text-[11px] font-bold tracking-wider uppercase",
-                    isDayMode ? "text-[#0A66C2]" : "text-purple-400/90"
+              <Link href={`/profile/${opinion.user.id}`} className="block w-full">
+                <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
+                  <h4 className={cn(
+                    "font-semibold text-[11px] sm:text-sm leading-tight flex items-center gap-1 sm:gap-1.5",
+                    isDayMode ? "text-black" : "text-foreground"
                   )}>
-                    {opinion.user.primary_domain}
+                    {opinion.user.full_name}
+                    <VerifiedBadge 
+                      tier={opinion.user.subscription_tier} 
+                      isAdmin={opinion.user.is_admin} 
+                      isVerified={opinion.user.is_verified}
+                      size="sm" 
+                    />
+                  </h4>
+                  <span className={cn("text-[9px] sm:text-xs shrink-0", isDayMode ? "text-black/10" : "text-white/20")}>•</span>
+                  <span className={cn(
+                    "text-[9px] sm:text-xs whitespace-nowrap shrink-0",
+                    isDayMode ? "text-black/40" : "text-muted-foreground"
+                  )}>
+                    {formatDistanceToNow(new Date(opinion.created_at), { addSuffix: true })}
                   </span>
-                )}
-                {opinion.user.primary_domain && <span className={cn("text-[9px] sm:text-xs shrink-0", isDayMode ? "text-black/10" : "text-white/20")}>•</span>}
-                <span className={cn(
-                  "text-[9px] sm:text-xs whitespace-nowrap shrink-0",
-                  isDayMode ? "text-black/40" : "text-muted-foreground"
-                )}>
-                  {formatDistanceToNow(new Date(opinion.created_at), { addSuffix: true })}
-                </span>
-              </div>
+                </div>
+              </Link>
               {(opinion.user as any).tagline && (
                 <p className={cn(
-                  "text-[10px] sm:text-[12px] mt-0.5 sm:mt-1 line-clamp-1 w-full",
+                  "text-[10px] sm:text-[12px] mt-0.5 sm:mt-1 line-clamp-1 w-full truncate",
                   isDayMode ? "text-black/30" : "text-white/40"
                 )}>
-                  "{opinion.user.tagline}"
+                  {opinion.user.tagline}
                 </p>
               )}
             </div>
@@ -529,7 +521,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
         </div>
 
         {/* ── Body ──────────────────────────────────────────────────────── */}
-        <div className="mt-6">
+        <div className="mt-6 px-3 sm:px-0">
           {opinion.title && (
             <h3 className={cn(
               "font-bold font-lexend text-[13px] sm:text-[15px] md:text-base mb-2 sm:mb-3 leading-snug",
@@ -653,7 +645,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
 
         {/* ── Engagement Bar ────────────────────────────────────────────── */}
         <div className={cn(
-          "mt-8 pt-4 flex items-center justify-between border-t",
+          "mt-8 pt-4 flex items-center justify-between border-t px-3 sm:px-0",
           isDayMode ? "border-black/5" : "border-white/5"
         )}>
           <div className="flex items-center gap-8">
@@ -715,7 +707,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="mt-3 pt-4 overflow-visible"
+              className="mt-3 pt-4 overflow-visible px-3 sm:px-0"
             >
               {/* Comment Input */}
               <div className="flex gap-4 mb-8">

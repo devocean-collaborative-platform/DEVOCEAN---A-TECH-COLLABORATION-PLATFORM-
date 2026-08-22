@@ -37,11 +37,11 @@ interface CompressionConfig {
 }
 
 const COMPRESSION_CONFIG: Record<string, CompressionConfig> = {
-  avatarUploader:             { maxSizeMB: 0.3,  maxWidthOrHeight: 512  },
-  opinionImageUploader:       { maxSizeMB: 0.8,  maxWidthOrHeight: 1920 },
-  imageUploader:              { maxSizeMB: 0.8,  maxWidthOrHeight: 1920 },
-  feedbackAttachmentUploader: { maxSizeMB: 0.5,  maxWidthOrHeight: 1280 },
-  messageAttachmentUploader:  { maxSizeMB: 1.0,  maxWidthOrHeight: 1920 },
+  avatarUploader:             { maxSizeMB: 0.05, maxWidthOrHeight: 512  },
+  opinionImageUploader:       { maxSizeMB: 0.1,  maxWidthOrHeight: 1024 },
+  imageUploader:              { maxSizeMB: 0.1,  maxWidthOrHeight: 1024 },
+  feedbackAttachmentUploader: { maxSizeMB: 0.1,  maxWidthOrHeight: 800  },
+  messageAttachmentUploader:  { maxSizeMB: 0.1,  maxWidthOrHeight: 1024 },
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -73,6 +73,7 @@ async function compressIfImage(file: File, endpoint: string): Promise<File> {
     const compressed = await imageCompression(file, {
       maxSizeMB: config.maxSizeMB,
       maxWidthOrHeight: config.maxWidthOrHeight,
+      initialQuality: 0.6,      // Force aggressive compression
       useWebWorker: true,       // Non-blocking — UI never freezes
       preserveExif: false,  // ✅ EXIF stripped: removes GPS coords, camera model, etc.
       fileType: file.type,      // Preserve original format
