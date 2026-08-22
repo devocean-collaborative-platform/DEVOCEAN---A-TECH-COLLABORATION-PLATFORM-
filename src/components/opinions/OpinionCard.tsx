@@ -372,8 +372,8 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
         className={cn(
           "relative group scroll-mt-24 transition-all duration-500 rounded-none",
           isDayMode 
-            ? "bg-white border-b border-x-0 border-t-0 border-gray-200/80 shadow-sm py-4 px-0 sm:p-5" 
-            : "neumorphic-container border-b border-x-0 border-t-0 border-white/[0.07] py-4 px-0 sm:p-6"
+            ? "bg-white border-b border-x-0 border-t-0 border-gray-200/80 py-4 px-3 sm:px-5 shadow-sm" 
+            : "neumorphic-container border-b border-x-0 border-t-0 border-white/[0.07] py-4 px-3 sm:px-6"
         )}
       >
         {/* Subtle top-left light source reflection (Dark Mode Only) */}

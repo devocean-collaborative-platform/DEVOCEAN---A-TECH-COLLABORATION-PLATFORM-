@@ -32,7 +32,7 @@ import { Logo } from '../ui/Logo'
 import { useNotificationStore } from '@/store/useNotificationStore'
 import { useUserStore } from '@/store/useUserStore'
 import { useHydrateNotifications } from '@/lib/realtime/useHydrateNotifications'
-import { useNotifications } from '@/lib/realtime/useNotifications'
+import { useNotificationSocket } from '@/lib/socket/useNotificationSocket'
 import { DOMAINS } from '@/constants/domains'
 import dynamic from 'next/dynamic'
 import { useQuery } from '@tanstack/react-query'
@@ -62,7 +62,7 @@ export function Navbar() {
   // Real-time notifications setup
   const { notifications } = useNotificationStore()
   const supabaseId = useHydrateNotifications(userId)
-  useNotifications({ userId: supabaseId })
+  useNotificationSocket({ userId: supabaseId })
 
   // User domain and active domain
   const userDomainId = profile?.primary_domain || (user?.publicMetadata?.primary_domain as string)

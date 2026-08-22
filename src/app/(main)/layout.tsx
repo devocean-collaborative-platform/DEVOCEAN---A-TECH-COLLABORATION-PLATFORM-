@@ -6,6 +6,7 @@ import { useAuth as useClerkAuth } from '@clerk/nextjs'
 import { useAuth } from '@/hooks/useAuth'
 import { Navbar } from '@/components/layout/Navbar'
 import { Footer } from '@/components/layout/Footer'
+import { SocketProvider } from '@/providers/SocketProvider'
 import dynamic from 'next/dynamic'
 const PlatformReviewPopup = dynamic(() => import('@/components/reviews/PlatformReviewPopup').then(mod => mod.PlatformReviewPopup), { ssr: false })
 
@@ -15,8 +16,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   // profile from Supabase and populates the Zustand store on EVERY main page.
   // Without this, components (Navbar, RoleGuard, etc.) read stale persisted
   // data and all users incorrectly appear as 'developer'.
-  useAuth()
-  const { isLoaded, userId } = useClerkAuth()
+  const { userId } = useAuth()
+  const { isLoaded, userId: clerkUserId } = useClerkAuth()
   
   // Platform Review State
   const [showReviewPopup, setShowReviewPopup] = useState(false)
@@ -43,7 +44,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     if (!isLoaded) return
 
     // Not logged in — clear states
-    if (!userId) {
+    if (!clerkUserId) {
       setShowReviewPopup(false)
       setSessionRecordId('')
       checkedReviewForUserId.current = null
@@ -52,8 +53,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
 
     // --- PLATFORM REVIEW CHECK ---
     async function checkReviewSession() {
-      if (checkedReviewForUserId.current === userId) return
-      checkedReviewForUserId.current = userId
+      if (checkedReviewForUserId.current === clerkUserId) return
+      checkedReviewForUserId.current = clerkUserId
 
       try {
         const res = await fetch('/api/review-session/check', { cache: 'no-store' })
@@ -76,23 +77,25 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     // Run checks
     checkReviewSession()
 
-  }, [isLoaded, userId])
+  }, [isLoaded, clerkUserId])
 
   return (
-    <div className="flex flex-col min-h-screen">
-      {!shouldHideNavbar && <Navbar />}
-      <main className="flex-1">
-        {children}
-      </main>
-      {!shouldHideFooter && <Footer />}
+    <SocketProvider userId={userId}>
+      <div className="flex flex-col min-h-screen">
+        {!shouldHideNavbar && <Navbar />}
+        <main className="flex-1">
+          {children}
+        </main>
+        {!shouldHideFooter && <Footer />}
 
-      <PlatformReviewPopup
-        isOpen={showReviewPopup}
-        sessionRecordId={sessionRecordId}
-        onClose={() => setShowReviewPopup(false)}
-        hasReviewedBefore={hasReviewedBefore}
-      />
-    </div>
+        <PlatformReviewPopup
+          isOpen={showReviewPopup}
+          sessionRecordId={sessionRecordId}
+          onClose={() => setShowReviewPopup(false)}
+          hasReviewedBefore={hasReviewedBefore}
+        />
+      </div>
+    </SocketProvider>
   )
 }
 

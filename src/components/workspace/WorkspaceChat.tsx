@@ -17,7 +17,7 @@ import { CreateEventModal } from './CreateEventModal'
 import { CreateCodeReviewModal } from './CreateCodeReviewModal'
 import { CodeReviewRequestCard } from './CodeReviewRequestCard'
 import { formatChatHeader } from '@/lib/utils/formatDate'
-import { useWorkspaceRealtime } from '@/lib/realtime/useWorkspaceRealtime'
+import { useWorkspaceSocket } from '@/lib/socket/useWorkspaceSocket'
 import { sendMessageAction } from '@/app/actions/chat'
 import { toast } from 'sonner'
 
@@ -67,7 +67,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
   // Just need the functions to broadcast; the main subscription is handled in WorkspaceClient.
   // Note: Since WorkspaceClient manages the channel, we don't strictly need to mount this here,
   // but if we do, it just shares the singleton multiplexed channel.
-  const { sendTypingIndicator, broadcastMessage } = useWorkspaceRealtime({
+  const { sendTypingIndicator, broadcastMessage } = useWorkspaceSocket({
     workspaceId: null, // Don't re-subscribe to the whole workspace here, just use the singleton if needed.
     currentUserId,
     teamKey: null,

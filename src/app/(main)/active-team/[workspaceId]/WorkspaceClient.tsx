@@ -6,7 +6,7 @@ import { deriveTeamKey } from '@/lib/encryption/keyDerive'
 import { getEncryptionSalt } from '@/app/actions/encryption'
 import { decryptMessage } from '@/lib/encryption/crypto'
 import * as keyCache from '@/lib/encryption/keyCache'
-import { useWorkspaceRealtime } from '@/lib/realtime/useWorkspaceRealtime'
+import { useWorkspaceSocket } from '@/lib/socket/useWorkspaceSocket'
 
 import { WorkspaceLayout } from '@/components/active-team/WorkspaceLayout'
 import { TeamChat } from '@/components/active-team/TeamChat'
@@ -333,7 +333,7 @@ export function WorkspaceClient({
 
   // ── 3. Realtime subscriptions ───────────────────────────────────────────────
 
-  const { isConnected: chatConnected, sendTypingIndicator, broadcastMessage } = useWorkspaceRealtime({
+  const { isConnected: chatConnected, sendTypingIndicator, broadcastMessage } = useWorkspaceSocket({
     workspaceId,
     currentUserId,
     teamKey,
