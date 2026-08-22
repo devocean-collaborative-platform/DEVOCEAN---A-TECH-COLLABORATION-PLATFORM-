@@ -370,7 +370,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
       <article 
         id={`opinion-${opinion.id}`}
         className={cn(
-          "relative group scroll-mt-24 transition-all duration-500 mx-4 xl:mx-0 rounded-xl",
+          "relative group scroll-mt-24 transition-all duration-500 rounded-none sm:rounded-xl",
           isDayMode 
             ? "bg-white border border-gray-200/80 shadow-sm py-4 px-4 sm:p-5" 
             : "neumorphic-container border border-white/[0.07] py-4 px-4 sm:p-6"
@@ -550,7 +550,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
               }}
             >
               <p className={cn(
-                "text-[11px] min-[400px]:text-[14px] sm:text-[15px] leading-[1.7] tracking-[0.01em] whitespace-pre-wrap break-words font-medium min-[400px]:font-medium sm:font-normal",
+                "text-[11px] min-[400px]:text-[13px] sm:text-[14px] leading-[1.7] tracking-[0.01em] whitespace-pre-wrap break-words font-medium min-[400px]:font-medium sm:font-normal",
                 manrope.className,
                 "[word-spacing:0.04em]",
                 isDayMode ? "text-black sm:font-normal" : "text-white sm:font-light"
