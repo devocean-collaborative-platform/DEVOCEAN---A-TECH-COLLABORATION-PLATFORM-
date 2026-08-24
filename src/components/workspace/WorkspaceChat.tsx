@@ -68,7 +68,7 @@ export function WorkspaceChat({ workspace, currentUserId, members }: WorkspaceCh
   // Note: Since WorkspaceClient manages the channel, we don't strictly need to mount this here,
   // but if we do, it just shares the singleton multiplexed channel.
   const { sendTypingIndicator, broadcastMessage } = useWorkspaceSocket({
-    workspaceId: null, // Don't re-subscribe to the whole workspace here, just use the singleton if needed.
+    workspaceId: null,
     currentUserId,
     teamKey: null,
   })
