@@ -43,7 +43,7 @@ export function getSocket(): Socket {
 
   socket = io(SOCKET_URL, {
     autoConnect: false,          // Explicit connect() call from SocketProvider
-    transports: ['websocket', 'polling'],  // WebSocket first, polling fallback
+    transports: ['polling', 'websocket'],  // Polling first, then upgrade to WS (Socket.io default)
     reconnection: true,
     reconnectionAttempts: Infinity,        // Reconnect forever (handled by app)
     reconnectionDelay: 1000,
