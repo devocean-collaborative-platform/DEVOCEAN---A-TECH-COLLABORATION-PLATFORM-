@@ -81,7 +81,7 @@ const nextConfig: NextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' https://fonts.gstatic.com",
               "img-src 'self' data: blob: https://img.clerk.com https://images.clerk.dev https://*.r2.dev https://*.supabase.co https://avatars.githubusercontent.com https://api.dicebear.com https://cdn.jsdelivr.net https://*.razorpay.com",
-              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://clerk.dev https://*.clerk.accounts.dev https://cdn.lordicon.com https://*.razorpay.com https://*.clerk.com https://challenges.cloudflare.com",
+              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://clerk.dev https://*.clerk.accounts.dev https://cdn.lordicon.com https://*.razorpay.com https://*.clerk.com https://challenges.cloudflare.com https://devocean-socket.duckdns.org wss://devocean-socket.duckdns.org",
               "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com https://*.clerk.com",
               "frame-ancestors 'none'",
             ].join('; ')
