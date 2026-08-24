@@ -19,7 +19,10 @@ import { config } from './config'
 import { logger } from './logger'
 
 // Single Clerk client instance — reused across all verifications
-const clerk = createClerkClient({ secretKey: config.clerkSecretKey })
+const clerk = createClerkClient({ 
+  secretKey: config.clerkSecretKey,
+  publishableKey: config.clerkPublishableKey
+})
 
 // Type for Clerk token payload (minimum fields we need)
 interface ClerkTokenPayload {

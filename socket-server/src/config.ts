@@ -37,6 +37,7 @@ export const config = {
   isProduction: optionalEnv('NODE_ENV', 'development') === 'production',
 
   clerkSecretKey: requireEnv('CLERK_SECRET_KEY'),
+  clerkPublishableKey: requireEnv('CLERK_PUBLISHABLE_KEY'),
 
   // Parse comma-separated origins into a validated array
   corsOrigins: requireEnv('CORS_ORIGINS')
