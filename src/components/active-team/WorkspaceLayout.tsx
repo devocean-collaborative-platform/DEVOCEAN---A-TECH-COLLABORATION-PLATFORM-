@@ -423,14 +423,14 @@ export function WorkspaceLayout({
               exit={{ x: isMobileOrTabletSmall ? -280 : 0, width: isMobileOrTabletSmall ? currentSidebarWidth : 0, opacity: isMobileOrTabletSmall ? 1 : 0 }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
               className={`shrink-0 flex flex-col overflow-y-auto overflow-x-hidden ${isMobileOrTabletSmall ? 'fixed left-0 top-[52px] h-[calc(100vh-52px)] z-[200]' : 'relative'} ${
-                sidebarTheme === 'dark' ? 'bg-[#0D0D0D] border-r border-white/[0.06]' : 'bg-[#F5F5F5] border-r border-black/[0.08]'
+                sidebarTheme === 'dark' ? 'bg-[#1b1113] border-r border-[#5a343b]/45 shadow-[12px_0_32px_rgba(0,0,0,0.2)]' : 'bg-[#F5F5F5] border-r border-black/[0.08]'
               }`}
             >
-              <div className="p-4 flex flex-col gap-4 min-w-[240px] flex-1">
+              <div className="p-4 flex flex-col gap-4 min-w-[240px] flex-1 [&_button]:text-[14px] [&_a]:text-[14px]">
                 
                 {/* Header / Workspace Name */}
                 <div className="flex flex-col items-start gap-1 px-1 pt-1">
-                  <h2 className={`font-lexend font-bold text-[17px] leading-tight tracking-tight ${sidebarTheme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                  <h2 className={`font-lexend font-bold text-[19px] leading-tight tracking-tight ${sidebarTheme === 'dark' ? 'text-[#f4e8e9]' : 'text-gray-900'}`}>
                     {workspace.name}
                   </h2>
                   <span className={`text-[10px] font-lexend uppercase tracking-widest ${sidebarTheme === 'dark' ? 'text-[#7B2FFF]' : 'text-[#7B2FFF]'}`}>
@@ -449,7 +449,7 @@ export function WorkspaceLayout({
                   </summary>
                   <div className="mt-1 space-y-0.5 pl-1">
                     {/* Project type row */}
-                    <div className={`flex items-center justify-between px-3 py-2 rounded-md text-[13px] font-lexend ${sidebarTheme === 'dark' ? 'text-white/50' : 'text-gray-500'}`}>
+                    <div className={`flex items-center justify-between px-3 py-2.5 rounded-md text-[14px] font-lexend ${sidebarTheme === 'dark' ? 'text-[#d5bfc2]/75' : 'text-gray-500'}`}>
                       <span className="flex items-center gap-2">
                         <Building2 className="w-4 h-4 shrink-0" />
                         <span>Type</span>
@@ -470,7 +470,7 @@ export function WorkspaceLayout({
                       {/* Up to 5 member avatars */}
                       <div className="flex -space-x-2">
                         {members.slice(0, 5).map((m, i) => (
-                          <div key={m.id} className="w-5 h-5 rounded-full border border-[#0D0D0D] overflow-hidden shrink-0" style={{ zIndex: 5 - i }}>
+                          <div key={m.id} className="w-7 h-7 rounded-md border border-[#4b2b30] overflow-hidden shrink-0" style={{ zIndex: 5 - i }}>
                             {m.user?.avatar_url
                               ? <img src={m.user.avatar_url} alt={m.user.full_name || ''} className="w-full h-full object-cover" />
                               : <div className={`w-full h-full flex items-center justify-center text-[8px] font-bold ${sidebarTheme === 'dark' ? 'bg-[#333] text-white' : 'bg-gray-300 text-gray-700'}`}>{m.user?.full_name?.[0] || '?'}</div>
@@ -478,7 +478,7 @@ export function WorkspaceLayout({
                           </div>
                         ))}
                         {members.length > 5 && (
-                          <div className={`w-5 h-5 rounded-full border border-[#0D0D0D] flex items-center justify-center text-[8px] font-bold ${sidebarTheme === 'dark' ? 'bg-[#333] text-white/60' : 'bg-gray-300 text-gray-600'}`}>
+                          <div className={`w-7 h-7 rounded-md border border-[#4b2b30] flex items-center justify-center text-[9px] font-bold ${sidebarTheme === 'dark' ? 'bg-[#3a2528] text-white/70' : 'bg-gray-300 text-gray-600'}`}>
                             +{members.length - 5}
                           </div>
                         )}
@@ -610,11 +610,11 @@ export function WorkspaceLayout({
                   <div className="mt-1 space-y-0.5 pl-1">
                     {/* Owner */}
                     {members.filter(m => m.role === 'owner').map(m => {
-                      const isOnline = onlineUsers.includes(m.user?.id || '')
+                      const isOnline = onlineUsers.includes(m.user?.clerk_id || '')
                       return (
                         <div key={m.id} className={`flex items-center gap-2.5 px-3 py-2 rounded-md ${sidebarTheme === 'dark' ? 'text-white/80' : 'text-gray-800'}`}>
                           <div className="relative shrink-0">
-                            <div className="w-7 h-7 rounded-full overflow-hidden border border-amber-500/40">
+                            <div className="w-9 h-9 rounded-md overflow-hidden border border-amber-500/40 shadow-sm shadow-amber-500/10">
                               {m.user?.avatar_url
                                 ? <img src={m.user.avatar_url} alt={m.user.full_name || ''} className="w-full h-full object-cover" />
                                 : <div className="w-full h-full bg-amber-500/20 flex items-center justify-center text-[10px] font-bold text-amber-400">{m.user?.full_name?.[0] || 'O'}</div>
@@ -623,8 +623,8 @@ export function WorkspaceLayout({
                             {isOnline && <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-[#22C55E] rounded-full border-2 border-[#0D0D0D]" />}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-[13px] font-lexend font-semibold truncate">{m.user?.full_name || 'Owner'}</p>
-                            <p className="text-[10px] font-lexend text-amber-500">Owner</p>
+                            <p className="text-[14px] font-lexend font-semibold truncate">{m.user?.full_name || 'Owner'}</p>
+                            <p className="text-[11px] font-jetbrains text-amber-500">OWNER</p>
                           </div>
                           <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                         </div>
@@ -632,11 +632,11 @@ export function WorkspaceLayout({
                     })}
                     {/* Active members */}
                     {members.filter(m => m.role !== 'owner').map(m => {
-                      const isOnline = onlineUsers.includes(m.user?.id || '')
+                      const isOnline = onlineUsers.includes(m.user?.clerk_id || '')
                       return (
                         <div key={m.id} className={`flex items-center gap-2.5 px-3 py-2 rounded-md transition-colors cursor-pointer ${sidebarTheme === 'dark' ? 'text-white/70 hover:bg-white/[0.04]' : 'text-gray-700 hover:bg-black/[0.04]'}`}>
                           <div className="relative shrink-0">
-                            <div className="w-7 h-7 rounded-full overflow-hidden border border-white/10">
+                            <div className="w-9 h-9 rounded-md overflow-hidden border border-[#5a343b]">
                               {m.user?.avatar_url
                                 ? <img src={m.user.avatar_url} alt={m.user.full_name || ''} className="w-full h-full object-cover" />
                                 : <div className={`w-full h-full flex items-center justify-center text-[10px] font-bold ${sidebarTheme === 'dark' ? 'bg-[#333] text-white' : 'bg-gray-200 text-gray-600'}`}>{m.user?.full_name?.[0] || '?'}</div>
@@ -645,8 +645,8 @@ export function WorkspaceLayout({
                             {isOnline && <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-[#22C55E] rounded-full border-2 border-[#0D0D0D]" />}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-[13px] font-lexend font-medium truncate">{m.user?.full_name || 'Member'}</p>
-                            <p className={`text-[10px] font-lexend capitalize ${isOnline ? 'text-[#22C55E]' : (sidebarTheme === 'dark' ? 'text-white/30' : 'text-gray-400')}`}>
+                            <p className="text-[14px] font-lexend font-medium truncate">{m.user?.full_name || 'Member'}</p>
+                            <p className={`text-[11px] font-jetbrains uppercase ${isOnline ? 'text-[#22C55E]' : (sidebarTheme === 'dark' ? 'text-[#c8a9ae]/50' : 'text-gray-400')}`}>
                               {isOnline ? 'Online' : m.role}
                             </p>
                           </div>

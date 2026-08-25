@@ -47,7 +47,10 @@ export async function userJoinedWorkspace(
       workspaceId,
       connectedAt: new Date().toISOString(),
     }
-    await redis.hset(key, userId, JSON.stringify(entry))
+    // The hash field is the socket ID, not user ID. A user may have multiple
+    // tabs/devices; each session must remain present until that exact socket
+    // disconnects.
+    await redis.hset(key, socketId, JSON.stringify(entry))
     await redis.expire(key, PRESENCE_TTL_SECONDS)
 
     const onlineUsers = await getOnlineUsers(redis, workspaceId)
@@ -71,19 +74,19 @@ export async function userLeftWorkspace(
   redis: Redis,
   io: Server,
   workspaceId: string,
-  userId: string,
+  socketId: string,
 ): Promise<void> {
   try {
     const key = presenceKey(workspaceId)
-    await redis.hdel(key, userId)
+    await redis.hdel(key, socketId)
 
     const onlineUsers = await getOnlineUsers(redis, workspaceId)
     io.to(workspaceRoomId(workspaceId)).emit('workspace:presence', { onlineUsers })
 
-    logger.debug('[Presence] User left workspace', { userId, workspaceId })
+    logger.debug('[Presence] Socket left workspace', { socketId, workspaceId })
   } catch (err) {
     logger.error('[Presence] Failed to track leave', {
-      userId,
+      socketId,
       workspaceId,
       error: err instanceof Error ? err.message : String(err),
     })
@@ -98,12 +101,11 @@ export async function userLeftWorkspace(
 export async function refreshPresence(
   redis: Redis,
   workspaceId: string,
-  userId: string,
   socketId: string,
 ): Promise<void> {
   try {
     const key = presenceKey(workspaceId)
-    const raw = await redis.hget(key, userId)
+    const raw = await redis.hget(key, socketId)
     if (!raw) return // User already removed
 
     const entry: PresenceEntry = JSON.parse(raw)
@@ -124,7 +126,7 @@ export async function getOnlineUsers(
 ): Promise<string[]> {
   try {
     const raw = await redis.hvals(presenceKey(workspaceId))
-    return raw
+    return [...new Set(raw
       .map((v) => {
         try {
           return (JSON.parse(v) as PresenceEntry).userId
@@ -132,7 +134,7 @@ export async function getOnlineUsers(
           return null
         }
       })
-      .filter((id): id is string => id !== null)
+      .filter((id): id is string => id !== null))]
   } catch {
     return []
   }
@@ -145,11 +147,10 @@ export async function getOnlineUsers(
 export function startPresenceHeartbeat(
   redis: Redis,
   workspaceId: string,
-  userId: string,
   socketId: string,
 ): () => void {
   const timerId = setInterval(() => {
-    void refreshPresence(redis, workspaceId, userId, socketId)
+    void refreshPresence(redis, workspaceId, socketId)
   }, HEARTBEAT_INTERVAL_MS)
 
   if (timerId.unref) timerId.unref()

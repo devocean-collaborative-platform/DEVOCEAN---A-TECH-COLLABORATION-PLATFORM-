@@ -10,7 +10,8 @@ import {
   Paperclip, Smile, AtSign, Send, Lock,
   FileText, Download, Video, Play, X, MoreHorizontal, Settings, Archive, Trash, Edit2, MessageSquare, Share2, Plus,
   ExternalLink, Link2, Github, Film, Hash, Reply, Youtube, Search, Filter,
-  BarChart3, CalendarDays, ShieldAlert, Vote, Calendar, MoreVertical, Clock, Copy, RefreshCw, Pin, PinOff
+  BarChart3, CalendarDays, ShieldAlert, Vote, Calendar, MoreVertical, Clock, Copy, RefreshCw, Pin, PinOff,
+  Bold, Italic, Strikethrough, List, Code2
 } from 'lucide-react'
 import { ActivityLogModal } from '../workspace/ActivityLogModal'
 import { CodeReviewRequestCard } from '../workspace/CodeReviewRequestCard'
@@ -69,7 +70,13 @@ const ChatTextContent = ({ text, isImageCaption }: { text: string, isImageCaptio
           </a>
         );
       }
-      return part;
+      return part.split(/(\*\*[^*]+\*\*|_[^_]+_|~~[^~]+~~|`[^`]+`)/g).map((token, tokenIndex) => {
+        if (token.startsWith('**')) return <strong key={`${i}-${tokenIndex}`} className="font-bold">{token.slice(2, -2)}</strong>
+        if (token.startsWith('_')) return <em key={`${i}-${tokenIndex}`}>{token.slice(1, -1)}</em>
+        if (token.startsWith('~~')) return <s key={`${i}-${tokenIndex}`} className="text-white/65">{token.slice(2, -2)}</s>
+        if (token.startsWith('`')) return <code key={`${i}-${tokenIndex}`} className="rounded bg-black/30 px-1.5 py-0.5 font-jetbrains text-[0.9em] text-amber-200">{token.slice(1, -1)}</code>
+        return <React.Fragment key={`${i}-${tokenIndex}`}>{token}</React.Fragment>
+      });
     });
   };
 
@@ -877,6 +884,13 @@ export function TeamChat({
         throw new Error(errData.message || 'Failed to delete')
       }
 
+      // The Socket.IO server relays this to every other member immediately.
+      broadcastMessage?.({
+        _event_name: 'workspace:message_deleted',
+        workspace_id: workspaceId,
+        messageId,
+      })
+
       toast.success('Message deleted')
     } catch (err: any) {
       console.error('[TeamChat] delete error:', err)
@@ -901,7 +915,15 @@ export function TeamChat({
       // ── Optimistic remove ──────────────────────────────────────────────
       store.removeReaction(msgId, existing.id);
       try {
-        await toggleReactionAction(msgId, emoji);
+        const result = await toggleReactionAction(msgId, emoji);
+        if (!result.success) throw new Error(result.error || 'Failed to remove reaction');
+        if (result.event && result.workspaceId) {
+          broadcastMessage?.({
+            _event_name: 'workspace:reaction',
+            workspace_id: result.workspaceId,
+            ...result.event,
+          });
+        }
       } catch (err) {
         console.error('Failed to remove reaction', err);
         // Revert: add it back
@@ -918,15 +940,29 @@ export function TeamChat({
       };
       store.addReaction(msgId, tempReaction as any);
       try {
-        await toggleReactionAction(msgId, emoji);
-        // The realtime INSERT event will replace the temp-id with the real DB id
+        const result = await toggleReactionAction(msgId, emoji);
+        if (!result.success) throw new Error(result.error || 'Failed to add reaction');
+
+        // Replace the optimistic entry with the database-confirmed reaction
+        // before relaying it to other active workspace members.
+        if (result.event?.action === 'added' && result.event.reaction) {
+          store.removeReaction(msgId, tempReaction.id);
+          store.addReaction(msgId, result.event.reaction);
+        }
+        if (result.event && result.workspaceId) {
+          broadcastMessage?.({
+            _event_name: 'workspace:reaction',
+            workspace_id: result.workspaceId,
+            ...result.event,
+          });
+        }
       } catch (err) {
         console.error('Failed to add reaction', err);
         // Revert: remove the temp reaction
         store.removeReaction(msgId, tempReaction.id);
       }
     }
-  }, [currentUserId]);
+  }, [broadcastMessage, currentUserId]);
 
   const handleStartEdit = (msg: DecryptedMessage) => {
     setEditingMessageId(msg.id)
@@ -984,15 +1020,6 @@ export function TeamChat({
       })
       setEditingMessageId(null)
 
-      if (broadcastMessage) {
-        broadcastMessage({
-          _event_name: 'message_edited',
-          id: msgId,
-          content: newEncrypted,
-          decryptedContent: newText
-        })
-      }
-
       const res = await fetch(`/api/messages/${workspaceId}/${msgId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -1007,6 +1034,16 @@ export function TeamChat({
       }
 
       if (!res.ok) throw new Error('Failed to edit')
+
+      // Use the Socket.IO event and complete validated payload, not the old
+      // Supabase broadcast event name.
+      broadcastMessage?.({
+        _event_name: 'workspace:message_edited',
+        id: msgId,
+        workspace_id: workspaceId,
+        content: newEncrypted,
+        is_edited: true,
+      })
 
       toast.success('Message updated')
     } catch (err) {
@@ -1191,6 +1228,20 @@ export function TeamChat({
     setTimeout(() => {
       chatInputRef.current?.focus()
     }, 0)
+  }
+
+  const insertFormatting = (prefix: string, suffix = prefix) => {
+    const input = chatInputRef.current
+    const start = input?.selectionStart ?? inputText.length
+    const end = input?.selectionEnd ?? inputText.length
+    const selected = inputText.slice(start, end) || 'text'
+    const nextText = `${inputText.slice(0, start)}${prefix}${selected}${suffix}${inputText.slice(end)}`
+    setInputText(nextText)
+    requestAnimationFrame(() => {
+      input?.focus()
+      const cursor = start + prefix.length + selected.length + suffix.length
+      input?.setSelectionRange(cursor, cursor)
+    })
   }
 
   // ── Create Thread ─────────────────────────────────────────────────────────
@@ -1527,10 +1578,8 @@ export function TeamChat({
               onScroll={handleChatScroll}
               className="flex-1 overflow-y-auto overflow-x-hidden px-1 lg:px-2 py-4 flex flex-col gap-2 relative custom-scrollbar"
               style={{
-                backgroundImage: `url('/chat-bg.svg')`,
-                backgroundRepeat: 'repeat',
-                backgroundSize: '120px 90px',
-                backgroundColor: '#0D0D0D',
+                backgroundImage: 'radial-gradient(circle at top right, rgba(118, 39, 55, 0.18), transparent 35%), linear-gradient(180deg, #120c0e 0%, #0c090a 100%)',
+                backgroundColor: '#0c090a',
               }}
             >
               {/* Loading older messages spinner */}
@@ -1633,7 +1682,8 @@ export function TeamChat({
                           <div 
                             onContextMenu={(e) => {
                               e.preventDefault()
-                              document.getElementById(`dropdown-trigger-${msg.id}`)?.click()
+                              setMobileReactionMsgId(msg.id)
+                              setMobileMenuPosition('above')
                             }}
                             className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} ${msg.reply_to_id ? 'w-full' : ''} group/msg relative ${mobileReactionMsgId === msg.id ? 'z-50' : 'z-10 hover:z-20'}`}
                           >
@@ -1733,7 +1783,7 @@ export function TeamChat({
 
                                 <DropdownMenu.Root>
                                   <DropdownMenu.Trigger asChild>
-                                    <button id={`dropdown-trigger-${msg.id}`} className="hidden sm:block p-1.5 text-white/40 hover:text-white hover:bg-white/10 rounded-md transition-colors" title="Message Options">
+                                    <button id={`dropdown-trigger-${msg.id}`} className="hidden" title="Message Options">
                                       <MoreHorizontal className="w-4 h-4" />
                                     </button>
                                   </DropdownMenu.Trigger>
@@ -1820,7 +1870,7 @@ export function TeamChat({
                                 
                                 {/* Menu popup containing both floating emojis & action items */}
                                 <div 
-                                  className={`absolute md:hidden z-50 bg-[#151515] border border-white/10 p-3 rounded-2xl shadow-2xl flex flex-col gap-3 animate-in fade-in zoom-in-95 duration-150 w-[270px] max-w-[85vw] ${
+                                  className={`absolute z-50 bg-[#1c1215] border border-[#6b3c45]/70 p-3 rounded-2xl shadow-2xl flex flex-col gap-3 animate-in fade-in zoom-in-95 duration-150 w-[270px] max-w-[85vw] ${
                                     mobileMenuPosition === 'below'
                                       ? `top-[calc(100%+10px)] ${isOwn ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`
                                       : `bottom-[calc(100%+10px)] ${isOwn ? 'right-0 origin-bottom-right' : 'left-0 origin-bottom-left'}`
@@ -1928,13 +1978,7 @@ export function TeamChat({
                                 </div>
                               </div>
                             ) : (
-                              <div className={`flex flex-col gap-1 min-w-0 max-w-full relative ${msg.link_url 
-                                ? `p-3 rounded-lg border shadow-md mb-2 ${
-                                    isOwn 
-                                      ? 'bg-[#7B2FFF]/4 border-[#7B2FFF]/15 shadow-[#7B2FFF]/2' 
-                                      : 'bg-[#1A1A1A] border-white/5'
-                                  }` 
-                                : ''}`}>
+                              <div className="flex flex-col gap-1 min-w-0 max-w-full relative">
                                 {/* Reply Context */}
                                 {msg.reply_to_id && (() => {
                                   const repliedMsg = currentMessages.find(m => m.id === msg.reply_to_id)
@@ -2002,9 +2046,14 @@ export function TeamChat({
                                   }}
                                   onTouchEnd={() => clearTimeout((window as any)._longPressTimer)}
                                   onTouchMove={() => clearTimeout((window as any)._longPressTimer)}
-                                    className={`relative ${msg.message_type === 'image' ? 'p-[2px] flex flex-col w-full max-w-[320px] md:max-w-[400px] lg:max-w-72' : msg.link_url ? 'p-0.5 max-w-full min-w-0' : 'px-4 py-2 flex flex-col max-w-full min-w-0'} rounded-2xl w-fit min-w-[70px] ${isOwn
-                                      ? `bg-blue-600 ${msg.link_url ? 'bg-blue-600 border-transparent !p-0.5 rounded-xl' : 'border border-blue-500/30 shadow-blue-500/20 shadow-lg'} text-white rounded-br-sm`
-                                      : `bg-[#353839] ${msg.link_url ? 'bg-transparent border-transparent !p-0.5' : 'border border-white/5 shadow-black/20 shadow-lg'} text-white rounded-bl-sm`
+                                  onDoubleClick={() => {
+                                    const rect = document.getElementById(`msg-${msg.id}`)?.getBoundingClientRect()
+                                    setMobileMenuPosition(rect && rect.top < 220 ? 'below' : 'above')
+                                    setMobileReactionMsgId(msg.id)
+                                  }}
+                                    className={`relative ${msg.message_type === 'image' ? 'p-[2px] flex flex-col w-full max-w-[320px] md:max-w-[400px] lg:max-w-72' : 'px-4 py-2 flex flex-col max-w-full min-w-0'} rounded-2xl w-fit min-w-[70px] ${isOwn
+                                      ? 'bg-[#5a2632] border border-[#a4485b]/35 shadow-black/30 shadow-lg text-white rounded-br-sm'
+                                      : 'bg-[#231a1c] border border-[#533438]/45 shadow-black/25 shadow-lg text-white rounded-bl-sm'
                                       } ${msg.reply_to_id ? 'rounded-t-none' : ''} ${mobileReactionMsgId === msg.id ? 'ring-2 ring-[#3B82F6]/60 bg-opacity-35 scale-[1.01] z-45' : ''}`}
                                 >
                                   {msg.message_type === 'image' && msg.attachment_url ? (
@@ -2423,6 +2472,13 @@ export function TeamChat({
                     onChange={handleFileUpload}
                     accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain,text/csv,application/zip,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/javascript,text/typescript,application/json,text/markdown"
                   />
+                  <div className="hidden md:flex items-center gap-0.5 self-center mr-1 border-r border-white/10 pr-2">
+                    <button type="button" onClick={() => insertFormatting('**')} className="p-1.5 text-white/45 hover:text-white hover:bg-white/10 rounded" title="Bold"><Bold className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => insertFormatting('_')} className="p-1.5 text-white/45 hover:text-white hover:bg-white/10 rounded" title="Italic"><Italic className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => insertFormatting('~~')} className="p-1.5 text-white/45 hover:text-white hover:bg-white/10 rounded" title="Strikethrough"><Strikethrough className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => insertFormatting('`')} className="p-1.5 text-white/45 hover:text-amber-200 hover:bg-white/10 rounded" title="Inline code"><Code2 className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => insertFormatting('- ', '')} className="p-1.5 text-white/45 hover:text-white hover:bg-white/10 rounded" title="List"><List className="w-3.5 h-3.5" /></button>
+                  </div>
                     <textarea
                       ref={chatInputRef}
                       value={inputText}

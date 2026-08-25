@@ -66,7 +66,7 @@ export function registerWorkspaceHandlers(
       await userJoinedWorkspace(redis, io, workspaceId, userId, socket.id)
 
       // Start heartbeat to keep presence alive
-      const cleanup = startPresenceHeartbeat(redis, workspaceId, userId, socket.id)
+      const cleanup = startPresenceHeartbeat(redis, workspaceId, socket.id)
       heartbeatCleanups.push(cleanup)
 
       logger.info('[Workspace] Socket joined room', { socketId: socket.id, userId, workspaceId })
@@ -78,18 +78,16 @@ export function registerWorkspaceHandlers(
 
   // ── workspace:message ───────────────────────────────────────────────────────
   // Server is a pure relay — it never decrypts content.
-  // sender_id is ALWAYS stamped from the verified JWT, never trusted from client.
+  // `sender_id` is the database UUID from the persisted message. The verified
+  // socket identity is a Clerk ID, so it must not replace that UUID.
   socket.on('workspace:message', (payload: unknown) => {
     if (!isAllowed(socket)) return
     if (!validateWorkspaceMessage(payload)) return
 
-    const userId = socket.data.userId as string
     const roomId = workspaceRoomId(payload.workspace_id)
 
-    // Security: overwrite sender_id with server-verified userId
     const safePayload = {
       ...payload,
-      sender_id: userId,
       // Strip any client-injected fields that could tamper with store state
       decryptedContent: undefined,
     }
@@ -100,7 +98,7 @@ export function registerWorkspaceHandlers(
     logger.debug('[Workspace] Message relayed', {
       workspaceId: payload.workspace_id,
       messageId: payload.id,
-      userId,
+      userId: socket.data.userId,
     })
   })
 
@@ -135,19 +133,12 @@ export function registerWorkspaceHandlers(
     if (!isAllowed(socket)) return
     if (!validateReaction(payload)) return
 
-    const userId = socket.data.userId as string
     const roomId = workspaceRoomId(payload.workspace_id)
 
-    // If adding a reaction, overwrite user_id with server-verified userId
-    let safePayload = { ...payload }
-    if (payload.action === 'added' && payload.reaction) {
-      safePayload = {
-        ...payload,
-        reaction: { ...payload.reaction, user_id: userId },
-      }
-    }
-
-    socket.to(roomId).emit('workspace:reaction', safePayload)
+    // Reactions are saved first by the authenticated server action. Preserve
+    // its database user UUID in the confirmed event; replacing it with the
+    // Clerk ID breaks client-side reaction ownership and causes duplicates.
+    socket.to(roomId).emit('workspace:reaction', payload)
   })
 
   // ── workspace:typing ────────────────────────────────────────────────────────
@@ -191,7 +182,7 @@ export function registerWorkspaceHandlers(
     // Remove presence from all joined workspaces
     const userId = socket.data.userId as string
     for (const workspaceId of joinedWorkspaces) {
-      await userLeftWorkspace(redis, io, workspaceId, userId)
+      await userLeftWorkspace(redis, io, workspaceId, socket.id)
     }
 
     logger.info('[Workspace] Socket disconnected, cleaned up', {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { X, GitPullRequest, FileCode2 } from 'lucide-react'
+import { X, GitPullRequest, FileCode2, Code2 } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { encryptForWorkspace } from '@/lib/encryption'
 import { sendMessageAction } from '@/app/actions/chat'
@@ -162,12 +162,16 @@ export function CreateCodeReviewModal({ isOpen, onClose, workspaceId, currentUse
           </div>
 
           <div className="space-y-1.5">
-            <label className="font-lexend text-[11px] font-semibold text-white/60 uppercase tracking-wide">Description / Code</label>
+            <div className="flex items-center justify-between">
+              <label className="font-lexend text-[11px] font-semibold text-white/60 uppercase tracking-wide">Description / Code</label>
+              <span className="flex items-center gap-1 text-[10px] font-mona text-emerald-400/80"><Code2 className="w-3 h-3" /> Paste code directly</span>
+            </div>
             <textarea
               value={description}
               onChange={e => setDescription(e.target.value)}
               placeholder="Add context or paste snippet..."
-              className="w-full h-28 bg-black/40 border border-white/10 rounded-sm p-3 font-lexend text-[13px] text-white/90 placeholder:text-white/25 focus:outline-none focus:ring-1 focus:ring-emerald-500/40 transition-all resize-none custom-scrollbar"
+              spellCheck={false}
+              className="w-full h-32 bg-[#080a0e] border border-emerald-500/25 rounded-sm p-3 font-mono text-[12px] leading-relaxed text-slate-200 placeholder:text-white/25 focus:outline-none focus:ring-1 focus:ring-emerald-500/50 transition-all resize-none custom-scrollbar"
             />
           </div>
 

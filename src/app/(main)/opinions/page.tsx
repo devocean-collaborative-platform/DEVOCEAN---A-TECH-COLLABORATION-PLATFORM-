@@ -1,10 +1,4 @@
-'use client'
-
-import dynamic from 'next/dynamic'
-
-const OpinionsFeedView = dynamic(() => import('./OpinionsFeedView'), { 
-  ssr: false 
-})
+import OpinionsFeedView from './OpinionsFeedView'
 
 export default function OpinionsPage() {
   return <OpinionsFeedView />

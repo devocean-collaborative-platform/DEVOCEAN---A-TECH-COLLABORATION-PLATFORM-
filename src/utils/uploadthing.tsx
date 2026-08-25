@@ -37,11 +37,11 @@ interface CompressionConfig {
 }
 
 const COMPRESSION_CONFIG: Record<string, CompressionConfig> = {
-  avatarUploader:             { maxSizeMB: 0.05, maxWidthOrHeight: 512  },
-  opinionImageUploader:       { maxSizeMB: 0.1,  maxWidthOrHeight: 1024 },
-  imageUploader:              { maxSizeMB: 0.1,  maxWidthOrHeight: 1024 },
-  feedbackAttachmentUploader: { maxSizeMB: 0.1,  maxWidthOrHeight: 800  },
-  messageAttachmentUploader:  { maxSizeMB: 0.1,  maxWidthOrHeight: 1024 },
+  avatarUploader:             { maxSizeMB: 0.08, maxWidthOrHeight: 512  },
+  opinionImageUploader:       { maxSizeMB: 0.35, maxWidthOrHeight: 1600 },
+  imageUploader:              { maxSizeMB: 0.35, maxWidthOrHeight: 1600 },
+  feedbackAttachmentUploader: { maxSizeMB: 0.2,  maxWidthOrHeight: 1200 },
+  messageAttachmentUploader:  { maxSizeMB: 0.3,  maxWidthOrHeight: 1600 },
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -65,26 +65,24 @@ async function compressIfImage(file: File, endpoint: string): Promise<File> {
   try {
     const originalSizeMB = file.size / 1024 / 1024
 
-    // Skip compression if file is already smaller than the target
-    if (originalSizeMB <= config.maxSizeMB) {
-      return file
-    }
-
     const compressed = await imageCompression(file, {
       maxSizeMB: config.maxSizeMB,
       maxWidthOrHeight: config.maxWidthOrHeight,
-      initialQuality: 0.6,      // Force aggressive compression
+      // WebP is materially smaller than JPEG/PNG at this quality, while the
+      // dimension cap preserves crisp detail at the sizes used in the app.
+      initialQuality: 0.82,
       useWebWorker: true,       // Non-blocking — UI never freezes
       preserveExif: false,  // ✅ EXIF stripped: removes GPS coords, camera model, etc.
-      fileType: file.type,      // Preserve original format
+      fileType: 'image/webp',
     })
 
     console.log(
       `[compressIfImage] ${endpoint}: ${originalSizeMB.toFixed(2)}MB → ${(compressed.size / 1024 / 1024).toFixed(2)}MB`
     )
 
-    // Return as File with original filename preserved
-    return new File([compressed], file.name, { type: compressed.type })
+    // Match the filename extension to the converted MIME type for R2/CDN.
+    const webpName = file.name.replace(/\.[^.]+$/, '') + '.webp'
+    return new File([compressed], webpName, { type: compressed.type })
   } catch (err) {
     // Compression failed — fall back to original file (server checks will still run)
     console.warn('[compressIfImage] Compression failed, using original file:', err)

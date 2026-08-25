@@ -26,8 +26,8 @@ const clerk = createClerkClient({
 
 // Type for Clerk token payload (minimum fields we need)
 interface ClerkTokenPayload {
-  sub: string
-  sid?: string
+  userId?: string | null
+  sessionId?: string | null
   [key: string]: unknown
 }
 
@@ -75,18 +75,18 @@ export async function clerkAuthMiddleware(
 
     const tokenPayload = requestState.toAuth() as unknown as ClerkTokenPayload
 
-    if (!tokenPayload.sub) {
+    if (!tokenPayload.userId) {
       logger.warn('[Auth] Connection rejected — token has no subject', { socketId: socket.id })
       return next(new Error('AUTH_INVALID_TOKEN'))
     }
 
     // Stamp verified identity onto socket.data — available in all event handlers
-    socket.data.userId    = tokenPayload.sub
-    socket.data.sessionId = tokenPayload.sid ?? 'unknown'
+    socket.data.userId    = tokenPayload.userId
+    socket.data.sessionId = tokenPayload.sessionId ?? 'unknown'
 
     logger.debug('[Auth] ✅ Connection authenticated', {
       socketId: socket.id,
-      userId: tokenPayload.sub,
+      userId: tokenPayload.userId,
     })
 
     next()

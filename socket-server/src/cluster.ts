@@ -19,14 +19,16 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import cluster from 'cluster'
-import os from 'os'
 import 'dotenv/config'
 import { logger } from './logger'
 
 const WORKER_COUNT = (() => {
   const envCount = parseInt(process.env.WORKER_COUNT ?? '0', 10)
   if (envCount > 0) return envCount
-  return os.cpus().length
+  // Engine.IO keeps polling session IDs in process memory. The Redis adapter
+  // relays Socket.IO events but does not share those session IDs, so workers
+  // cannot safely be auto-scaled without a sticky-session layer.
+  return 1
 })()
 
 if (cluster.isPrimary) {

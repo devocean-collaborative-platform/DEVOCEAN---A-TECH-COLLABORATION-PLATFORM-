@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import Image from 'next/image'
 import { 
   Zap,
@@ -91,31 +91,40 @@ export default function OpinionsFeedView() {
   
   // Track scroll direction for mobile header
   const [isHeaderVisible, setIsHeaderVisible] = useState(true)
-  const [lastScrollY, setLastScrollY] = useState(0)
+  const lastScrollYRef = useRef(0)
+  const isHeaderVisibleRef = useRef(true)
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return
 
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY
-      // Only apply scroll hiding on smaller devices (e.g. below xl breakpoint 1280px)
-      if (window.innerWidth < 1280) {
-        if (currentScrollY > lastScrollY && currentScrollY > 100) {
-          // Scrolling down
-          setIsHeaderVisible(false)
-        } else if (currentScrollY < lastScrollY) {
-          // Scrolling up
-          setIsHeaderVisible(true)
+      const handleScroll = () => {
+        const currentScrollY = window.scrollY
+        const wasHeaderVisible = isHeaderVisibleRef.current
+        let nextHeaderVisible = wasHeaderVisible
+
+        // Only apply scroll hiding on smaller devices (e.g. below xl breakpoint 1280px)
+        if (window.innerWidth < 1280) {
+          if (currentScrollY > lastScrollYRef.current && currentScrollY > 100) {
+            // Scrolling down
+            nextHeaderVisible = false
+          } else if (currentScrollY < lastScrollYRef.current) {
+            // Scrolling up
+            nextHeaderVisible = true
+          }
+        } else {
+          nextHeaderVisible = true // Always visible on desktop
         }
-      } else {
-        setIsHeaderVisible(true) // Always visible on desktop
+
+      lastScrollYRef.current = currentScrollY
+      if (nextHeaderVisible !== wasHeaderVisible) {
+        isHeaderVisibleRef.current = nextHeaderVisible
+        setIsHeaderVisible(nextHeaderVisible)
       }
-      setLastScrollY(currentScrollY)
     }
 
     window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
-  }, [lastScrollY])
+  }, [])
 
   const handleTouchStart = (e: React.TouchEvent) => {
     setTouchStartX(e.targetTouches[0].clientX)
@@ -138,10 +147,8 @@ export default function OpinionsFeedView() {
   }
 
   const [lastSeen, setLastSeen] = useState<Record<string, string>>({})
-  const [isClient, setIsClient] = useState(false)
 
   React.useEffect(() => {
-    setIsClient(true)
     const stored = localStorage.getItem('DEVOCEAN_opinions_last_seen')
     if (stored) {
       try { setLastSeen(JSON.parse(stored)) } catch (e) {}
@@ -168,7 +175,7 @@ export default function OpinionsFeedView() {
       const json = await res.json()
       return json.counts || {}
     },
-    enabled: isClient,
+    enabled: true,
     refetchInterval: 30000 // Poll every 30s
   })
 
@@ -349,8 +356,6 @@ export default function OpinionsFeedView() {
     </div>
   )
 
-  if (!isClient) return null
-
   return (
     <div 
       className={cn(
@@ -508,4 +513,3 @@ export default function OpinionsFeedView() {
     </div>
   )
 }
-

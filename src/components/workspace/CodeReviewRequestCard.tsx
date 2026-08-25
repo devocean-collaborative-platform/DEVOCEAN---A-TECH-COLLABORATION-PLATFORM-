@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { GitPullRequest, CheckCircle2, XCircle, MessageSquare, ExternalLink, ChevronDown, ChevronUp, Clock, Send, Trash2 } from 'lucide-react'
+import { GitPullRequest, CheckCircle2, XCircle, MessageSquare, ExternalLink, ChevronDown, ChevronUp, Clock, Send, Trash2, Copy, Check } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@clerk/nextjs'
@@ -12,6 +12,22 @@ interface CodeReviewRequestCardProps {
   workspaceId: string
 }
 
+function SyntaxLine({ line }: { line: string }) {
+  const parts = line.split(/(\/\/.*|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:const|let|var|function|return|class|public|private|static|async|await|if|else|new|import|from|export|interface|type|void|true|false|null|undefined)\b|\b\d+(?:\.\d+)?\b)/g)
+  return <>{parts.map((part, index) => {
+    const className = part.startsWith('//')
+      ? 'text-emerald-400/80 italic'
+      : /^['"]/.test(part)
+        ? 'text-amber-300'
+        : /^(const|let|var|function|return|class|public|private|static|async|await|if|else|new|import|from|export|interface|type|void|true|false|null|undefined)$/.test(part)
+          ? 'text-fuchsia-300'
+          : /^\d/.test(part)
+            ? 'text-sky-300'
+            : 'text-slate-200'
+    return <span key={`${part}-${index}`} className={className}>{part}</span>
+  })}</>
+}
+
 export function CodeReviewRequestCard({ message, currentUserId, members, workspaceId }: CodeReviewRequestCardProps) {
   const { getToken } = useAuth()
   const [isExpanded, setIsExpanded] = useState(false)
@@ -21,6 +37,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
   const [newComment, setNewComment] = useState('')
   const [isPosting, setIsPosting] = useState(false)
   const [mounted, setMounted] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     setMounted(true)
@@ -248,6 +265,16 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
 
   const myStatus = approvalStatus[currentUserId]
 
+  const copySnippet = async () => {
+    try {
+      await navigator.clipboard.writeText(description || '')
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    } catch {
+      setCopied(false)
+    }
+  }
+
   return (
     <div className="group relative w-full max-w-[280px] min-[400px]:max-w-[340px] sm:max-w-[480px] md:max-w-[640px] lg:max-w-3xl bg-[#0A0A0A]/90 backdrop-blur-2xl border border-white/10 rounded-md overflow-hidden mt-2 shadow-2xl transition-all duration-500 hover:scale-[1.01] hover:shadow-[0_25px_60px_rgba(0,0,0,0.6)] hover:border-[#625DF5]/40 group/card perspective-1000 animate-in fade-in slide-in-from-bottom-4">
       {/* Dynamic Shine Layer */}
@@ -306,24 +333,28 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
                   <div className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-yellow-500/30" />
                   <div className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-green-500/30" />
                 </div>
-                <span className="text-[6px] sm:text-[8px] font-mona font-bold text-white/20 uppercase tracking-[0.2em]">C_SNIPPET</span>
+                <span className="text-[6px] sm:text-[8px] font-mona font-bold text-white/30 uppercase tracking-[0.2em]">CODE_SNIPPET</span>
               </div>
-              <button 
-                onClick={() => setIsExpanded(!isExpanded)}
-                className="text-[6px] sm:text-[8px] text-white/30 hover:text-white flex items-center gap-1 transition-all px-1.5 py-0.5 rounded hover:bg-white/5 border border-transparent hover:border-white/5"
-              >
-                {isExpanded ? (
-                  <><ChevronUp className="w-2.5 h-2.5" /> LESS</>
-                ) : (
-                  <><ChevronDown className="w-2.5 h-2.5" /> MORE</>
-                )}
-              </button>
+              <div className="flex items-center gap-1">
+                <button onClick={copySnippet} className="text-[7px] sm:text-[8px] text-white/50 hover:text-white flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-white/5" title="Copy code">
+                  {copied ? <Check className="w-2.5 h-2.5 text-emerald-400" /> : <Copy className="w-2.5 h-2.5" />}
+                  {copied ? 'COPIED' : 'COPY'}
+                </button>
+                <button onClick={() => setIsExpanded(!isExpanded)} className="text-[7px] sm:text-[8px] text-white/40 hover:text-white flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-white/5">
+                  {isExpanded ? <><ChevronUp className="w-2.5 h-2.5" /> LESS</> : <><ChevronDown className="w-2.5 h-2.5" /> MORE</>}
+                </button>
+              </div>
             </div>
             <div className={cn(
-              "font-mono text-[8px] sm:text-[10px] lg:text-[11px] text-white/60 whitespace-pre-wrap break-all sm:break-words overflow-hidden relative leading-[1.4] sm:leading-[1.6] px-1.5 py-0.5 border-l border-[#625DF5]/20",
+              "font-mono text-[9px] sm:text-[11px] lg:text-[12px] whitespace-pre overflow-x-auto overflow-y-hidden relative leading-[1.65] py-1 border-l border-[#625DF5]/30",
               isExpanded ? "" : "min-h-[120px] max-h-[140px] sm:min-h-0 sm:max-h-[100px]"
             )}>
-              {description}
+              {description.split('\n').map((line: string, index: number) => (
+                <div key={`${line}-${index}`} className="flex min-w-max px-1.5 hover:bg-white/[0.03]">
+                  <span className="w-7 shrink-0 select-none text-right pr-2 text-white/20">{index + 1}</span>
+                  <code><SyntaxLine line={line} /></code>
+                </div>
+              ))}
               {!isExpanded && (
                 <div className="absolute bottom-0 left-0 right-0 h-8 sm:h-12 bg-gradient-to-t from-[#0A0A0A] to-transparent pointer-events-none" />
               )}

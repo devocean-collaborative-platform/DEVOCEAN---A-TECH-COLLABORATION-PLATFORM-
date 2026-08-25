@@ -145,7 +145,10 @@ export function useWorkspaceSocket({
         if (found?.user) return { id: found.user.id, full_name: found.user.full_name, avatar_url: found.user.avatar_url ?? null }
         try {
           const supabase = createClient()
-          const { data } = await supabase.from('users').select('id, full_name, avatar_url').eq('id', senderId).single()
+          // Socket.IO authenticates with Clerk IDs, while messages store the
+          // application's UUID. Querying `id` with a Clerk ID causes Supabase
+          // to reject the request as an invalid UUID.
+          const { data } = await supabase.from('users').select('id, full_name, avatar_url').eq('clerk_id', senderId).maybeSingle()
           const u = data as { id: string; full_name: string; avatar_url: string | null } | null
           if (u) return { id: u.id, full_name: u.full_name, avatar_url: u.avatar_url ?? null }
         } catch { /* swallow */ }
@@ -210,8 +213,9 @@ export function useWorkspaceSocket({
     workspaceMessageIds.current = new Set()
     pendingDecryptionQueue.current = []
 
-    // Join workspace room on Socket.IO server
-    socket.emit('join:workspace', { workspaceId })
+    // A transport reconnect creates a new Socket.IO session. Rejoin on every
+    // connect so messages and presence recover without a page refresh.
+    const joinWorkspace = () => socket.emit('join:workspace', { workspaceId })
 
     const onJoined = (payload: { workspaceId: string }) => {
       if (payload.workspaceId === workspaceId) setConnected(true)
@@ -222,14 +226,21 @@ export function useWorkspaceSocket({
       if (row.sender_id !== currentUserId) void processMessage(row)
     }
 
-    const onMessageEdited = (data: { id: string; content: string; decryptedContent: null; is_edited: boolean }) => {
-      if (data?.id) {
+    const onMessageEdited = (data: { id: string; content: string; is_edited: boolean }) => {
+      if (!data?.id) return
+
+      void (async () => {
+        const key = teamKeyRef.current
+        const decryptedContent = key
+          ? await decryptMessage(data.content, key)
+          : null
+
         useTeamStore.getState().updateMessage(workspaceId, data.id, {
           content: data.content,
-          decryptedContent: data.decryptedContent,
+          decryptedContent,
           is_edited: data.is_edited,
         })
-      }
+      })()
     }
 
     const onMessageDeleted = (data: { messageId: string }) => {
@@ -277,6 +288,9 @@ export function useWorkspaceSocket({
     socket.on('workspace:typing',          onTyping)
     socket.on('workspace:presence',        onPresence)
     socket.on('workspace:poll_vote',       onPollVote)
+    socket.on('connect',                    joinWorkspace)
+
+    if (socket.connected) joinWorkspace()
 
     return () => {
       socket.off('workspace:joined',          onJoined)
@@ -287,6 +301,7 @@ export function useWorkspaceSocket({
       socket.off('workspace:typing',          onTyping)
       socket.off('workspace:presence',        onPresence)
       socket.off('workspace:poll_vote',       onPollVote)
+      socket.off('connect',                    joinWorkspace)
       setConnected(false)
     }
   }, [workspaceId, socket, currentUserId, processMessage, setConnected])
@@ -303,7 +318,7 @@ export function useWorkspaceSocket({
       fetchedMembersRef.current = workspaceId
       supabase
         .from('workspace_members')
-        .select(`*, user:users!workspace_members_user_id_fkey (id, full_name, avatar_url, primary_domain, username)`)
+        .select(`*, user:users!workspace_members_user_id_fkey (id, clerk_id, full_name, avatar_url, primary_domain, username)`)
         .eq('workspace_id', workspaceId).eq('status', 'active')
         .then(({ data }) => {
           if (data && data.length > 0) useTeamStore.getState().setMembers(workspaceId, data.map(r => toWorkspaceMember(r as unknown as Record<string, unknown>)))
@@ -337,7 +352,7 @@ export function useWorkspaceSocket({
     // Supabase channel for low-frequency DB events only
     const channel = supabase.channel(`workspace-db:${workspaceId}`)
       .on<WorkspaceMemberRow>('postgres_changes', { event: 'INSERT', schema: 'public', table: 'workspace_members', filter: `workspace_id=eq.${workspaceId}` }, async (p) => {
-        const { data: userData } = await supabase.from('users').select('id, full_name, avatar_url, primary_domain, username').eq('id', p.new.user_id).single()
+          const { data: userData } = await supabase.from('users').select('id, clerk_id, full_name, avatar_url, primary_domain, username').eq('id', p.new.user_id).single()
         const member = toWorkspaceMember({ ...p.new as unknown as Record<string, unknown>, user: userData })
         useTeamStore.getState().addMember(workspaceId, member)
         onJoinedRef.current?.(member)

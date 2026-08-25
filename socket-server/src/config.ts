@@ -5,7 +5,11 @@
 // Server REFUSES to start if any required variable is missing.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import 'dotenv/config'
+import dotenv from 'dotenv'
+
+// PM2 may retain stale or empty environment values after a reload. The socket
+// server's deployment .env must win so its Clerk credentials are complete.
+dotenv.config({ override: true })
 
 function requireEnv(key: string): string {
   const value = process.env[key]

@@ -78,6 +78,7 @@ export interface WorkspaceWithDetails extends Workspace {
 export interface MemberWithUser extends WorkspaceMember {
   user: {
     id: string
+    clerk_id: string
     full_name: string
     avatar_url: string | null
     primary_domain: string | null

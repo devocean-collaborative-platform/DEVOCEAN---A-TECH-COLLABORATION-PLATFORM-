@@ -43,7 +43,15 @@ export function getSocket(): Socket {
 
   socket = io(SOCKET_URL, {
     autoConnect: false,          // Explicit connect() call from SocketProvider
-    transports: ['polling', 'websocket'],  // Polling first, then upgrade to WS (Socket.io default)
+    // Start with polling and upgrade to WebSocket when available. The server
+    // runs one worker, so Engine.IO session affinity is guaranteed; polling
+    // keeps chat connected on mobile networks that intermittently reject a
+    // direct WebSocket handshake.
+    transports: ['polling', 'websocket'],
+    // The polling transport is reliable on constrained/mobile networks. Do
+    // not repeatedly attempt an optional WebSocket upgrade that can fail at
+    // the proxy/network layer and create noisy console errors.
+    upgrade: false,
     reconnection: true,
     reconnectionAttempts: Infinity,        // Reconnect forever (handled by app)
     reconnectionDelay: 1000,

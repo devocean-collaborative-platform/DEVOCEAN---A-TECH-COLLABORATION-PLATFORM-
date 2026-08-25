@@ -185,7 +185,15 @@ export async function toggleReactionAction(messageId: string, emoji: string) {
       console.warn('[toggleReactionAction] Broadcast failed:', broadcastErr)
     }
 
-    return { success: true, removed: !!existingReaction, added: !existingReaction }
+    // The browser relays this database-confirmed event through Socket.IO so
+    // active workspace members see the reaction without waiting for refresh.
+    return {
+      success: true,
+      removed: !!existingReaction,
+      added: !existingReaction,
+      workspaceId: message.workspace_id,
+      event: broadcastPayload,
+    }
   } catch (err: any) {
     console.error('[toggleReactionAction] error:', err)
     return { success: false, error: err.message }

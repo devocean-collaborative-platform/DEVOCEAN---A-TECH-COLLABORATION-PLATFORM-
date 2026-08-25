@@ -23,6 +23,10 @@
 # misc
 .DS_Store
 *.pem
+*.key
+*.p12
+*.pfx
+gcpkeys/
 
 # debug
 npm-debug.log*
@@ -59,6 +63,14 @@ scratch/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# generated deployment archives
+*.tar.gz
+*.zip
+
+# local deployment helpers (may reference machine-specific credentials)
+deploy.sh
+deploy-caddy.ps1
 
 # clutter / migrations / docs (excluding core)
 *.sql

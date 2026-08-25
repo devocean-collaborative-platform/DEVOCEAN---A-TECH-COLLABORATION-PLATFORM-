@@ -112,6 +112,7 @@ export default async function WorkspacePage({ params }: PageProps) {
       *,
       user:users!workspace_members_user_id_fkey (
         id,
+        clerk_id,
         full_name,
         avatar_url,
         primary_domain,
