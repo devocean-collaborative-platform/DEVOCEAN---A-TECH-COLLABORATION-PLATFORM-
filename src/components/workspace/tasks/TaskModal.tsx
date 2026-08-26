@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
   X, 
@@ -86,6 +86,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [saving, setSaving] = useState(false)
   const [newSubtask, setNewSubtask] = useState('')
   const [isAddingSubtask, setIsAddingSubtask] = useState(false)
+  const [detailsWidth, setDetailsWidth] = useState(320)
+  const resizingRef = useRef(false)
   
   // Activities state
   const [activities, setActivities] = useState<any[]>([])
@@ -180,6 +182,19 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       metadata: { ...meta, [key]: value }
     })
   }
+
+  const startResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (window.innerWidth < 1024) return
+    resizingRef.current = true
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const resizeDetails = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!resizingRef.current) return
+    setDetailsWidth(Math.min(520, Math.max(280, window.innerWidth - event.clientX)))
+  }
+
+  const stopResize = () => { resizingRef.current = false }
 
   const renderActivityFeed = (className: string) => (
     <div className={`pt-6 border-t border-white/[0.04] ${className}`}>
@@ -307,7 +322,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto custom-scrollbar">
-          <div className="flex flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x divide-white/[0.04]">
+          <div className="flex flex-col lg:flex-row divide-y lg:divide-y-0 divide-white/[0.04]">
             
             {/* Left: Main Content */}
             <div className="flex-1 space-y-7 p-6 md:p-8">
@@ -343,7 +358,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 ) : (
                   <div
                     onClick={() => canEdit && setEditingDesc(true)}
-                    className={`min-h-[80px] bg-white/[0.02] border border-white/[0.05] rounded-xl p-3 text-sm font-mona text-white/50 transition-colors ${canEdit ? 'cursor-text hover:border-white/10' : 'cursor-default'}`}
+                    className={`min-h-[80px] bg-white/[0.02] border border-white/[0.05] rounded-xl p-3 text-sm font-mona text-white/50 whitespace-pre-wrap break-words transition-colors ${canEdit ? 'cursor-text hover:border-white/10' : 'cursor-default'}`}
                   >
                     {descInput || <span className="text-white/20 italic">No description provided.</span>}
                   </div>
@@ -394,6 +409,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                               );
                             })()}
                           </div>
+                        )}
+                        {(isAuthority || st.created_by === currentUserId) && (
+                          <button onClick={() => onDelete(st.task_id)} className="ml-1 shrink-0 rounded-md p-1 text-white/25 hover:bg-red-500/10 hover:text-red-400" title="Delete subtask" aria-label={`Delete ${st.title}`}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         )}
                       </div>
                     ))
@@ -448,7 +468,8 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </div>
 
             {/* Right: Sidebar */}
-            <div className="lg:w-72 xl:w-80 space-y-5 p-6 md:p-8 shrink-0">
+            <div onPointerDown={startResize} onPointerMove={resizeDetails} onPointerUp={stopResize} onPointerCancel={stopResize} className="group relative hidden w-2 shrink-0 cursor-col-resize touch-none lg:block" title="Drag to resize details"><div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-white/[0.08] group-hover:w-0.5 group-hover:bg-cyan-400/70" /></div>
+            <div style={{ width: detailsWidth }} className="space-y-5 p-6 md:p-8 shrink-0 lg:w-auto">
               
               {/* Status */}
               <div>

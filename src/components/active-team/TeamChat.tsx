@@ -72,11 +72,12 @@ const ChatTextContent = ({ text, isImageCaption }: { text: string, isImageCaptio
           </a>
         );
       }
-      return part.split(/(\*\*[^*]+\*\*|_[^_]+_|~~[^~]+~~|`[^`]+`)/g).map((token, tokenIndex) => {
+      return part.split(/(\*\*[^*]+\*\*|_[^_]+_|~~[^~]+~~|`[^`]+`|@[\w.-]+)/g).map((token, tokenIndex) => {
         if (token.startsWith('**')) return <strong key={`${i}-${tokenIndex}`} className="font-bold">{token.slice(2, -2)}</strong>
         if (token.startsWith('_')) return <em key={`${i}-${tokenIndex}`}>{token.slice(1, -1)}</em>
         if (token.startsWith('~~')) return <s key={`${i}-${tokenIndex}`} className="text-white/65">{token.slice(2, -2)}</s>
         if (token.startsWith('`')) return <code key={`${i}-${tokenIndex}`} className="rounded bg-black/30 px-1.5 py-0.5 font-jetbrains text-[0.9em] text-amber-200">{token.slice(1, -1)}</code>
+        if (token.startsWith('@')) return <span key={`${i}-${tokenIndex}`} className="font-medium text-emerald-400">{token}</span>
         return <React.Fragment key={`${i}-${tokenIndex}`}>{token}</React.Fragment>
       });
     });
@@ -84,12 +85,12 @@ const ChatTextContent = ({ text, isImageCaption }: { text: string, isImageCaptio
 
   return (
     <div className="flex flex-col">
-      <div className={expanded ? '' : 'line-clamp-[8] whitespace-pre-wrap'}>
+      <div className={expanded ? 'whitespace-pre-wrap' : 'line-clamp-[8] whitespace-pre-wrap'}>
         {renderText(text)}
       </div>
-      {!expanded && text.length > 300 && (
-        <button onClick={(e) => { e.stopPropagation(); setExpanded(true); }} className="text-[#7B2FFF] hover:text-[#9b66ff] text-[11px] md:text-xs font-semibold self-start mt-1 cursor-pointer">
-          Read more
+      {text.length > 300 && (
+        <button onClick={(e) => { e.stopPropagation(); setExpanded(value => !value); }} className="text-[#7B2FFF] hover:text-[#9b66ff] text-[11px] md:text-xs font-semibold self-start mt-1 cursor-pointer">
+          {expanded ? 'See less' : 'See more'}
         </button>
       )}
     </div>

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { createPortal } from 'react-dom'
 import {
-  Plus, X, ThumbsUp, ThumbsDown, MessageSquare, ChevronDown,
+  Plus, X, MessageSquare, ChevronDown,
   Loader2, Trash2, Send, CheckCircle, XCircle, AlertCircle,
   Zap, ArrowRight, Filter, Search, Lightbulb, RefreshCw
 } from 'lucide-react'
@@ -76,6 +76,12 @@ const CATEGORY_COLORS: Record<SuggestionCategory, string> = {
   'Business': 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20',
   'Marketing': 'text-purple-400 bg-purple-500/10 border-purple-500/20',
   'Feature Request': 'text-blue-400 bg-blue-500/10 border-blue-500/20',
+}
+
+function MentionText({ text }: { text: string }) {
+  return <>{text.split(/(@[\w.-]+)/g).map((part, index) => part.startsWith('@')
+    ? <span key={index} className="font-medium text-emerald-400">{part}</span>
+    : <React.Fragment key={index}>{part}</React.Fragment>)}</>
 }
 
 // ─── Create Suggestion Modal ──────────────────────────────────────────────────
@@ -260,7 +266,6 @@ function SuggestionDetailModal({
   const [comments, setComments] = useState<SuggestionComment[]>(suggestion.comments || [])
   const [commentInput, setCommentInput] = useState('')
   const [sendingComment, setSendingComment] = useState(false)
-  const [votes, setVotes] = useState<SuggestionVote[]>(suggestion.votes || [])
   const [status, setStatus] = useState<SuggestionStatus>(suggestion.status)
   const [changingStatus, setChangingStatus] = useState(false)
   const [converting, setConverting] = useState(false)
@@ -274,29 +279,6 @@ function SuggestionDetailModal({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [comments])
-
-  const upvotes = votes.filter(v => v.vote_type === 'up').length
-  const downvotes = votes.filter(v => v.vote_type === 'down').length
-  const myVote = votes.find(v => v.user_id === currentUserId)?.vote_type
-
-  const handleVote = async (voteType: 'up' | 'down') => {
-    try {
-      await fetch(`/api/workspaces/${workspaceId}/suggestions`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'vote', id: suggestion.id, vote_type: voteType }),
-      })
-      // Optimistic update
-      setVotes(prev => {
-        const existing = prev.find(v => v.user_id === currentUserId)
-        if (existing) {
-          if (existing.vote_type === voteType) return prev.filter(v => v.user_id !== currentUserId)
-          return prev.map(v => v.user_id === currentUserId ? { ...v, vote_type: voteType } : v)
-        }
-        return [...prev, { user_id: currentUserId, vote_type: voteType }]
-      })
-    } catch { toast.error('Vote failed') }
-  }
 
   const handleComment = async () => {
     if (!commentInput.trim() || sendingComment) return
@@ -335,7 +317,7 @@ function SuggestionDetailModal({
       })
       if (!res.ok) throw new Error()
       setStatus(newStatus)
-      onUpdate({ ...suggestion, status: newStatus, votes, comments })
+      onUpdate({ ...suggestion, status: newStatus, comments })
       toast.success(`Status updated to "${newStatus}"`)
     } catch { toast.error('Failed to update status') }
     finally { setChangingStatus(false) }
@@ -354,7 +336,7 @@ function SuggestionDetailModal({
       })
       if (!res.ok) throw new Error()
       toast.success('✅ Converted to task on Kanban board!')
-      onUpdate({ ...suggestion, status: 'Implemented', votes, comments })
+      onUpdate({ ...suggestion, status: 'Implemented', comments })
       setStatus('Implemented')
     } catch { toast.error('Failed to convert to task') }
     finally { setConverting(false) }
@@ -367,17 +349,16 @@ function SuggestionDetailModal({
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+        className="fixed inset-0 z-[9999] flex items-stretch justify-start"
         onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
       >
         <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onMouseDown={onClose} />
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 20 }}
+          initial={{ opacity: 0, x: -48 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -48 }}
           transition={{ type: 'spring', damping: 28, stiffness: 350 }}
-          className="relative w-full max-w-2xl bg-[#0d0d0d] border border-white/10 rounded-2xl shadow-[0_0_60px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden"
-          style={{ maxHeight: '85vh' }}
+          className="relative h-full w-full max-w-[720px] bg-[#090a0d] border-r border-white/10 shadow-[24px_0_60px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
           onMouseDown={e => e.stopPropagation()}
         >
           <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-yellow-500/50 to-transparent" />
@@ -424,27 +405,11 @@ function SuggestionDetailModal({
             {/* Description */}
             {suggestion.description && (
               <div className="px-5 py-4 border-b border-white/[0.04]">
-                <p className="text-sm font-mona text-white/60 leading-relaxed">{suggestion.description}</p>
+                <p className="text-sm font-mona text-white/60 leading-relaxed whitespace-pre-wrap break-words">{suggestion.description}</p>
               </div>
             )}
 
-            {/* Voting */}
             <div className="px-5 py-4 border-b border-white/[0.04] flex items-center gap-4">
-              <button
-                disabled={isBlocked}
-                onClick={() => handleVote('up')}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-sm font-mona font-bold transition-all disabled:opacity-50 ${myVote === 'up' ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-400' : 'bg-white/[0.04] border-white/[0.08] text-white/40 hover:text-emerald-400 hover:border-emerald-500/20'}`}
-              >
-                <ThumbsUp className="w-3.5 h-3.5" /> {upvotes}
-              </button>
-              <button
-                disabled={isBlocked}
-                onClick={() => handleVote('down')}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-sm font-mona font-bold transition-all disabled:opacity-50 ${myVote === 'down' ? 'bg-red-500/20 border-red-500/30 text-red-400' : 'bg-white/[0.04] border-white/[0.08] text-white/40 hover:text-red-400 hover:border-red-500/20'}`}
-              >
-                <ThumbsDown className="w-3.5 h-3.5" /> {downvotes}
-              </button>
-
               {/* Status Actions — only creator, assignee, or authority */}
               {canChangeStatus && !isBlocked && (
                 <div className="ml-auto flex items-center gap-2 flex-wrap">
@@ -484,7 +449,7 @@ function SuggestionDetailModal({
                 <p className="text-xs font-mona text-white/20 italic">No comments yet. Start the discussion!</p>
               ) : (
                 comments.map(c => (
-                  <div key={c.id} className="flex gap-3">
+                  <div key={c.id} className="relative flex gap-3 py-2 pl-3 before:absolute before:bottom-0 before:left-[24px] before:top-7 before:w-px before:bg-yellow-300/25 last:before:hidden">
                     <div className="w-7 h-7 rounded-full overflow-hidden shrink-0 bg-white/[0.05] border border-white/[0.08]">
                       {c.user?.avatar_url ? (
                         <img src={c.user.avatar_url} alt="" className="w-full h-full object-cover" />
@@ -501,8 +466,8 @@ function SuggestionDetailModal({
                         </span>
                         <span className="text-[9px] font-mona text-white/20">{formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}</span>
                       </div>
-                      <div className="relative bg-white/[0.04] border border-white/[0.06] rounded-xl rounded-tl-sm px-3 py-2 pr-8">
-                        <p className="text-xs font-mona text-white/65 leading-relaxed whitespace-pre-wrap break-words">{c.comment}</p>
+                      <div className="relative py-1 pr-8">
+                        <p className="text-xs font-mona text-white/65 leading-relaxed whitespace-pre-wrap break-words"><MentionText text={c.comment} /></p>
                         {c.user_id === currentUserId && (
                           <button
                             onClick={() => handleDeleteComment(c.id)}
@@ -524,6 +489,7 @@ function SuggestionDetailModal({
           {/* Comment Input */}
           {!isBlocked && (
           <div className="shrink-0 px-5 py-3 border-t border-white/[0.06] flex items-center gap-2">
+            <button onClick={() => setCommentInput(value => `${value}${value && !value.endsWith(' ') ? ' ' : ''}@`)} className="rounded-lg p-2 text-emerald-400/70 hover:bg-emerald-400/10 hover:text-emerald-300" title="Mention a member">@</button>
             <input
               type="text"
               value={commentInput}
@@ -556,7 +522,6 @@ function SuggestionCard({
   currentUserRole,
   workspaceId,
   members,
-  onVote,
   onClick,
 }: {
   suggestion: Suggestion
@@ -564,16 +529,8 @@ function SuggestionCard({
   currentUserRole: SuggestionBoxProps['currentUserRole']
   workspaceId: string
   members: SuggestionBoxProps['members']
-  onVote: (id: string, type: 'up' | 'down') => void
   onClick: () => void
 }) {
-  const upvotes = suggestion.votes.filter(v => v.vote_type === 'up').length
-  const downvotes = suggestion.votes.filter(v => v.vote_type === 'down').length
-  const myVote = suggestion.votes.find(v => v.user_id === currentUserId)?.vote_type
-  
-  const upvoters = suggestion.votes.filter(v => v.vote_type === 'up').map(v => members.find(m => (m.user_id || m.id) === v.user_id)?.user).filter(Boolean)
-  const downvoters = suggestion.votes.filter(v => v.vote_type === 'down').map(v => members.find(m => (m.user_id || m.id) === v.user_id)?.user).filter(Boolean)
-  
   const statusCfg = STATUS_CONFIG[suggestion.status]
 
   return (
@@ -581,7 +538,7 @@ function SuggestionCard({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       onClick={onClick}
-      className="group cursor-pointer bg-gradient-to-br from-[#141414] to-[#0a0a0a] border border-white/[0.06] rounded-xl p-4 hover:border-yellow-500/20 hover:from-[#181818] transition-all"
+      className="group cursor-pointer border-b border-white/[0.06] px-4 py-5 hover:bg-yellow-400/[0.025] transition-all"
     >
       <div className="space-y-3">
         {/* Status + Category */}
@@ -621,43 +578,6 @@ function SuggestionCard({
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Votes */}
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={e => { e.stopPropagation(); onVote(suggestion.id, 'up') }}
-                  className={`flex items-center gap-1 text-[10px] font-mona font-bold transition-colors ${myVote === 'up' ? 'text-emerald-400' : 'text-white/30 hover:text-emerald-400'}`}
-                >
-                  <ThumbsUp className="w-3 h-3" /> {upvotes}
-                </button>
-                {upvoters.length > 0 && (
-                  <div className="flex -space-x-1 ml-0.5">
-                    {upvoters.slice(0, 3).map((u, i) => (
-                      <div key={i} className="w-3.5 h-3.5 rounded-full overflow-hidden border border-[#141414] bg-white/10" title={u?.full_name}>
-                        {u?.avatar_url ? <img src={u.avatar_url} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-[6px] text-white/50">{u?.full_name?.[0]?.toUpperCase()}</div>}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={e => { e.stopPropagation(); onVote(suggestion.id, 'down') }}
-                  className={`flex items-center gap-1 text-[10px] font-mona font-bold transition-colors ${myVote === 'down' ? 'text-red-400' : 'text-white/30 hover:text-red-400'}`}
-                >
-                  <ThumbsDown className="w-3 h-3" /> {downvotes}
-                </button>
-                {downvoters.length > 0 && (
-                  <div className="flex -space-x-1 ml-0.5">
-                    {downvoters.slice(0, 3).map((u, i) => (
-                      <div key={i} className="w-3.5 h-3.5 rounded-full overflow-hidden border border-[#141414] bg-white/10" title={u?.full_name}>
-                        {u?.avatar_url ? <img src={u.avatar_url} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-[6px] text-white/50">{u?.full_name?.[0]?.toUpperCase()}</div>}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
             {/* Comments */}
             <div className="flex items-center gap-1 text-[10px] font-mona text-white/30">
               <MessageSquare className="w-3 h-3" /> {suggestion.comments.length}
@@ -850,7 +770,6 @@ export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, mem
                 currentUserRole={currentUserRole}
                 workspaceId={workspaceId}
                 members={members}
-                onVote={handleVote}
                 onClick={() => setSelectedSuggestion(s)}
               />
             ))}

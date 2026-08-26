@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { GitPullRequest, CheckCircle2, XCircle, MessageSquare, ExternalLink, ChevronDown, ChevronUp, Clock, Send, Trash2, Copy, Check } from 'lucide-react'
+import { GitPullRequest, CheckCircle2, XCircle, MessageSquare, ExternalLink, ChevronDown, ChevronUp, Clock, Send, Trash2, Copy, Check, AtSign } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@clerk/nextjs'
@@ -26,6 +26,12 @@ function SyntaxLine({ line }: { line: string }) {
             : 'text-slate-200'
     return <span key={`${part}-${index}`} className={className}>{part}</span>
   })}</>
+}
+
+function MentionText({ text }: { text: string }) {
+  return <>{text.split(/(@[\w.-]+)/g).map((part, index) => part.startsWith('@')
+    ? <span key={index} className="font-medium text-emerald-400">{part}</span>
+    : <React.Fragment key={index}>{part}</React.Fragment>)}</>
 }
 
 export function CodeReviewRequestCard({ message, currentUserId, members, workspaceId }: CodeReviewRequestCardProps) {
@@ -432,15 +438,15 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
             <button 
               onClick={() => setShowComments(!showComments)}
               className="flex items-center justify-center p-1.5 sm:p-2 rounded-lg transition-all border shadow-2xl relative text-green-500/80 hover:text-green-400 hover:bg-green-400/10 border-green-500/20 hover:border-green-400/40 mr-1"
-              title="Comments"
+              title="Open discussion"
             >
-              <MessageSquare className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+              <MessageSquare className="w-3 h-3 sm:w-3.5 sm:h-3.5" /><span className="ml-1 hidden sm:inline text-[8px] font-mona font-bold">DISCUSS</span>
             </button>
           ) : (
             <button 
               onClick={() => setShowComments(true)}
               className="flex items-center justify-center p-1.5 sm:p-2 rounded-lg transition-all border shadow-2xl relative text-white/30 hover:text-white/50 hover:bg-white/5 border-white/10 mr-1"
-              title="Comments (Restricted)"
+              title="Open discussion"
             >
               <MessageSquare className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </button>
@@ -470,10 +476,10 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
       </div>
 
       {showComments && mounted && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in" onMouseDown={() => setShowComments(false)}>
+        <div className="fixed inset-0 z-[9999] flex items-stretch justify-start bg-black/70 backdrop-blur-sm animate-in fade-in" onMouseDown={() => setShowComments(false)}>
           {!canComment ? (
             <div 
-              className="w-full max-w-[400px] bg-[#0d0d0d] border border-white/10 rounded-2xl shadow-[0_0_60px_rgba(0,0,0,0.8)] flex flex-col p-8 items-center text-center relative overflow-hidden"
+              className="h-full w-full max-w-[560px] bg-[#090a0d] border-r border-white/10 shadow-[24px_0_60px_rgba(0,0,0,0.55)] flex flex-col p-8 items-center text-center relative overflow-hidden"
               onMouseDown={e => e.stopPropagation()}
             >
               <button onClick={() => setShowComments(false)} className="absolute top-4 right-4 text-white/30 hover:text-white transition-colors">
@@ -492,7 +498,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
             </div>
           ) : (
             <div 
-              className="relative w-full max-w-md bg-[#0d0d0d] border border-white/10 rounded-2xl shadow-[0_0_60px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden max-h-[70vh]"
+              className="relative h-full w-full max-w-[680px] bg-[#090a0d] border-r border-white/10 shadow-[24px_0_60px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
               onMouseDown={e => e.stopPropagation()}
             >
               <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-green-500/50 to-transparent" />
@@ -503,8 +509,8 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
                     <MessageSquare className="w-4 h-4 text-green-400" />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-sm font-lexend font-bold text-white">Comments</h3>
-                    <p className="text-[10px] font-mona text-white/30 truncate max-w-[220px]">Code review discussion</p>
+                    <h3 className="text-sm font-lexend font-bold text-white">Review discussion</h3>
+                    <p className="text-[10px] font-mona text-white/30 truncate max-w-[320px]">{title || 'Code review'} · {comments.length} replies</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -519,7 +525,8 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
                 </div>
               </div>
               
-              <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 custom-scrollbar min-h-0">
+              <div className="border-b border-white/[0.06] px-5 py-4"><p className="mb-2 text-[9px] font-jetbrains uppercase tracking-[.18em] text-violet-300/60">Review context</p><h4 className="font-lexend text-sm text-white">{title || 'Code review'}</h4>{description && <pre className="mt-3 max-h-36 overflow-auto whitespace-pre-wrap border-l border-violet-400/35 pl-3 font-mono text-[11px] leading-relaxed text-white/60">{description}</pre>}</div>
+              <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4 custom-scrollbar min-h-0">
                 {comments.map((comment: any) => {
                   const member = members.find(m => 
                     (m?.user?.id === comment.user_id) || 
@@ -534,7 +541,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
                   const isAdmin = currentUserMember?.role === 'admin' || currentUserMember?.role === 'owner'
 
                   return (
-                    <div key={comment.activity_id} className="flex gap-3">
+                    <div key={comment.activity_id} className="relative flex gap-3 py-2 pl-3 before:absolute before:bottom-0 before:left-[24px] before:top-7 before:w-px before:bg-emerald-300/25 last:before:hidden">
                       <div className="w-7 h-7 rounded-full overflow-hidden shrink-0 bg-white/[0.05] border border-white/[0.08]">
                         {avatarUrl ? (
                           <img src={avatarUrl} className="w-full h-full object-cover" alt="" />
@@ -551,9 +558,9 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
                             {isOwner && <span className="ml-1.5 text-[9px] text-green-400/60 font-normal">(you)</span>}
                           </span>
                         </div>
-                        <div className="relative bg-white/[0.04] border border-white/[0.06] rounded-xl rounded-tl-sm px-3 py-2 pr-8">
+                        <div className="relative py-1 pr-8">
                           <p className="text-xs font-mona text-white/65 leading-relaxed whitespace-pre-wrap break-words">
-                            {comment.details?.text}
+                            <MentionText text={comment.details?.text || ''} />
                           </p>
                           {(isOwner || isAdmin) && (
                             <button 
@@ -581,6 +588,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
               </div>
               
               <div className="shrink-0 px-4 py-3 border-t border-white/[0.06] flex items-center gap-2">
+                <button onClick={() => setNewComment(value => `${value}${value && !value.endsWith(' ') ? ' ' : ''}@`)} className="rounded-lg p-2 text-emerald-400/70 hover:bg-emerald-400/10 hover:text-emerald-300" title="Mention a member"><AtSign className="h-4 w-4" /></button>
                 <input 
                   type="text" 
                   value={newComment}
