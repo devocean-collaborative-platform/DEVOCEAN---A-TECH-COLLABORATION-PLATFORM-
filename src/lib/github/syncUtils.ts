@@ -1,40 +1,16 @@
 // src/lib/github/syncUtils.ts
 // Shared helper to push workspace task/comment changes to GitHub Issues
 
-import { createAdminClient } from '@/lib/supabase/server'
+import { getRepoContext } from './workspaceGithub'
 
 /** Fetches owner/repo from the workspace's linked GitHub integration */
 async function getRepoInfo(workspaceId: string): Promise<{ owner: string; repo: string; token: string } | null> {
-  const adminClient = await createAdminClient()
-
-  const { data: integration } = await adminClient
-    .from('workspace_github_integration')
-    .select('repo_url')
-    .eq('workspace_id', workspaceId)
-    .order('connected_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-
-  let repoUrl = integration?.repo_url
-
-  if (!repoUrl || repoUrl === 'PENDING_SELECTION') {
-    const { data: workspace } = await adminClient
-      .from('workspaces')
-      .select('github_repo_url')
-      .eq('id', workspaceId)
-      .single()
-    repoUrl = workspace?.github_repo_url ?? null
+  try {
+    const { owner, repo, token } = await getRepoContext(workspaceId)
+    return { owner, repo, token }
+  } catch {
+    return null
   }
-
-  if (!repoUrl) return null
-
-  const match = repoUrl.match(/github\.com\/([^/]+)\/([^/\s?#]+)/)
-  if (!match) return null
-
-  const token = process.env.GITHUB_TOKEN
-  if (!token) return null
-
-  return { owner: match[1], repo: match[2].replace(/\.git$/, ''), token }
 }
 
 const GH_API = 'https://api.github.com'

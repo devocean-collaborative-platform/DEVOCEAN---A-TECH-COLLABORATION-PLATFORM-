@@ -16,7 +16,7 @@ import {
 } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, LayoutGrid, Loader2, RefreshCw, Archive, ArchiveRestore } from 'lucide-react'
+import { Plus, LayoutGrid, Loader2, RefreshCw, Archive, ArchiveRestore, Search, UserRound } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { COLUMNS, TaskColumn } from './TaskColumn'
@@ -50,6 +50,8 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   const [selectedTask, setSelectedTask] = useState<WorkspaceTask | null>(null) // detail modal
   const [createStatus, setCreateStatus] = useState<TaskStatus | null>(null) // create modal
   const [showArchived, setShowArchived] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [scope, setScope] = useState<'all' | 'mine' | 'overdue'>('all')
 
   // Subscribe to real-time changes
   useTasks({ workspaceId, teamKey })
@@ -113,7 +115,11 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   const getTasksByStatus = (status: TaskStatus) =>
     tasks
-      .filter(t => t.status === status && (showArchived ? true : !t.is_archived) && !t.parent_task_id)
+      .filter(t => {
+        const matchingText = !searchQuery || `${t.title} ${t.metadata?.labels?.join(' ') || ''}`.toLowerCase().includes(searchQuery.toLowerCase())
+        const inScope = scope === 'all' || (scope === 'mine' && t.assignee_ids.includes(currentUserId)) || (scope === 'overdue' && t.status !== 'done' && !!t.due_date && new Date(t.due_date).getTime() < Date.now())
+        return t.status === status && (showArchived ? true : !t.is_archived) && !t.parent_task_id && matchingText && inScope
+      })
       .sort((a, b) => a.order_index - b.order_index)
 
   const isAuthority = currentUserRole === 'owner' || currentUserRole === 'admin'
@@ -283,24 +289,28 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     <div className="flex flex-col h-full overflow-hidden">
 
       {/* Board Header */}
-      <div className="shrink-0 px-4 md:px-10 py-3 md:py-5 border-b border-white/[0.04] flex items-center justify-between gap-4 bg-[#050505]/80 backdrop-blur-xl sticky top-0 z-10">
-        <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-blue-500/20 to-transparent" />
+      <div className="shrink-0 px-3 md:px-8 py-2.5 md:py-4 border-b border-cyan-100/[0.05] flex items-center justify-between gap-3 bg-[#07090b]/90 backdrop-blur-xl sticky top-0 z-10">
+        <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/30 via-50% to-violet-400/25" />
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-white/[0.03] border border-white/[0.07] flex items-center justify-center">
-            <LayoutGrid className="w-4 h-4 text-white/60" />
+          <div className="w-8 h-8 rounded-lg bg-cyan-400/[0.06] border border-cyan-300/[0.14] flex items-center justify-center">
+            <LayoutGrid className="w-3.5 h-3.5 text-cyan-100/80" />
           </div>
           <div>
-            <h2 className="font-lexend font-bold text-white text-base tracking-tight">Task Board</h2>
-            <p className="text-[10px] font-jetbrains text-white/30 tracking-widest uppercase">
+            <h2 className="font-lexend font-bold text-white text-[14px] tracking-tight">Task Board</h2>
+            <p className="text-[9px] font-jetbrains text-white/30 tracking-[.12em] uppercase">
               {tasks.filter(t => !t.is_archived).length} active tasks
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <div className="hidden lg:flex items-center gap-1 rounded-xl border border-white/[0.07] bg-white/[0.025] px-2 py-1">
+            <Search className="h-3.5 w-3.5 text-white/30" />
+            <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Search tasks" className="w-24 bg-transparent text-[10px] font-mona text-white/75 outline-none placeholder:text-white/25" />
+          </div>
           {isAuthority && (
             <button
               onClick={() => setShowArchived(!showArchived)}
-              className={`p-2.5 rounded-xl border transition-all group ${
+              className={`p-2 rounded-lg border transition-all group ${
                 showArchived
                   ? 'bg-blue-600/20 border-blue-500/50 text-blue-400'
                   : 'bg-white/[0.03] border-white/[0.07] text-white/30 hover:text-white hover:border-white/20'
@@ -312,14 +322,14 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           )}
           <button
             onClick={fetchTasks}
-            className="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07] text-white/30 hover:text-white hover:border-white/20 transition-all group"
+            className="p-2 rounded-lg bg-white/[0.03] border border-white/[0.07] text-white/30 hover:text-white hover:border-cyan-200/30 transition-all group"
           >
             <RefreshCw className="w-4 h-4 group-hover:rotate-180 transition-transform duration-500" />
           </button>
           {!isReadOnly && (
             <button
               onClick={() => setCreateStatus('todo')}
-              className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white font-lexend font-bold text-[11px] rounded-xl transition-all shadow-lg shadow-blue-600/20 hover:shadow-blue-500/30 hover:-translate-y-0.5 active:translate-y-0"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-lexend font-bold text-[10px] rounded-lg transition-all shadow-lg shadow-cyan-950 hover:-translate-y-0.5 active:translate-y-0"
             >
               <Plus className="w-4 h-4" />
               New Task
@@ -329,34 +339,51 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
       </div>
 
       {/* Smart Summary */}
-      <div className="shrink-0 px-4 md:px-10 py-3 bg-[#080808] border-b border-white/[0.04] flex flex-wrap gap-4 items-center">
+      <div className="shrink-0 overflow-x-auto px-3 md:px-8 py-2.5 bg-[#090c0f] border-b border-cyan-100/[0.04] custom-scrollbar">
+        <div className="flex min-w-max items-center gap-2.5">
+        <div className="mr-1 flex rounded-lg border border-white/[0.06] bg-black/20 p-0.5">
+          {([['all', 'All'], ['mine', 'Mine'], ['overdue', 'At risk']] as const).map(([value, label]) => <button key={value} onClick={() => setScope(value)} className={`px-2.5 py-1 text-[10px] font-jetbrains transition ${scope === value ? 'rounded-md bg-cyan-400/15 text-cyan-200' : 'text-white/35 hover:text-white/70'}`}>{value === 'mine' && <UserRound className="mr-1 inline h-3 w-3" />}{label}</button>)}
+        </div>
         {(() => {
           const activeTasks = tasks.filter(t => !t.is_archived && !t.parent_task_id)
           const blocked = activeTasks.filter(t => t.metadata?.internal_state === 'blocked').length
           const review = activeTasks.filter(t => t.metadata?.internal_state === 'pending_review').length
           const completed = activeTasks.filter(t => t.status === 'done').length
+          const plannedPoints = activeTasks.reduce((sum, task) => sum + (task.metadata?.estimate_points ?? 0), 0)
+          const overdue = activeTasks.filter(task => task.status !== 'done' && task.due_date && new Date(task.due_date).getTime() < Date.now()).length
           
           return (
             <>
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.02] border border-white/[0.05]">
-                <span className="text-[10px] font-jetbrains text-white/30 uppercase tracking-widest">Active</span>
-                <span className="text-xs font-lexend font-bold text-white/90">{activeTasks.length}</span>
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white/[0.025] border border-white/[0.06]">
+                <span className="text-[9px] font-jetbrains text-white/35 uppercase tracking-[.12em]">Active</span>
+                <span className="text-[11px] font-lexend font-bold text-white/90">{activeTasks.length}</span>
               </div>
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-500/5 border border-red-500/10">
-                <span className="text-[10px] font-jetbrains text-red-400/50 uppercase tracking-widest">Blocked</span>
-                <span className="text-xs font-lexend font-bold text-red-400">{blocked}</span>
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-rose-500/[0.07] border border-rose-400/[0.16]">
+                <span className="text-[9px] font-jetbrains text-rose-300/65 uppercase tracking-[.12em]">Blocked</span>
+                <span className="text-[11px] font-lexend font-bold text-rose-300">{blocked}</span>
               </div>
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-blue-500/5 border border-blue-500/10">
-                <span className="text-[10px] font-jetbrains text-blue-400/50 uppercase tracking-widest">Waiting Review</span>
-                <span className="text-xs font-lexend font-bold text-blue-400">{review}</span>
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-violet-500/[0.07] border border-violet-400/[0.16]">
+                <span className="text-[9px] font-jetbrains text-violet-300/70 uppercase tracking-[.12em]">Review</span>
+                <span className="text-[11px] font-lexend font-bold text-violet-300">{review}</span>
               </div>
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/5 border border-emerald-500/10">
-                <span className="text-[10px] font-jetbrains text-emerald-400/50 uppercase tracking-widest">Completed</span>
-                <span className="text-xs font-lexend font-bold text-emerald-400">{completed}</span>
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-emerald-500/[0.07] border border-emerald-400/[0.16]">
+                <span className="text-[9px] font-jetbrains text-emerald-300/65 uppercase tracking-[.12em]">Done</span>
+                <span className="text-[11px] font-lexend font-bold text-emerald-300">{completed}</span>
               </div>
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-cyan-500/[0.07] border border-cyan-400/[0.16]">
+                <span className="text-[9px] font-jetbrains text-cyan-200/70 uppercase tracking-[.12em]">Planned</span>
+                <span className="text-[11px] font-lexend font-bold text-cyan-100">{plannedPoints} pts</span>
+              </div>
+              {overdue > 0 && (
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-amber-500/[0.07] border border-amber-400/[0.16]">
+                  <span className="text-[9px] font-jetbrains text-amber-200/70 uppercase tracking-[.12em]">At risk</span>
+                  <span className="text-[11px] font-lexend font-bold text-amber-200">{overdue}</span>
+                </div>
+              )}
             </>
           )
         })()}
+        </div>
       </div>
 
       {/* Board Body — horizontally scrollable */}

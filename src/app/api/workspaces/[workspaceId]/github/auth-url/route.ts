@@ -2,6 +2,7 @@ import { auth } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
 import { NextRequest, NextResponse } from 'next/server'
+import { createGitHubOAuthState } from '@/lib/github/oauthState'
 
 export const dynamic = 'force-dynamic'
 
@@ -68,16 +69,13 @@ export async function GET(
 
     const scopes = ['repo', 'read:user'].join(' ')
     const nonce = crypto.randomUUID()
-    const statePayload = JSON.stringify({ workspaceId, userId: supabaseUserId, nonce })
-    const state = Buffer.from(statePayload).toString('base64')
+    const state = createGitHubOAuthState({ workspaceId, userId: supabaseUserId, nonce })
 
     const githubAuthUrl =
       `https://github.com/login/oauth/authorize` +
       `?client_id=${encodeURIComponent(clientId)}` +
       `&scope=${encodeURIComponent(scopes)}` +
       `&state=${encodeURIComponent(state)}`
-
-    console.log(`[github/auth-url] Generated URL for workspace=${workspaceId}, user=${supabaseUserId}`)
 
     const response = NextResponse.json({ url: githubAuthUrl })
     // Set HttpOnly cookie for CSRF protection (expires in 10 minutes)

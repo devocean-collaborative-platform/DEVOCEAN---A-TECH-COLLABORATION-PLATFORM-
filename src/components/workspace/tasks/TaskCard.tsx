@@ -122,6 +122,19 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, workspaceId, currentUs
             {task.title}
           </h3>
 
+          {(task.metadata?.labels?.length || task.metadata?.estimate_points !== undefined) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {task.metadata.labels?.slice(0, 3).map(label => (
+                <span key={label} className="rounded bg-cyan-400/10 px-1.5 py-0.5 text-[8px] font-jetbrains text-cyan-200/80">
+                  {label}
+                </span>
+              ))}
+              {task.metadata.estimate_points !== undefined && (
+                <span className="text-[9px] font-jetbrains text-white/35">{task.metadata.estimate_points} pts</span>
+              )}
+            </div>
+          )}
+
           {/* Internal State Badge */}
           {(() => {
             const state = task.metadata?.internal_state
@@ -216,9 +229,9 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, workspaceId, currentUs
           )}
 
           {/* Metadata: Comments + Attachments */}
-          {(task.metadata?.comments_count > 0 || task.metadata?.attachments_count > 0) && (
+          {((task.metadata?.comments_count ?? 0) > 0 || (task.metadata?.attachments_count ?? 0) > 0) && (
             <div className="flex items-center gap-3 text-white/30 text-[10px] font-mona font-medium">
-              {task.metadata?.attachments_count > 0 && (
+              {(task.metadata?.attachments_count ?? 0) > 0 && (
                 <div className="flex items-center gap-1.5">
                   <Paperclip className="w-3 h-3" />
                   <span>{task.metadata.attachments_count}</span>

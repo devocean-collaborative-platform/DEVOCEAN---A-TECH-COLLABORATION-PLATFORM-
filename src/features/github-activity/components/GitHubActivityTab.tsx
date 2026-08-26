@@ -11,6 +11,7 @@ import { CommitsSection } from './CommitsSection'
 import { PRReviewDrawer } from './PRReviewDrawer'
 import { CommitReviewDrawer } from './CommitReviewDrawer'
 import { InviteContributorModal } from './InviteContributorModal'
+import { RepositoryHealth } from './RepositoryHealth'
 import { usePRThreads } from '../hooks/usePRThreads'
 import type { PRThread } from '../types'
 
@@ -141,6 +142,7 @@ export function GitHubActivityTab({ workspaceId, myRole, currentUserId, members 
       />
 
       <div className="max-w-6xl mx-auto p-6 lg:p-10 space-y-12">
+        <RepositoryHealth workspaceId={workspaceId} />
         <PRSection
           threads={prThreads}
           workspaceId={workspaceId}

@@ -29,11 +29,11 @@ export async function GET(
 
     // 1. Verify state matches workspaceId
     if (state !== workspaceId) {
-      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/workspace/${workspaceId}?error=invalid_state`)
+      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/active-team/${workspaceId}?github_error=invalid_state`)
     }
 
     if (!code) {
-      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/workspace/${workspaceId}?error=missing_code`)
+      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/active-team/${workspaceId}?github_error=missing_code`)
     }
 
     // 2. Auth Check
@@ -60,7 +60,7 @@ export async function GET(
     const tokenData = await tokenResponse.json()
     if (tokenData.error) {
       console.error('[github/callback] Token exchange error:', tokenData.error_description)
-      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/workspace/${workspaceId}?error=token_exchange_failed`)
+      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/active-team/${workspaceId}?github_error=token_exchange_failed`)
     }
 
     const accessToken = tokenData.access_token
@@ -95,13 +95,13 @@ export async function GET(
 
     if (insertError) {
       console.error('[github/callback] DB Insert error:', insertError)
-      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/workspace/${workspaceId}?error=db_error`)
+      return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/active-team/${workspaceId}?github_error=db_error`)
     }
 
     // Redirect back to workspace settings to select repository
-    return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/workspace/${workspaceId}?github_connected=true`)
+    return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/active-team/${workspaceId}?github_connected=true`)
   } catch (err: any) {
     console.error('[github/callback] Unexpected error:', err)
-    return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/workspace/${workspaceId}?error=internal_server_error`)
+    return NextResponse.redirect(`${process.env.NEXT_PUBLIC_APP_URL}/active-team/${workspaceId}?github_error=internal_server_error`)
   }
 }

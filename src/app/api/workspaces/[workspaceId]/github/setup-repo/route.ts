@@ -29,7 +29,20 @@ export async function POST(
     if (!clerkId) return unauthorizedResponse()
 
     const supabaseUserId = await getSupabaseUserId(clerkId)
+    if (!supabaseUserId) return Response.json({ error: 'User not found' }, { status: 404 })
     const adminClient = await createAdminClient()
+
+    const { data: membership } = await adminClient
+      .from('workspace_members')
+      .select('role')
+      .eq('workspace_id', workspaceId)
+      .eq('user_id', supabaseUserId)
+      .in('status', ['active', 'joined'])
+      .maybeSingle()
+
+    if (!membership || !['owner', 'admin'].includes(membership.role?.toLowerCase())) {
+      return Response.json({ error: 'Only owners and admins can link repositories.' }, { status: 403 })
+    }
 
     // 2. Find a usable GitHub token for this workspace.
     // Priority: PENDING_SELECTION (freshest OAuth) → any active integration (allows adding more repos)
@@ -41,6 +54,7 @@ export async function POST(
       .select('*')
       .eq('workspace_id', workspaceId)
       .eq('repo_url', 'PENDING_SELECTION')
+      .eq('connected_by', supabaseUserId)
       .order('connected_at', { ascending: false })
       .limit(1)
       .maybeSingle()

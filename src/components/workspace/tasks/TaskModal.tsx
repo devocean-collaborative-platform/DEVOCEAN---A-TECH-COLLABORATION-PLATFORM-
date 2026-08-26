@@ -360,7 +360,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     subtasks.map(st => (
                       <div key={st.task_id} className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.05] group">
                         <button
-                          disabled={!canEdit || (st.status === 'done' && st.metadata?.completed_by_id && st.metadata.completed_by_id !== currentUserId)}
+                          disabled={!canEdit || Boolean(st.status === 'done' && st.metadata?.completed_by_id && st.metadata.completed_by_id !== currentUserId)}
                           onClick={() => onUpdate(st.task_id, { 
                             status: st.status === 'done' ? 'todo' : 'done',
                             metadata: {
@@ -585,6 +585,53 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   onChange={(e) => onUpdate(task.task_id, { due_date: e.target.value ? new Date(e.target.value).toISOString() : undefined })}
                   className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-xl px-3 py-2 text-sm font-mona text-white/70 focus:outline-none focus:border-blue-500/40 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 />
+              </div>
+
+              {/* Delivery planning */}
+              <div className="rounded-xl border border-cyan-400/10 bg-cyan-400/[0.025] p-3 space-y-3">
+                <label className="text-[10px] font-jetbrains text-cyan-200/50 uppercase tracking-widest block">Delivery Planning</label>
+                <input
+                  disabled={!isAuthority}
+                  value={meta.labels?.join(', ') || ''}
+                  onChange={(e) => handleMetadataChange('labels', e.target.value.split(',').map(v => v.trim()).filter(Boolean))}
+                  placeholder="Labels: frontend, api"
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-lg px-2.5 py-2 text-xs font-mona text-white/70 placeholder:text-white/20 focus:outline-none focus:border-cyan-400/40 disabled:opacity-50"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    disabled={!isAuthority}
+                    type="number" min="0" max="100"
+                    value={meta.estimate_points ?? ''}
+                    onChange={(e) => handleMetadataChange('estimate_points', e.target.value === '' ? undefined : Number(e.target.value))}
+                    placeholder="Points"
+                    className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-lg px-2.5 py-2 text-xs font-mona text-white/70 placeholder:text-white/20 focus:outline-none focus:border-cyan-400/40 disabled:opacity-50"
+                  />
+                  <input
+                    disabled={!isAuthority}
+                    value={meta.sprint || ''}
+                    onChange={(e) => handleMetadataChange('sprint', e.target.value)}
+                    placeholder="Sprint"
+                    className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-lg px-2.5 py-2 text-xs font-mona text-white/70 placeholder:text-white/20 focus:outline-none focus:border-cyan-400/40 disabled:opacity-50"
+                  />
+                </div>
+                <input
+                  disabled={!isAuthority}
+                  value={meta.milestone || ''}
+                  onChange={(e) => handleMetadataChange('milestone', e.target.value)}
+                  placeholder="Milestone or release"
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-lg px-2.5 py-2 text-xs font-mona text-white/70 placeholder:text-white/20 focus:outline-none focus:border-cyan-400/40 disabled:opacity-50"
+                />
+                <select
+                  disabled={!isAuthority}
+                  value={meta.dependency_ids?.[0] || ''}
+                  onChange={(e) => handleMetadataChange('dependency_ids', e.target.value ? [e.target.value] : [])}
+                  className="w-full bg-[#0D0D0D] border border-white/[0.08] rounded-lg px-2.5 py-2 text-xs font-mona text-white/70 focus:outline-none focus:border-cyan-400/40 disabled:opacity-50"
+                >
+                  <option value="">No blocking dependency</option>
+                  {tasks.filter(candidate => candidate.task_id !== task.task_id && !candidate.parent_task_id).map(candidate => (
+                    <option key={candidate.task_id} value={candidate.task_id}>{candidate.title}</option>
+                  ))}
+                </select>
               </div>
 
               {/* Assignees */}

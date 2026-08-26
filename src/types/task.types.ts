@@ -3,6 +3,27 @@ import type { WorkspaceMember } from './workspace.types'
 export type TaskStatus = 'backlog' | 'todo' | 'in_progress' | 'done'
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent'
 
+export interface TaskPlanningMetadata {
+  internal_state?: 'normal' | 'blocked' | 'waiting_member' | 'waiting_client' | 'pending_review'
+  blocked_reason?: string
+  waiting_on_member_id?: string
+  completed_by_id?: string | null
+  waiting_reason?: string
+  waiting_client_reason?: string
+  reviewer_id?: string
+  comments_count?: number
+  attachments_count?: number
+  labels?: string[]
+  estimate_points?: number
+  sprint?: string
+  milestone?: string
+  start_date?: string
+  dependency_ids?: string[]
+  watcher_ids?: string[]
+  linked_pr_urls?: string[]
+  [key: string]: unknown
+}
+
 export interface WorkspaceTask {
   task_id: string
   workspace_id: string
@@ -19,7 +40,7 @@ export interface WorkspaceTask {
   order_index: number
   is_archived: boolean
   parent_task_id?: string
-  metadata: Record<string, any>
+  metadata: TaskPlanningMetadata
   
   // GitHub Two-Way Sync fields
   github_issue_number?: number | null

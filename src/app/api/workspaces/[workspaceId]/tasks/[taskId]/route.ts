@@ -3,6 +3,7 @@ import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
 import { NextResponse } from 'next/server'
 import { updateGitHubIssue } from '@/lib/github/syncUtils'
+import { sanitizeTaskPlanningMetadata } from '@/lib/tasks/planningMetadata'
 
 type Params = { params: Promise<{ workspaceId: string; taskId: string }> }
 
@@ -72,7 +73,13 @@ export async function PATCH(request: Request, { params }: Params) {
     if (priority     !== undefined) update.priority     = priority
     if (assignee_ids !== undefined) update.assignee_ids = assignee_ids
     if (due_date     !== undefined) update.due_date     = due_date
-    if (metadata     !== undefined) update.metadata     = metadata
+    if (metadata     !== undefined) {
+      const sanitizedMetadata = sanitizeTaskPlanningMetadata(metadata)
+      if (sanitizedMetadata.dependency_ids?.includes(taskId)) {
+        return Response.json({ error: 'A task cannot depend on itself.' }, { status: 400 })
+      }
+      update.metadata = sanitizedMetadata
+    }
     if (order_index  !== undefined) update.order_index  = order_index
     if (is_archived !== undefined) {
       update.is_archived = is_archived

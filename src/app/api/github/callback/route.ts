@@ -1,9 +1,8 @@
-import { auth } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
-import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
 import { NextRequest, NextResponse } from 'next/server'
 import { encryptForWorkspace } from '@/lib/encryption'
 import { nanoid } from 'nanoid'
+import { verifyGitHubOAuthState } from '@/lib/github/oauthState'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,7 +10,7 @@ export const dynamic = 'force-dynamic'
  * GET /api/github/callback
  * 
  * Handles GitHub OAuth callback globally.
- * State contains the workspaceId.
+ * State is signed, time-bound, and bound to a browser nonce.
  */
 export async function GET(request: NextRequest) {
   let workspaceId = ''
@@ -20,25 +19,16 @@ export async function GET(request: NextRequest) {
     const code = searchParams.get('code')
     const state = searchParams.get('state')
     
-    let supabaseUserId = ''
-    let stateNonce = ''
-
     if (!state) {
-      console.error('[github/callback] Missing state parameter')
-      return NextResponse.json({ error: 'Missing state parameter' }, { status: 400 })
+      return NextResponse.redirect(new URL('/active-team?github_error=missing_state', request.url))
     }
 
-    // Attempt to decode state
-    try {
-      const decodedState = JSON.parse(Buffer.from(state, 'base64').toString('utf-8'))
-      workspaceId = decodedState.workspaceId
-      supabaseUserId = decodedState.userId
-      stateNonce = decodedState.nonce
-      console.log(`[github/callback] Decoded state: workspace=${workspaceId}, user=${supabaseUserId}`)
-    } catch (e) {
-      console.warn('[github/callback] State decode failed, trying legacy fallback:', state)
-      workspaceId = state
+    const verifiedState = verifyGitHubOAuthState(state)
+    if (!verifiedState) {
+      return NextResponse.redirect(new URL('/active-team?github_error=invalid_state', request.url))
     }
+    workspaceId = verifiedState.workspaceId
+    const { userId: supabaseUserId, nonce: stateNonce } = verifiedState
 
     if (!workspaceId) {
       console.error('[github/callback] workspaceId is empty after decoding state')
@@ -46,21 +36,14 @@ export async function GET(request: NextRequest) {
     }
 
     if (!code) {
-      return NextResponse.redirect(new URL(`/workspace/${workspaceId}?error=missing_code`, request.url))
-    }
-
-    // 2. Auth Check - We bypass Clerk's `auth()` here because cross-origin redirects
-    // from GitHub often drop the session cookie. Instead, we securely rely on the
-    // supabaseUserId passed through the state payload.
-    if (!supabaseUserId) {
-      return Response.json({ error: 'User not found in state payload' }, { status: 404 })
+      return NextResponse.redirect(new URL(`/active-team/${workspaceId}?github_error=missing_code`, request.url))
     }
 
     // CSRF Protection: Verify Nonce
     const cookieNonce = request.cookies.get('github_oauth_nonce')?.value
     if (!cookieNonce || cookieNonce !== stateNonce) {
       console.error('[github/callback] CSRF nonce mismatch or missing')
-      return NextResponse.redirect(new URL(`/workspace/${workspaceId}?error=csrf_validation_failed`, request.url))
+      return NextResponse.redirect(new URL(`/active-team/${workspaceId}?github_error=csrf_validation_failed`, request.url))
     }
 
     // 3. Exchange code for access token
@@ -80,7 +63,7 @@ export async function GET(request: NextRequest) {
     const tokenData = await tokenResponse.json()
     if (tokenData.error) {
       console.error('[github/callback] Token exchange error:', tokenData.error_description)
-      return NextResponse.redirect(new URL(`/workspace/${workspaceId}?error=token_exchange_failed`, request.url))
+      return NextResponse.redirect(new URL(`/active-team/${workspaceId}?github_error=token_exchange_failed`, request.url))
     }
 
     const accessToken = tokenData.access_token
@@ -111,12 +94,12 @@ export async function GET(request: NextRequest) {
 
     if (insertError) {
       console.error('[github/callback] DB Insert error:', insertError)
-      return NextResponse.redirect(new URL(`/workspace/${workspaceId}?error=db_error`, request.url))
+      return NextResponse.redirect(new URL(`/active-team/${workspaceId}?github_error=db_error`, request.url))
     }
 
     // Redirect back to workspace settings to select repository
     // We use a relative redirect here to be safer with different domains/environments
-    const response = NextResponse.redirect(new URL(`/workspace/${workspaceId}?github_connected=true`, request.url))
+    const response = NextResponse.redirect(new URL(`/active-team/${workspaceId}?github_connected=true`, request.url))
     // Clear the nonce cookie
     response.cookies.delete('github_oauth_nonce')
     return response
@@ -125,9 +108,7 @@ export async function GET(request: NextRequest) {
     
     // If we have a valid-looking workspaceId, try to go back there, otherwise go to dashboard
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(workspaceId)
-    const redirectPath = isUuid ? `/workspace/${workspaceId}?error=internal_server_error` : '/active-team?error=auth_callback_failed'
-    
-    console.log(`[github/callback] Error redirecting to: ${redirectPath} (workspaceId=${workspaceId}, isUuid=${isUuid})`)
+    const redirectPath = isUuid ? `/active-team/${workspaceId}?github_error=internal_server_error` : '/active-team?github_error=auth_callback_failed'
     return NextResponse.redirect(new URL(redirectPath, request.url))
   }
 }
