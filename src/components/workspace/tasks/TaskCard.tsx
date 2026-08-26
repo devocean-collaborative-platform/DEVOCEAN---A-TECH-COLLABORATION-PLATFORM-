@@ -111,6 +111,16 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, workspaceId, currentUs
                   #{task.github_issue_number}
                 </a>
               )}
+              {task.metadata?.linked_thread_id && (
+                <a
+                  href={task.metadata.thread_url || `/active-team/${workspaceId}?thread=${task.metadata.linked_thread_id}`}
+                  onClick={e => e.stopPropagation()}
+                  className="flex items-center gap-1 text-[9px] font-mono text-cyan-200/80 bg-cyan-400/5 border border-cyan-400/15 px-1.5 py-0.5 rounded hover:bg-cyan-400/10"
+                  title="Open linked discussion"
+                >
+                  <MessageSquare className="w-2.5 h-2.5" /> Discussion
+                </a>
+              )}
               <button className="text-white/20 hover:text-white transition-colors" onClick={e => e.stopPropagation()}>
                 <MoreHorizontal className="w-4 h-4" />
               </button>

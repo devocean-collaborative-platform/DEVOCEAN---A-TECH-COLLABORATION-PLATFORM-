@@ -85,6 +85,22 @@ export async function POST(request: Request, { params }: Params) {
       return Response.json({ error: 'Bad Request', message: 'Title is required' }, { status: 400 })
     }
 
+    if (parent_task_id) {
+      const { data: parentTask, error: parentError } = await adminClient
+        .from('workspace_tasks')
+        .select('task_id')
+        .eq('task_id', parent_task_id)
+        .eq('workspace_id', workspaceId)
+        .maybeSingle()
+
+      if (parentError) {
+        return Response.json({ error: 'Database error', message: parentError.message }, { status: 500 })
+      }
+      if (!parentTask) {
+        return Response.json({ error: 'Bad Request', message: 'Parent task is not in this workspace' }, { status: 400 })
+      }
+    }
+
     // 2. Get highest order_index
     const { data: lastTask, error: orderError } = await adminClient
       .from('workspace_tasks')

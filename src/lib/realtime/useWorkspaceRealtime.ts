@@ -373,7 +373,7 @@ export function useWorkspaceRealtime({
       })
       .on<Database['public']['Tables']['discussion_threads']['Row']>('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'discussion_threads', filter: `workspace_id=eq.${workspaceId}` }, (p) => {
         const t = p.new
-        useTeamStore.getState().updateThread(workspaceId, t.id, { title: t.title, is_resolved: t.is_resolved ?? undefined, reply_count: t.reply_count ?? undefined, resolved_at: t.resolved_at })
+        useTeamStore.getState().updateThread(workspaceId, t.id, { title: t.title, is_resolved: t.is_resolved ?? undefined, reply_count: t.reply_count ?? undefined, resolved_at: t.resolved_at, workflow_status: (t as any).workflow_status ?? 'open', tags: (t as any).tags ?? [], linked_task_id: (t as any).linked_task_id ?? null, decision_reply_id: (t as any).decision_reply_id ?? null, updated_at: (t as any).updated_at })
       })
       .on<Database['public']['Tables']['discussion_threads']['Row']>('postgres_changes', { event: 'INSERT', schema: 'public', table: 'discussion_threads', filter: `workspace_id=eq.${workspaceId}` }, (p) => {
         useTeamStore.getState().addThread(workspaceId, p.new as any)

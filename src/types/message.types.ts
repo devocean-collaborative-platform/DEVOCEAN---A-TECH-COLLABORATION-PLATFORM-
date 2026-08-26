@@ -44,6 +44,11 @@ export interface DiscussionThread {
   
   resolved_at: string | null
   created_at: string
+  workflow_status?: 'open' | 'in_discussion' | 'converted_to_task' | 'resolved'
+  tags?: string[]
+  linked_task_id?: string | null
+  decision_reply_id?: string | null
+  updated_at?: string
 }
 
 export interface ThreadReply {
@@ -144,4 +149,3 @@ export interface LegalDocument {
   is_final: boolean
   created_at: string
 }
-

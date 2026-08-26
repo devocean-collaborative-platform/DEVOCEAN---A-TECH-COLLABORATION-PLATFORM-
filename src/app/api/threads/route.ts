@@ -12,9 +12,9 @@ export async function POST(request: NextRequest) {
     const accountStatusResponse = await checkAccountStatus(clerkId)
     if (accountStatusResponse) return accountStatusResponse
 
-    const { workspace_id, title, body } = await request.json()
+    const { workspace_id, title, body, tags } = await request.json()
 
-    if (!workspace_id || !title) {
+    if (!workspace_id || !title?.trim() || title.trim().length > 180 || (body && String(body).length > 5000)) {
       return Response.json({ error: 'workspace_id and title are required' }, { status: 400 })
     }
 
@@ -45,9 +45,10 @@ export async function POST(request: NextRequest) {
       .from('discussion_threads')
       .insert({
         workspace_id,
-        title,
+        title: title.trim(),
         body: body || null,
         created_by: supabaseUserId,
+        tags: Array.isArray(tags) ? [...new Set(tags.filter((tag): tag is string => typeof tag === 'string').map(tag => tag.trim().slice(0, 32)).filter(Boolean))].slice(0, 8) : [],
       })
       .select('*')
       .single()

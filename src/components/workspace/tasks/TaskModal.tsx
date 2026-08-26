@@ -240,24 +240,24 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-stretch justify-end"
       onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
 
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 20 }}
+        initial={{ opacity: 0, x: 64 }}
+        animate={{ opacity: 1, x: 0 }}
+        exit={{ opacity: 0, x: 64 }}
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className="relative w-full max-w-3xl max-h-[90vh] bg-[#080808] border border-white/[0.08] rounded-3xl shadow-[0_0_80px_rgba(0,0,0,0.8)] overflow-hidden flex flex-col"
+        className="relative ml-auto flex h-full w-full flex-col overflow-hidden bg-[#080808] shadow-[-24px_0_80px_rgba(0,0,0,0.72)] md:w-[min(1080px,78vw)] md:border-l md:border-white/[0.08]"
       >
         {/* Shiny top border */}
         <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-blue-500/40 to-transparent" />
 
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 p-6 border-b border-white/[0.05]">
+        <div className="flex items-start justify-between gap-4 border-b border-white/[0.05] p-6 md:p-8">
           <div className="flex-1 min-w-0">
             {editingTitle && canEdit ? (
               <input
@@ -310,7 +310,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           <div className="flex flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x divide-white/[0.04]">
             
             {/* Left: Main Content */}
-            <div className="flex-1 p-6 space-y-6">
+            <div className="flex-1 space-y-7 p-6 md:p-8">
               {/* Description */}
               <div>
                 <div className="flex items-center justify-between mb-2">
@@ -448,7 +448,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             </div>
 
             {/* Right: Sidebar */}
-            <div className="lg:w-60 p-6 space-y-5 shrink-0">
+            <div className="lg:w-72 xl:w-80 space-y-5 p-6 md:p-8 shrink-0">
               
               {/* Status */}
               <div>

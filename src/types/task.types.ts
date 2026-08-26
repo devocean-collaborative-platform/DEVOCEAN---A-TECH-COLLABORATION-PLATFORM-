@@ -21,6 +21,8 @@ export interface TaskPlanningMetadata {
   dependency_ids?: string[]
   watcher_ids?: string[]
   linked_pr_urls?: string[]
+  linked_thread_id?: string
+  thread_url?: string
   [key: string]: unknown
 }
 

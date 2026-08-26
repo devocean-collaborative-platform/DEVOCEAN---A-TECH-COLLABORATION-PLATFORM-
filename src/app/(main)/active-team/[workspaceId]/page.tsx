@@ -204,6 +204,11 @@ export default async function WorkspacePage({ params }: PageProps) {
     reply_count: (row.reply_count as number) ?? 0,
     resolved_at: (row.resolved_at as string) ?? null,
     created_at: (row.created_at as string) ?? new Date().toISOString(),
+    workflow_status: (row.workflow_status as DiscussionThread['workflow_status']) ?? 'open',
+    tags: (row.tags as string[]) ?? [],
+    linked_task_id: (row.linked_task_id as string) ?? null,
+    decision_reply_id: (row.decision_reply_id as string) ?? null,
+    updated_at: (row.updated_at as string) ?? undefined,
   }))
 
   // ── 7. Fetch shared links (latest 20) ────────────────────────────────────

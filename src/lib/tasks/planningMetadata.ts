@@ -41,5 +41,7 @@ export function sanitizeTaskPlanningMetadata(value: unknown): TaskPlanningMetada
     dependency_ids: cleanIds(input.dependency_ids, MAX_MEMBERS),
     watcher_ids: cleanIds(input.watcher_ids, MAX_MEMBERS),
     linked_pr_urls: linkedPrUrls,
+    linked_thread_id: cleanIds([input.linked_thread_id], 1)?.[0],
+    thread_url: cleanText(input.thread_url, 240),
   }
 }
