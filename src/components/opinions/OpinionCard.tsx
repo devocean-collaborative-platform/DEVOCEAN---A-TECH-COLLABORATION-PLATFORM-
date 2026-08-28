@@ -9,7 +9,7 @@ import { formatDistanceToNow } from 'date-fns'
 import { Heart, MessageSquare, Share2, Bookmark, Send, Smile, X, MoreHorizontal, ThumbsUp, Edit2, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useUser } from '@clerk/nextjs'
-import { useQueryClient, useQuery, useMutation } from '@tanstack/react-query'
+import { useQueryClient, useQuery, useMutation, useInfiniteQuery } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import EmojiPicker, { Theme } from 'emoji-picker-react'
 import * as Popover from '@radix-ui/react-popover'
@@ -121,12 +121,28 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
   const [replyingTo, setReplyingTo] = useState<{ id: string, name: string } | null>(null)
   const [showOptions, setShowOptions] = useState(false)
   const [showLikers, setShowLikers] = useState(false)
+
+  // Keep the underlying feed fixed while the liker sheet owns scrolling.
+  useEffect(() => {
+    if (!showLikers) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previousOverflow }
+  }, [showLikers])
   const [isDeleting, setIsDeleting] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [isSaved, setIsSaved] = useState(!!opinion.user_saved)
   const [visibleCommentsCount, setVisibleCommentsCount] = useState(3)
   const [showEmojiPicker, setShowEmojiPicker] = useState(false)
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null)
+  const [isMobile, setIsMobile] = useState(false)
+
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 640)
+    checkMobile()
+    window.addEventListener('resize', checkMobile)
+    return () => window.removeEventListener('resize', checkMobile)
+  }, [])
   const commonEmojis = ['😂', '👍', '❤️', '🔥', '🙌', '💯', '👏', '🤔', '👀', '✨']
 
   const onEmojiClick = (emoji: string) => {
@@ -148,15 +164,25 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
     initialLikeCount: opinion.like_count
   })
 
-  const { data: likers = [] } = useQuery({
+  const {
+    data: likersData,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage
+  } = useInfiniteQuery({
     queryKey: ['opinions', opinion.id, 'likers'],
-    queryFn: async () => {
-      const res = await fetch(`/api/opinions/${opinion.id}/likes`)
+    queryFn: async ({ pageParam = 0 }) => {
+      const res = await fetch(`/api/opinions/${opinion.id}/likes?cursor=${pageParam}&limit=10`)
       if (!res.ok) throw new Error('Unable to load likes')
-      return res.json() as Promise<Array<{ id: string; full_name: string; username?: string; avatar_url?: string | null; tagline?: string | null }>>
+      const data = await res.json()
+      return data as { likers: Array<{ id: string; full_name: string; username?: string; avatar_url?: string | null; tagline?: string | null }>; nextCursor?: number }
     },
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    initialPageParam: 0,
     enabled: showLikers,
   })
+
+  const likers = useMemo(() => likersData?.pages.flatMap(page => page.likers) || [], [likersData])
 
   // Determine if body exceeds ~5 lines roughly by character count (approx 280 chars)
   const isLongText = opinion.body.length > 280
@@ -1132,9 +1158,43 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
       <AnimatePresence>
         {showLikers && <>
           <motion.div className="fixed inset-0 z-[80] bg-black/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowLikers(false)} />
-          <motion.aside initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', damping: 28 }} className="fixed right-0 top-0 z-[81] h-full w-full max-w-sm overflow-y-auto border-l border-white/10 bg-[#120d10] p-6 shadow-2xl max-sm:top-auto max-sm:bottom-0 max-sm:h-[70vh] max-sm:max-w-none max-sm:rounded-t-2xl">
-            <div className="mb-6 flex items-center justify-between"><div><h3 className="font-manrope text-lg font-semibold text-white">Liked by</h3><p className="text-xs text-white/40">{likeCount} {likeCount === 1 ? 'person' : 'people'}</p></div><button onClick={() => setShowLikers(false)} className="rounded-lg p-2 text-white/50 hover:bg-white/10 hover:text-white"><X className="h-5 w-5" /></button></div>
-            <div className="space-y-4">{likers.map(user => <Link key={user.id} href={`/profile/${user.id}`} className="flex items-center gap-3 rounded-xl p-2 hover:bg-white/5"><img src={user.avatar_url || '/placeholder-avatar.png'} alt="" className="h-10 w-10 rounded-full object-cover" /><span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{user.full_name}</span><span className="block truncate text-xs text-white/45">{user.tagline || user.username || 'Developer'}</span></span></Link>)}</div>
+          <motion.aside 
+            initial={isMobile ? { y: '100%' } : { x: '100%' }} 
+            animate={isMobile ? { y: 0 } : { x: 0 }} 
+            exit={isMobile ? { y: '100%' } : { x: '100%' }} 
+            transition={{ type: 'spring', damping: 28, stiffness: 200 }} 
+            className="fixed right-0 top-0 z-[81] h-full w-full max-w-sm flex flex-col border-l border-white/10 bg-[#120d10] shadow-2xl max-sm:top-auto max-sm:bottom-0 max-sm:h-[70vh] max-sm:max-w-none max-sm:rounded-t-2xl"
+          >
+            <div className="shrink-0 mb-2 flex items-center justify-between p-6 pb-2">
+              <div>
+                <h3 className="font-manrope text-lg font-semibold text-white">Liked by</h3>
+                <p className="text-xs text-white/40">{likeCount} {likeCount === 1 ? 'person' : 'people'}</p>
+              </div>
+              <button onClick={() => setShowLikers(false)} className="rounded-lg p-2 text-white/50 hover:bg-white/10 hover:text-white">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            
+            <div 
+              className="flex-1 overflow-y-auto p-6 pt-2 space-y-4 touch-pan-y"
+              onScroll={(e) => {
+                const target = e.currentTarget;
+                if (target.scrollHeight - target.scrollTop <= target.clientHeight + 100) {
+                  if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+                }
+              }}
+            >
+              {likers.map((user, i) => (
+                <Link key={`${user.id}-${i}`} href={`/profile/${user.id}`} className="flex items-center gap-3 rounded-xl p-2 hover:bg-white/5">
+                  <img src={user.avatar_url || '/placeholder-avatar.png'} alt="" className="h-10 w-10 rounded-full object-cover" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-white">{user.full_name}</span>
+                    <span className="block truncate text-xs text-white/45">{user.tagline || user.username || 'Developer'}</span>
+                  </span>
+                </Link>
+              ))}
+              {isFetchingNextPage && <div className="text-center py-4 text-xs text-white/40">Loading more...</div>}
+            </div>
           </motion.aside>
         </>}
       </AnimatePresence>

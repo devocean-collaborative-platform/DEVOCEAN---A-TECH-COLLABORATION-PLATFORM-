@@ -34,3 +34,32 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
   }
 }
+
+// POST /api/code-review/status - bulk fetch statuses for multiple review IDs
+export async function POST(req: Request) {
+  try {
+    await requireAuth()
+    const { reviewIds } = await req.json()
+    if (!Array.isArray(reviewIds) || reviewIds.length === 0) {
+      return NextResponse.json({ statuses: {} })
+    }
+
+    const supabase = await createAdminClient()
+    const { data, error } = await supabase
+      .from('code_review_requests')
+      .select('review_id, status, approval_status')
+      .in('review_id', reviewIds)
+
+    if (error) throw error
+
+    const statuses: Record<string, { status: string; approval_status: Record<string, string> }> = {}
+    for (const row of data ?? []) {
+      statuses[row.review_id] = { status: row.status, approval_status: row.approval_status || {} }
+    }
+
+    return NextResponse.json({ statuses })
+  } catch (error: any) {
+    console.error('Code review bulk status API error:', error)
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
+  }
+}

@@ -282,7 +282,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
   }
 
   return (
-    <div className="group relative w-full max-w-[860px] min-w-0 rounded-lg bg-[#0A0A0A]/90 backdrop-blur-2xl overflow-hidden mt-2 shadow-2xl font-mona animate-in fade-in slide-in-from-bottom-4">
+    <div className="group relative w-full max-w-[85vw] sm:max-w-[420px] lg:max-w-[520px] min-w-0 rounded-lg bg-[#0A0A0A]/90 backdrop-blur-2xl overflow-hidden mt-2 shadow-2xl font-mona animate-in fade-in slide-in-from-bottom-4">
       {/* Dynamic Shine Layer */}
       <div className="absolute inset-0 bg-gradient-to-br from-white/5 via-transparent to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-1000 pointer-events-none" />
       
@@ -352,8 +352,8 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
               </div>
             </div>
             <div className={cn(
-              "font-mono text-[9px] sm:text-[11px] lg:text-[12px] whitespace-pre overflow-x-auto overflow-y-hidden relative leading-[1.65] py-1 border-l border-[#625DF5]/30",
-              isExpanded ? "min-h-[220px] max-h-[420px]" : "min-h-[150px] max-h-[190px] sm:min-h-[170px] sm:max-h-[210px]"
+              "font-mono text-[8px] sm:text-[10px] whitespace-pre overflow-x-auto overflow-y-hidden relative leading-[1.65] py-1 border-l border-[#625DF5]/30 max-w-full",
+              isExpanded ? "min-h-[160px] max-h-[320px]" : "min-h-[120px] max-h-[160px] sm:min-h-[140px] sm:max-h-[180px]"
             )}>
               {description.split('\n').map((line: string, index: number) => (
                 <div key={`${line}-${index}`} className="flex min-w-max px-1.5 hover:bg-white/[0.03]">
@@ -476,7 +476,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
       </div>
 
       {showComments && mounted && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-stretch justify-end bg-black/70 backdrop-blur-sm animate-in fade-in" onMouseDown={() => setShowComments(false)}>
+        <div className="fixed inset-0 z-[9999] flex items-stretch justify-end overflow-x-hidden bg-black/70 backdrop-blur-sm animate-in fade-in" onMouseDown={() => setShowComments(false)}>
           {!canComment ? (
             <div 
               className="h-full w-full max-w-[560px] bg-[#090a0d] border-l border-white/10 shadow-[-24px_0_60px_rgba(0,0,0,0.55)] flex flex-col p-8 items-center text-center relative overflow-hidden"
@@ -503,7 +503,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
             >
               <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-green-500/50 to-transparent" />
               
-              <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.06] shrink-0">
+              <div className="relative flex items-center justify-between px-5 py-4 pr-14 border-b border-white/[0.06] shrink-0">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-xl bg-green-500/10 border border-green-500/20 flex items-center justify-center shrink-0">
                     <MessageSquare className="w-4 h-4 text-green-400" />
@@ -519,7 +519,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
                       {comments.length}
                     </span>
                   )}
-                  <button onClick={() => setShowComments(false)} className="p-1.5 rounded-lg bg-white/[0.04] border border-white/[0.06] text-white/40 hover:text-white hover:border-white/20 transition-all">
+                  <button onClick={() => setShowComments(false)} className="absolute right-3 top-3 z-20 p-1.5 rounded-lg bg-white/[0.04] border border-white/[0.06] text-white/40 hover:text-white hover:border-white/20 transition-all">
                     <XCircle className="w-4 h-4" />
                   </button>
                 </div>

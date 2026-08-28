@@ -1,0 +1,3 @@
+devocean-socket.duckdns.org {
+    reverse_proxy localhost:3001
+}

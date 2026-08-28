@@ -664,9 +664,9 @@ export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, mem
   }
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden bg-[#060606]">
+    <div className="flex-1 flex flex-col overflow-hidden bg-[#060606] w-full">
       {/* Header */}
-      <div className="shrink-0 px-6 py-4 border-b border-white/[0.05] flex items-center justify-between">
+      <div className="shrink-0 px-3 md:px-6 py-4 border-b border-white/[0.05] flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-xl bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center">
             <Lightbulb className="w-4 h-4 text-yellow-400" />
@@ -698,7 +698,7 @@ export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, mem
 
       {/* Authority Stats */}
       {isAuthority && suggestions.length > 0 && (
-        <div className="shrink-0 px-6 py-3 border-b border-white/[0.04] grid grid-cols-4 gap-3">
+        <div className="shrink-0 px-3 md:px-6 py-3 border-b border-white/[0.04] grid grid-cols-2 sm:grid-cols-4 gap-3 w-full">
           {[
             { label: 'Total', value: stats.total, color: 'text-white/60' },
             { label: 'Approved', value: stats.approved, color: 'text-emerald-400' },
@@ -714,7 +714,7 @@ export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, mem
       )}
 
       {/* Filters */}
-      <div className="shrink-0 px-6 py-3 border-b border-white/[0.04] flex items-center gap-3 flex-wrap">
+      <div className="shrink-0 px-3 md:px-6 py-3 border-b border-white/[0.04] flex items-center gap-2 md:gap-3 flex-wrap w-full">
         <div className="relative flex-1 min-w-[160px]">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/20" />
           <input
@@ -749,7 +749,7 @@ export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, mem
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex-1 overflow-y-auto p-3 md:p-6 w-full">
         {loading ? (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="w-6 h-6 text-white/20 animate-spin" />

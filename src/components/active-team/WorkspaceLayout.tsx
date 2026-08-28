@@ -214,7 +214,11 @@ export function WorkspaceLayout({
         const res = await fetch(`/api/workspaces/${workspace.id}/notes`)
         if (res.ok) {
           const { notes: dbNotes } = await res.json()
-          if (dbNotes) {
+          if (dbNotes !== undefined) {
+            const savedNotes = localStorage.getItem(`DEVOCEAN-notes-${workspace.id}`)
+            if (savedNotes !== null && dbNotes !== savedNotes && !notesOpenRef.current) {
+              setHasUnreadNotes(true)
+            }
             setNotes(dbNotes)
             localStorage.setItem(`DEVOCEAN-notes-${workspace.id}`, dbNotes)
           }

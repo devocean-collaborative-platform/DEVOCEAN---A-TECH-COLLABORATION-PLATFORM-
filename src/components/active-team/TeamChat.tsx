@@ -76,7 +76,10 @@ const ChatTextContent = ({ text, isImageCaption }: { text: string, isImageCaptio
         if (token.startsWith('**')) return <strong key={`${i}-${tokenIndex}`} className="font-bold">{token.slice(2, -2)}</strong>
         if (token.startsWith('_')) return <em key={`${i}-${tokenIndex}`}>{token.slice(1, -1)}</em>
         if (token.startsWith('~~')) return <s key={`${i}-${tokenIndex}`} className="text-white/65">{token.slice(2, -2)}</s>
-        if (token.startsWith('`')) return <code key={`${i}-${tokenIndex}`} className="rounded bg-black/30 px-1.5 py-0.5 font-jetbrains text-[0.9em] text-amber-200">{token.slice(1, -1)}</code>
+        if (token.startsWith('`')) {
+          const isBlock = token.startsWith('```');
+          return <code key={`${i}-${tokenIndex}`} className={`rounded bg-black/30 px-1.5 py-0.5 font-jetbrains text-[0.9em] text-amber-200 break-words ${isBlock ? "block overflow-x-auto p-3 my-2" : "inline-block"}`}>{token.slice(isBlock ? 3 : 1, isBlock ? -3 : -1)}</code>
+        }
         if (token.startsWith('@')) return <span key={`${i}-${tokenIndex}`} className="font-medium text-emerald-400">{token}</span>
         return <React.Fragment key={`${i}-${tokenIndex}`}>{token}</React.Fragment>
       });
@@ -84,8 +87,8 @@ const ChatTextContent = ({ text, isImageCaption }: { text: string, isImageCaptio
   };
 
   return (
-    <div className="flex flex-col">
-      <div className={expanded ? 'whitespace-pre-wrap' : 'line-clamp-[8] whitespace-pre-wrap'}>
+    <div className="flex flex-col min-w-0 max-w-full">
+      <div className={`${expanded ? 'whitespace-pre-wrap' : 'line-clamp-[8] whitespace-pre-wrap'} break-words word-break max-w-full overflow-x-hidden`}>
         {renderText(text)}
       </div>
       {text.length > 300 && (
@@ -1775,7 +1778,7 @@ export function TeamChat({
                                     {msg.sender?.full_name}
                                   </span>
                                   {(['pro', 'enterprise'].includes(String(msg.sender?.subscription_tier ?? '').toLowerCase()) || msg.sender?.developer_plan === 'developer_pro') && (
-                                    <VerifiedBadge tier={msg.sender?.subscription_tier} size="sm" showTooltip={false} />
+                                    <VerifiedBadge tier={msg.sender?.subscription_tier} isVerified={msg.sender?.developer_plan === 'developer_pro'} size="sm" showTooltip={false} />
                                   )}
                                 </div>
                               </div>

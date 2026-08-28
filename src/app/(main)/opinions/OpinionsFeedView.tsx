@@ -87,8 +87,6 @@ export default function OpinionsFeedView() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const debouncedSearchQuery = useDebounce(searchQuery, 300)
   
-  const [touchStartX, setTouchStartX] = useState<number | null>(null)
-  
   // Track scroll direction for mobile header
   const [isHeaderVisible, setIsHeaderVisible] = useState(true)
   const lastScrollYRef = useRef(0)
@@ -126,25 +124,7 @@ export default function OpinionsFeedView() {
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    setTouchStartX(e.targetTouches[0].clientX)
-  }
-
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX === null) return
-    const touchEndX = e.changedTouches[0].clientX
-    const distance = touchEndX - touchStartX
-    
-    // Swipe Right to open (from left edge)
-    if (distance > 50 && !isSidebarOpen) {
-      setIsSidebarOpen(true)
-    }
-    // Swipe Left to close
-    if (distance < -50 && isSidebarOpen) {
-      setIsSidebarOpen(false)
-    }
-    setTouchStartX(null)
-  }
+  // Swipe logic removed
 
   const [lastSeen, setLastSeen] = useState<Record<string, string>>({})
 
@@ -357,15 +337,12 @@ export default function OpinionsFeedView() {
   )
 
   return (
-    <div 
+    <div
       className={cn(
         "min-h-screen pt-0 font-lexend relative transition-colors duration-300",
         isDayMode ? "bg-[#FFFAEF] text-gray-900" : "dark bg-[#1A2028]"
       )}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
     >
-      
       <CreateOpinionModal 
         isOpen={isModalOpen} 
         onClose={() => setIsModalOpen(false)} 
@@ -435,6 +412,14 @@ export default function OpinionsFeedView() {
           )}>
             <div className="flex flex-col gap-3 xl:gap-5 max-w-[800px] 2xl:max-w-none mx-auto 2xl:mx-0">
               <div className="flex items-center gap-3">
+               {/* Mobile Sidebar Toggle Profile Button */}
+               <button 
+                 onClick={() => setIsSidebarOpen(true)}
+                 className="2xl:hidden w-10 h-10 rounded-full overflow-hidden shrink-0 border border-white/10"
+               >
+                 <Image src={avatarUrl} alt="Profile" width={40} height={40} className="w-full h-full object-cover" />
+               </button>
+               
                <div className="flex-1 relative group h-10">
                   <Search className={cn(
                     "absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4",

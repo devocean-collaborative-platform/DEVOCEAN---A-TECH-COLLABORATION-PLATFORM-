@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { GitPullRequest, GitBranch, FileCode2, CheckCircle2, Clock3, MessageSquare, ShieldCheck, ArrowLeft, ExternalLink } from 'lucide-react'
+import { GitPullRequest, GitBranch, FileCode2, CheckCircle2, Clock3, MessageSquare, ShieldCheck, ArrowLeft, ExternalLink, RefreshCw } from 'lucide-react'
 import { CodeReviewRequestCard } from '@/components/workspace/CodeReviewRequestCard'
 import { CreateCodeReviewModal } from '@/components/workspace/CreateCodeReviewModal'
 import type { Workspace } from '@/types/workspace.types'
@@ -27,6 +27,8 @@ export function CodeReviewsPanel({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [diffData, setDiffData] = useState<any>(null)
   const [diffLoading, setDiffLoading] = useState(false)
+  const [liveStatuses, setLiveStatuses] = useState<Record<string, { status: string; approval_status: Record<string, string> }>>({})
+  const [statusLoading, setStatusLoading] = useState(false)
 
   const reviews = useMemo(
     () =>
@@ -38,6 +40,37 @@ export function CodeReviewsPanel({
       ),
     [messages],
   )
+
+  const getPayload = (message: DecryptedMessage) => {
+    try { return JSON.parse(message.decryptedContent || message.content)?.payload ?? {} } catch { return {} }
+  }
+
+  const fetchStatuses = () => {
+    if (reviews.length === 0) return
+    const reviewIds = reviews.map(msg => getPayload(msg)?.reviewId).filter(Boolean)
+    if (reviewIds.length === 0) return
+    setStatusLoading(true)
+    fetch('/api/code-review/status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reviewIds }),
+    })
+      .then(res => res.ok ? res.json() : { statuses: {} })
+      .then(data => setLiveStatuses(data.statuses || {}))
+      .catch(() => {})
+      .finally(() => setStatusLoading(false))
+  }
+
+  useEffect(() => { fetchStatuses() }, [reviews.length])
+
+  const getLiveStatus = (msg: DecryptedMessage): string => {
+    const payload = getPayload(msg)
+    const reviewId = payload?.reviewId
+    if (reviewId && liveStatuses[reviewId]) {
+      return liveStatuses[reviewId].status || payload.status || 'pending'
+    }
+    return payload.status || 'pending'
+  }
 
   const selectedReview = reviews.find(review => review.id === selectedId) ?? null
   const selectedPayload = useMemo(() => {
@@ -61,35 +94,41 @@ export function CodeReviewsPanel({
     return () => { cancelled = true }
   }, [selectedReview, selectedPayload?.prNumber, workspace.id])
 
-  const getPayload = (message: DecryptedMessage) => {
-    try { return JSON.parse(message.decryptedContent || message.content)?.payload ?? {} } catch { return {} }
-  }
-
   const reviewStats = useMemo(() => {
-    const payloads = reviews.map(getPayload)
+    const statuses = reviews.map(msg => getLiveStatus(msg))
     return {
       total: reviews.length,
-      pending: payloads.filter(p => (p.status || 'pending') === 'pending').length,
-      approved: payloads.filter(p => p.status === 'approved').length,
-      changes: payloads.filter(p => p.status === 'changes_requested').length,
+      pending: statuses.filter(s => s === 'pending').length,
+      approved: statuses.filter(s => s === 'approved').length,
+      changes: statuses.filter(s => s === 'changes_requested').length,
     }
-  }, [reviews])
+  }, [reviews, liveStatuses])
 
   return (
     <div className="flex-1 overflow-y-auto p-5 md:p-8 custom-scrollbar bg-[#08090d] font-manrope">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
         <div>
           <h3 className="font-manrope font-semibold text-xl md:text-2xl text-white tracking-tight">Review Code</h3>
           <p className="font-mona text-[11px] md:text-[13px] text-[#A0A0A0]">Inspect changes, discuss implementation, and ship with confidence.</p>
         </div>
-        {!isReadOnly && (
+        <div className="flex items-center gap-2 shrink-0">
           <button
-            onClick={() => setIsCreateCodeReviewOpen(true)}
-            className="flex items-center gap-2 h-10 px-4 bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-[#04110d] font-manrope font-bold text-sm rounded-xl transition-all shadow-lg shadow-emerald-500/10"
+            onClick={fetchStatuses}
+            disabled={statusLoading}
+            title="Refresh statuses from database"
+            className="flex items-center justify-center w-9 h-9 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-white/50 hover:text-white transition-all disabled:opacity-40"
           >
-            <GitPullRequest className="w-4 h-4" /> Request Review
+            <RefreshCw className={`w-4 h-4 ${statusLoading ? 'animate-spin' : ''}`} />
           </button>
-        )}
+          {!isReadOnly && (
+            <button
+              onClick={() => setIsCreateCodeReviewOpen(true)}
+              className="flex items-center gap-2 h-9 px-3 md:px-4 bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-[#04110d] font-manrope font-bold text-xs md:text-sm rounded-xl transition-all shadow-lg shadow-emerald-500/10"
+            >
+              <GitPullRequest className="w-4 h-4" /> <span className="hidden sm:inline">Request Review</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {reviews.length === 0 ? (
@@ -117,8 +156,66 @@ export function CodeReviewsPanel({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-5"><div className="rounded-xl border border-white/10 bg-white/[.03] p-3"><p className="text-[9px] uppercase tracking-widest text-white/40">Total reviews</p><p className="mt-1 text-xl font-semibold text-white">{reviewStats.total}</p></div><div className="rounded-xl border border-amber-400/15 bg-amber-400/[.04] p-3"><p className="text-[9px] uppercase tracking-widest text-amber-200/60">Pending</p><p className="mt-1 text-xl font-semibold text-amber-200">{reviewStats.pending}</p></div><div className="rounded-xl border border-emerald-400/15 bg-emerald-400/[.04] p-3"><p className="text-[9px] uppercase tracking-widest text-emerald-200/60">Approved</p><p className="mt-1 text-xl font-semibold text-emerald-200">{reviewStats.approved}</p></div><div className="rounded-xl border border-red-400/15 bg-red-400/[.04] p-3"><p className="text-[9px] uppercase tracking-widest text-red-200/60">Changes</p><p className="mt-1 text-xl font-semibold text-red-200">{reviewStats.changes}</p></div></div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{reviews.map(msg => { const payload = getPayload(msg); const state = payload.status || 'pending'; return <button key={msg.id} onClick={() => setSelectedId(msg.id)} className="text-left rounded-lg border border-white/10 bg-[#0d1117] hover:border-violet-400/40 transition-colors overflow-hidden group min-h-[260px]"><div className="p-5"><div className="flex items-center justify-between gap-3"><span className={`inline-flex items-center gap-1.5 text-[9px] uppercase tracking-widest ${state === 'approved' ? 'text-emerald-300' : state === 'changes_requested' ? 'text-red-300' : 'text-amber-300'}`}>{state === 'approved' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Clock3 className="w-3.5 h-3.5" />} {state.replace('_', ' ')}</span><span className="text-[10px] text-white/35 flex items-center gap-1"><MessageSquare className="w-3 h-3" /> Open review</span></div><h4 className="mt-4 text-base md:text-lg font-lexend font-semibold text-white">{payload.title || 'Code review request'}</h4><pre className="mt-3 text-xs leading-relaxed text-white/45 whitespace-pre-wrap font-mono line-clamp-5">{payload.description || 'Review implementation details and leave feedback for the team.'}</pre></div><div className="px-5 py-3 border-t border-white/10 flex items-center justify-between text-[10px] text-white/40"><span className="flex items-center gap-1.5"><GitBranch className="w-3.5 h-3.5 text-violet-300" /> {payload.branch || 'snippet review'}</span><span className="flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5 text-emerald-300/70" /> {payload.reviewerIds?.length || 0} reviewers</span></div></button> })}</div>
+          {/* Stats — live from DB */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+            <div className="rounded-xl border border-white/10 bg-white/[.03] p-4">
+              <p className="text-[9px] uppercase tracking-widest text-white/40">Total Reviews</p>
+              <p className="mt-2 text-2xl font-bold text-white">{reviewStats.total}</p>
+              <p className="mt-1 text-[10px] text-white/25">all submitted</p>
+            </div>
+            <div className="rounded-xl border border-amber-400/20 bg-amber-400/[.04] p-4">
+              <p className="text-[9px] uppercase tracking-widest text-amber-200/60">Pending</p>
+              <p className="mt-2 text-2xl font-bold text-amber-200">{reviewStats.pending}</p>
+              <p className="mt-1 text-[10px] text-amber-200/30">awaiting review</p>
+            </div>
+            <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[.04] p-4">
+              <p className="text-[9px] uppercase tracking-widest text-emerald-200/60">Approved</p>
+              <p className="mt-2 text-2xl font-bold text-emerald-200">{reviewStats.approved}</p>
+              <p className="mt-1 text-[10px] text-emerald-200/30">ship ready</p>
+            </div>
+            <div className="rounded-xl border border-red-400/20 bg-red-400/[.04] p-4">
+              <p className="text-[9px] uppercase tracking-widest text-red-200/60">Changes Needed</p>
+              <p className="mt-2 text-2xl font-bold text-red-200">{reviewStats.changes}</p>
+              <p className="mt-1 text-[10px] text-red-200/30">needs revision</p>
+            </div>
+          </div>
+
+          {/* Reviews List */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {reviews.map(msg => {
+              const payload = getPayload(msg)
+              const state = getLiveStatus(msg)
+              return (
+                <button
+                  key={msg.id}
+                  onClick={() => setSelectedId(msg.id)}
+                  className="text-left rounded-xl border border-white/10 bg-[#0d1117] hover:border-violet-400/40 transition-all overflow-hidden group hover:shadow-[0_0_20px_rgba(139,92,246,0.08)]"
+                >
+                  <div className="p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className={`inline-flex items-center gap-1.5 text-[9px] uppercase tracking-widest font-bold px-2 py-1 rounded-full border ${
+                        state === 'approved'
+                          ? 'text-emerald-300 bg-emerald-400/10 border-emerald-400/20'
+                          : state === 'changes_requested'
+                          ? 'text-red-300 bg-red-400/10 border-red-400/20'
+                          : 'text-amber-300 bg-amber-400/10 border-amber-400/20'
+                      }`}>
+                        {state === 'approved' ? <CheckCircle2 className="w-3 h-3" /> : <Clock3 className="w-3 h-3" />}
+                        {state.replace('_', ' ')}
+                      </span>
+                      <span className="text-[10px] text-white/35 flex items-center gap-1"><MessageSquare className="w-3 h-3" /> Open</span>
+                    </div>
+                    <h4 className="mt-4 text-sm md:text-base font-lexend font-semibold text-white line-clamp-2">{payload.title || 'Code review request'}</h4>
+                    <pre className="mt-2 text-xs leading-relaxed text-white/40 whitespace-pre-wrap font-mono line-clamp-3">{payload.description || 'Review implementation details and leave feedback.'}</pre>
+                  </div>
+                  <div className="px-5 py-3 border-t border-white/5 flex items-center justify-between text-[10px] text-white/40">
+                    <span className="flex items-center gap-1.5"><GitBranch className="w-3.5 h-3.5 text-violet-300" /> {payload.branch || 'snippet review'}</span>
+                    <span className="flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5 text-emerald-300/70" /> {payload.reviewerIds?.length || 0} reviewers</span>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
         </>
       )}
 
@@ -132,3 +229,4 @@ export function CodeReviewsPanel({
     </div>
   )
 }
+
