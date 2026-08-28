@@ -135,37 +135,3 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
-
-// ─── Exported helper: createWorkspaceNotification ────────────────────────────
-// Called from other API routes (tasks, suggestions, legal, github, threads)
-// to insert a notification record for all workspace members to see.
-// ─────────────────────────────────────────────────────────────────────────────
-export async function createWorkspaceNotification(payload: {
-  workspaceId: string
-  actorId: string
-  type: string
-  title: string
-  body: string
-  metadata?: Record<string, unknown>
-  referenceId?: string
-  referenceType?: string
-}) {
-  try {
-    const admin = await createAdminClient()
-    const { error } = await admin.from('workspace_notifications').insert({
-      workspace_id:   payload.workspaceId,
-      actor_id:       payload.actorId,
-      type:           payload.type,
-      title:          payload.title,
-      body:           payload.body,
-      metadata:       payload.metadata ?? {},
-      reference_id:   payload.referenceId ?? null,
-      reference_type: payload.referenceType ?? null,
-    })
-    if (error) {
-      console.error('[createWorkspaceNotification] Insert error:', error)
-    }
-  } catch (err) {
-    console.error('[createWorkspaceNotification] Exception:', err)
-  }
-}

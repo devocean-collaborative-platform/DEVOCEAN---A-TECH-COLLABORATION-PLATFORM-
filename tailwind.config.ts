@@ -11,6 +11,7 @@ const config: Config = {
       fontFamily: {
         lexend: ["var(--font-lexend)", "sans-serif"],
         mona: ["var(--font-mona)", "sans-serif"],
+        manrope: ["var(--font-manrope)", "sans-serif"],
         mono: ["var(--font-jetbrains-mono)", "monospace"],
         orbitron: ["var(--font-orbitron)", "sans-serif"],
         michroma: ["var(--font-michroma)", "sans-serif"],

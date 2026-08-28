@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Lexend, JetBrains_Mono, Inter, Orbitron, Michroma, Open_Sans, Fredoka } from 'next/font/google'
+import { Lexend, JetBrains_Mono, Inter, Manrope, Orbitron, Michroma, Open_Sans, Fredoka } from 'next/font/google'
 import { ClerkProvider } from '@clerk/nextjs'
 import Script from 'next/script'
 import { Toaster } from 'sonner'
@@ -35,6 +35,12 @@ const mono = JetBrains_Mono({
 const mona = Inter({
   subsets: ['latin'],
   variable: '--font-inter',
+  display: 'swap',
+})
+
+const manrope = Manrope({
+  subsets: ['latin'],
+  variable: '--font-manrope',
   display: 'swap',
 })
 
@@ -118,7 +124,7 @@ export default function RootLayout({
       </head>
       <body
         className={`
-          ${lexend.variable} ${mona.variable} ${mono.variable} ${orbitron.variable} ${michroma.variable} ${openSans.variable} ${fredoka.variable}
+          ${lexend.variable} ${mona.variable} ${manrope.variable} ${mono.variable} ${orbitron.variable} ${michroma.variable} ${openSans.variable} ${fredoka.variable}
           font-lexend bg-background text-foreground antialiased selection:bg-brand-purple/30
         `}
         suppressHydrationWarning

@@ -1,7 +1,7 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
-import { GitPullRequest } from 'lucide-react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { GitPullRequest, GitBranch, FileCode2, CheckCircle2, Clock3, MessageSquare, ShieldCheck, ArrowLeft, ExternalLink } from 'lucide-react'
 import { CodeReviewRequestCard } from '@/components/workspace/CodeReviewRequestCard'
 import { CreateCodeReviewModal } from '@/components/workspace/CreateCodeReviewModal'
 import type { Workspace } from '@/types/workspace.types'
@@ -24,6 +24,9 @@ export function CodeReviewsPanel({
   isReadOnly = false,
 }: CodeReviewsPanelProps) {
   const [isCreateCodeReviewOpen, setIsCreateCodeReviewOpen] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [diffData, setDiffData] = useState<any>(null)
+  const [diffLoading, setDiffLoading] = useState(false)
 
   const reviews = useMemo(
     () =>
@@ -36,17 +39,53 @@ export function CodeReviewsPanel({
     [messages],
   )
 
+  const selectedReview = reviews.find(review => review.id === selectedId) ?? null
+  const selectedPayload = useMemo(() => {
+    if (!selectedReview) return null
+    try {
+      const parsed = JSON.parse(selectedReview.decryptedContent || selectedReview.content)
+      return parsed?.payload ?? null
+    } catch { return null }
+  }, [selectedReview])
+
+  useEffect(() => {
+    const prNumber = selectedPayload?.prNumber
+    if (!selectedReview || !prNumber) { setDiffData(null); return }
+    let cancelled = false
+    setDiffLoading(true)
+    fetch(`/api/workspaces/${workspace.id}/github/pr-diff/${encodeURIComponent(String(prNumber))}`)
+      .then(res => res.ok ? res.json() : null)
+      .then(data => { if (!cancelled) setDiffData(data) })
+      .catch(() => { if (!cancelled) setDiffData(null) })
+      .finally(() => { if (!cancelled) setDiffLoading(false) })
+    return () => { cancelled = true }
+  }, [selectedReview, selectedPayload?.prNumber, workspace.id])
+
+  const getPayload = (message: DecryptedMessage) => {
+    try { return JSON.parse(message.decryptedContent || message.content)?.payload ?? {} } catch { return {} }
+  }
+
+  const reviewStats = useMemo(() => {
+    const payloads = reviews.map(getPayload)
+    return {
+      total: reviews.length,
+      pending: payloads.filter(p => (p.status || 'pending') === 'pending').length,
+      approved: payloads.filter(p => p.status === 'approved').length,
+      changes: payloads.filter(p => p.status === 'changes_requested').length,
+    }
+  }, [reviews])
+
   return (
-    <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+    <div className="flex-1 overflow-y-auto p-5 md:p-8 custom-scrollbar bg-[#08090d] font-manrope">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h3 className="font-lexend font-bold text-[18px] md:text-[22px] text-white tracking-tight">Review Code</h3>
-          <p className="font-mona text-[11px] md:text-[13px] text-[#A0A0A0]">Track and manage team code reviews</p>
+          <h3 className="font-manrope font-semibold text-xl md:text-2xl text-white tracking-tight">Review Code</h3>
+          <p className="font-mona text-[11px] md:text-[13px] text-[#A0A0A0]">Inspect changes, discuss implementation, and ship with confidence.</p>
         </div>
         {!isReadOnly && (
           <button
             onClick={() => setIsCreateCodeReviewOpen(true)}
-            className="flex items-center gap-2 h-9 px-4 bg-[#22C55E] hover:bg-[#1eb054] text-white font-lexend font-bold text-[13px] rounded-lg transition-all shadow-lg shadow-[#22C55E]/10"
+            className="flex items-center gap-2 h-10 px-4 bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-[#04110d] font-manrope font-bold text-sm rounded-xl transition-all shadow-lg shadow-emerald-500/10"
           >
             <GitPullRequest className="w-4 h-4" /> Request Review
           </button>
@@ -61,18 +100,26 @@ export function CodeReviewsPanel({
           <p className="font-lexend font-medium text-white/60 mb-1">No active reviews</p>
           <p className="font-mona text-[13px] text-white/30">Submit a pull request or code snippet for the team to review.</p>
         </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {reviews.map(msg => (
-            <CodeReviewRequestCard
-              key={msg.id}
-              message={msg}
-              currentUserId={currentUserId}
-              members={members}
-              workspaceId={workspace.id}
-            />
-          ))}
+      ) : selectedReview ? (
+        <div className="space-y-4">
+          <button onClick={() => setSelectedId(null)} className="inline-flex items-center gap-2 text-xs text-white/50 hover:text-white transition-colors"><ArrowLeft className="w-4 h-4" /> All reviews</button>
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,.8fr)] gap-4 items-start">
+            <section className="rounded-lg border border-white/10 bg-[#0d1117] overflow-hidden min-w-0 min-h-[640px]">
+              <div className="p-4 md:p-5 border-b border-white/10 flex items-start justify-between gap-3">
+                <div className="min-w-0"><div className="flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-widest text-violet-300"><GitPullRequest className="w-4 h-4" /> PR #{selectedPayload?.prNumber || 'snippet'} <span className="text-white/30 normal-case tracking-normal">{selectedPayload?.branch || 'team review'}</span></div><h4 className="mt-2 text-base md:text-xl font-lexend font-semibold text-white break-words">{selectedPayload?.title || 'Code review'}</h4></div>
+                {selectedPayload?.githubPrUrl && <a href={selectedPayload.githubPrUrl} target="_blank" rel="noreferrer" className="shrink-0 p-2 rounded-lg bg-white/5 text-white/50 hover:text-white"><ExternalLink className="w-4 h-4" /></a>}
+              </div>
+              <div className="grid grid-cols-3 gap-px bg-white/10 border-b border-white/10"><div className="bg-[#0d1117] p-3"><p className="text-[9px] text-white/35 uppercase tracking-widest">Files</p><p className="mt-1 text-lg font-semibold text-white">{diffData?.stats?.changed_files ?? '—'}</p></div><div className="bg-[#0d1117] p-3"><p className="text-[9px] text-emerald-300/60 uppercase tracking-widest">Added</p><p className="mt-1 text-lg font-semibold text-emerald-300">+{diffData?.stats?.additions ?? '—'}</p></div><div className="bg-[#0d1117] p-3"><p className="text-[9px] text-red-300/60 uppercase tracking-widest">Removed</p><p className="mt-1 text-lg font-semibold text-red-300">-{diffData?.stats?.deletions ?? '—'}</p></div></div>
+              <div className="p-3 md:p-4 space-y-3 max-h-[58vh] overflow-y-auto">{diffLoading ? <p className="py-12 text-center text-xs text-white/40">Loading pull request diff…</p> : diffData?.files?.length ? diffData.files.map((file: any) => <div key={file.filename} className="rounded-xl border border-white/10 overflow-hidden"><div className="flex items-center justify-between gap-3 px-3 py-2 bg-white/[.03]"><span className="flex items-center gap-2 min-w-0 text-xs text-white/75"><FileCode2 className="w-4 h-4 shrink-0 text-violet-300" /><span className="truncate">{file.filename}</span></span><span className="shrink-0 font-mono text-[10px]"><b className="text-emerald-300">+{file.additions}</b> <b className="text-red-300">-{file.deletions}</b></span></div>{file.patch && <pre className="overflow-x-auto p-3 text-[11px] leading-relaxed font-mono bg-[#07090c]">{file.patch.split('\n').map((line: string, i: number) => <code key={i} className={`block whitespace-pre ${line.startsWith('+') && !line.startsWith('+++') ? 'text-emerald-300 bg-emerald-400/5' : line.startsWith('-') && !line.startsWith('---') ? 'text-red-300 bg-red-400/5' : line.startsWith('@@') ? 'text-violet-300' : 'text-white/55'}`}>{line}</code>)}</pre>}</div>) : <p className="py-12 text-center text-xs text-white/35">This review is a snippet review. Add a GitHub PR URL to enable file-level diffs.</p>}</div>
+            </section>
+            <CodeReviewRequestCard message={selectedReview} currentUserId={currentUserId} members={members} workspaceId={workspace.id} />
+          </div>
         </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-5"><div className="rounded-xl border border-white/10 bg-white/[.03] p-3"><p className="text-[9px] uppercase tracking-widest text-white/40">Total reviews</p><p className="mt-1 text-xl font-semibold text-white">{reviewStats.total}</p></div><div className="rounded-xl border border-amber-400/15 bg-amber-400/[.04] p-3"><p className="text-[9px] uppercase tracking-widest text-amber-200/60">Pending</p><p className="mt-1 text-xl font-semibold text-amber-200">{reviewStats.pending}</p></div><div className="rounded-xl border border-emerald-400/15 bg-emerald-400/[.04] p-3"><p className="text-[9px] uppercase tracking-widest text-emerald-200/60">Approved</p><p className="mt-1 text-xl font-semibold text-emerald-200">{reviewStats.approved}</p></div><div className="rounded-xl border border-red-400/15 bg-red-400/[.04] p-3"><p className="text-[9px] uppercase tracking-widest text-red-200/60">Changes</p><p className="mt-1 text-xl font-semibold text-red-200">{reviewStats.changes}</p></div></div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{reviews.map(msg => { const payload = getPayload(msg); const state = payload.status || 'pending'; return <button key={msg.id} onClick={() => setSelectedId(msg.id)} className="text-left rounded-lg border border-white/10 bg-[#0d1117] hover:border-violet-400/40 transition-colors overflow-hidden group min-h-[260px]"><div className="p-5"><div className="flex items-center justify-between gap-3"><span className={`inline-flex items-center gap-1.5 text-[9px] uppercase tracking-widest ${state === 'approved' ? 'text-emerald-300' : state === 'changes_requested' ? 'text-red-300' : 'text-amber-300'}`}>{state === 'approved' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Clock3 className="w-3.5 h-3.5" />} {state.replace('_', ' ')}</span><span className="text-[10px] text-white/35 flex items-center gap-1"><MessageSquare className="w-3 h-3" /> Open review</span></div><h4 className="mt-4 text-base md:text-lg font-lexend font-semibold text-white">{payload.title || 'Code review request'}</h4><pre className="mt-3 text-xs leading-relaxed text-white/45 whitespace-pre-wrap font-mono line-clamp-5">{payload.description || 'Review implementation details and leave feedback for the team.'}</pre></div><div className="px-5 py-3 border-t border-white/10 flex items-center justify-between text-[10px] text-white/40"><span className="flex items-center gap-1.5"><GitBranch className="w-3.5 h-3.5 text-violet-300" /> {payload.branch || 'snippet review'}</span><span className="flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5 text-emerald-300/70" /> {payload.reviewerIds?.length || 0} reviewers</span></div></button> })}</div>
+        </>
       )}
 
       <CreateCodeReviewModal

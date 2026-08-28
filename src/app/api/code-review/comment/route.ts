@@ -24,9 +24,6 @@ export async function POST(req: Request) {
        return NextResponse.json({ error: 'Review not found' }, { status: 404 })
     }
 
-    const isCreator = review.requested_by === user.id
-    const isReviewer = Array.isArray(review.reviewer_ids) ? review.reviewer_ids.includes(user.id) : false
-
     const { data: member } = await supabase
       .from('workspace_members')
       .select('role')
@@ -34,9 +31,7 @@ export async function POST(req: Request) {
       .eq('user_id', user.id)
       .single()
 
-    const isWorkspaceAdmin = member?.role === 'admin' || member?.role === 'owner'
-
-    if (!isCreator && !isReviewer && !isWorkspaceAdmin) {
+    if (!member) {
       return NextResponse.json({ error: 'Not authorized' }, { status: 403 })
     }
 

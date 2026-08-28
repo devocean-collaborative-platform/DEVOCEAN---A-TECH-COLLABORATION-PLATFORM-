@@ -75,7 +75,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
     (m?.id === currentUserId)
   );
   const isWorkspaceAdminOrOwner = currentUserMember?.role === 'admin' || currentUserMember?.role === 'owner';
-  const canComment = isReviewer || isCreator || isWorkspaceAdminOrOwner;
+  const canComment = Boolean(currentUserMember);
 
   // Fetch the latest state from the database and enable real-time syncing
   useEffect(() => {
@@ -282,12 +282,12 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
   }
 
   return (
-    <div className="group relative w-full max-w-[280px] min-[400px]:max-w-[340px] sm:max-w-[480px] md:max-w-[640px] lg:max-w-3xl bg-[#0A0A0A]/90 backdrop-blur-2xl border border-white/10 rounded-md overflow-hidden mt-2 shadow-2xl transition-all duration-500 hover:scale-[1.01] hover:shadow-[0_25px_60px_rgba(0,0,0,0.6)] hover:border-[#625DF5]/40 group/card perspective-1000 animate-in fade-in slide-in-from-bottom-4">
+    <div className="group relative w-full max-w-[860px] min-w-0 rounded-lg bg-[#0A0A0A]/90 backdrop-blur-2xl overflow-hidden mt-2 shadow-2xl font-mona animate-in fade-in slide-in-from-bottom-4">
       {/* Dynamic Shine Layer */}
       <div className="absolute inset-0 bg-gradient-to-br from-white/5 via-transparent to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-1000 pointer-events-none" />
       
       {/* Glassmorphic Glow */}
-      <div className="absolute -inset-[1px] bg-gradient-to-br from-white/10 to-transparent rounded-2xl pointer-events-none opacity-50 group-hover/card:opacity-100 transition-opacity" />
+      <div className="absolute -inset-[1px] bg-gradient-to-br from-white/10 to-transparent rounded-lg pointer-events-none opacity-50 group-hover/card:opacity-100 transition-opacity" />
 
       {/* Header */}
       <div className="relative p-2.5 sm:p-3 border-b border-white/5 bg-white/[0.03] flex items-start gap-2 sm:gap-4">
@@ -315,7 +315,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
               </span>
             )}
           </div>
-          <h3 className="text-[10px] sm:text-xs lg:text-sm font-lexend font-bold text-white line-clamp-2 leading-snug">
+          <h3 className="text-[10px] sm:text-xs lg:text-sm font-mona font-normal text-white line-clamp-2 leading-snug">
             {prNumber ? <span className="text-white/40 mr-1">#{prNumber}</span> : ''}{title || 'Code Review'}
           </h3>
           {branch && (
@@ -353,7 +353,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
             </div>
             <div className={cn(
               "font-mono text-[9px] sm:text-[11px] lg:text-[12px] whitespace-pre overflow-x-auto overflow-y-hidden relative leading-[1.65] py-1 border-l border-[#625DF5]/30",
-              isExpanded ? "" : "min-h-[120px] max-h-[140px] sm:min-h-0 sm:max-h-[100px]"
+              isExpanded ? "min-h-[220px] max-h-[420px]" : "min-h-[150px] max-h-[190px] sm:min-h-[170px] sm:max-h-[210px]"
             )}>
               {description.split('\n').map((line: string, index: number) => (
                 <div key={`${line}-${index}`} className="flex min-w-max px-1.5 hover:bg-white/[0.03]">
@@ -476,10 +476,10 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
       </div>
 
       {showComments && mounted && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-stretch justify-start bg-black/70 backdrop-blur-sm animate-in fade-in" onMouseDown={() => setShowComments(false)}>
+        <div className="fixed inset-0 z-[9999] flex items-stretch justify-end bg-black/70 backdrop-blur-sm animate-in fade-in" onMouseDown={() => setShowComments(false)}>
           {!canComment ? (
             <div 
-              className="h-full w-full max-w-[560px] bg-[#090a0d] border-r border-white/10 shadow-[24px_0_60px_rgba(0,0,0,0.55)] flex flex-col p-8 items-center text-center relative overflow-hidden"
+              className="h-full w-full max-w-[560px] bg-[#090a0d] border-l border-white/10 shadow-[-24px_0_60px_rgba(0,0,0,0.55)] flex flex-col p-8 items-center text-center relative overflow-hidden"
               onMouseDown={e => e.stopPropagation()}
             >
               <button onClick={() => setShowComments(false)} className="absolute top-4 right-4 text-white/30 hover:text-white transition-colors">
@@ -498,7 +498,7 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
             </div>
           ) : (
             <div 
-              className="relative h-full w-full max-w-[680px] bg-[#090a0d] border-r border-white/10 shadow-[24px_0_60px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
+              className="relative h-full w-full max-w-none bg-[#090a0d] border-l border-white/10 shadow-[-24px_0_60px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden md:w-[80vw]"
               onMouseDown={e => e.stopPropagation()}
             >
               <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-green-500/50 to-transparent" />
@@ -525,8 +525,9 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
                 </div>
               </div>
               
-              <div className="border-b border-white/[0.06] px-5 py-4"><p className="mb-2 text-[9px] font-jetbrains uppercase tracking-[.18em] text-violet-300/60">Review context</p><h4 className="font-lexend text-sm text-white">{title || 'Code review'}</h4>{description && <pre className="mt-3 max-h-36 overflow-auto whitespace-pre-wrap border-l border-violet-400/35 pl-3 font-mono text-[11px] leading-relaxed text-white/60">{description}</pre>}</div>
-              <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4 custom-scrollbar min-h-0">
+              <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+              <div className="shrink-0 max-h-[46%] overflow-y-auto border-b border-white/[0.06] px-5 py-4 md:max-h-none md:w-[58%] md:border-b-0"><p className="mb-2 text-[9px] font-jetbrains uppercase tracking-[.18em] text-violet-300/60">Review context</p><h4 className="font-lexend text-sm text-white">{title || 'Code review'}</h4>{description && <pre className="mt-3 overflow-x-auto border-l border-violet-400/35 pl-3 font-mono text-[11px] leading-relaxed text-white/60">{description.split('\n').map((line: string, index: number) => <span key={`${index}-${line}`} className="block whitespace-pre"><span className="mr-3 inline-block w-6 select-none text-right text-white/25">{index + 1}</span><SyntaxLine line={line} /></span>)}</pre>}</div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-5 flex flex-col gap-4 custom-scrollbar md:w-[42%] md:border-l md:border-white/[0.06]">
                 {comments.map((comment: any) => {
                   const member = members.find(m => 
                     (m?.user?.id === comment.user_id) || 
@@ -586,17 +587,18 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
                   </div>
                 )}
               </div>
+              </div>
               
-              <div className="shrink-0 px-4 py-3 border-t border-white/[0.06] flex items-center gap-2">
+              <div className="shrink-0 px-4 py-3 border-t border-white/[0.06] flex items-end gap-2">
                 <button onClick={() => setNewComment(value => `${value}${value && !value.endsWith(' ') ? ' ' : ''}@`)} className="rounded-lg p-2 text-emerald-400/70 hover:bg-emerald-400/10 hover:text-emerald-300" title="Mention a member"><AtSign className="h-4 w-4" /></button>
-                <input 
-                  type="text" 
+                <textarea
                   value={newComment}
+                  rows={3}
                   onChange={e => setNewComment(e.target.value)}
                   placeholder="Write a comment… (Enter to send)"
                   className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2.5 text-xs font-mona text-white placeholder-white/20 focus:outline-none focus:border-green-500/40 transition-colors"
                   onKeyDown={e => {
-                    if (e.key === 'Enter') handlePostComment()
+                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); handlePostComment() }
                   }}
                 />
                 <button 

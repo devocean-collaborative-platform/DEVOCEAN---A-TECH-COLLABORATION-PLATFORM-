@@ -54,12 +54,19 @@ export async function sendMessageAction(
     }
 
     // 3. ATTEMPT INSERT
+    // Code-review requests are encrypted JSON messages. The current messages
+    // constraint does not include a `code_review` value, so persist them as
+    // text; the encrypted payload marker drives review-card rendering.
+    const safeOptions = {
+      ...options,
+      ...(options.message_type === 'code_review' ? { message_type: 'text' } : {})
+    }
     const payload = {
       workspace_id: workspaceId,
       sender_id: dbUser.id,
       content: content,
       is_encrypted: true,
-      ...options
+      ...safeOptions
     }
 
     const { data, error: insertError } = await admin
@@ -67,7 +74,7 @@ export async function sendMessageAction(
       .insert(payload as any)
       .select(`
         *,
-        sender:users!sender_id ( id, full_name, avatar_url, username )
+        sender:users!sender_id ( id, full_name, avatar_url, username, subscription_tier, is_verified )
       `)
       .single()
 
@@ -79,7 +86,7 @@ export async function sendMessageAction(
          const { data: retryData, error: retryError } = await admin
           .from('messages')
           .insert({ ...payload, sender_id: dbUser.clerk_id } as any)
-          .select('*, sender:users!sender_id ( id, full_name, avatar_url )')
+          .select('*, sender:users!sender_id ( id, full_name, avatar_url, subscription_tier, is_verified )')
           .single()
           
           if (!retryError) return { success: true, message: retryData, messageId: retryData.id }

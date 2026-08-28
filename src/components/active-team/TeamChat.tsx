@@ -1432,6 +1432,15 @@ export function TeamChat({
     }
   }
 
+  const deleteThreadReply = async (threadId: string, replyId: string) => {
+    try {
+      const response = await fetch(`/api/threads/${workspaceId}/${threadId}/replies?replyId=${replyId}`, { method: 'DELETE' })
+      if (!response.ok) throw new Error('Unable to delete reply')
+      useTeamStore.getState().deleteThreadReply(threadId, replyId)
+      toast.success('Reply deleted')
+    } catch (error: any) { toast.error(error.message || 'Unable to delete reply') }
+  }
+
   // ── Share Link ────────────────────────────────────────────────────────────
 
   const handleShareLink = async () => {
@@ -1765,8 +1774,8 @@ export function TeamChat({
                                   <span className="font-lexend font-medium text-[12px] md:text-[14px] text-white">
                                     {msg.sender?.full_name}
                                   </span>
-                                  {(msg.sender?.subscription_tier === 'pro' || msg.sender?.is_admin) && (
-                                    <VerifiedBadge tier={msg.sender?.subscription_tier} isAdmin={msg.sender?.is_admin} size="sm" />
+                                  {(['pro', 'enterprise'].includes(String(msg.sender?.subscription_tier ?? '').toLowerCase()) || msg.sender?.developer_plan === 'developer_pro') && (
+                                    <VerifiedBadge tier={msg.sender?.subscription_tier} size="sm" showTooltip={false} />
                                   )}
                                 </div>
                               </div>
@@ -2307,7 +2316,7 @@ export function TeamChat({
                                 {(msg.message_type === 'code_review' || 
                                   (msg.decryptedContent?.includes('"type":"code_review_request"') || 
                                    msg.content?.includes('"type":"code_review_request"'))) && (
-                                  <div className="mt-3">
+                                  <div className="mt-3 w-full max-w-full min-w-0 overflow-hidden">
                                     <CodeReviewRequestCard
                                       message={msg}
                                       currentUserId={currentUserId}
@@ -2975,7 +2984,7 @@ export function TeamChat({
               initial={{ scale: 0.9, y: 20, opacity: 0 }}
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.9, y: 20, opacity: 0 }}
-              className="bg-[#050608] border border-cyan-500/20 w-full max-w-6xl h-[92dvh] md:h-[82vh] rounded-t-3xl md:rounded-3xl shadow-[0_32px_64px_-16px_rgba(6,182,212,0.15)] overflow-hidden flex flex-col relative font-lexend"
+              className="bg-[#050608] border border-cyan-500/20 w-full max-w-7xl h-[94dvh] md:h-[86vh] rounded-t-3xl md:rounded-3xl shadow-[0_32px_64px_-16px_rgba(6,182,212,0.15)] overflow-hidden flex flex-col relative font-lexend"
               onClick={(e) => e.stopPropagation()}
             >
               {(() => {
@@ -2986,7 +2995,7 @@ export function TeamChat({
                 return (
                   <>
                     {/* Header/Banner */}
-                    <div className="p-4 px-5 md:mr-72 md:px-6 bg-cyan-500/5 border-b border-cyan-500/10 relative overflow-hidden shrink-0">
+                    <div className="p-4 px-5 bg-cyan-500/5 border-b border-cyan-500/10 relative overflow-hidden shrink-0 md:absolute md:inset-y-0 md:left-0 md:w-[30%] md:overflow-y-auto md:border-b-0 md:border-r md:border-cyan-500/10 md:px-6">
                       <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20 md:hidden" aria-hidden="true" />
                       <div className="absolute top-0 right-0 p-6 opacity-[0.03] pointer-events-none">
                         <Hash className="w-20 h-20 text-cyan-500" />
@@ -3019,11 +3028,11 @@ export function TeamChat({
 
                     {thread.decision_reply_id && (() => {
                       const decision = replies.find(reply => reply.id === thread.decision_reply_id)
-                      return decision ? <div className="mx-4 mt-4 md:mr-72 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3"><div className="mb-1 flex items-center gap-1.5 text-[9px] font-jetbrains uppercase tracking-widest text-amber-200"><Sparkles className="h-3 w-3" /> Accepted decision</div><p className="font-mona text-[12px] text-white/80">{decision.content}</p></div> : null
+                      return decision ? <div className="mx-4 mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 md:ml-[calc(30%+1rem)] md:mr-64"><div className="mb-1 flex items-center gap-1.5 text-[9px] font-jetbrains uppercase tracking-widest text-amber-200"><Sparkles className="h-3 w-3" /> Accepted decision</div><p className="font-mona text-[12px] text-white/80">{decision.content}</p></div> : null
                     })()}
 
                     {/* Replies Area */}
-                    <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 space-y-px p-4 md:mr-72 custom-scrollbar bg-gradient-to-b from-[#0A0A0A] to-[#050505]">
+                    <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 space-y-px p-4 custom-scrollbar bg-gradient-to-b from-[#0A0A0A] to-[#050505] md:ml-[30%] md:mr-64">
                       {replies.length === 0 ? (
                         <div className="py-20 text-center">
                           <div className="w-12 h-12 rounded-2xl bg-white/3 border border-white/6 flex items-center justify-center mx-auto mb-4">
@@ -3051,6 +3060,7 @@ export function TeamChat({
                                 <div className="mt-2 flex flex-wrap gap-2 opacity-0 transition-opacity group-hover:opacity-100">
                                   {!thread.decision_reply_id && <button onClick={() => updateThreadWorkflow(thread.id, { decision_reply_id: reply.id })} className="text-[9px] font-jetbrains text-amber-200/75 hover:text-amber-100">Pin as decision</button>}
                                   {thread.linked_task_id && <button onClick={() => addReplyAsSubtask(thread.id, reply.content)} className="text-[9px] font-jetbrains text-cyan-200/75 hover:text-cyan-100">Add as subtask</button>}
+                                  {(reply.sender_id === currentUserId || members.some(member => member.user_id === currentUserId && (member.role === 'owner' || member.role === 'admin'))) && <button onClick={() => deleteThreadReply(thread.id, reply.id)} className="text-[9px] font-jetbrains text-red-300/75 hover:text-red-200">Delete</button>}
                                 </div>
                               </div>
                             </div>
@@ -3060,7 +3070,7 @@ export function TeamChat({
                     </div>
 
                     {/* Input Footer */}
-                    <div className="p-4 px-5 md:mr-72 md:px-6 bg-[#080808] border-t border-white/5 shrink-0">
+                    <div className="p-4 px-5 bg-[#080808] border-t border-white/5 shrink-0 md:ml-[30%] md:mr-64 md:px-6">
                       <div className="bg-white/3 border border-white/8 rounded-2xl p-2.5 flex flex-col gap-2 focus-within:border-cyan-500/30 transition-colors">
                         <textarea
                           value={threadMessage}
@@ -3079,7 +3089,7 @@ export function TeamChat({
                         </div>
                       </div>
                     </div>
-                    <aside className="absolute inset-y-0 right-0 hidden w-72 border-l border-white/[0.07] bg-[#0a0c10] p-5 md:block">
+                    <aside className="absolute inset-y-0 right-0 hidden w-64 border-l border-white/[0.07] bg-[#0a0c10] p-5 md:block">
                       <p className="font-jetbrains text-[9px] uppercase tracking-[.18em] text-cyan-200/60">Thread details</p>
                       <h4 className="mt-4 font-lexend text-sm text-white">Discussion workflow</h4>
                       <div className="mt-4 space-y-4 text-[11px] font-mona">

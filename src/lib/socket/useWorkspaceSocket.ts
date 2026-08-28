@@ -142,15 +142,18 @@ export function useWorkspaceSocket({
       const resolveSender = async (senderId: string, wsId: string) => {
         const storeMembers = useTeamStore.getState().members[wsId] ?? []
         const found = storeMembers.find(m => m.user?.id === senderId)
-        if (found?.user) return { id: found.user.id, full_name: found.user.full_name, avatar_url: found.user.avatar_url ?? null }
+        if (found?.user) {
+          const memberUser = found.user as typeof found.user & { subscription_tier?: string; developer_plan?: string; is_verified?: boolean; is_admin?: boolean }
+          return { id: memberUser.id, full_name: memberUser.full_name, avatar_url: memberUser.avatar_url ?? null, subscription_tier: memberUser.subscription_tier, developer_plan: memberUser.developer_plan, is_verified: memberUser.is_verified, is_admin: memberUser.is_admin }
+        }
         try {
           const supabase = createClient()
           // Socket.IO authenticates with Clerk IDs, while messages store the
           // application's UUID. Querying `id` with a Clerk ID causes Supabase
           // to reject the request as an invalid UUID.
-          const { data } = await supabase.from('users').select('id, full_name, avatar_url').eq('clerk_id', senderId).maybeSingle()
-          const u = data as { id: string; full_name: string; avatar_url: string | null } | null
-          if (u) return { id: u.id, full_name: u.full_name, avatar_url: u.avatar_url ?? null }
+          const { data } = await supabase.from('users').select('id, full_name, avatar_url, subscription_tier, developer_plan, is_verified').eq('clerk_id', senderId).maybeSingle()
+          const u = data as { id: string; full_name: string; avatar_url: string | null; subscription_tier?: string; developer_plan?: string; is_verified?: boolean; is_admin?: boolean } | null
+          if (u) return { id: u.id, full_name: u.full_name, avatar_url: u.avatar_url ?? null, subscription_tier: u.subscription_tier, developer_plan: u.developer_plan, is_verified: u.is_verified, is_admin: u.is_admin }
         } catch { /* swallow */ }
         return { id: senderId, full_name: 'Unknown', avatar_url: null }
       }
@@ -318,7 +321,7 @@ export function useWorkspaceSocket({
       fetchedMembersRef.current = workspaceId
       supabase
         .from('workspace_members')
-        .select(`*, user:users!workspace_members_user_id_fkey (id, clerk_id, full_name, avatar_url, primary_domain, username)`)
+        .select(`*, user:users!workspace_members_user_id_fkey (id, clerk_id, full_name, avatar_url, primary_domain, username, subscription_tier, developer_plan, is_verified)`)
         .eq('workspace_id', workspaceId).eq('status', 'active')
         .then(({ data }) => {
           if (data && data.length > 0) useTeamStore.getState().setMembers(workspaceId, data.map(r => toWorkspaceMember(r as unknown as Record<string, unknown>)))

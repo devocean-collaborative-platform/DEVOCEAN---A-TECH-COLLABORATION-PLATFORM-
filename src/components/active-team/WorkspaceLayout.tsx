@@ -65,8 +65,12 @@ export function WorkspaceLayout({
   const router = useRouter()
   const onlineUsers = useTeamStore(state => state.onlineUsers[workspace.id]) || EMPTY_ARRAY
   const isOwner = currentUserRole === 'owner'
+  const canEditNotes = isOwner || currentUserRole === 'admin'
   const [isNotesOpen, setIsNotesOpen] = useState(false)
   const [notes, setNotes] = useState('')
+  const [hasUnreadNotes, setHasUnreadNotes] = useState(false)
+  const notesRef = React.useRef('')
+  const notesOpenRef = React.useRef(false)
   const [notesChannel, setNotesChannel] = useState<any>(null)
   const notesChannelRef = React.useRef<any>(null)
   const [supabase] = useState(() => createClient())
@@ -111,14 +115,18 @@ export function WorkspaceLayout({
           // DB column is 'content', not 'notes'
           if (payload.new && (payload.new as any).content !== undefined) {
             const newNotes = (payload.new as any).content
+            if (!notesOpenRef.current && newNotes !== notesRef.current) setHasUnreadNotes(true)
             setNotes(newNotes)
+            notesRef.current = newNotes
             localStorage.setItem(`DEVOCEAN-notes-${workspace.id}`, newNotes)
           }
         }
       )
       .on('broadcast', { event: 'notes-update' }, (payload) => {
         if (payload.payload?.notes !== undefined) {
+          if (!notesOpenRef.current && payload.payload.notes !== notesRef.current) setHasUnreadNotes(true)
           setNotes(payload.payload.notes)
+          notesRef.current = payload.payload.notes
           localStorage.setItem(`DEVOCEAN-notes-${workspace.id}`, payload.payload.notes)
         }
       })
@@ -181,6 +189,7 @@ export function WorkspaceLayout({
   // Persist notes with debounce
   useEffect(() => {
     // allow saving even empty string (clearing notes)
+    if (!canEditNotes) return
 
     const timer = setTimeout(async () => {
       try {
@@ -196,7 +205,7 @@ export function WorkspaceLayout({
     }, 1500) // 1.5s debounce
 
     return () => clearTimeout(timer)
-  }, [notes, workspace.id])
+  }, [notes, workspace.id, canEditNotes])
 
   // Initial Notes Fetch
   useEffect(() => {
@@ -248,6 +257,7 @@ export function WorkspaceLayout({
   const handleNotesChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const val = e.target.value
     setNotes(val)
+    notesRef.current = val
     localStorage.setItem(`DEVOCEAN-notes-${workspace.id}`, val)
     // Broadcast for instant sync — wrapped in try-catch because REST fallback
     // can fail with 401 if the channel isn't fully subscribed yet.
@@ -370,11 +380,12 @@ export function WorkspaceLayout({
 
           <ShinyButton 
             variant="ghost" 
-            className="h-8 px-3 text-[12px] border border-white/10 text-white/70 hover:text-white transition-all active:scale-95"
-            onClick={() => setIsNotesOpen(true)}
+            className="relative h-8 px-3 text-[12px] border border-white/10 text-white/70 hover:text-white transition-all active:scale-95"
+            onClick={() => { setIsNotesOpen(true); notesOpenRef.current = true; setHasUnreadNotes(false) }}
           >
             <Settings2 className="w-3.5 h-3.5 mr-1.5" />
             Notes
+            {hasUnreadNotes && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-yellow-400 ring-2 ring-[#090909]" aria-label="Updated notes" />}
           </ShinyButton>
 
           <button 
@@ -811,7 +822,7 @@ export function WorkspaceLayout({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setIsNotesOpen(false)}
+              onClick={() => { setIsNotesOpen(false); notesOpenRef.current = false }}
               className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm"
             />
             <motion.div 
@@ -829,11 +840,11 @@ export function WorkspaceLayout({
                   <div>
                     <h2 className="font-lexend font-bold text-[18px] text-white">Workspace Notes</h2>
                     <p className="font-mona text-[11px] text-[#555] uppercase tracking-wider">Syncs Automatically</p>
-                    <p className="font-mona text-[10px] text-yellow-500/80">All members can see the notes</p>
+                    <p className="font-mona text-[10px] text-yellow-500/80">{canEditNotes ? 'Owners and admins can edit · all members can view' : 'View-only notes · owners and admins can edit'}</p>
                   </div>
                 </div>
                 <button 
-                  onClick={() => setIsNotesOpen(false)}
+                  onClick={() => { setIsNotesOpen(false); notesOpenRef.current = false }}
                   className="p-2 text-white/30 hover:text-white transition-colors"
                 >
                   <X className="w-5 h-5" />
@@ -843,9 +854,10 @@ export function WorkspaceLayout({
               <div className="flex-1 p-6">
                 <textarea
                   value={notes}
-                  onChange={handleNotesChange}
+                  onChange={canEditNotes ? handleNotesChange : undefined}
+                  readOnly={!canEditNotes}
                   placeholder="Draft your project ideas..."
-                  className="w-full h-full bg-transparent border-none outline-none text-white/80 font-mona text-[15px] resize-none leading-relaxed placeholder-white/10"
+                  className={`w-full h-full bg-transparent border-none outline-none text-white/80 font-mona text-[15px] resize-none leading-relaxed placeholder-white/10 whitespace-pre-wrap ${!canEditNotes ? 'cursor-default' : ''}`}
                 />
               </div>
 
@@ -854,16 +866,17 @@ export function WorkspaceLayout({
                   <Save className="w-3.5 h-3.5" />
                   <span className="font-jetbrains text-[11px] uppercase">Auto-Saved</span>
                 </div>
-                <ShinyButton 
+                {canEditNotes && <ShinyButton
                   className="h-9 px-4 text-[13px]"
                   onClick={() => {
                     localStorage.setItem(`DEVOCEAN-notes-${workspace.id}`, notes)
                     toast.success('Notes preserved successfully.')
                     setIsNotesOpen(false)
+                    notesOpenRef.current = false
                   }}
                 >
                   Finish Editing
-                </ShinyButton>
+                </ShinyButton>}
               </div>
             </motion.div>
           </>

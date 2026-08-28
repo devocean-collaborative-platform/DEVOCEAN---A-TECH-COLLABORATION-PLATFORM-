@@ -44,7 +44,7 @@ export const TaskCommentModal: React.FC<TaskCommentModalProps> = ({
   const [input, setInput] = useState('')
   const [isForbidden, setIsForbidden] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
 
   const fetchComments = async () => {
     try {
@@ -107,10 +107,10 @@ export const TaskCommentModal: React.FC<TaskCommentModalProps> = ({
     }
   }
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // Stop propagation so DnD keyboard sensor doesn't intercept Spacebar
     e.stopPropagation()
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault()
       handleSubmit()
     }
@@ -140,7 +140,7 @@ export const TaskCommentModal: React.FC<TaskCommentModalProps> = ({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+        className="fixed inset-0 z-[9999] flex items-stretch justify-end"
         onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
       >
         {/* Backdrop */}
@@ -151,12 +151,11 @@ export const TaskCommentModal: React.FC<TaskCommentModalProps> = ({
 
         <motion.div
           key="comment-panel"
-          initial={{ opacity: 0, scale: 0.95, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 20 }}
+          initial={{ opacity: 0, x: 48 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: 48 }}
           transition={{ type: 'spring', damping: 28, stiffness: 350 }}
-          className="relative w-full max-w-md bg-[#0d0d0d] border border-white/10 rounded-2xl shadow-[0_0_60px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden"
-          style={{ maxHeight: '70vh' }}
+          className="relative h-full w-full max-w-[620px] bg-[#0d0d0d] border-l border-white/10 shadow-[-24px_0_60px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden"
           onMouseDown={e => e.stopPropagation()}
         >
           {/* Shiny top border */}
@@ -189,7 +188,7 @@ export const TaskCommentModal: React.FC<TaskCommentModalProps> = ({
           </div>
 
           {/* Comments list */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
+          <div className="flex-1 overflow-y-auto p-6 space-y-1 min-h-0">
             {loading ? (
               <div className="flex items-center justify-center py-12">
                 <Loader2 className="w-5 h-5 text-white/20 animate-spin" />
@@ -201,7 +200,7 @@ export const TaskCommentModal: React.FC<TaskCommentModalProps> = ({
                 </div>
                 <p className="text-[13px] font-lexend font-semibold text-white/70">Comments Restricted</p>
                 <p className="text-[11px] font-mona text-white/35 leading-relaxed max-w-[220px]">
-                  You can view comments here only if you are the task owner, an admin, or an assigned member.
+                  Workspace members can participate in this task discussion.
                 </p>
               </div>
             ) : comments.length === 0 ? (
@@ -216,7 +215,7 @@ export const TaskCommentModal: React.FC<TaskCommentModalProps> = ({
               </div>
             ) : (
               comments.map((c) => (
-                <div key={c.id} className="flex gap-3">
+                <div key={c.id} className="relative flex gap-3 py-3 pl-3 before:absolute before:bottom-0 before:left-[24px] before:top-7 before:w-px before:rounded-full before:bg-yellow-300/25 last:before:hidden">
                   <div className="w-7 h-7 rounded-full overflow-hidden shrink-0 bg-white/[0.05] border border-white/[0.08]">
                     {c.user?.avatar_url ? (
                       <img src={c.user.avatar_url} alt="" className="w-full h-full object-cover" />
@@ -238,7 +237,7 @@ export const TaskCommentModal: React.FC<TaskCommentModalProps> = ({
                         {formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}
                       </span>
                     </div>
-                    <div className="relative bg-white/[0.04] border border-white/[0.06] rounded-xl rounded-tl-sm px-3 py-2 pr-8">
+                    <div className="relative py-1 pr-8">
                       <p className="text-xs font-mona text-white/65 leading-relaxed whitespace-pre-wrap break-words">
                         {c.comment}
                       </p>
@@ -261,11 +260,11 @@ export const TaskCommentModal: React.FC<TaskCommentModalProps> = ({
 
           {/* Input area */}
           {canComment ? (
-            <div className="shrink-0 px-4 py-3 border-t border-white/[0.06] flex items-center gap-2">
-              <input
+            <div className="shrink-0 px-4 py-3 border-t border-white/[0.06] flex items-end gap-2">
+              <textarea
                 ref={inputRef}
-                type="text"
                 value={input}
+                rows={3}
                 onChange={e => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Write a comment… (Enter to send)"
@@ -286,7 +285,7 @@ export const TaskCommentModal: React.FC<TaskCommentModalProps> = ({
           ) : (
             <div className="shrink-0 px-4 py-3 border-t border-white/[0.06]">
               <p className="text-[10px] font-mona text-white/20 text-center">
-                Only assigned members and admins can comment.
+                Active workspace members can comment.
               </p>
             </div>
           )}

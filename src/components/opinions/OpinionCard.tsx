@@ -120,6 +120,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
   const [commentInput, setCommentInput] = useState('')
   const [replyingTo, setReplyingTo] = useState<{ id: string, name: string } | null>(null)
   const [showOptions, setShowOptions] = useState(false)
+  const [showLikers, setShowLikers] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [isSaved, setIsSaved] = useState(!!opinion.user_saved)
@@ -145,6 +146,16 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
     opinionId: opinion.id,
     initialIsLiked: !!opinion.user_liked,
     initialLikeCount: opinion.like_count
+  })
+
+  const { data: likers = [] } = useQuery({
+    queryKey: ['opinions', opinion.id, 'likers'],
+    queryFn: async () => {
+      const res = await fetch(`/api/opinions/${opinion.id}/likes`)
+      if (!res.ok) throw new Error('Unable to load likes')
+      return res.json() as Promise<Array<{ id: string; full_name: string; username?: string; avatar_url?: string | null; tagline?: string | null }>>
+    },
+    enabled: showLikers,
   })
 
   // Determine if body exceeds ~5 lines roughly by character count (approx 280 chars)
@@ -644,6 +655,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
         </div>
 
         {/* ── Engagement Bar ────────────────────────────────────────────── */}
+        {likeCount > 0 && <button onClick={() => setShowLikers(true)} className="mt-4 flex items-center gap-1.5 text-xs text-white/45 hover:text-blue-300 transition-colors"><ThumbsUp className="h-3.5 w-3.5 text-blue-400" /> {likeCount} {likeCount === 1 ? 'like' : 'likes'}</button>}
         <div className={cn(
           "mt-8 pt-4 flex items-center justify-between border-t px-2 sm:px-0",
           isDayMode ? "border-black/5" : "border-white/5"
@@ -1117,6 +1129,16 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
       </AnimatePresence>
 
       {/* ── Edit Opinion Modal ─────────────────────────────────────────── */}
+      <AnimatePresence>
+        {showLikers && <>
+          <motion.div className="fixed inset-0 z-[80] bg-black/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowLikers(false)} />
+          <motion.aside initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', damping: 28 }} className="fixed right-0 top-0 z-[81] h-full w-full max-w-sm overflow-y-auto border-l border-white/10 bg-[#120d10] p-6 shadow-2xl max-sm:top-auto max-sm:bottom-0 max-sm:h-[70vh] max-sm:max-w-none max-sm:rounded-t-2xl">
+            <div className="mb-6 flex items-center justify-between"><div><h3 className="font-manrope text-lg font-semibold text-white">Liked by</h3><p className="text-xs text-white/40">{likeCount} {likeCount === 1 ? 'person' : 'people'}</p></div><button onClick={() => setShowLikers(false)} className="rounded-lg p-2 text-white/50 hover:bg-white/10 hover:text-white"><X className="h-5 w-5" /></button></div>
+            <div className="space-y-4">{likers.map(user => <Link key={user.id} href={`/profile/${user.id}`} className="flex items-center gap-3 rounded-xl p-2 hover:bg-white/5"><img src={user.avatar_url || '/placeholder-avatar.png'} alt="" className="h-10 w-10 rounded-full object-cover" /><span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{user.full_name}</span><span className="block truncate text-xs text-white/45">{user.tagline || user.username || 'Developer'}</span></span></Link>)}</div>
+          </motion.aside>
+        </>}
+      </AnimatePresence>
+
       <EditOpinionModal
         isOpen={isEditModalOpen}
         onClose={() => setIsEditModalOpen(false)}

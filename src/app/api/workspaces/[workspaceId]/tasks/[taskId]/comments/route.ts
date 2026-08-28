@@ -34,7 +34,7 @@ export async function GET(request: Request, { params }: Params) {
       return Response.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    // Get the task to check assignees
+    // Verify the task belongs to this workspace; every active member may comment.
     const { data: task, error: taskErr } = await adminClient
       .from('workspace_tasks')
       .select('assignee_ids, created_by')
@@ -43,15 +43,6 @@ export async function GET(request: Request, { params }: Params) {
 
     if (taskErr) console.error('=== TASK ERROR ===', taskErr)
     if (!task) return Response.json({ error: 'Task not found' }, { status: 404 })
-
-    const isAuthority = member.role === 'owner' || member.role === 'admin'
-    const isAssigned = task.assignee_ids?.includes(supabaseUserId)
-    const isCreator = task.created_by === supabaseUserId
-
-    if (!isAuthority && !isAssigned && !isCreator) {
-      console.error('=== NO PERMS ===')
-      return Response.json({ error: 'Forbidden' }, { status: 403 })
-    }
 
     console.error('=== FETCHING COMMENTS ===')
     const { data: comments, error } = await adminClient
@@ -115,15 +106,6 @@ export async function POST(request: Request, { params }: Params) {
 
     if (taskErr) console.error('=== POST TASK ERROR ===', taskErr)
     if (!task) return Response.json({ error: 'Task not found' }, { status: 404 })
-
-    const isAuthority = member.role === 'owner' || member.role === 'admin'
-    const isAssigned = task.assignee_ids?.includes(supabaseUserId)
-    const isCreator = task.created_by === supabaseUserId
-
-    if (!isAuthority && !isAssigned && !isCreator) {
-      console.error('=== POST NO PERMS ===')
-      return Response.json({ error: 'Forbidden' }, { status: 403 })
-    }
 
     const body = await request.json()
     const { comment } = body

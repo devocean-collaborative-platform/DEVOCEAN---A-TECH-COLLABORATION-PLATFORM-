@@ -57,7 +57,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, workspaceId, currentUs
   const isAuthority = currentUserRole === 'owner' || currentUserRole === 'admin'
   const isAssigned = task.assignee_ids?.includes(currentUserId)
   const isCreator = task.created_by === currentUserId
-  const canSeeComments = isAuthority || isAssigned || isCreator
+  const canSeeComments = true
 
   // Fetch comment count on mount so badge shows without opening modal
   useEffect(() => {

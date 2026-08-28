@@ -73,3 +73,27 @@ export async function POST(
     return Response.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ workspaceId: string; threadId: string }> }
+) {
+  try {
+    const { workspaceId, threadId } = await params
+    const replyId = new URL(request.url).searchParams.get('replyId')
+    const { userId: clerkId } = await auth()
+    if (!clerkId) return unauthorizedResponse()
+    if (!replyId) return Response.json({ error: 'Reply id is required' }, { status: 400 })
+    const supabaseUserId = await (await createAdminClient()).from('users').select('id').eq('clerk_id', clerkId).single()
+    if (!supabaseUserId.data) return Response.json({ error: 'User not found' }, { status: 404 })
+    const adminClient = await createAdminClient()
+    const { data: member } = await adminClient.from('workspace_members').select('role').eq('workspace_id', workspaceId).eq('user_id', supabaseUserId.data.id).eq('status', 'active').maybeSingle()
+    if (!member) return Response.json({ error: 'Forbidden' }, { status: 403 })
+    const { data: reply } = await adminClient.from('thread_replies').select('id, sender_id').eq('id', replyId).eq('thread_id', threadId).maybeSingle()
+    if (!reply) return Response.json({ error: 'Reply not found' }, { status: 404 })
+    if (reply.sender_id !== supabaseUserId.data.id && member.role !== 'owner' && member.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 })
+    const { error } = await adminClient.from('thread_replies').update({ is_deleted: true, content: '[deleted]' } as never).eq('id', replyId).eq('thread_id', threadId)
+    if (error) return Response.json({ error: 'Unable to delete reply' }, { status: 500 })
+    return Response.json({ success: true })
+  } catch { return Response.json({ error: 'Internal server error' }, { status: 500 }) }
+}

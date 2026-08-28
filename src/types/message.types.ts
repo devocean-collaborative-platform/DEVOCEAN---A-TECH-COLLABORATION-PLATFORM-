@@ -82,7 +82,9 @@ export interface MessageWithSender extends Message {
     full_name: string; 
     avatar_url: string | null;
     subscription_tier?: string;
+    developer_plan?: string;
     is_admin?: boolean;
+    is_verified?: boolean;
   }
   reply_to?: Pick<Message, 'content' | 'id'> & {
     sender_id?: string
@@ -101,7 +103,9 @@ export interface DecryptedMessage extends Message {
     full_name: string; 
     avatar_url: string | null;
     subscription_tier?: string;
+    developer_plan?: string;
     is_admin?: boolean;
+    is_verified?: boolean;
   }
   reply_to?: Pick<Message, 'content' | 'id'> & {
     sender_id?: string

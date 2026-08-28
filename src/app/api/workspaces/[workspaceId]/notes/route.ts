@@ -20,7 +20,7 @@ export async function GET(
     // 1. Verify membership
     const { data: member } = await adminClient
       .from('workspace_members')
-      .select('id')
+      .select('id, role')
       .eq('workspace_id', workspaceId)
       .eq('user_id', supabaseUserId)
       .single()
@@ -66,12 +66,15 @@ export async function PATCH(
     // 1. Verify membership
     const { data: member } = await adminClient
       .from('workspace_members')
-      .select('id')
+      .select('id, role')
       .eq('workspace_id', workspaceId)
       .eq('user_id', supabaseUserId)
       .single()
 
     if (!member) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    if (member.role !== 'owner' && member.role !== 'admin') {
+      return NextResponse.json({ error: 'Only workspace owners and admins can edit notes' }, { status: 403 })
+    }
 
     // 2. Upsert notes — only use guaranteed columns to avoid schema mismatch errors
     const { error } = await adminClient

@@ -152,7 +152,8 @@ export default async function WorkspacePage({ params }: PageProps) {
         id,
         full_name,
         avatar_url,
-        subscription_tier
+        subscription_tier,
+        developer_plan
       )
     `)
     .eq('workspace_id', workspaceId)

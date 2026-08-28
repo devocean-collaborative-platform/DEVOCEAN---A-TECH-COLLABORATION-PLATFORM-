@@ -87,7 +87,15 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   const [newSubtask, setNewSubtask] = useState('')
   const [isAddingSubtask, setIsAddingSubtask] = useState(false)
   const [detailsWidth, setDetailsWidth] = useState(320)
+  const [isCompactViewport, setIsCompactViewport] = useState(false)
   const resizingRef = useRef(false)
+
+  React.useEffect(() => {
+    const updateViewport = () => setIsCompactViewport(window.innerWidth < 1024)
+    updateViewport()
+    window.addEventListener('resize', updateViewport)
+    return () => window.removeEventListener('resize', updateViewport)
+  }, [])
   
   // Activities state
   const [activities, setActivities] = useState<any[]>([])
@@ -469,7 +477,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
             {/* Right: Sidebar */}
             <div onPointerDown={startResize} onPointerMove={resizeDetails} onPointerUp={stopResize} onPointerCancel={stopResize} className="group relative hidden w-2 shrink-0 cursor-col-resize touch-none lg:block" title="Drag to resize details"><div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-white/[0.08] group-hover:w-0.5 group-hover:bg-cyan-400/70" /></div>
-            <div style={{ width: detailsWidth }} className="space-y-5 p-6 md:p-8 shrink-0 lg:w-auto">
+            <div style={{ width: isCompactViewport ? '100%' : detailsWidth }} className="space-y-5 p-6 md:p-8 shrink-0 lg:w-auto min-w-0">
               
               {/* Status */}
               <div>

@@ -349,16 +349,16 @@ function SuggestionDetailModal({
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[9999] flex items-stretch justify-start"
+        className="fixed inset-0 z-[9999] flex items-stretch justify-end"
         onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
       >
         <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onMouseDown={onClose} />
         <motion.div
-          initial={{ opacity: 0, x: -48 }}
+          initial={{ opacity: 0, x: 48 }}
           animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -48 }}
+          exit={{ opacity: 0, x: 48 }}
           transition={{ type: 'spring', damping: 28, stiffness: 350 }}
-          className="relative h-full w-full max-w-[720px] bg-[#090a0d] border-r border-white/10 shadow-[24px_0_60px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
+          className="relative h-full w-full max-w-[720px] bg-[#090a0d] border-l border-white/10 shadow-[-24px_0_60px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
           onMouseDown={e => e.stopPropagation()}
         >
           <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-yellow-500/50 to-transparent" />
@@ -488,13 +488,13 @@ function SuggestionDetailModal({
 
           {/* Comment Input */}
           {!isBlocked && (
-          <div className="shrink-0 px-5 py-3 border-t border-white/[0.06] flex items-center gap-2">
+          <div className="shrink-0 px-5 py-3 border-t border-white/[0.06] flex items-end gap-2">
             <button onClick={() => setCommentInput(value => `${value}${value && !value.endsWith(' ') ? ' ' : ''}@`)} className="rounded-lg p-2 text-emerald-400/70 hover:bg-emerald-400/10 hover:text-emerald-300" title="Mention a member">@</button>
-            <input
-              type="text"
+            <textarea
               value={commentInput}
+              rows={3}
               onChange={e => setCommentInput(e.target.value)}
-              onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') handleComment() }}
+              onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); handleComment() } }}
               placeholder="Share your thoughts… (Enter to send)"
               className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2.5 text-xs font-mona text-white placeholder-white/20 focus:outline-none focus:border-yellow-500/40 transition-colors"
             />
@@ -523,6 +523,7 @@ function SuggestionCard({
   workspaceId,
   members,
   onClick,
+  onVote,
 }: {
   suggestion: Suggestion
   currentUserId: string
@@ -530,15 +531,18 @@ function SuggestionCard({
   workspaceId: string
   members: SuggestionBoxProps['members']
   onClick: () => void
+  onVote: (suggestionId: string) => void
 }) {
   const statusCfg = STATUS_CONFIG[suggestion.status]
+  const voteCount = suggestion.votes.filter(vote => vote.vote_type === 'up').length
+  const hasVoted = suggestion.votes.some(vote => vote.user_id === currentUserId && vote.vote_type === 'up')
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       onClick={onClick}
-      className="group cursor-pointer border-b border-white/[0.06] px-4 py-5 hover:bg-yellow-400/[0.025] transition-all"
+      className="group cursor-pointer bg-white/[0.015] px-5 py-6 transition-all"
     >
       <div className="space-y-3">
         {/* Status + Category */}
@@ -558,7 +562,7 @@ function SuggestionCard({
 
         {/* Description preview */}
         {suggestion.description && (
-          <p className="text-[11px] font-mona text-white/40 line-clamp-2 leading-relaxed">{suggestion.description}</p>
+          <p className="text-[11px] font-mona text-white/40 line-clamp-4 leading-relaxed whitespace-pre-wrap">{suggestion.description}</p>
         )}
 
         {/* Footer */}
@@ -578,6 +582,8 @@ function SuggestionCard({
           </div>
 
           <div className="flex items-center gap-3">
+            <button onClick={(event) => { event.stopPropagation(); onVote(suggestion.id) }} className={`flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-mona transition ${hasVoted ? 'border-yellow-400/40 bg-yellow-400/10 text-yellow-200' : 'border-white/[0.08] text-white/45 hover:border-yellow-400/30 hover:text-yellow-200'}`} title="Vote for this suggestion"><span>▲</span> Vote {voteCount}</button>
+            {suggestion.assignee && <div className="h-6 w-6 overflow-hidden rounded-full border border-yellow-400/25" title={`Reviewer: ${suggestion.assignee.full_name}`}>{suggestion.assignee.avatar_url ? <img src={suggestion.assignee.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center text-[9px] text-yellow-100">{suggestion.assignee.full_name?.[0]}</span>}</div>}
             {/* Comments */}
             <div className="flex items-center gap-1 text-[10px] font-mona text-white/30">
               <MessageSquare className="w-3 h-3" /> {suggestion.comments.length}
@@ -599,6 +605,7 @@ export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, mem
   const [selectedSuggestion, setSelectedSuggestion] = useState<Suggestion | null>(null)
   const [filterStatus, setFilterStatus] = useState<SuggestionStatus | 'All'>('All')
   const [filterCategory, setFilterCategory] = useState<SuggestionCategory | 'All'>('All')
+  const [sortBy, setSortBy] = useState<'recent' | 'upvoted' | 'reviewer'>('recent')
   const [search, setSearch] = useState('')
   const isAuthority = currentUserRole === 'owner' || currentUserRole === 'admin'
 
@@ -619,34 +626,34 @@ export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, mem
   useEffect(() => { fetchSuggestions(true) }, [fetchSuggestions])
 
   const handleVote = async (suggestionId: string, voteType: 'up' | 'down') => {
+    const previous = suggestions
+    setSuggestions(prev => prev.map(s => {
+      if (s.id !== suggestionId) return s
+      const existing = s.votes.find(v => v.user_id === currentUserId)
+      const newVotes = existing
+        ? (existing.vote_type === voteType ? s.votes.filter(v => v.user_id !== currentUserId) : s.votes.map(v => v.user_id === currentUserId ? { ...v, vote_type: voteType } : v))
+        : [...s.votes, { user_id: currentUserId, vote_type: voteType }]
+      return { ...s, votes: newVotes }
+    }))
     try {
-      await fetch(`/api/workspaces/${workspaceId}/suggestions`, {
+      const response = await fetch(`/api/workspaces/${workspaceId}/suggestions`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'vote', id: suggestionId, vote_type: voteType }),
       })
-      setSuggestions(prev => prev.map(s => {
-        if (s.id !== suggestionId) return s
-        const existing = s.votes.find(v => v.user_id === currentUserId)
-        let newVotes: SuggestionVote[]
-        if (existing) {
-          if (existing.vote_type === voteType) {
-            newVotes = s.votes.filter(v => v.user_id !== currentUserId)
-          } else {
-            newVotes = s.votes.map(v => v.user_id === currentUserId ? { ...v, vote_type: voteType } : v)
-          }
-        } else {
-          newVotes = [...s.votes, { user_id: currentUserId, vote_type: voteType }]
-        }
-        return { ...s, votes: newVotes }
-      }))
-    } catch { toast.error('Vote failed') }
+      if (!response.ok) throw new Error('Vote failed')
+    } catch { setSuggestions(previous); toast.error('Vote failed') }
   }
 
   const filtered = suggestions
     .filter(s => filterStatus === 'All' || s.status === filterStatus)
     .filter(s => filterCategory === 'All' || s.category === filterCategory)
     .filter(s => !search || s.title.toLowerCase().includes(search.toLowerCase()) || s.description?.toLowerCase().includes(search.toLowerCase()))
+    .sort((a, b) => sortBy === 'upvoted'
+      ? b.votes.filter(v => v.vote_type === 'up').length - a.votes.filter(v => v.vote_type === 'up').length
+      : sortBy === 'reviewer'
+        ? Number(Boolean(b.assignee)) - Number(Boolean(a.assignee))
+        : new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
 
   // Stats for authority
   const stats = {
@@ -734,6 +741,11 @@ export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, mem
           <option value="All" className="bg-[#141414] text-white">All Categories</option>
           {CATEGORIES.map(c => <option key={c} value={c} className="bg-[#141414] text-white">{c}</option>)}
         </select>
+        <select value={sortBy} onChange={e => setSortBy(e.target.value as typeof sortBy)} className="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2.5 py-1.5 text-xs font-mona text-white/60 focus:outline-none">
+          <option value="recent" className="bg-[#141414] text-white">Recently Active</option>
+          <option value="upvoted" className="bg-[#141414] text-white">Most Upvoted</option>
+          <option value="reviewer" className="bg-[#141414] text-white">Assigned Reviewer</option>
+        </select>
       </div>
 
       {/* Content */}
@@ -761,7 +773,7 @@ export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, mem
             )}
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2">
             {filtered.map(s => (
               <SuggestionCard
                 key={s.id}
@@ -771,6 +783,7 @@ export function SuggestionBox({ workspaceId, currentUserId, currentUserRole, mem
                 workspaceId={workspaceId}
                 members={members}
                 onClick={() => setSelectedSuggestion(s)}
+                onVote={(suggestionId) => handleVote(suggestionId, 'up')}
               />
             ))}
           </div>
