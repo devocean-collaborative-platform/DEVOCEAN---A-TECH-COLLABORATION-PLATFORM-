@@ -2729,9 +2729,7 @@ export function TeamChat({
                     onClick={() => setSelectedThreadId(thread.id)}
                     className={`flex items-start gap-3 md:gap-4 py-5 transition-all cursor-pointer group ${threadView === 'grid' ? 'border-b border-white/[0.06]' : ''} hover:bg-cyan-400/[0.025]`}
                   >
-                    <div className="w-8 h-8 md:w-10 md:h-10 rounded-lg bg-cyan-400/10 border border-cyan-400/15 text-cyan-200 flex items-center justify-center shrink-0 font-lexend font-bold text-[12px] md:text-[14px] mt-0.5">
-                      #
-                    </div>
+                    <div className="w-2 h-2 rounded-full bg-cyan-400/60 mt-2.5 shrink-0" />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between mb-1">
                         <div className="flex items-center gap-2 md:gap-3">
@@ -2998,11 +2996,8 @@ export function TeamChat({
                 return (
                   <>
                     {/* Header/Banner */}
-                    <div className="p-4 px-5 bg-cyan-500/5 border-b border-cyan-500/10 relative overflow-hidden shrink-0 md:absolute md:inset-y-0 md:left-0 md:w-[30%] md:overflow-y-auto md:border-b-0 md:border-r md:border-cyan-500/10 md:px-6">
+                    <div className="p-4 px-5 bg-cyan-500/5 border-b border-cyan-500/10 relative overflow-hidden shrink-0 md:px-6">
                       <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20 md:hidden" aria-hidden="true" />
-                      <div className="absolute top-0 right-0 p-6 opacity-[0.03] pointer-events-none">
-                        <Hash className="w-20 h-20 text-cyan-500" />
-                      </div>
                       <div className="flex items-center justify-between mb-2.5 relative z-10">
                         <div className="flex items-center gap-2 text-cyan-500 font-jetbrains text-[9px] uppercase tracking-[0.2em] font-bold">
                           <MessageSquare className="w-3 h-3" />
@@ -3035,7 +3030,7 @@ export function TeamChat({
                     })()}
 
                     {/* Replies Area */}
-                    <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 space-y-px p-4 custom-scrollbar bg-gradient-to-b from-[#0A0A0A] to-[#050505] md:ml-[30%] md:mr-64">
+                    <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 space-y-px p-4 custom-scrollbar bg-gradient-to-b from-[#0A0A0A] to-[#050505]">
                       {replies.length === 0 ? (
                         <div className="py-20 text-center">
                           <div className="w-12 h-12 rounded-2xl bg-white/3 border border-white/6 flex items-center justify-center mx-auto mb-4">
@@ -3073,7 +3068,7 @@ export function TeamChat({
                     </div>
 
                     {/* Input Footer */}
-                    <div className="p-4 px-5 bg-[#080808] border-t border-white/5 shrink-0 md:ml-[30%] md:mr-64 md:px-6">
+                    <div className="p-4 px-5 bg-[#080808] border-t border-white/5 shrink-0 md:px-6">
                       <div className="bg-white/3 border border-white/8 rounded-2xl p-2.5 flex flex-col gap-2 focus-within:border-cyan-500/30 transition-colors">
                         <textarea
                           value={threadMessage}
@@ -3092,7 +3087,7 @@ export function TeamChat({
                         </div>
                       </div>
                     </div>
-                    <aside className="absolute inset-y-0 right-0 hidden w-64 border-l border-white/[0.07] bg-[#0a0c10] p-5 md:block">
+                    <aside className="hidden">
                       <p className="font-jetbrains text-[9px] uppercase tracking-[.18em] text-cyan-200/60">Thread details</p>
                       <h4 className="mt-4 font-lexend text-sm text-white">Discussion workflow</h4>
                       <div className="mt-4 space-y-4 text-[11px] font-mona">

@@ -1164,6 +1164,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
             exit={isMobile ? { y: '100%' } : { x: '100%' }} 
             transition={{ type: 'spring', damping: 28, stiffness: 200 }} 
             className="fixed right-0 top-0 z-[81] h-full w-full max-w-sm flex flex-col border-l border-white/10 bg-[#120d10] shadow-2xl max-sm:top-auto max-sm:bottom-0 max-sm:h-[70vh] max-sm:max-w-none max-sm:rounded-t-2xl"
+            data-lenis-prevent
           >
             <div className="shrink-0 mb-2 flex items-center justify-between p-6 pb-2">
               <div>
@@ -1176,7 +1177,9 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
             </div>
             
             <div 
-              className="flex-1 overflow-y-auto p-6 pt-2 space-y-4 touch-pan-y"
+              className="flex-1 overflow-y-auto p-6 pt-2 space-y-4 touch-pan-y overscroll-contain"
+              style={{ overscrollBehavior: 'contain' }}
+              data-lenis-prevent
               onScroll={(e) => {
                 const target = e.currentTarget;
                 if (target.scrollHeight - target.scrollTop <= target.clientHeight + 100) {

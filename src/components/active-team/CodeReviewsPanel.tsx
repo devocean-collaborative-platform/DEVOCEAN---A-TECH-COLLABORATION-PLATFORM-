@@ -142,15 +142,105 @@ export function CodeReviewsPanel({
       ) : selectedReview ? (
         <div className="space-y-4">
           <button onClick={() => setSelectedId(null)} className="inline-flex items-center gap-2 text-xs text-white/50 hover:text-white transition-colors"><ArrowLeft className="w-4 h-4" /> All reviews</button>
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,.8fr)] gap-4 items-start">
-            <section className="rounded-lg border border-white/10 bg-[#0d1117] overflow-hidden min-w-0 min-h-[640px]">
-              <div className="p-4 md:p-5 border-b border-white/10 flex items-start justify-between gap-3">
-                <div className="min-w-0"><div className="flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-widest text-violet-300"><GitPullRequest className="w-4 h-4" /> PR #{selectedPayload?.prNumber || 'snippet'} <span className="text-white/30 normal-case tracking-normal">{selectedPayload?.branch || 'team review'}</span></div><h4 className="mt-2 text-base md:text-xl font-lexend font-semibold text-white break-words">{selectedPayload?.title || 'Code review'}</h4></div>
-                {selectedPayload?.githubPrUrl && <a href={selectedPayload.githubPrUrl} target="_blank" rel="noreferrer" className="shrink-0 p-2 rounded-lg bg-white/5 text-white/50 hover:text-white"><ExternalLink className="w-4 h-4" /></a>}
+
+          {/* Code Diff Panel — full width, split into removed (left) + added (right) */}
+          <section className="rounded-lg border border-white/10 bg-[#0d1117] overflow-hidden w-full">
+            <div className="p-4 md:p-5 border-b border-white/10 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-widest text-violet-300">
+                  <GitPullRequest className="w-4 h-4" /> PR #{selectedPayload?.prNumber || 'snippet'}
+                  <span className="text-white/30 normal-case tracking-normal">{selectedPayload?.branch || 'team review'}</span>
+                </div>
+                <h4 className="mt-2 text-base md:text-xl font-lexend font-semibold text-white break-words">{selectedPayload?.title || 'Code review'}</h4>
               </div>
-              <div className="grid grid-cols-3 gap-px bg-white/10 border-b border-white/10"><div className="bg-[#0d1117] p-3"><p className="text-[9px] text-white/35 uppercase tracking-widest">Files</p><p className="mt-1 text-lg font-semibold text-white">{diffData?.stats?.changed_files ?? '—'}</p></div><div className="bg-[#0d1117] p-3"><p className="text-[9px] text-emerald-300/60 uppercase tracking-widest">Added</p><p className="mt-1 text-lg font-semibold text-emerald-300">+{diffData?.stats?.additions ?? '—'}</p></div><div className="bg-[#0d1117] p-3"><p className="text-[9px] text-red-300/60 uppercase tracking-widest">Removed</p><p className="mt-1 text-lg font-semibold text-red-300">-{diffData?.stats?.deletions ?? '—'}</p></div></div>
-              <div className="p-3 md:p-4 space-y-3 max-h-[58vh] overflow-y-auto">{diffLoading ? <p className="py-12 text-center text-xs text-white/40">Loading pull request diff…</p> : diffData?.files?.length ? diffData.files.map((file: any) => <div key={file.filename} className="rounded-xl border border-white/10 overflow-hidden"><div className="flex items-center justify-between gap-3 px-3 py-2 bg-white/[.03]"><span className="flex items-center gap-2 min-w-0 text-xs text-white/75"><FileCode2 className="w-4 h-4 shrink-0 text-violet-300" /><span className="truncate">{file.filename}</span></span><span className="shrink-0 font-mono text-[10px]"><b className="text-emerald-300">+{file.additions}</b> <b className="text-red-300">-{file.deletions}</b></span></div>{file.patch && <pre className="overflow-x-auto p-3 text-[11px] leading-relaxed font-mono bg-[#07090c]">{file.patch.split('\n').map((line: string, i: number) => <code key={i} className={`block whitespace-pre ${line.startsWith('+') && !line.startsWith('+++') ? 'text-emerald-300 bg-emerald-400/5' : line.startsWith('-') && !line.startsWith('---') ? 'text-red-300 bg-red-400/5' : line.startsWith('@@') ? 'text-violet-300' : 'text-white/55'}`}>{line}</code>)}</pre>}</div>) : <p className="py-12 text-center text-xs text-white/35">This review is a snippet review. Add a GitHub PR URL to enable file-level diffs.</p>}</div>
-            </section>
+              {selectedPayload?.githubPrUrl && (
+                <a href={selectedPayload.githubPrUrl} target="_blank" rel="noreferrer" className="shrink-0 p-2 rounded-lg bg-white/5 text-white/50 hover:text-white">
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              )}
+            </div>
+
+            {/* Stats bar */}
+            <div className="grid grid-cols-3 gap-px bg-white/10 border-b border-white/10">
+              <div className="bg-[#0d1117] p-3"><p className="text-[9px] text-white/35 uppercase tracking-widest">Files</p><p className="mt-1 text-lg font-semibold text-white">{diffData?.stats?.changed_files ?? '—'}</p></div>
+              <div className="bg-[#0d1117] p-3"><p className="text-[9px] text-emerald-300/60 uppercase tracking-widest">Added</p><p className="mt-1 text-lg font-semibold text-emerald-300">+{diffData?.stats?.additions ?? '—'}</p></div>
+              <div className="bg-[#0d1117] p-3"><p className="text-[9px] text-red-300/60 uppercase tracking-widest">Removed</p><p className="mt-1 text-lg font-semibold text-red-300">-{diffData?.stats?.deletions ?? '—'}</p></div>
+            </div>
+
+            {/* Split-pane diff: removed on left, added on right */}
+            {diffLoading ? (
+              <p className="py-12 text-center text-xs text-white/40">Loading pull request diff…</p>
+            ) : diffData?.files?.length ? (
+              <div className="space-y-3 p-3 md:p-4">
+                {diffData.files.map((file: any) => {
+                  const removedLines = file.patch ? file.patch.split('\n').filter((l: string) => l.startsWith('-') && !l.startsWith('---')) : []
+                  const addedLines = file.patch ? file.patch.split('\n').filter((l: string) => l.startsWith('+') && !l.startsWith('+++')) : []
+                  return (
+                    <div key={file.filename} className="rounded-xl border border-white/10 overflow-hidden">
+                      <div className="flex items-center justify-between gap-3 px-3 py-2 bg-white/[.03]">
+                        <span className="flex items-center gap-2 min-w-0 text-xs text-white/75">
+                          <FileCode2 className="w-4 h-4 shrink-0 text-violet-300" />
+                          <span className="truncate">{file.filename}</span>
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px]">
+                          <b className="text-emerald-300">+{file.additions}</b> <b className="text-red-300">-{file.deletions}</b>
+                        </span>
+                      </div>
+                      {file.patch ? (
+                        <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.06] bg-[#07090c]">
+                          {/* Removed lines — left pane */}
+                          <div className="flex flex-col overflow-hidden">
+                            <div className="px-3 py-1.5 bg-red-500/5 border-b border-red-500/10 flex items-center gap-2">
+                              <span className="w-2 h-2 rounded-full bg-red-400/60" />
+                              <span className="text-[9px] font-bold font-jetbrains uppercase tracking-widest text-red-300/60">Removed</span>
+                              <span className="ml-auto text-[9px] font-mono text-red-300/40">{removedLines.length} lines</span>
+                            </div>
+                            <div className="overflow-y-auto max-h-[320px] custom-scrollbar">
+                              <pre className="p-3 text-[11px] leading-relaxed font-mono">
+                                {removedLines.length > 0
+                                  ? removedLines.map((line: string, i: number) => (
+                                      <code key={i} className="block whitespace-pre text-red-300 bg-red-400/5">{line}</code>
+                                    ))
+                                  : <code className="text-white/20 italic">No removed lines</code>
+                                }
+                              </pre>
+                            </div>
+                          </div>
+                          {/* Added lines — right pane */}
+                          <div className="flex flex-col overflow-hidden">
+                            <div className="px-3 py-1.5 bg-emerald-500/5 border-b border-emerald-500/10 flex items-center gap-2">
+                              <span className="w-2 h-2 rounded-full bg-emerald-400/60" />
+                              <span className="text-[9px] font-bold font-jetbrains uppercase tracking-widest text-emerald-300/60">Added</span>
+                              <span className="ml-auto text-[9px] font-mono text-emerald-300/40">{addedLines.length} lines</span>
+                            </div>
+                            <div className="overflow-y-auto max-h-[320px] custom-scrollbar">
+                              <pre className="p-3 text-[11px] leading-relaxed font-mono">
+                                {addedLines.length > 0
+                                  ? addedLines.map((line: string, i: number) => (
+                                      <code key={i} className="block whitespace-pre text-emerald-300 bg-emerald-400/5">{line}</code>
+                                    ))
+                                  : <code className="text-white/20 italic">No added lines</code>
+                                }
+                              </pre>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-4 text-center bg-[#050505]">
+                          <span className="font-mona text-xs text-white/30 italic">Binary or large file. Diff not available.</span>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <p className="py-12 text-center text-xs text-white/35">This review is a snippet review. Add a GitHub PR URL to enable file-level diffs.</p>
+            )}
+          </section>
+
+          {/* Review Card — below, full width */}
+          <div className="w-full">
             <CodeReviewRequestCard message={selectedReview} currentUserId={currentUserId} members={members} workspaceId={workspace.id} />
           </div>
         </div>

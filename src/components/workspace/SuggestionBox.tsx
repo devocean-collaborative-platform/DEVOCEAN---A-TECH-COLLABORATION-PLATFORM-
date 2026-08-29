@@ -277,6 +277,12 @@ function SuggestionDetailModal({
   const canChangeStatus = isAuthority || isCreator || isAssignee
 
   useEffect(() => {
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previousOverflow }
+  }, [])
+
+  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [comments])
 
@@ -358,8 +364,9 @@ function SuggestionDetailModal({
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: 48 }}
           transition={{ type: 'spring', damping: 28, stiffness: 350 }}
-          className="relative h-full w-full max-w-[720px] bg-[#090a0d] border-l border-white/10 shadow-[-24px_0_60px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
+          className="relative h-full w-full max-w-[900px] bg-[#090a0d] border-l border-white/10 shadow-[-24px_0_60px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
           onMouseDown={e => e.stopPropagation()}
+          data-lenis-prevent
         >
           <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-yellow-500/50 to-transparent" />
 
@@ -375,138 +382,161 @@ function SuggestionDetailModal({
                 </span>
               </div>
               <h2 className="font-lexend font-bold text-base text-white leading-snug">{suggestion.title}</h2>
-              <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                <p className="text-[11px] font-mona text-white/30">
-                  By {suggestion.creator?.full_name || 'Unknown'} · {formatDistanceToNow(new Date(suggestion.created_at), { addSuffix: true })}
-                </p>
-                {suggestion.assignee && (
-                  <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08]">
-                    <span className="text-[10px] font-mona text-white/30">Reviewer</span>
-                    <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 border border-white/[0.15] bg-white/[0.06]">
-                      {suggestion.assignee.avatar_url ? (
-                        <img src={suggestion.assignee.avatar_url} alt={suggestion.assignee.full_name} className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-[8px] font-bold text-white/50">
-                          {suggestion.assignee.full_name?.[0]?.toUpperCase() || '?'}
-                        </div>
-                      )}
-                    </div>
-                    <span className="text-[11px] font-mona font-semibold text-white/70">{suggestion.assignee.full_name}</span>
-                  </div>
-                )}
-              </div>
             </div>
             <button onClick={onClose} className="shrink-0 p-1.5 rounded-lg bg-white/[0.04] border border-white/[0.06] text-white/40 hover:text-white transition-all">
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto min-h-0">
-            {/* Description */}
-            {suggestion.description && (
-              <div className="px-5 py-4 border-b border-white/[0.04]">
-                <p className="text-sm font-mona text-white/60 leading-relaxed whitespace-pre-wrap break-words">{suggestion.description}</p>
-              </div>
-            )}
+          {/* Two-Pane Body */}
+          <div className="flex flex-1 min-h-0 overflow-hidden flex-col md:flex-row">
 
-            <div className="px-5 py-4 border-b border-white/[0.04] flex items-center gap-4">
-              {/* Status Actions — only creator, assignee, or authority */}
-              {canChangeStatus && !isBlocked && (
-                <div className="ml-auto flex items-center gap-2 flex-wrap">
-                  {!isAuthority && (
-                    <span className="text-[9px] font-mona text-white/25 italic mr-1">
-                      {isCreator ? 'Creator' : 'Reviewer'}
+            {/* LEFT PANE — Suggestion Details */}
+            <div className="flex flex-col md:w-[55%] border-b md:border-b-0 md:border-r border-white/[0.06] overflow-hidden max-h-[45%] md:max-h-none">
+              <div className="px-4 py-2 border-b border-white/[0.04] shrink-0">
+                <p className="text-[9px] font-jetbrains uppercase tracking-[.18em] text-yellow-300/60">Suggestion Details</p>
+              </div>
+              <div className="flex-1 overflow-y-auto custom-scrollbar" data-lenis-prevent>
+                {/* Meta */}
+                <div className="px-5 py-4 border-b border-white/[0.04]">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-[11px] font-mona text-white/30">
+                      By {suggestion.creator?.full_name || 'Unknown'} · {formatDistanceToNow(new Date(suggestion.created_at), { addSuffix: true })}
+                    </p>
+                    {suggestion.assignee && (
+                      <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08]">
+                        <span className="text-[10px] font-mona text-white/30">Reviewer</span>
+                        <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 border border-white/[0.15] bg-white/[0.06]">
+                          {suggestion.assignee.avatar_url ? (
+                            <img src={suggestion.assignee.avatar_url} alt={suggestion.assignee.full_name} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-[8px] font-bold text-white/50">
+                              {suggestion.assignee.full_name?.[0]?.toUpperCase() || '?'}
+                            </div>
+                          )}
+                        </div>
+                        <span className="text-[11px] font-mona font-semibold text-white/70">{suggestion.assignee.full_name}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Description */}
+                {suggestion.description && (
+                  <div className="px-5 py-4 border-b border-white/[0.04]">
+                    <p className="text-[10px] font-mona font-bold text-white/30 uppercase tracking-wider mb-2">Description</p>
+                    <p className="text-sm font-mona text-white/60 leading-relaxed whitespace-pre-wrap break-words">{suggestion.description}</p>
+                  </div>
+                )}
+
+                {/* Status Actions */}
+                <div className="px-5 py-4 border-b border-white/[0.04]">
+                  <p className="text-[10px] font-mona font-bold text-white/30 uppercase tracking-wider mb-3">Status</p>
+                  {canChangeStatus && !isBlocked ? (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {!isAuthority && (
+                        <span className="text-[9px] font-mona text-white/25 italic mr-1">
+                          {isCreator ? 'Creator' : 'Reviewer'}
+                        </span>
+                      )}
+                      <select
+                        value={status}
+                        onChange={e => handleStatusChange(e.target.value as SuggestionStatus)}
+                        disabled={changingStatus}
+                        className="bg-white/[0.04] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-xs font-mona text-white focus:outline-none focus:border-yellow-500/40"
+                      >
+                        {STATUSES.map(s => <option key={s} value={s} className="bg-[#141414] text-white">{s}</option>)}
+                      </select>
+                      {status === 'Approved' && isAuthority && (
+                        <button
+                          onClick={handleConvertToTask}
+                          disabled={converting}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-500/15 border border-purple-500/25 text-purple-400 text-xs font-mona font-bold hover:bg-purple-500/25 transition-all disabled:opacity-50"
+                        >
+                          {converting ? <Loader2 className="w-3 h-3 animate-spin" /> : <ArrowRight className="w-3 h-3" />}
+                          Convert to Task
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-mona font-bold ${statusCfg.color} ${statusCfg.bg} ${statusCfg.border}`}>
+                      {statusCfg.icon} {status}
                     </span>
                   )}
-                  <select
-                    value={status}
-                    onChange={e => handleStatusChange(e.target.value as SuggestionStatus)}
-                    disabled={changingStatus}
-                    className="bg-white/[0.04] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-xs font-mona text-white focus:outline-none focus:border-yellow-500/40"
+                </div>
+              </div>
+            </div>
+
+            {/* RIGHT PANE — Comments */}
+            <div className="flex flex-col md:w-[45%] overflow-hidden flex-1 min-h-0">
+              <div className="px-4 py-2 border-b border-white/[0.04] shrink-0 flex items-center justify-between">
+                <p className="text-[9px] font-jetbrains uppercase tracking-[.18em] text-emerald-300/60">Discussion</p>
+                <span className="text-[9px] font-mono text-white/30">{comments.length} comments</span>
+              </div>
+              <div className="flex-1 overflow-y-auto custom-scrollbar px-5 py-4 space-y-4" data-lenis-prevent>
+                {comments.length === 0 ? (
+                  <p className="text-xs font-mona text-white/20 italic">No comments yet. Start the discussion!</p>
+                ) : (
+                  comments.map(c => (
+                    <div key={c.id} className="relative flex gap-3 py-2 pl-3 before:absolute before:bottom-0 before:left-[24px] before:top-7 before:w-px before:bg-yellow-300/25 last:before:hidden">
+                      <div className="w-7 h-7 rounded-full overflow-hidden shrink-0 bg-white/[0.05] border border-white/[0.08]">
+                        {c.user?.avatar_url ? (
+                          <img src={c.user.avatar_url} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[10px] text-white/40 font-bold bg-gradient-to-br from-yellow-500/20 to-orange-500/20">
+                            {c.user?.full_name?.[0]?.toUpperCase() || '?'}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-baseline gap-2 mb-1">
+                          <span className="text-[11px] font-lexend font-bold text-white/80">{c.user?.full_name || 'Unknown'}
+                            {c.user_id === currentUserId && <span className="ml-1.5 text-[9px] text-yellow-400/60 font-normal">(you)</span>}
+                          </span>
+                          <span className="text-[9px] font-mona text-white/20">{formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}</span>
+                        </div>
+                        <div className="relative py-1 pr-8">
+                          <p className="text-xs font-mona text-white/65 leading-relaxed whitespace-pre-wrap break-words"><MentionText text={c.comment} /></p>
+                          {c.user_id === currentUserId && (
+                            <button
+                              onClick={() => handleDeleteComment(c.id)}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-red-400/50 hover:text-red-400 hover:bg-red-500/10 transition-all"
+                              title="Delete comment"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+                <div ref={bottomRef} />
+              </div>
+
+              {/* Comment Input */}
+              {!isBlocked && (
+                <div className="shrink-0 px-5 py-3 border-t border-white/[0.06] flex items-end gap-2">
+                  <button onClick={() => setCommentInput(value => `${value}${value && !value.endsWith(' ') ? ' ' : ''}@`)} className="rounded-lg p-2 text-emerald-400/70 hover:bg-emerald-400/10 hover:text-emerald-300" title="Mention a member">@</button>
+                  <textarea
+                    value={commentInput}
+                    rows={3}
+                    onChange={e => setCommentInput(e.target.value)}
+                    onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); handleComment() } }}
+                    placeholder="Share your thoughts… (Enter to send)"
+                    className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2.5 text-xs font-mona text-white placeholder-white/20 focus:outline-none focus:border-yellow-500/40 transition-colors"
+                  />
+                  <button
+                    onClick={handleComment}
+                    disabled={!commentInput.trim() || sendingComment}
+                    className="shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-yellow-500/20 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/30 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
                   >
-                    {STATUSES.map(s => <option key={s} value={s} className="bg-[#141414] text-white">{s}</option>)}
-                  </select>
-                  {status === 'Approved' && isAuthority && (
-                    <button
-                      onClick={handleConvertToTask}
-                      disabled={converting}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-500/15 border border-purple-500/25 text-purple-400 text-xs font-mona font-bold hover:bg-purple-500/25 transition-all disabled:opacity-50"
-                    >
-                      {converting ? <Loader2 className="w-3 h-3 animate-spin" /> : <ArrowRight className="w-3 h-3" />}
-                      Convert to Task
-                    </button>
-                  )}
+                    {sendingComment ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                  </button>
                 </div>
               )}
             </div>
-
-            {/* Comments */}
-            <div className="px-5 py-4 space-y-4">
-              <h4 className="text-[10px] font-mona font-bold text-white/30 uppercase tracking-wider">
-                Discussion ({comments.length})
-              </h4>
-              {comments.length === 0 ? (
-                <p className="text-xs font-mona text-white/20 italic">No comments yet. Start the discussion!</p>
-              ) : (
-                comments.map(c => (
-                  <div key={c.id} className="relative flex gap-3 py-2 pl-3 before:absolute before:bottom-0 before:left-[24px] before:top-7 before:w-px before:bg-yellow-300/25 last:before:hidden">
-                    <div className="w-7 h-7 rounded-full overflow-hidden shrink-0 bg-white/[0.05] border border-white/[0.08]">
-                      {c.user?.avatar_url ? (
-                        <img src={c.user.avatar_url} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-[10px] text-white/40 font-bold bg-gradient-to-br from-yellow-500/20 to-orange-500/20">
-                          {c.user?.full_name?.[0]?.toUpperCase() || '?'}
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-baseline gap-2 mb-1">
-                        <span className="text-[11px] font-lexend font-bold text-white/80">{c.user?.full_name || 'Unknown'}
-                          {c.user_id === currentUserId && <span className="ml-1.5 text-[9px] text-yellow-400/60 font-normal">(you)</span>}
-                        </span>
-                        <span className="text-[9px] font-mona text-white/20">{formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}</span>
-                      </div>
-                      <div className="relative py-1 pr-8">
-                        <p className="text-xs font-mona text-white/65 leading-relaxed whitespace-pre-wrap break-words"><MentionText text={c.comment} /></p>
-                        {c.user_id === currentUserId && (
-                          <button
-                            onClick={() => handleDeleteComment(c.id)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-red-400/50 hover:text-red-400 hover:bg-red-500/10 transition-all"
-                            title="Delete comment"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-              <div ref={bottomRef} />
-            </div>
           </div>
-
-          {/* Comment Input */}
-          {!isBlocked && (
-          <div className="shrink-0 px-5 py-3 border-t border-white/[0.06] flex items-end gap-2">
-            <button onClick={() => setCommentInput(value => `${value}${value && !value.endsWith(' ') ? ' ' : ''}@`)} className="rounded-lg p-2 text-emerald-400/70 hover:bg-emerald-400/10 hover:text-emerald-300" title="Mention a member">@</button>
-            <textarea
-              value={commentInput}
-              rows={3}
-              onChange={e => setCommentInput(e.target.value)}
-              onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); handleComment() } }}
-              placeholder="Share your thoughts… (Enter to send)"
-              className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2.5 text-xs font-mona text-white placeholder-white/20 focus:outline-none focus:border-yellow-500/40 transition-colors"
-            />
-            <button
-              onClick={handleComment}
-              disabled={!commentInput.trim() || sendingComment}
-              className="shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-yellow-500/20 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/30 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-            >
-              {sendingComment ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-            </button>
-          </div>
-          )}
         </motion.div>
       </motion.div>
     </AnimatePresence>,

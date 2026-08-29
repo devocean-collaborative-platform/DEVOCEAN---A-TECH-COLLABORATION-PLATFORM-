@@ -227,6 +227,13 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
   }
 
   useEffect(() => {
+    if (!showComments) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previousOverflow }
+  }, [showComments])
+
+  useEffect(() => {
     if (showComments) {
       fetchComments()
     }
