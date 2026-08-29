@@ -10,6 +10,7 @@ interface CodeReviewRequestCardProps {
   currentUserId: string
   members: any[]
   workspaceId: string
+  variant?: 'chat' | 'panel'
 }
 
 function SyntaxLine({ line }: { line: string }) {
@@ -34,7 +35,7 @@ function MentionText({ text }: { text: string }) {
     : <React.Fragment key={index}>{part}</React.Fragment>)}</>
 }
 
-export function CodeReviewRequestCard({ message, currentUserId, members, workspaceId }: CodeReviewRequestCardProps) {
+export function CodeReviewRequestCard({ message, currentUserId, members, workspaceId, variant = 'chat' }: CodeReviewRequestCardProps) {
   const { getToken } = useAuth()
   const [isExpanded, setIsExpanded] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -289,7 +290,12 @@ export function CodeReviewRequestCard({ message, currentUserId, members, workspa
   }
 
   return (
-    <div className="group relative w-full max-w-[85vw] sm:max-w-[420px] lg:max-w-[520px] min-w-0 rounded-lg bg-[#0A0A0A]/90 backdrop-blur-2xl overflow-hidden mt-2 shadow-2xl font-mona animate-in fade-in slide-in-from-bottom-4">
+    <div className={cn(
+      "group relative w-full min-w-0 rounded-lg bg-[#0A0A0A]/90 backdrop-blur-2xl overflow-hidden mt-2 shadow-2xl font-mona animate-in fade-in slide-in-from-bottom-4",
+      variant === 'panel'
+        ? "max-w-none"
+        : "max-w-[82vw] sm:max-w-[420px] lg:max-w-[520px]"
+    )}>
       {/* Dynamic Shine Layer */}
       <div className="absolute inset-0 bg-gradient-to-br from-white/5 via-transparent to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-1000 pointer-events-none" />
       

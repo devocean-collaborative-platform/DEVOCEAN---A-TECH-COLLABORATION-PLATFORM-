@@ -364,7 +364,7 @@ function SuggestionDetailModal({
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: 48 }}
           transition={{ type: 'spring', damping: 28, stiffness: 350 }}
-          className="relative h-full w-full max-w-[900px] bg-[#090a0d] border-l border-white/10 shadow-[-24px_0_60px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
+          className="relative h-full w-full max-w-[1120px] bg-[#090a0d] border-l border-white/10 shadow-[-24px_0_60px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
           onMouseDown={e => e.stopPropagation()}
           data-lenis-prevent
         >
@@ -392,7 +392,7 @@ function SuggestionDetailModal({
           <div className="flex flex-1 min-h-0 overflow-hidden flex-col md:flex-row">
 
             {/* LEFT PANE — Suggestion Details */}
-            <div className="flex flex-col md:w-[55%] border-b md:border-b-0 md:border-r border-white/[0.06] overflow-hidden max-h-[45%] md:max-h-none">
+            <div className="flex flex-col md:w-[52%] border-b md:border-b-0 md:border-r border-white/[0.06] overflow-hidden max-h-[45%] md:max-h-none">
               <div className="px-4 py-2 border-b border-white/[0.04] shrink-0">
                 <p className="text-[9px] font-jetbrains uppercase tracking-[.18em] text-yellow-300/60">Suggestion Details</p>
               </div>
@@ -468,7 +468,7 @@ function SuggestionDetailModal({
             </div>
 
             {/* RIGHT PANE — Comments */}
-            <div className="flex flex-col md:w-[45%] overflow-hidden flex-1 min-h-0">
+            <div className="flex flex-col md:w-[48%] overflow-hidden flex-1 min-h-0">
               <div className="px-4 py-2 border-b border-white/[0.04] shrink-0 flex items-center justify-between">
                 <p className="text-[9px] font-jetbrains uppercase tracking-[.18em] text-emerald-300/60">Discussion</p>
                 <span className="text-[9px] font-mono text-white/30">{comments.length} comments</span>

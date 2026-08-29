@@ -369,6 +369,13 @@ export function TeamChat({
   // Calling it again here would create a duplicate channel with the same name,
   // causing both subscriptions to tear each other down in a loop.
   useThreadReplies({ threadId: selectedThreadId })
+
+  useEffect(() => {
+    if (!selectedThreadId) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previousOverflow }
+  }, [selectedThreadId])
   // --- User Role is derived from props (currentUserRole) ---
 
   const rawSharedLinks: SharedLink[] = storeLinks[workspaceId] ?? []
@@ -2985,7 +2992,7 @@ export function TeamChat({
               initial={{ scale: 0.9, y: 20, opacity: 0 }}
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.9, y: 20, opacity: 0 }}
-              className="bg-[#050608] border border-cyan-500/20 w-full max-w-7xl h-[94dvh] md:h-[86vh] rounded-t-3xl md:rounded-3xl shadow-[0_32px_64px_-16px_rgba(6,182,212,0.15)] overflow-hidden flex flex-col relative font-lexend"
+              className="bg-[#050608] border border-cyan-500/20 w-full max-w-[1480px] h-[94dvh] md:h-[86vh] rounded-lg shadow-[0_32px_64px_-16px_rgba(6,182,212,0.15)] overflow-hidden flex flex-col md:grid md:grid-cols-[32%_46%_22%] relative font-lexend"
               onClick={(e) => e.stopPropagation()}
             >
               {(() => {
@@ -2995,106 +3002,116 @@ export function TeamChat({
 
                 return (
                   <>
-                    {/* Header/Banner */}
-                    <div className="p-4 px-5 bg-cyan-500/5 border-b border-cyan-500/10 relative overflow-hidden shrink-0 md:px-6">
-                      <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20 md:hidden" aria-hidden="true" />
-                      <div className="flex items-center justify-between mb-2.5 relative z-10">
-                        <div className="flex items-center gap-2 text-cyan-500 font-jetbrains text-[9px] uppercase tracking-[0.2em] font-bold">
+                    <button
+                      onClick={() => setSelectedThreadId(null)}
+                      className="absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.05] text-white/45 transition-all hover:border-white/15 hover:bg-white/[0.08] hover:text-white"
+                      aria-label="Close thread"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+
+                    {/* Left partition: original thread context */}
+                    <section className="flex min-h-0 flex-col overflow-hidden border-b border-cyan-500/10 bg-cyan-500/[0.035] md:border-b-0 md:border-r">
+                      <div className="shrink-0 px-5 pb-4 pt-5 md:px-6 md:pt-7">
+                        <div className="mb-4 flex items-center gap-2 text-cyan-300 font-jetbrains text-[9px] uppercase tracking-[0.22em] font-bold">
                           <MessageSquare className="w-3 h-3" />
                           Discussion Thread
                         </div>
-                        <button
-                          onClick={() => setSelectedThreadId(null)}
-                          className="w-7 h-7 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/40 hover:text-white transition-all transform active:scale-90"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
+                        <h3 className="font-lexend font-bold text-[18px] md:text-[22px] text-white leading-tight break-words">{thread.title}</h3>
                       </div>
-                      <h3 className="font-lexend font-bold text-[13px] md:text-[16px] text-white leading-tight mb-1.5 relative z-10">{thread.title}</h3>
-                      {thread.body && (
-                        <p className="font-mona text-[11px] md:text-[12.5px] text-white/40 leading-relaxed whitespace-pre-wrap break-words relative z-10">{thread.body}</p>
-                      )}
-                      <div className="relative z-10 mt-3 flex flex-wrap items-center gap-2">
-                        <span className={`rounded-md border px-2 py-1 font-jetbrains text-[9px] uppercase tracking-wider ${thread.workflow_status === 'resolved' ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200' : thread.workflow_status === 'converted_to_task' ? 'border-violet-400/25 bg-violet-400/10 text-violet-200' : 'border-cyan-400/25 bg-cyan-400/10 text-cyan-100'}`}>{thread.workflow_status?.replaceAll('_', ' ') || 'open'}</span>
-                        {thread.tags?.map(tag => <span key={tag} className="rounded bg-white/[0.06] px-1.5 py-1 font-jetbrains text-[9px] text-white/50">#{tag}</span>)}
-                        <div className="ml-auto flex flex-wrap gap-1.5">
-                          {thread.linked_task_id ? <button onClick={() => onTabChange?.('tasks')} className="flex items-center gap-1 rounded-lg border border-violet-400/25 bg-violet-400/10 px-2 py-1 text-[10px] font-lexend text-violet-100 hover:bg-violet-400/20"><CheckSquare className="h-3 w-3" /> View linked task</button> : <button onClick={() => convertThreadToTask(thread.id)} className="flex items-center gap-1 rounded-lg bg-cyan-500 px-2 py-1 text-[10px] font-lexend font-bold text-black hover:bg-cyan-300"><Plus className="h-3 w-3" /> Create task</button>}
-                          {thread.workflow_status !== 'resolved' && <button onClick={() => updateThreadWorkflow(thread.id, { workflow_status: 'resolved' })} className="rounded-lg border border-white/10 px-2 py-1 text-[10px] font-lexend text-white/60 hover:bg-white/10">Resolve</button>}
+                      <div className="flex-1 overflow-y-auto px-5 pb-5 md:px-6 custom-scrollbar" data-lenis-prevent>
+                        {thread.body && (
+                          <p className="font-mona text-[13px] md:text-[14px] text-white/55 leading-7 whitespace-pre-wrap break-words">{thread.body}</p>
+                        )}
+                        <div className="mt-5 flex flex-wrap items-center gap-2">
+                          <span className={`rounded-md border px-2.5 py-1.5 font-jetbrains text-[9px] uppercase tracking-wider ${thread.workflow_status === 'resolved' ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200' : thread.workflow_status === 'converted_to_task' ? 'border-violet-400/25 bg-violet-400/10 text-violet-200' : 'border-cyan-400/25 bg-cyan-400/10 text-cyan-100'}`}>{thread.workflow_status?.replaceAll('_', ' ') || 'open'}</span>
+                          {thread.tags?.map(tag => <span key={tag} className="rounded-md bg-white/[0.06] px-2 py-1.5 font-jetbrains text-[9px] text-white/55">#{tag}</span>)}
+                        </div>
+                        <div className="mt-5 flex flex-wrap gap-2">
+                          {thread.linked_task_id ? <button onClick={() => onTabChange?.('tasks')} className="flex items-center gap-1.5 rounded-lg border border-violet-400/25 bg-violet-400/10 px-3 py-2 text-[11px] font-lexend text-violet-100 hover:bg-violet-400/20"><CheckSquare className="h-3.5 w-3.5" /> View linked task</button> : <button onClick={() => convertThreadToTask(thread.id)} className="flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3 py-2 text-[11px] font-lexend font-bold text-black hover:bg-cyan-300"><Plus className="h-3.5 w-3.5" /> Create task</button>}
+                          {thread.workflow_status !== 'resolved' && <button onClick={() => updateThreadWorkflow(thread.id, { workflow_status: 'resolved' })} className="rounded-lg border border-white/10 px-3 py-2 text-[11px] font-lexend text-white/60 hover:bg-white/10">Resolve</button>}
+                        </div>
+                        {thread.decision_reply_id && (() => {
+                          const decision = replies.find(reply => reply.id === thread.decision_reply_id)
+                          return decision ? <div className="mt-5 rounded-lg border border-amber-400/20 bg-amber-400/[0.06] p-3"><div className="mb-1 flex items-center gap-1.5 text-[9px] font-jetbrains uppercase tracking-widest text-amber-200"><Sparkles className="h-3 w-3" /> Accepted decision</div><p className="font-mona text-[12px] leading-relaxed text-white/80 whitespace-pre-wrap break-words">{decision.content}</p></div> : null
+                        })()}
+                      </div>
+                    </section>
+
+                    {/* Middle partition: replies */}
+                    <section className="flex min-h-0 flex-1 flex-col overflow-hidden bg-gradient-to-b from-[#080808] to-[#050505]">
+                      <div className="shrink-0 border-b border-white/[0.06] px-5 py-4">
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="font-jetbrains text-[9px] uppercase tracking-[.18em] text-cyan-200/60">Replies</p>
+                          <span className="font-mono text-[10px] text-white/35">{replies.length} comments</span>
                         </div>
                       </div>
-                    </div>
-
-                    {thread.decision_reply_id && (() => {
-                      const decision = replies.find(reply => reply.id === thread.decision_reply_id)
-                      return decision ? <div className="mx-4 mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 md:ml-[calc(30%+1rem)] md:mr-64"><div className="mb-1 flex items-center gap-1.5 text-[9px] font-jetbrains uppercase tracking-widest text-amber-200"><Sparkles className="h-3 w-3" /> Accepted decision</div><p className="font-mona text-[12px] text-white/80">{decision.content}</p></div> : null
-                    })()}
-
-                    {/* Replies Area */}
-                    <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 space-y-px p-4 custom-scrollbar bg-gradient-to-b from-[#0A0A0A] to-[#050505]">
-                      {replies.length === 0 ? (
-                        <div className="py-20 text-center">
-                          <div className="w-12 h-12 rounded-2xl bg-white/3 border border-white/6 flex items-center justify-center mx-auto mb-4">
-                            <Reply className="w-5 h-5 text-white/20" />
-                          </div>
-                          <p className="font-mona text-[13px] text-white/20">No replies yet. Be the first to chime in!</p>
-                        </div>
-                      ) : (
-                        replies.map(reply => (
-                          <div key={reply.id} className="relative flex gap-3.5 py-3 pl-3 group before:absolute before:bottom-0 before:left-[22px] before:top-7 before:w-px before:rounded-full before:bg-cyan-300/20 last:before:hidden">
-                            <div className="shrink-0 transition-transform group-hover:scale-105">
-                              <Avatar
-                                src={reply.sender?.avatar_url}
-                                fallback={reply.sender?.full_name?.[0] || '?'}
-                                size="sm"
-                              />
+                      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-5 custom-scrollbar" data-lenis-prevent>
+                        {replies.length === 0 ? (
+                          <div className="py-20 text-center">
+                            <div className="w-12 h-12 rounded-lg bg-white/3 border border-white/6 flex items-center justify-center mx-auto mb-4">
+                              <Reply className="w-5 h-5 text-white/20" />
                             </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center justify-between mb-1.5 px-0.5">
-                                <span className="font-lexend font-semibold text-[11.5px] md:text-[13px] text-white/90">{reply.sender?.full_name}</span>
-                                <span className="font-mona text-[9px] md:text-[10px] text-white/20">{new Date(reply.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                            <p className="font-mona text-[13px] text-white/25">No replies yet.</p>
+                          </div>
+                        ) : (
+                          replies.map(reply => (
+                            <div key={reply.id} className="relative flex gap-4 py-4 pl-3 group before:absolute before:bottom-0 before:left-[24px] before:top-8 before:w-px before:rounded-full before:bg-cyan-300/20 last:before:hidden">
+                              <div className="shrink-0 transition-transform group-hover:scale-105">
+                                <Avatar
+                                  src={reply.sender?.avatar_url}
+                                  fallback={reply.sender?.full_name?.[0] || '?'}
+                                  size="sm"
+                                />
                               </div>
-                              <div className="py-1 pr-3">
-                                <div className="font-mona text-[11.5px] md:text-[12.5px] text-white/80 whitespace-pre-wrap leading-relaxed"><ChatTextContent text={reply.content} /></div>
-                                <div className="mt-2 flex flex-wrap gap-2 opacity-0 transition-opacity group-hover:opacity-100">
-                                  {!thread.decision_reply_id && <button onClick={() => updateThreadWorkflow(thread.id, { decision_reply_id: reply.id })} className="text-[9px] font-jetbrains text-amber-200/75 hover:text-amber-100">Pin as decision</button>}
-                                  {thread.linked_task_id && <button onClick={() => addReplyAsSubtask(thread.id, reply.content)} className="text-[9px] font-jetbrains text-cyan-200/75 hover:text-cyan-100">Add as subtask</button>}
-                                  {(reply.sender_id === currentUserId || members.some(member => member.user_id === currentUserId && (member.role === 'owner' || member.role === 'admin'))) && <button onClick={() => deleteThreadReply(thread.id, reply.id)} className="text-[9px] font-jetbrains text-red-300/75 hover:text-red-200">Delete</button>}
+                              <div className="flex-1 min-w-0">
+                                <div className="mb-1.5 flex items-center justify-between gap-3">
+                                  <span className="font-lexend font-semibold text-[12px] md:text-[14px] text-white/90">{reply.sender?.full_name}</span>
+                                  <span className="shrink-0 font-mona text-[9px] md:text-[10px] text-white/25">{new Date(reply.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                </div>
+                                <div className="py-1 pr-3">
+                                  <div className="font-mona text-[12.5px] md:text-[13.5px] text-white/80 whitespace-pre-wrap leading-7 break-words"><ChatTextContent text={reply.content} /></div>
+                                  <div className="mt-2 flex flex-wrap gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+                                    {!thread.decision_reply_id && <button onClick={() => updateThreadWorkflow(thread.id, { decision_reply_id: reply.id })} className="text-[9px] font-jetbrains text-amber-200/75 hover:text-amber-100">Pin as decision</button>}
+                                    {thread.linked_task_id && <button onClick={() => addReplyAsSubtask(thread.id, reply.content)} className="text-[9px] font-jetbrains text-cyan-200/75 hover:text-cyan-100">Add as subtask</button>}
+                                    {(reply.sender_id === currentUserId || members.some(member => member.user_id === currentUserId && (member.role === 'owner' || member.role === 'admin'))) && <button onClick={() => deleteThreadReply(thread.id, reply.id)} className="text-[9px] font-jetbrains text-red-300/75 hover:text-red-200">Delete</button>}
+                                  </div>
                                 </div>
                               </div>
                             </div>
+                          ))
+                        )}
+                      </div>
+                      <div className="shrink-0 border-t border-white/5 bg-[#080808] px-5 py-4">
+                        <div className="bg-white/3 border border-white/8 rounded-lg p-2.5 flex flex-col gap-2 focus-within:border-cyan-500/30 transition-colors">
+                          <textarea
+                            value={threadMessage}
+                            onChange={e => setThreadMessage(e.target.value)}
+                            placeholder="Write a reply..."
+                            className="w-full bg-transparent border-none outline-none font-mona text-[13px] text-white px-3 py-1.5 resize-none min-h-[64px] max-h-[140px] custom-scrollbar"
+                          />
+                          <div className="flex justify-end">
+                            <button
+                              onClick={handleSendThreadReply}
+                              disabled={threadIsSending || !threadMessage.trim()}
+                              className="h-8 px-4 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-30 disabled:hover:bg-cyan-600 text-[11px] font-lexend font-bold text-white rounded-lg transition-all shadow-lg shadow-cyan-500/10 active:scale-95"
+                            >
+                              {threadIsSending ? 'Sending...' : 'Reply'}
+                            </button>
                           </div>
-                        ))
-                      )}
-                    </div>
-
-                    {/* Input Footer */}
-                    <div className="p-4 px-5 bg-[#080808] border-t border-white/5 shrink-0 md:px-6">
-                      <div className="bg-white/3 border border-white/8 rounded-2xl p-2.5 flex flex-col gap-2 focus-within:border-cyan-500/30 transition-colors">
-                        <textarea
-                          value={threadMessage}
-                          onChange={e => setThreadMessage(e.target.value)}
-                          placeholder="Write a reply..."
-                          className="w-full bg-transparent border-none outline-none font-mona text-[13px] text-white px-3 py-1.5 resize-none min-h-[50px] max-h-[120px] custom-scrollbar"
-                        />
-                        <div className="flex justify-end">
-                          <button
-                            onClick={handleSendThreadReply}
-                            disabled={threadIsSending || !threadMessage.trim()}
-                            className="h-8 px-4 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-30 disabled:hover:bg-cyan-600 text-[11px] font-lexend font-bold text-white rounded-lg transition-all shadow-lg shadow-cyan-500/10 active:scale-95"
-                          >
-                            {threadIsSending ? 'Sending...' : 'Reply'}
-                          </button>
                         </div>
                       </div>
-                    </div>
-                    <aside className="hidden">
+                    </section>
+
+                    {/* Right partition: workflow metadata */}
+                    <aside className="hidden min-h-0 overflow-y-auto border-l border-white/[0.06] bg-[#080b10] p-5 md:block custom-scrollbar" data-lenis-prevent>
                       <p className="font-jetbrains text-[9px] uppercase tracking-[.18em] text-cyan-200/60">Thread details</p>
-                      <h4 className="mt-4 font-lexend text-sm text-white">Discussion workflow</h4>
-                      <div className="mt-4 space-y-4 text-[11px] font-mona">
-                        <div className="flex items-center justify-between text-white/45"><span>Status</span><span className="rounded bg-cyan-400/10 px-2 py-1 text-cyan-100">{thread.workflow_status?.replaceAll('_', ' ') || 'Open'}</span></div>
-                        <div className="flex items-center justify-between text-white/45"><span>Replies</span><span className="text-white/85">{thread.reply_count}</span></div>
-                        <div className="border-t border-white/[0.06] pt-4"><p className="mb-2 text-[9px] uppercase tracking-wider text-white/35">Tags</p><div className="flex flex-wrap gap-1">{thread.tags?.length ? thread.tags.map(tag => <span key={tag} className="rounded bg-white/[0.06] px-1.5 py-1 text-white/60">#{tag}</span>) : <span className="text-white/25">No tags</span>}</div></div>
-                        <div className="border-t border-white/[0.06] pt-4"><p className="mb-2 text-[9px] uppercase tracking-wider text-white/35">Participants</p><div className="flex -space-x-2">{[members.find(member => member.user_id === thread.created_by), ...members.filter(member => member.user_id !== thread.created_by).slice(0, 4)].filter(Boolean).map((member: any) => <Avatar key={member.user_id} src={member.user?.avatar_url} fallback={member.user?.full_name?.[0] || '?'} size="sm" className="border-2 border-[#0a0c10]" />)}</div></div>
+                      <h4 className="mt-5 font-lexend text-base text-white">Discussion workflow</h4>
+                      <div className="mt-5 space-y-5 text-[12px] font-mona">
+                        <div className="flex items-center justify-between gap-4 text-white/45"><span>Status</span><span className="rounded-md bg-cyan-400/10 px-2.5 py-1.5 text-cyan-100">{thread.workflow_status?.replaceAll('_', ' ') || 'Open'}</span></div>
+                        <div className="flex items-center justify-between gap-4 text-white/45"><span>Replies</span><span className="text-white/85">{thread.reply_count}</span></div>
+                        <div className="border-t border-white/[0.06] pt-5"><p className="mb-3 text-[9px] uppercase tracking-wider text-white/35">Tags</p><div className="flex flex-wrap gap-1.5">{thread.tags?.length ? thread.tags.map(tag => <span key={tag} className="rounded-md bg-white/[0.06] px-2 py-1.5 text-white/60">#{tag}</span>) : <span className="text-white/25">No tags</span>}</div></div>
+                        <div className="border-t border-white/[0.06] pt-5"><p className="mb-3 text-[9px] uppercase tracking-wider text-white/35">Participants</p><div className="flex -space-x-2">{[members.find(member => member.user_id === thread.created_by), ...members.filter(member => member.user_id !== thread.created_by).slice(0, 5)].filter(Boolean).map((member: any) => <Avatar key={member.user_id} src={member.user?.avatar_url} fallback={member.user?.full_name?.[0] || '?'} size="sm" className="border-2 border-[#0a0c10]" />)}</div></div>
                       </div>
                     </aside>
                   </>

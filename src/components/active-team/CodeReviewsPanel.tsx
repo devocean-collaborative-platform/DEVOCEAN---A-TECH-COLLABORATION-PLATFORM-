@@ -241,7 +241,7 @@ export function CodeReviewsPanel({
 
           {/* Review Card — below, full width */}
           <div className="w-full">
-            <CodeReviewRequestCard message={selectedReview} currentUserId={currentUserId} members={members} workspaceId={workspace.id} />
+            <CodeReviewRequestCard message={selectedReview} currentUserId={currentUserId} members={members} workspaceId={workspace.id} variant="panel" />
           </div>
         </div>
       ) : (
@@ -319,4 +319,3 @@ export function CodeReviewsPanel({
     </div>
   )
 }
-
