@@ -46,6 +46,11 @@ export function CreateOpinionModal({ isOpen, onClose, profile }: CreateOpinionMo
   const [body, setBody] = useState('')
   const [category, setCategory] = useState<string>('')
   
+  // Dev Signals
+  const [signalType, setSignalType] = useState<'general' | 'blocker' | 'experiment' | 'co-builder' | 'progress' | 'build-log'>('general')
+  const [techRequirements, setTechRequirements] = useState<string[]>([])
+  const [techInput, setTechInput] = useState('')
+  
   // Image handling
   const [images, setImages] = useState<string[]>([])
   const [isUploading, setIsUploading] = useState(false)
@@ -145,13 +150,38 @@ export function CreateOpinionModal({ isOpen, onClose, profile }: CreateOpinionMo
 
   const filteredTags = COMMON_TAGS.filter(t => t.includes(tagInput.toLowerCase()) && !hashtags.includes(t))
 
+  // Tech logic
+  const handleTechKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault()
+      addTech(techInput)
+    }
+  }
+
+  const addTech = (tech: string) => {
+    const cleaned = tech.trim()
+    if (!cleaned) return
+    if (techRequirements.length >= 5) {
+      toast.error('Maximum 5 tech requirements allowed')
+      return
+    }
+    if (!techRequirements.includes(cleaned)) {
+      setTechRequirements(prev => [...prev, cleaned])
+    }
+    setTechInput('')
+  }
+  
+  const removeTech = (techToRemove: string) => {
+    setTechRequirements(prev => prev.filter(t => t !== techToRemove))
+  }
+
   // Submit
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     
     const trimmedBody = body.trim()
     if (trimmedBody.length < 20 || trimmedBody.length > 3000) {
-      toast.error('Opinion must be between 20 and 3000 characters.')
+      toast.error('Post must be between 20 and 3000 characters.')
       return
     }
     
@@ -173,7 +203,9 @@ export function CreateOpinionModal({ isOpen, onClose, profile }: CreateOpinionMo
           category,
           hashtags,
           link_urls: links.map(l => l.url),
-          image_urls: images
+          image_urls: images,
+          signal_type: signalType,
+          tech_requirements: signalType === 'co-builder' ? techRequirements : null
         })
       })
 
@@ -183,22 +215,24 @@ export function CreateOpinionModal({ isOpen, onClose, profile }: CreateOpinionMo
         if (data.error === 'GO TO PROFILE AND FILL INFO FIRST') {
           toast.warning('Please go to your profile and set up your role first!', { duration: 5000 })
         } else {
-          toast.warning(data.error || 'Your account is restricted from sharing opinions.', { duration: 5000 })
+          toast.warning(data.error || 'Your account is restricted from sharing posts.', { duration: 5000 })
         }
         return
       }
 
       if (!res.ok) {
         const errData = await res.json()
-        throw new Error(errData.error || 'Failed to share opinion.')
+        throw new Error(errData.error || 'Failed to share post.')
       }
 
-      toast.success('Opinion published instantly!')
+      toast.success('Post published to Build Feed!')
       
       // Reset form
       setTitle('')
       setBody('')
       setCategory('')
+      setSignalType('general')
+      setTechRequirements([])
       setImages([])
       setLinks([])
       setHashtags([])
@@ -212,14 +246,14 @@ export function CreateOpinionModal({ isOpen, onClose, profile }: CreateOpinionMo
       onClose()
     } catch (error: any) {
       console.error(error)
-      toast.error(error.message || 'Failed to share opinion. Please try again.')
+      toast.error(error.message || 'Failed to share post. Please try again.')
     } finally {
       setIsSubmitting(false)
     }
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Create Opinion" width="lg">
+    <Modal isOpen={isOpen} onClose={onClose} title="Share to Build Feed" width="lg">
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         
         {/* User Info Row */}
@@ -244,9 +278,61 @@ export function CreateOpinionModal({ isOpen, onClose, profile }: CreateOpinionMo
           </div>
         </div>
 
+        {/* Signal Type Selection */}
+        <div className="flex flex-col gap-3">
+          <label className="text-[10px] font-mona font-bold text-white/40 tracking-widest uppercase">Post Type *</label>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { id: 'general', label: 'General' },
+              { id: 'blocker', label: 'Blocker' },
+              { id: 'experiment', label: 'Experiment' },
+              { id: 'co-builder', label: 'Looking for Co-builder' },
+              { id: 'progress', label: 'Progress Drop' },
+              { id: 'build-log', label: 'Build Log' }
+            ].map(type => (
+              <button
+                type="button"
+                key={type.id}
+                onClick={() => setSignalType(type.id as any)}
+                className={`px-3 py-1.5 rounded-full text-xs font-mona transition-colors border ${
+                  signalType === type.id
+                    ? 'bg-blue-500/20 border-blue-500/40 text-blue-300 font-semibold'
+                    : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80'
+                }`}
+              >
+                {type.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Tech Requirements (only if co-builder) */}
+        {signalType === 'co-builder' && (
+          <div className="flex flex-col gap-2 p-3 rounded-lg border border-blue-500/20 bg-blue-500/5">
+            <label className="text-[10px] font-mona font-bold text-blue-400/80 tracking-widest uppercase">Tech Stack Required</label>
+            <div className="flex flex-wrap gap-2 mb-1">
+              {techRequirements.map(tech => (
+                <span key={tech} className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-500/20 text-blue-300 text-xs rounded border border-blue-500/30">
+                  {tech}
+                  <button type="button" onClick={() => removeTech(tech)} className="hover:text-white"><X className="w-3 h-3" /></button>
+                </span>
+              ))}
+            </div>
+            <input 
+              type="text"
+              value={techInput}
+              onChange={(e) => setTechInput(e.target.value)}
+              onKeyDown={handleTechKeyDown}
+              placeholder="e.g. Next.js, Postgres (Press Enter to add)"
+              className="bg-transparent border-b border-blue-500/30 text-sm text-white focus:outline-none focus:border-blue-500 pb-1 w-full placeholder-white/30"
+              disabled={techRequirements.length >= 5}
+            />
+          </div>
+        )}
+
         {/* Category Selection */}
         <div className="flex flex-col gap-3">
-          <label className="text-[10px] font-mona font-bold text-white/40 tracking-widest uppercase">Select Category *</label>
+          <label className="text-[10px] font-mona font-bold text-white/40 tracking-widest uppercase">Select Topic *</label>
           <div className="flex flex-wrap gap-2">
             {CATEGORIES.map(cat => (
               <button
@@ -279,11 +365,11 @@ export function CreateOpinionModal({ isOpen, onClose, profile }: CreateOpinionMo
 
         {/* Body Textarea */}
         <div className="flex flex-col gap-2 relative">
-          <label className="text-[10px] font-mona font-bold text-white/40 tracking-widest uppercase">Your Opinion</label>
+          <label className="text-[10px] font-mona font-bold text-white/40 tracking-widest uppercase">Your Post</label>
           <textarea 
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder="What's on your mind?"
+            placeholder="Share your blockers, progress, or team requests..."
             className="w-full bg-white/5 rounded-xl border border-white/10 p-4 text-white/90 placeholder-white/30 text-sm font-mona resize-none focus:outline-none focus:border-white/20 min-h-[140px]"
           />
           <div className={`absolute bottom-3 right-4 text-[11px] font-mono font-bold tracking-wider ${body.length < 20 || body.length > 3000 ? 'text-red-400' : 'text-white/30'}`}>
@@ -501,7 +587,7 @@ export function CreateOpinionModal({ isOpen, onClose, profile }: CreateOpinionMo
               disabled={isSubmitting || isUploading || isFetchingOg || body.trim().length < 20 || body.length > 3000 || !category}
               className="px-6 py-2.5 bg-white text-black hover:bg-gray-200 font-semibold rounded-full disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-2"
             >
-              {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Share Opinion'}
+              {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Share Post'}
             </button>
           </div>
         </div>

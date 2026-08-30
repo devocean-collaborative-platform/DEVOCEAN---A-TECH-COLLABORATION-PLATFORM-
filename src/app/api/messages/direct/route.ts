@@ -199,7 +199,7 @@ export async function POST(request: NextRequest) {
     // Resolve receiver
     const { data: receiver, error: receiverError } = await adminClient
       .from('users')
-      .select('id, is_active, is_suspended, is_banned, user_role')
+      .select('id, is_active, is_suspended, is_banned, user_role, email, email_notifications')
       .eq('id', receiver_id)
       .single()
 
@@ -258,6 +258,28 @@ export async function POST(request: NextRequest) {
         .from('notifications')
         .update({ is_read: true })
         .eq('id', notification_id)
+    }
+
+    // --- EMAIL NOTIFICATIONS (DM) ---
+    if (receiver.email && receiver.email_notifications !== false) {
+      try {
+        const { getNewDMEmailHtml, sendEmail } = await import('@/lib/email/resend')
+        const { shouldSendEmailNotification } = await import('@/lib/email/rate-limit')
+        
+        // Rate limit: 1 DM email per 15 mins per receiver
+        const canSend = await shouldSendEmailNotification(receiver.id, 'dm', 15)
+        if (canSend) {
+          const chatUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://devocean.com') + '/profile/' + sender.id + '?tab=overview'
+          const html = getNewDMEmailHtml(sender.full_name, message, chatUrl)
+          sendEmail({
+            to: receiver.email,
+            subject: 'New message from ' + sender.full_name,
+            html
+          }).catch(console.error)
+        }
+      } catch (err) {
+        console.error('Failed to send DM email:', err)
+      }
     }
 
     return Response.json({ success: true, notification_id: notification.id, message_id: insertedMsg.id, created_at: insertedMsg.created_at }, { status: 201 })

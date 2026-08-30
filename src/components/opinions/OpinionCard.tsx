@@ -387,18 +387,32 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
       setIsSaved(!prevSaved)
       return { prevSaved }
     },
-    onError: (err, variables, context) => {
+    onError: (err: any, variables: any, context: any) => {
       if (context) setIsSaved(context.prevSaved)
-      toast.error('Failed to save opinion')
+      toast.error('Failed to save post')
     },
     onSuccess: (data) => {
       setIsSaved(data.saved)
       if (data.saved) {
-        toast.success('Opinion saved to your bookmarks')
+        toast.success('Post saved to your bookmarks')
       } else {
-        toast.success('Opinion removed from bookmarks')
+        toast.success('Post removed from bookmarks')
       }
       queryClient.invalidateQueries({ queryKey: ['opinions'] })
+    }
+  })
+
+  const toggleHelp = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/opinions/${opinion.id}/help`, {
+        method: 'POST'
+      })
+      if (!res.ok) throw new Error('Failed to toggle help')
+      return res.json()
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['opinions'] })
+      toast.success(data.user_offered_help ? 'Help offered! The poster will see your signal.' : 'Help offer removed.')
     }
   })
 
@@ -559,6 +573,29 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
 
         {/* ── Body ──────────────────────────────────────────────────────── */}
         <div className="mt-6 px-2 sm:px-0">
+          {opinion.signal_type && opinion.signal_type !== 'general' && (
+             <div className="mb-3 flex items-center gap-2">
+                <span className={cn(
+                  "px-2.5 py-1 text-[10px] font-black uppercase tracking-widest rounded-full border",
+                  opinion.signal_type === 'blocker' ? "bg-red-500/10 text-red-500 border-red-500/20" :
+                  opinion.signal_type === 'experiment' ? "bg-amber-500/10 text-amber-500 border-amber-500/20" :
+                  opinion.signal_type === 'co-builder' ? "bg-blue-500/10 text-blue-500 border-blue-500/20" :
+                  opinion.signal_type === 'progress' ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" :
+                  "bg-purple-500/10 text-purple-500 border-purple-500/20"
+                )}>
+                  {opinion.signal_type}
+                </span>
+                {opinion.tech_requirements && opinion.tech_requirements.length > 0 && (
+                   <div className="flex gap-1.5 flex-wrap">
+                      {opinion.tech_requirements.map(tech => (
+                         <span key={tech} className={cn("px-1.5 py-0.5 text-[9px] font-bold border rounded", isDayMode ? "bg-black/5 border-black/10 text-black/50" : "bg-white/5 border-white/10 text-white/50")}>
+                           {tech}
+                         </span>
+                      ))}
+                   </div>
+                )}
+             </div>
+          )}
           {opinion.title && (
             <h3 className={cn(
               "font-bold font-lexend text-[13px] sm:text-[15px] md:text-base mb-2 sm:mb-3 leading-snug",
@@ -682,8 +719,30 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
 
         {/* ── Engagement Bar ────────────────────────────────────────────── */}
         {likeCount > 0 && <button onClick={() => setShowLikers(true)} className="mt-4 flex items-center gap-1.5 text-xs text-white/45 hover:text-blue-300 transition-colors"><ThumbsUp className="h-3.5 w-3.5 text-blue-400" /> {likeCount} {likeCount === 1 ? 'like' : 'likes'}</button>}
+        
+        {/* Helper Action */}
+        {opinion.signal_type && ['blocker', 'experiment', 'co-builder'].includes(opinion.signal_type) && !opinion.is_owner && (
+           <div className={cn("mt-4 px-2 sm:px-4 py-3 rounded-lg flex items-center justify-between border", isDayMode ? "bg-black/5 border-black/10" : "bg-white/5 border-white/10")}>
+              <span className={cn("text-[11px] font-medium", isDayMode ? "text-black/60" : "text-white/60")}>
+                {opinion.help_count || 0} {opinion.help_count === 1 ? 'developer has' : 'developers have'} offered help
+              </span>
+              <button 
+                 onClick={(e) => { e.stopPropagation(); toggleHelp.mutate() }}
+                 disabled={toggleHelp.isPending}
+                 className={cn(
+                   "px-4 py-1.5 rounded-full text-xs font-bold transition-all disabled:opacity-50",
+                   opinion.user_offered_help 
+                     ? "bg-emerald-500/20 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/30"
+                     : "bg-blue-600 text-white hover:bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.3)] hover:shadow-[0_0_20px_rgba(59,130,246,0.5)]"
+                 )}
+              >
+                 {opinion.user_offered_help ? "✓ Help Offered" : "I Can Help"}
+              </button>
+           </div>
+        )}
+
         <div className={cn(
-          "mt-8 pt-4 flex items-center justify-between border-t px-2 sm:px-0",
+          "mt-6 pt-4 flex items-center justify-between border-t px-2 sm:px-0",
           isDayMode ? "border-black/5" : "border-white/5"
         )}>
           <div className="flex items-center gap-8">
@@ -726,7 +785,7 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
           </div>
 
           <button 
-            onClick={(e) => { e.stopPropagation(); toggleSave.mutate(); }}
+            onClick={(e) => { e.stopPropagation(); toggleSave.mutate(undefined as any); }}
             className={cn(
               "transition-all",
               isSaved 

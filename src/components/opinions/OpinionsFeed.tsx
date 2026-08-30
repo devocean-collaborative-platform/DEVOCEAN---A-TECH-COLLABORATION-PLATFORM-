@@ -32,13 +32,13 @@ interface OpinionsFeedProps {
 
 export function OpinionsFeed({ sortOption, category, searchQuery, isDayMode }: OpinionsFeedProps) {
   const { user, isLoaded: isUserLoaded } = useUser()
-  const { userId, authStatus } = useAuth()
+  const { clerkId, userId, authStatus } = useAuth()
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const queryClient = useQueryClient()
 
   // Explicitly check for unauthenticated state to avoid the raw fetch error
-  const isUnauthenticated = (isUserLoaded && authStatus !== 'loading') && !userId;
+  const isUnauthenticated = (isUserLoaded && authStatus !== 'loading') && !clerkId;
 
   useEffect(() => {
     async function checkAdmin() {

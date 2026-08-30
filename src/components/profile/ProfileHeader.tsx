@@ -636,7 +636,7 @@ export default function ProfileHeader({
                   <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">
                     {opinionCount}
                   </span>
-                  <span className="text-white/60 text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap mt-1">Opinions</span>
+                  <span className="text-white/60 text-[8px] sm:text-[9px] font-lexend tracking-widest uppercase block whitespace-nowrap mt-1">Build Posts</span>
                 </div>
                 <div className="flex flex-col items-center flex-1 border-l border-white/10">
                   <span className="text-[14px] sm:text-[18px] font-medium font-lexend text-white leading-none">

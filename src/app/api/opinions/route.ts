@@ -29,12 +29,14 @@ export async function GET(req: Request) {
         *,
         user:users!user_id(id, full_name, username, avatar_url, primary_domain, tagline, subscription_tier, is_verified, clerk_id, admin_accounts!admin_accounts_user_id_fkey(is_active), user_tech_stack(tech)),
         opinion_hashtags(hashtag),
-        opinion_saves!inner(user_id)
+        opinion_saves!inner(user_id),
+        signal_helpers(count)
       `
       : `
         *,
         user:users!user_id(id, full_name, username, avatar_url, primary_domain, tagline, subscription_tier, is_verified, clerk_id, admin_accounts!admin_accounts_user_id_fkey(is_active), user_tech_stack(tech)),
-        opinion_hashtags(hashtag)
+        opinion_hashtags(hashtag),
+        signal_helpers(count)
       `
 
     let query = supabase
@@ -42,7 +44,12 @@ export async function GET(req: Request) {
       .select(selectString)
 
     if (category && category !== 'All') {
-      query = query.eq('category', category)
+      // Allow category filter to also filter by signal_type if they match
+      if (['blocker', 'experiment', 'co-builder', 'progress', 'build-log'].includes(category)) {
+        query = query.eq('signal_type', category)
+      } else {
+        query = query.eq('category', category)
+      }
     }
 
     if (search && search.trim().length > 0) {
@@ -121,33 +128,32 @@ export async function GET(req: Request) {
     }
 
     // Map the hashtags directly into a flat array of strings
-    const feedItems = (opinionsData ?? []).map((op: any) => ({
-      ...op,
-      hashtags: op.opinion_hashtags ? op.opinion_hashtags.map((h: any) => h.hashtag) : [],
-      user: op.user ? {
-        ...op.user,
-        is_admin: Array.isArray(op.user.admin_accounts) 
-          ? op.user.admin_accounts.some((a: any) => a.is_active)
-          : !!op.user.admin_accounts?.is_active
-      } : null
-    }))
+    const feedItems = (opinionsData ?? []).map((op: any) => {
+      // Extract count from signal_helpers array
+      const helpCount = op.signal_helpers?.[0]?.count ?? 0;
+      
+      return {
+        ...op,
+        help_count: helpCount,
+        signal_helpers: undefined, // remove raw from response
+        hashtags: op.opinion_hashtags ? op.opinion_hashtags.map((h: any) => h.hashtag) : [],
+        user: op.user ? {
+          ...op.user,
+          is_admin: Array.isArray(op.user.admin_accounts) 
+            ? op.user.admin_accounts.some((a: any) => a.is_active)
+            : !!op.user.admin_accounts?.is_active
+        } : null
+      }
+    })
 
     // If logged in, fetch which ones the user liked
     if (userId && feedItems.length > 0) {
       const opinionIds = feedItems.map((op: any) => op.id)
       
-      const { data: userLikes } = await supabase
-        .from('opinion_likes')
-        .select('opinion_id')
-        .in('opinion_id', opinionIds)
-        // Since user auth handles RLS, it might implicitly filter by user, 
-        // but we'll fetch explicitly to be safe, relying on the middleware user token.
-        // Or we need the supabase UUID of the auth user:
-      
       const { data: dbUser } = await supabase.from('users').select('id').eq('clerk_id', userId).single()
       
       if (dbUser) {
-         const [likesRes, savesRes] = await Promise.all([
+         const [likesRes, savesRes, helpersRes] = await Promise.all([
            supabase
             .from('opinion_likes')
             .select('opinion_id')
@@ -157,21 +163,29 @@ export async function GET(req: Request) {
             .from('opinion_saves')
             .select('opinion_id')
             .eq('user_id', dbUser.id)
+            .in('opinion_id', opinionIds),
+           supabase
+            .from('signal_helpers')
+            .select('opinion_id')
+            .eq('user_id', dbUser.id)
             .in('opinion_id', opinionIds)
          ])
          
          const likedSet = new Set((likesRes.data ?? []).map((l: any) => l.opinion_id))
          const savedSet = new Set((savesRes.data ?? []).map((s: any) => s.opinion_id))
+         const helperSet = new Set((helpersRes.data ?? []).map((h: any) => h.opinion_id))
 
          feedItems.forEach((op: any) => {
            op.user_liked = likedSet.has(op.id)
            op.user_saved = savedSet.has(op.id)
+           op.user_offered_help = helperSet.has(op.id)
            op.is_owner = op.user_id === dbUser.id
          })
       }
     } else {
       feedItems.forEach((op: any) => {
         op.is_owner = false
+        op.user_offered_help = false
       })
     }
 
@@ -202,7 +216,17 @@ export async function POST(req: Request) {
     if (onboardingResp) return onboardingResp
 
     const bodyData = await req.json()
-    const { title, body, category, hashtags = [], link_urls = [], image_urls = [] } = bodyData
+    const { 
+      title, 
+      body, 
+      category, 
+      hashtags = [], 
+      link_urls = [], 
+      image_urls = [],
+      signal_type = 'general',
+      build_log_id = null,
+      tech_requirements = null 
+    } = bodyData
 
     if (!body || body.length < 20 || body.length > 3000) {
        return NextResponse.json({ error: 'Body must be exactly between 20 and 3000 characters' }, { status: 400 })
@@ -232,7 +256,10 @@ export async function POST(req: Request) {
       body,
       category: category || null,
       link_urls: link_urls.length ? link_urls : null,
-      image_urls: image_urls.length ? image_urls : null
+      image_urls: image_urls.length ? image_urls : null,
+      signal_type: signal_type || 'general',
+      build_log_id: build_log_id || null,
+      tech_requirements: tech_requirements || null
     }).select().single()
 
     if (opError) throw opError
@@ -251,6 +278,47 @@ export async function POST(req: Request) {
 
     // Invalidate opinions feed cache
     await invalidateCacheByPrefix('opinions:feed:')
+
+    // --- EMAIL NOTIFICATIONS (Followers) ---
+    try {
+      // 1. Fetch followers with email notifications enabled
+      const { data: followers } = await supabase
+        .from('follows')
+        .select(`
+          follower:users!follower_id(id, email, full_name, email_notifications)
+        `)
+        .eq('following_id', dbUser.id)
+
+      if (followers && followers.length > 0) {
+        const { getNewBuildPostEmailHtml, sendEmail } = await import('@/lib/email/resend')
+        const { shouldSendEmailNotification } = await import('@/lib/email/rate-limit')
+        
+        // Fetch author's name
+        const { data: author } = await supabase.from('users').select('full_name').eq('id', dbUser.id).single()
+        const authorName = author?.full_name || 'A developer you follow'
+
+        for (const f of followers) {
+          const followerUser = f.follower as any;
+          if (followerUser && followerUser.email && followerUser.email_notifications !== false) {
+            // Apply rate limit: max 1 "new_post" email per hour per follower
+            const canSend = await shouldSendEmailNotification(followerUser.id, 'new_post', 60)
+            if (canSend) {
+              const postUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://devocean.com') + '/opinions/' + opinion.id
+              const html = getNewBuildPostEmailHtml(authorName, title || 'New Build Post', postUrl)
+              
+              // Fire and forget email sending
+              sendEmail({
+                to: followerUser.email,
+                subject: authorName + ' just posted a new update',
+                html
+              }).catch(console.error)
+            }
+          }
+        }
+      }
+    } catch (emailErr) {
+      console.error('Failed to send follower emails:', emailErr)
+    }
 
     return NextResponse.json(opinion)
     

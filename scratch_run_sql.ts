@@ -16,66 +16,70 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
 async function run() {
   const sql = `
-CREATE OR REPLACE FUNCTION fn_enforce_direct_message_pro()
-RETURNS TRIGGER AS $$
-DECLARE
-  v_plan     TEXT;
-  v_role     TEXT;
-  v_is_admin BOOLEAN;
-  v_is_reply BOOLEAN;
-  v_is_workspace_owner BOOLEAN;
+-- 1. Add new columns to opinions table
+ALTER TABLE opinions ADD COLUMN IF NOT EXISTS signal_type TEXT DEFAULT 'general';
+ALTER TABLE opinions ADD COLUMN IF NOT EXISTS build_log_id UUID;
+ALTER TABLE opinions ADD COLUMN IF NOT EXISTS tech_requirements JSONB;
+
+-- 2. Create build_logs table
+CREATE TABLE IF NOT EXISTS build_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused', 'completed')),
+    last_updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- 3. Add foreign key from opinions to build_logs
+DO $$
 BEGIN
-  -- Admin bypass
-  SELECT EXISTS (
-    SELECT 1 FROM admin_accounts
-    WHERE  user_id   = NEW.sender_id
-      AND  is_active = TRUE
-  ) INTO v_is_admin;
+    IF NOT EXISTS (
+        SELECT 1
+        FROM information_schema.table_constraints
+        WHERE constraint_name = 'opinions_build_log_id_fkey'
+    ) THEN
+        ALTER TABLE opinions
+        ADD CONSTRAINT opinions_build_log_id_fkey
+        FOREIGN KEY (build_log_id) REFERENCES build_logs(id) ON DELETE SET NULL;
+    END IF;
+END $$;
 
-  IF v_is_admin THEN
-    RETURN NEW;
-  END IF;
+-- 4. Create signal_helpers table
+CREATE TABLE IF NOT EXISTS signal_helpers (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    opinion_id UUID NOT NULL REFERENCES opinions(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    UNIQUE(opinion_id, user_id)
+);
 
-  -- Look up the sender's developer plan and role
-  SELECT developer_plan, user_role INTO v_plan, v_role
-  FROM   users
-  WHERE  id = NEW.sender_id;
+-- RLS for build_logs
+ALTER TABLE build_logs ENABLE ROW LEVEL SECURITY;
 
-  -- Clients and Admins can always send DMs
-  IF v_role IN ('client', 'admin') THEN
-    RETURN NEW;
-  END IF;
+DROP POLICY IF EXISTS "build_logs_select" ON build_logs;
+CREATE POLICY "build_logs_select" ON build_logs FOR SELECT USING (true);
 
-  IF v_plan IS NOT DISTINCT FROM 'developer_pro' THEN
-    RETURN NEW;
-  END IF;
+DROP POLICY IF EXISTS "build_logs_insert" ON build_logs;
+CREATE POLICY "build_logs_insert" ON build_logs FOR INSERT WITH CHECK (auth.uid() = user_id);
 
-  -- Check if they are replying to an existing DM from the receiver
-  SELECT EXISTS (
-    SELECT 1 FROM direct_messages
-    WHERE sender_id = NEW.receiver_id AND receiver_id = NEW.sender_id
-  ) INTO v_is_reply;
+DROP POLICY IF EXISTS "build_logs_update" ON build_logs;
+CREATE POLICY "build_logs_update" ON build_logs FOR UPDATE USING (auth.uid() = user_id);
 
-  IF v_is_reply THEN
-    RETURN NEW;
-  END IF;
+DROP POLICY IF EXISTS "build_logs_delete" ON build_logs;
+CREATE POLICY "build_logs_delete" ON build_logs FOR DELETE USING (auth.uid() = user_id);
 
-  -- Check if they are a workspace owner
-  SELECT EXISTS (
-    SELECT 1 FROM workspace_subscriptions
-    WHERE owner_user_id = NEW.sender_id AND status IN ('active', 'trialing')
-  ) INTO v_is_workspace_owner;
+-- RLS for signal_helpers
+ALTER TABLE signal_helpers ENABLE ROW LEVEL SECURITY;
 
-  IF v_is_workspace_owner THEN
-    RETURN NEW;
-  END IF;
+DROP POLICY IF EXISTS "signal_helpers_select" ON signal_helpers;
+CREATE POLICY "signal_helpers_select" ON signal_helpers FOR SELECT USING (true);
 
-  -- Otherwise, reject
-  RAISE EXCEPTION
-    'DM_REQUIRES_PRO: Direct messaging requires Developer Pro subscription.'
-    USING ERRCODE = 'P0022';
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+DROP POLICY IF EXISTS "signal_helpers_insert" ON signal_helpers;
+CREATE POLICY "signal_helpers_insert" ON signal_helpers FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "signal_helpers_delete" ON signal_helpers;
+CREATE POLICY "signal_helpers_delete" ON signal_helpers FOR DELETE USING (auth.uid() = user_id);
   `
 
   console.log('Executing SQL...')

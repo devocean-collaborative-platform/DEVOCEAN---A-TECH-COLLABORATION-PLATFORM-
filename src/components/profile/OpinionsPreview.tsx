@@ -143,7 +143,7 @@ export default function OpinionsPreview({ opinions, userId, isOwner }: OpinionsP
       <div className="flex items-center justify-between mb-8 px-4">
         <h2 className="text-[10px] font-bold text-white uppercase tracking-[0.3em] flex items-center gap-3">
           <div className="w-1.5 h-1.5 rounded-full bg-purple-500 shadow-[0_0_10px_rgba(163,82,255,0.8)]" />
-          My Opinions
+          My Build Posts
         </h2>
         <Link href="/opinions" className="flex items-center gap-2 text-[10px] text-purple-400 font-black uppercase tracking-widest hover:text-purple-300 transition-colors">
           View More <ArrowRight className="w-3 h-3" />
@@ -152,7 +152,7 @@ export default function OpinionsPreview({ opinions, userId, isOwner }: OpinionsP
       
       {opinions.length === 0 ? (
         <div className="text-center py-20 bg-white/[0.02] rounded-3xl border border-white/[0.05] text-gray-500 text-xs font-medium uppercase tracking-widest">
-          No opinions shared yet.
+          No build posts shared yet.
         </div>
       ) : (
         <div className="relative group/slider">

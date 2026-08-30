@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
         const notifications = members.map((m: { user_id: string }) => ({
           user_id: m.user_id,
           sender_id: supabaseUserId,
-          type: 'event_reminder',
+          type: 'system_alert',
           message: `Reminder: "${title}" starts at ${timeLabel} (in about 1 hour).`,
           reference_id: event.id,
           reference_type: 'meeting_event',

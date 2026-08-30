@@ -240,7 +240,7 @@ export default function OpinionsFeedView() {
                     : "bg-white/5 hover:bg-white/10 text-white border border-white/5"
                 )}
               >
-                <Plus className={cn("w-4 h-4", isDayMode ? "text-white" : "text-purple-400")} /> Share Opinion
+                <Plus className={cn("w-4 h-4", isDayMode ? "text-white" : "text-purple-400")} /> Share to Build Feed
               </button>
             ) : user ? (
               <button
@@ -270,12 +270,47 @@ export default function OpinionsFeedView() {
         )}
       </div>
 
+      {/* Signal Types */}
+      <div className={cn(panelClass)}>
+        <h3 className={cn(
+          "text-[10px] font-bold tracking-widest uppercase mb-4 px-1",
+          isDayMode ? "text-gray-400" : "text-white/20"
+        )}>Signal Types</h3>
+        <div className="flex flex-col gap-1">
+          {[
+            { id: 'blocker', label: 'Blockers', color: 'text-red-500', bg: 'bg-red-500/10', border: 'border-red-500/20' },
+            { id: 'experiment', label: 'Experiments', color: 'text-amber-500', bg: 'bg-amber-500/10', border: 'border-amber-500/20' },
+            { id: 'co-builder', label: 'Looking for Co-builders', color: 'text-blue-500', bg: 'bg-blue-500/10', border: 'border-blue-500/20' },
+            { id: 'progress', label: 'Progress Drops', color: 'text-emerald-500', bg: 'bg-emerald-500/10', border: 'border-emerald-500/20' },
+            { id: 'build-log', label: 'Build Logs', color: 'text-purple-500', bg: 'bg-purple-500/10', border: 'border-purple-500/20' },
+          ].map(sig => (
+            <button
+              key={sig.id}
+              onClick={() => handleCategoryClick(sig.id)}
+              className={cn(
+                "flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[11px] font-semibold transition-all w-full text-left border",
+                category === sig.id
+                  ? `${sig.bg} ${sig.color} ${sig.border}`
+                  : isDayMode
+                    ? "border-transparent text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                    : "border-transparent text-white/40 hover:bg-white/[0.03] hover:text-white/70"
+              )}
+            >
+              <span className={cn("w-2 h-2 rounded-full shrink-0", sig.bg, `border ${sig.border}`,
+                category === sig.id ? sig.color : ''
+              )} />
+              {sig.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Categories */}
       <div className={cn(panelClass)}>
         <h3 className={cn(
           "text-[10px] font-bold tracking-widest uppercase mb-6 px-1",
           isDayMode ? "text-gray-400" : "text-white/20"
-        )}>Categories</h3>
+        )}>Topics</h3>
         <div className="flex flex-col gap-1.5">
           <button
             onClick={() => handleCategoryClick('All')}
@@ -290,7 +325,7 @@ export default function OpinionsFeedView() {
                   : "text-white/40 hover:text-white/60 hover:bg-white/[0.02]"
             )}
           >
-            <Globe className="w-4 h-4" /> All Opinions
+            <Globe className="w-4 h-4" /> All Signals
           </button>
           {CATEGORIES.map(cat => {
              const Icon = CATEGORY_ICONS[cat] || Hash;
@@ -429,7 +464,7 @@ export default function OpinionsFeedView() {
                     type="text" 
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search opinions..." 
+                    placeholder="Search Build Feed..." 
                     className={cn(
                       "w-full h-full rounded-full pl-11 pr-5 text-[13px] focus:outline-none transition-all",
                       isDayMode

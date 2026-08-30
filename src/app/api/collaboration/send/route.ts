@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
 
     const { data: receiver, error: receiverError } = await adminClient
       .from('users')
-      .select('id, full_name, primary_domain, is_active, is_suspended, is_banned, user_role')
+      .select('id, full_name, primary_domain, is_active, is_suspended, is_banned, user_role, email, email_notifications')
       .eq('id', data.receiver_id)
       .single()
 
@@ -313,7 +313,36 @@ export async function POST(request: NextRequest) {
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // STEP 9: Return success
+    // STEP 9: Email Notification
+    // ═══════════════════════════════════════════════════════════════════════
+
+    if (receiver.email && receiver.email_notifications !== false) {
+      try {
+        const { getCollabRequestEmailHtml, sendEmail } = await import('@/lib/email/resend')
+        const { shouldSendEmailNotification } = await import('@/lib/email/rate-limit')
+        
+        // Rate limit: 1 collab request email per 30 minutes per receiver
+        const canSend = await shouldSendEmailNotification(receiver.id, 'collab_request', 30)
+        if (canSend) {
+          const requestUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://devocean.com'}/active-team`
+          const html = getCollabRequestEmailHtml(
+            currentUser.full_name ?? 'A developer',
+            data.workspace_name ?? data.project_title ?? 'a new project',
+            requestUrl
+          )
+          sendEmail({
+            to: receiver.email,
+            subject: `${currentUser.full_name ?? 'A developer'} wants to collaborate with you`,
+            html
+          }).catch(console.error)
+        }
+      } catch (emailErr) {
+        console.error('[collab/send] Failed to send email notification:', emailErr)
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // STEP 10: Return success
     // ═══════════════════════════════════════════════════════════════════════
 
     return Response.json(

@@ -719,6 +719,36 @@ export function WorkspaceLayout({
 
               {/* ── SIDEBAR FOOTER / User Profile ── */}
               <div className={`p-3 border-t ${sidebarTheme === 'dark' ? 'border-white/[0.06]' : 'border-black/[0.06]'}`}>
+                {/* Leave Requests Button (Owner & Admin) */}
+                {(currentUserRole === 'owner' || currentUserRole === 'admin') && (
+                  <button 
+                    onClick={() => setIsLeaveRequestsOpen(true)}
+                    className={`mb-2 flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl border transition-all font-mona text-[13px] font-bold active:scale-[0.98] ${
+                      sidebarTheme === 'dark' 
+                        ? 'bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/20 text-amber-500/80 hover:text-amber-400' 
+                        : 'bg-amber-50 border-amber-200 hover:bg-amber-100 text-amber-600 hover:text-amber-700'
+                    }`}
+                  >
+                    <ShieldAlert className="w-4 h-4 shrink-0" />
+                    Leave Requests
+                  </button>
+                )}
+
+                {/* Leave Team Button (Everyone except Owner) */}
+                {currentUserRole !== 'owner' && (
+                  <button 
+                    onClick={() => setIsLeaveModalOpen(true)}
+                    className={`mb-3 flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl border shadow-[4px_4px_10px_rgba(0,0,0,0.4)] transition-all font-mona text-[13px] font-bold active:scale-[0.98] ${
+                      sidebarTheme === 'dark' 
+                        ? 'bg-[#1b1b20] border-red-500/10 hover:bg-red-500/5 text-red-500/60 hover:text-red-400' 
+                        : 'bg-red-50 border-red-200 hover:bg-red-100 text-red-600 hover:text-red-700'
+                    }`}
+                  >
+                    <LogOut className="w-4 h-4 shrink-0" />
+                    Leave Team
+                  </button>
+                )}
+
                 <DropdownMenu.Root>
                   <DropdownMenu.Trigger asChild>
                     <button className={`w-full flex items-center gap-3 p-2.5 rounded-xl transition-all ${sidebarTheme === 'dark' ? 'hover:bg-white/[0.05]' : 'hover:bg-black/[0.05]'}`}>

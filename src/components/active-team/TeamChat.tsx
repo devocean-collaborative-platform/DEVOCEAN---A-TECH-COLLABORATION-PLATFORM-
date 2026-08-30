@@ -294,6 +294,8 @@ export function TeamChat({
   const [expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({})
   const [threadMessage, setThreadMessage] = useState('')
   const [threadIsSending, setThreadIsSending] = useState(false)
+  const [threadBodyExpanded, setThreadBodyExpanded] = useState(false)
+  const [decisionExpanded, setDecisionExpanded] = useState(false)
 
   useEffect(() => {
     const linkedThreadId = searchParams.get('thread')
@@ -3021,7 +3023,10 @@ export function TeamChat({
                       </div>
                       <div className="flex-1 overflow-y-auto px-5 pb-5 md:px-6 custom-scrollbar" data-lenis-prevent>
                         {thread.body && (
-                          <p className="font-mona text-[13px] md:text-[14px] text-white/55 leading-7 whitespace-pre-wrap break-words">{thread.body}</p>
+                          <div>
+                            <p className={`font-mona text-[13px] md:text-[14px] text-white/55 leading-7 whitespace-pre-wrap break-words ${threadBodyExpanded ? '' : 'line-clamp-2 md:line-clamp-none'}`}>{thread.body}</p>
+                            <button onClick={() => setThreadBodyExpanded(v => !v)} className="mt-1 text-[10px] font-jetbrains text-cyan-400/70 hover:text-cyan-300 transition-colors md:hidden">{threadBodyExpanded ? '▲ Less' : '▼ More'}</button>
+                          </div>
                         )}
                         <div className="mt-5 flex flex-wrap items-center gap-2">
                           <span className={`rounded-md border px-2.5 py-1.5 font-jetbrains text-[9px] uppercase tracking-wider ${thread.workflow_status === 'resolved' ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200' : thread.workflow_status === 'converted_to_task' ? 'border-violet-400/25 bg-violet-400/10 text-violet-200' : 'border-cyan-400/25 bg-cyan-400/10 text-cyan-100'}`}>{thread.workflow_status?.replaceAll('_', ' ') || 'open'}</span>
@@ -3033,7 +3038,17 @@ export function TeamChat({
                         </div>
                         {thread.decision_reply_id && (() => {
                           const decision = replies.find(reply => reply.id === thread.decision_reply_id)
-                          return decision ? <div className="mt-5 rounded-lg border border-amber-400/20 bg-amber-400/[0.06] p-3"><div className="mb-1 flex items-center gap-1.5 text-[9px] font-jetbrains uppercase tracking-widest text-amber-200"><Sparkles className="h-3 w-3" /> Accepted decision</div><p className="font-mona text-[12px] leading-relaxed text-white/80 whitespace-pre-wrap break-words">{decision.content}</p></div> : null
+                          const isAuthorized = members.some(m => m.user_id === currentUserId && (m.role === 'owner' || m.role === 'admin'))
+                          return decision ? (
+                            <div className="mt-5 rounded-lg border border-amber-400/20 bg-amber-400/[0.06] p-3">
+                              <div className="mb-2 flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5 text-[9px] font-jetbrains uppercase tracking-widest text-amber-200"><Sparkles className="h-3 w-3" /> Accepted decision</div>
+                                {isAuthorized && <button onClick={() => updateThreadWorkflow(thread.id, { decision_reply_id: null })} className="text-[9px] font-jetbrains text-red-400/70 hover:text-red-300 transition-colors shrink-0">✕ Remove decision</button>}
+                              </div>
+                              <p className={`font-mona text-[12px] leading-relaxed text-white/80 whitespace-pre-wrap break-words ${decisionExpanded ? '' : 'line-clamp-2'}`}>{decision.content}</p>
+                              <button onClick={() => setDecisionExpanded(v => !v)} className="mt-1 text-[10px] font-jetbrains text-amber-400/70 hover:text-amber-300 transition-colors">{decisionExpanded ? '▲ Less' : '▼ More'}</button>
+                            </div>
+                          ) : null
                         })()}
                       </div>
                     </section>

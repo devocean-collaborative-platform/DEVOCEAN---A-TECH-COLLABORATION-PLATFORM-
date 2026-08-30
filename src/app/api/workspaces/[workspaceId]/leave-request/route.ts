@@ -111,6 +111,8 @@ export async function POST(request: NextRequest, { params }: Params) {
       .eq('workspace_id', workspaceId)
       .eq('user_id', supabaseUserId)
       .in('status', ['active', 'joined'])
+      .order('joined_at', { ascending: false })
+      .limit(1)
       .maybeSingle()
 
     if (memberError || !membership) {

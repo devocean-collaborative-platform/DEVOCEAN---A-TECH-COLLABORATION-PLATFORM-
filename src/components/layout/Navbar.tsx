@@ -107,7 +107,7 @@ export function Navbar() {
     const base = [
       { name: 'Home', href: '/' },
       { name: 'Profession', href: '/profession', hasDropdown: true },
-      { name: 'Opinions', href: '/opinions' },
+      { name: 'Build Feed', href: '/opinions' },
       { name: 'Active Teams', href: '/active-team' },
     ]
 

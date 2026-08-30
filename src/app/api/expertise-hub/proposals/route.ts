@@ -227,6 +227,39 @@ export async function POST(request: NextRequest) {
         is_read: false,
       })
 
+    // ── Email notification to post owner (Event 4) ────────────────────────
+    try {
+      const { data: postOwner } = await adminClient
+        .from('users')
+        .select('email, email_notifications')
+        .eq('id', p.owner_id)
+        .single()
+
+      if (postOwner && postOwner.email && postOwner.email_notifications !== false) {
+        const { getApplicationEmailHtml, sendEmail } = await import('@/lib/email/resend')
+        const { shouldSendEmailNotification } = await import('@/lib/email/rate-limit')
+
+        // Rate limit: 1 application email per 30 minutes per owner per post
+        const canSend = await shouldSendEmailNotification(p.owner_id, `application_${post_id}`, 30)
+        if (canSend) {
+          const applicationUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://devocean.com'}/expertise-hub`
+          const html = getApplicationEmailHtml(
+            developer.full_name ?? 'A developer',
+            (role as any).role_title,
+            p.project_title,
+            applicationUrl
+          )
+          sendEmail({
+            to: postOwner.email,
+            subject: `New application for ${(role as any).role_title} on ${p.project_title}`,
+            html
+          }).catch(console.error)
+        }
+      }
+    } catch (emailErr) {
+      console.error('[hub/proposals] Failed to send email notification:', emailErr)
+    }
+
     return Response.json({ proposal }, { status: 201 })
   } catch (err: any) {
     console.error('[hub/proposals] Unexpected POST error:', err)

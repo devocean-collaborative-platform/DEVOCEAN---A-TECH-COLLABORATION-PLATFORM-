@@ -50,7 +50,7 @@ export default function ProfileContentSwitcher({
 
   const tabs = [
     { id: 'overview', label: 'Overview', color: 'bg-brand-cyan shadow-[0_0_15px_rgba(0,229,255,0.5)]' },
-    { id: 'opinions', label: 'Opinions', color: 'bg-brand-purple shadow-[0_0_15px_rgba(163,82,255,0.5)]' },
+    { id: 'opinions', label: 'Build Posts', color: 'bg-brand-purple shadow-[0_0_15px_rgba(163,82,255,0.5)]' },
     { id: 'projects', label: 'Projects', color: 'bg-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.5)]' },
     { id: 'workspaces', label: 'Workspaces', color: 'bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.5)]' }
   ]
