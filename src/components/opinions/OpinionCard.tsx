@@ -21,6 +21,19 @@ import { ShieldAlert } from 'lucide-react'
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge'
 import { EditOpinionModal } from '@/components/opinions/EditOpinionModal'
 
+// Custom hook to fetch helpers
+function useHelpers(opinionId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['opinion-helpers', opinionId],
+    queryFn: async () => {
+      const res = await fetch(`/api/opinions/${opinionId}/helpers`)
+      if (!res.ok) throw new Error('Failed to fetch helpers')
+      return res.json() as Promise<any[]>
+    },
+    enabled
+  })
+}
+
 interface OpinionCardProps {
   opinion: OpinionFeedItem
   isDayMode?: boolean
@@ -121,6 +134,8 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
   const [replyingTo, setReplyingTo] = useState<{ id: string, name: string } | null>(null)
   const [showOptions, setShowOptions] = useState(false)
   const [showLikers, setShowLikers] = useState(false)
+  const [showHelpersModal, setShowHelpersModal] = useState(false)
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
 
   // Keep the underlying feed fixed while the liker sheet owns scrolling.
   useEffect(() => {
@@ -129,8 +144,8 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = previousOverflow }
   }, [showLikers])
+  
   const [isDeleting, setIsDeleting] = useState(false)
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [isSaved, setIsSaved] = useState(!!opinion.user_saved)
   const [visibleCommentsCount, setVisibleCommentsCount] = useState(3)
   const [showEmojiPicker, setShowEmojiPicker] = useState(false)
@@ -183,6 +198,8 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
   })
 
   const likers = useMemo(() => likersData?.pages.flatMap(page => page.likers) || [], [likersData])
+
+  const { data: helpers, isLoading: isLoadingHelpers } = useHelpers(opinion.id, showHelpersModal)
 
   // Determine if body exceeds ~5 lines roughly by character count (approx 280 chars)
   const isLongText = opinion.body.length > 280
@@ -576,7 +593,8 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
           {opinion.signal_type && opinion.signal_type !== 'general' && (
              <div className="mb-3 flex items-center gap-2">
                 <span className={cn(
-                  "px-2.5 py-1 text-[10px] font-black uppercase tracking-widest rounded-full border",
+                  manrope.className,
+                  "px-2 py-0.5 text-[10px] uppercase tracking-wider rounded-md border",
                   opinion.signal_type === 'blocker' ? "bg-red-500/10 text-red-500 border-red-500/20" :
                   opinion.signal_type === 'experiment' ? "bg-amber-500/10 text-amber-500 border-amber-500/20" :
                   opinion.signal_type === 'co-builder' ? "bg-blue-500/10 text-blue-500 border-blue-500/20" :
@@ -721,22 +739,24 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
         {likeCount > 0 && <button onClick={() => setShowLikers(true)} className="mt-4 flex items-center gap-1.5 text-xs text-white/45 hover:text-blue-300 transition-colors"><ThumbsUp className="h-3.5 w-3.5 text-blue-400" /> {likeCount} {likeCount === 1 ? 'like' : 'likes'}</button>}
         
         {/* Helper Action */}
-        {opinion.signal_type && ['blocker', 'experiment', 'co-builder'].includes(opinion.signal_type) && !opinion.is_owner && (
+        {opinion.signal_type && ['blocker', 'experiment', 'co-builder'].includes(opinion.signal_type) && (
            <div className={cn("mt-4 px-2 sm:px-4 py-3 rounded-lg flex items-center justify-between border", isDayMode ? "bg-black/5 border-black/10" : "bg-white/5 border-white/10")}>
               <span className={cn("text-[11px] font-medium", isDayMode ? "text-black/60" : "text-white/60")}>
                 {opinion.help_count || 0} {opinion.help_count === 1 ? 'developer has' : 'developers have'} offered help
               </span>
               <button 
-                 onClick={(e) => { e.stopPropagation(); toggleHelp.mutate() }}
-                 disabled={toggleHelp.isPending}
-                 className={cn(
-                   "px-4 py-1.5 rounded-full text-xs font-bold transition-all disabled:opacity-50",
-                   opinion.user_offered_help 
-                     ? "bg-emerald-500/20 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/30"
-                     : "bg-blue-600 text-white hover:bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.3)] hover:shadow-[0_0_20px_rgba(59,130,246,0.5)]"
-                 )}
+                onClick={(e) => { e.stopPropagation(); opinion.is_owner ? setShowHelpersModal(true) : toggleHelp.mutate(); }}
+                disabled={!opinion.is_owner && toggleHelp.isPending}
+                className={cn(
+                  "px-4 py-1.5 rounded-full text-xs font-bold transition-all disabled:opacity-50",
+                  opinion.is_owner 
+                    ? "bg-white/10 text-white hover:bg-white/20"
+                    : (opinion.user_offered_help 
+                        ? "bg-emerald-500/20 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/30"
+                        : "bg-blue-600 text-white hover:bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.3)] hover:shadow-[0_0_20px_rgba(59,130,246,0.5)]")
+                )}
               >
-                 {opinion.user_offered_help ? "✓ Help Offered" : "I Can Help"}
+                {opinion.is_owner ? 'View Helpers' : (opinion.user_offered_help ? "✓ Help Offered" : "I Can Help")}
               </button>
            </div>
         )}
@@ -1213,7 +1233,58 @@ export function OpinionCard({ opinion, isDayMode, isAdmin }: OpinionCardProps) {
         )}
       </AnimatePresence>
 
-      {/* ── Edit Opinion Modal ─────────────────────────────────────────── */}
+      {/* ── Helpers Modal ──────────────────────────────────────────────── */}
+      <AnimatePresence>
+        {showHelpersModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div 
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+              onClick={() => setShowHelpersModal(false)}
+            />
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className={cn(
+                "relative w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden border flex flex-col max-h-[80vh]",
+                isDayMode ? "bg-white border-black/10" : "bg-[#111111] border-white/10"
+              )}
+            >
+              <div className={cn("p-4 border-b flex items-center justify-between", isDayMode ? "border-black/10" : "border-white/10")}>
+                <h3 className={cn("font-bold text-sm", isDayMode ? "text-black" : "text-white")}>
+                  Developers who offered help
+                </h3>
+                <button onClick={() => setShowHelpersModal(false)} className={cn("p-1 rounded-full transition-colors", isDayMode ? "hover:bg-black/5" : "hover:bg-white/10")}>
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="overflow-y-auto p-4 flex flex-col gap-3">
+                {isLoadingHelpers ? (
+                  <div className="py-8 text-center text-xs opacity-50 flex flex-col items-center gap-2">
+                     <div className="w-4 h-4 rounded-full border-2 border-brand-cyan border-t-transparent animate-spin" />
+                     Loading helpers...
+                  </div>
+                ) : helpers && helpers.length > 0 ? (
+                  helpers.map((h: any) => (
+                    <Link key={h.id} href={`/profile/${h.id}`} className={cn("flex items-center gap-3 p-2 rounded-xl transition-colors", isDayMode ? "hover:bg-black/5" : "hover:bg-white/5")}>
+                      <Image src={h.avatar_url || '/default-avatar.png'} alt="" width={40} height={40} className="rounded-full bg-black/20" />
+                      <div>
+                        <div className={cn("font-bold text-sm", isDayMode ? "text-black" : "text-white")}>{h.full_name || 'Anonymous'}</div>
+                        <div className={cn("text-xs opacity-50")}>@{h.username || h.id.substring(0, 8)}</div>
+                      </div>
+                    </Link>
+                  ))
+                ) : (
+                  <div className="py-8 text-center text-xs opacity-50">No one has offered help yet.</div>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Likers Modal ────────────────────────────────────────────────── */}
       <AnimatePresence>
         {showLikers && <>
           <motion.div className="fixed inset-0 z-[80] bg-black/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowLikers(false)} />
