@@ -64,11 +64,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ opinion
               (post as any).title || 'your build post',
               profileUrl
             )
-            sendEmail({
+            await sendEmail({
               to: postOwner.email,
               subject: (dbUser.full_name ?? 'A developer') + ' can help with your build post!',
               html
-            }).catch(console.error)
+            })
           }
         }
       } catch (emailErr) {

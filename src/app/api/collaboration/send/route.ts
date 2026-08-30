@@ -330,11 +330,11 @@ export async function POST(request: NextRequest) {
             data.workspace_name ?? data.project_title ?? 'a new project',
             requestUrl
           )
-          sendEmail({
+          await sendEmail({
             to: receiver.email,
             subject: `${currentUser.full_name ?? 'A developer'} wants to collaborate with you`,
             html
-          }).catch(console.error)
+          })
         }
       } catch (emailErr) {
         console.error('[collab/send] Failed to send email notification:', emailErr)

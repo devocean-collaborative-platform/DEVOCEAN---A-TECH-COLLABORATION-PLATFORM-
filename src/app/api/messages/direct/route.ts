@@ -271,11 +271,11 @@ export async function POST(request: NextRequest) {
         if (canSend) {
           const chatUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://devocean.com') + '/profile/' + sender.id + '?tab=overview'
           const html = getNewDMEmailHtml(sender.full_name, message, chatUrl)
-          sendEmail({
+          await sendEmail({
             to: receiver.email,
             subject: 'New message from ' + sender.full_name,
             html
-          }).catch(console.error)
+          })
         }
       } catch (err) {
         console.error('Failed to send DM email:', err)

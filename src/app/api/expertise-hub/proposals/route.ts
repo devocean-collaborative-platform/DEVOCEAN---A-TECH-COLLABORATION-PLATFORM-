@@ -249,11 +249,11 @@ export async function POST(request: NextRequest) {
             p.project_title,
             applicationUrl
           )
-          sendEmail({
+          await sendEmail({
             to: postOwner.email,
             subject: `New application for ${(role as any).role_title} on ${p.project_title}`,
             html
-          }).catch(console.error)
+          })
         }
       }
     } catch (emailErr) {

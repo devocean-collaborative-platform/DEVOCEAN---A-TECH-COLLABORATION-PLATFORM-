@@ -306,12 +306,12 @@ export async function POST(req: Request) {
               const postUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://devocean.com') + '/opinions/' + opinion.id
               const html = getNewBuildPostEmailHtml(authorName, title || 'New Build Post', postUrl)
               
-              // Fire and forget email sending
-              sendEmail({
+              // Await the email so Vercel does not kill the lambda
+              await sendEmail({
                 to: followerUser.email,
                 subject: authorName + ' just posted a new update',
                 html
-              }).catch(console.error)
+              })
             }
           }
         }
