@@ -3,7 +3,7 @@ import { auth } from '@clerk/nextjs/server'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { getSupabaseUserId, unauthorizedResponse } from '@/lib/auth'
-import { verifyMembership } from '@/lib/github/workspaceGithub'
+import { verifyMembership, getRepoContext, ghHeaders } from '@/lib/github/workspaceGithub'
 
 type Ctx = { params: Promise<{ workspaceId: string; threadId: string }> }
 
@@ -55,6 +55,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
 
   const supabase = await createAdminClient()
 
+  // 1. Save to Supabase
   const { data, error } = await supabase
     .from('pr_review_comments')
     .insert({
@@ -80,5 +81,34 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     note: commentBody.trim().substring(0, 100),
   })
 
+  // 2. Also post to the real GitHub PR so it appears on github.com
+  try {
+    const { data: thread } = await supabase
+      .from('pr_review_threads')
+      .select('pr_number')
+      .eq('id', threadId)
+      .single()
+
+    if (thread?.pr_number) {
+      const ctx = await getRepoContext(workspaceId)
+      const authorName = data?.author?.full_name ?? 'A team member'
+
+      // Build the comment body — prefix with author name since it posts under the workspace token
+      const githubBody = `**${authorName}** (via Devocean):\n\n${commentBody.trim()}`
+
+      await fetch(
+        `https://api.github.com/repos/${ctx.owner}/${ctx.repo}/issues/${thread.pr_number}/comments`,
+        {
+          method: 'POST',
+          headers: ghHeaders(ctx.token),
+          body: JSON.stringify({ body: githubBody }),
+        }
+      )
+    }
+  } catch {
+    // Non-fatal: Devocean comment was already saved. GitHub post failure doesn't break anything.
+  }
+
   return NextResponse.json({ ...data, author_name: data.author?.full_name, author_avatar: data.author?.avatar_url })
 }
+
