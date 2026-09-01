@@ -67,7 +67,7 @@ export async function GET(
     // Get the supabaseUserId to embed in the OAuth state
     // Moved up earlier
 
-    const scopes = ['repo', 'read:user'].join(' ')
+    const scopes = ['repo', 'workflow', 'read:user'].join(' ')
     const nonce = crypto.randomUUID()
     const state = createGitHubOAuthState({ workspaceId, userId: supabaseUserId, nonce })
 
