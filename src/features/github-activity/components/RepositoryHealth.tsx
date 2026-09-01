@@ -52,14 +52,36 @@ function Metric({ icon, label, value, good, href }: { icon: React.ReactNode; lab
   return href ? <a href={href} target="_blank" rel="noreferrer" className="transition-transform hover:-translate-y-0.5">{content}</a> : content
 }
 
+type SetupState = 'idle' | 'loading' | 'success' | 'error'
+
 function CIMetric({ icon, label, value, good, href, hasRuns, workspaceId, onSetup }: { icon: React.ReactNode; label: string; value: string; good: boolean; href?: string; hasRuns: boolean; workspaceId: string; onSetup: () => void }) {
-  const [loading, setLoading] = useState(false)
+  const [state, setState] = useState<SetupState>('idle')
+  const [errorMsg, setErrorMsg] = useState<string>('')
+
   const setupCI = async (e: React.MouseEvent) => {
     e.preventDefault()
-    setLoading(true)
-    await fetch(`/api/workspaces/${workspaceId}/github/setup-ci`, { method: 'POST' }).catch(() => {})
-    onSetup()
-    setLoading(false)
+    setState('loading')
+    setErrorMsg('')
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/github/setup-ci`, { method: 'POST' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setState('error')
+        setErrorMsg(data?.error ?? 'Setup failed. Please try again.')
+        return
+      }
+      setState('success')
+      // Poll health every 3s up to 5 times so the CI status refreshes once the first run triggers
+      let attempts = 0
+      const poll = setInterval(() => {
+        onSetup()
+        attempts++
+        if (attempts >= 5) clearInterval(poll)
+      }, 3000)
+    } catch {
+      setState('error')
+      setErrorMsg('Network error. Please try again.')
+    }
   }
 
   const content = (
@@ -68,17 +90,29 @@ function CIMetric({ icon, label, value, good, href, hasRuns, workspaceId, onSetu
         {React.isValidElement(icon) ? React.cloneElement(icon as React.ReactElement<{className?: string}>, { className: 'h-3.5 w-3.5' }) : icon}
         <span className="text-[10px] font-jetbrains uppercase tracking-wider">{label}</span>
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <p className="font-mona text-sm text-white/85">{value}</p>
-        {!hasRuns ? (
-          <button onClick={setupCI} disabled={loading} className="flex items-center gap-1 text-[10px] font-medium text-cyan-400 hover:text-cyan-300">
-            {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Zap className="h-3 w-3" />} Set up CI
-          </button>
-        ) : href ? (
-          <ExternalLink className="h-3.5 w-3.5 text-white/25 group-hover:text-cyan-200" />
-        ) : null}
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-mona text-sm text-white/85">{value}</p>
+          {!hasRuns && state === 'idle' && (
+            <button onClick={setupCI} className="flex items-center gap-1 text-[10px] font-medium text-cyan-400 hover:text-cyan-300">
+              <Zap className="h-3 w-3" /> Set up CI
+            </button>
+          )}
+          {state === 'loading' && (
+            <span className="flex items-center gap-1 text-[10px] text-white/40">
+              <Loader2 className="h-3 w-3 animate-spin" /> Setting up…
+            </span>
+          )}
+          {hasRuns && href && <ExternalLink className="h-3.5 w-3.5 text-white/25 group-hover:text-cyan-200" />}
+        </div>
+        {state === 'success' && (
+          <p className="text-[10px] font-medium text-emerald-400">✓ CI workflow committed! Status will update shortly.</p>
+        )}
+        {state === 'error' && (
+          <p className="text-[10px] font-medium text-red-400">{errorMsg}</p>
+        )}
       </div>
     </div>
   )
-  return href ? <a href={href} target="_blank" rel="noreferrer" className="transition-transform hover:-translate-y-0.5">{content}</a> : content
+  return href && hasRuns ? <a href={href} target="_blank" rel="noreferrer" className="transition-transform hover:-translate-y-0.5">{content}</a> : content
 }
