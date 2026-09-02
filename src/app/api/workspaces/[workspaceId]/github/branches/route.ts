@@ -42,14 +42,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ work
     // Fetch commit details for each branch to get message and author
     const branches = await Promise.all(branchesData.map(async (branch: any) => {
       const assignmentRecord = assignments?.find(a => a.branch_name === branch.name)
-      const assignment = assignmentRecord ? {
+      const assignment: any = assignmentRecord ? {
         id: assignmentRecord.id,
         workspace_id: assignmentRecord.workspace_id,
         repo_name: assignmentRecord.repo_name,
         branch_name: assignmentRecord.branch_name,
         assigned_user_id: assignmentRecord.assigned_user_id,
-        assigned_user_name: assignmentRecord.users?.full_name,
-        assigned_user_avatar: assignmentRecord.users?.avatar_url,
+        assigned_user_name: Array.isArray(assignmentRecord.users) ? assignmentRecord.users[0]?.full_name : (assignmentRecord.users as any)?.full_name,
+        assigned_user_avatar: Array.isArray(assignmentRecord.users) ? assignmentRecord.users[0]?.avatar_url : (assignmentRecord.users as any)?.avatar_url,
         created_at: assignmentRecord.created_at
       } : undefined
 
