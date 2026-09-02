@@ -28,6 +28,15 @@ export enum MergeMethod {
   REBASE = 'rebase',
 }
 
+export enum BranchTaskType {
+  FEATURE = 'feature',
+  BUGFIX = 'bugfix',
+  DEBUG = 'debug',
+  HOTFIX = 'hotfix',
+  REFACTOR = 'refactor',
+  DOCS = 'docs',
+}
+
 export interface PRThread {
   id: string
   workspace_id: string
@@ -130,7 +139,10 @@ export interface GitHubBranch {
   last_commit_date: string
   html_url: string
   assignment?: {
-    assigned_user_name: string
+    id: string
+    assigned_user_id: string
+    assigned_user_name?: string
     assigned_user_avatar?: string
+    task_type: BranchTaskType
   }
 }

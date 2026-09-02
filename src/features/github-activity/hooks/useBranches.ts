@@ -6,31 +6,25 @@ export function useBranches(workspaceId: string, repo?: string) {
     queryKey: ['github-branches', workspaceId, repo],
     queryFn: async () => {
       if (!workspaceId) return []
-      
       const url = new URL(`${window.location.origin}/api/workspaces/${workspaceId}/github/branches`)
-      if (repo) {
-        url.searchParams.set('repo', repo)
-      }
-
+      if (repo) url.searchParams.set('repo', repo)
       const res = await fetch(url.toString())
-      
       if (!res.ok) {
         const data = await res.json()
         throw new Error(data?.error ?? 'Failed to fetch branches')
       }
-      
-      const branches = await res.json()
-      return branches
+      return res.json()
     },
     enabled: !!workspaceId,
-    refetchInterval: 30000 // Refetch every 30 seconds to keep branch activity fresh
+    refetchInterval: 30000,
   })
 }
 
-interface CreateBranchParams {
+export interface CreateBranchParams {
   branchName: string
   baseBranch: string
   assigneeId?: string
+  taskType?: string
 }
 
 export function useCreateBranch(workspaceId: string, repo?: string) {
@@ -39,23 +33,16 @@ export function useCreateBranch(workspaceId: string, repo?: string) {
   return useMutation({
     mutationFn: async (params: CreateBranchParams) => {
       const url = new URL(`${window.location.origin}/api/workspaces/${workspaceId}/github/branches`)
-      if (repo) {
-        url.searchParams.set('repo', repo)
-      }
-
+      if (repo) url.searchParams.set('repo', repo)
       const res = await fetch(url.toString(), {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(params),
       })
-
       if (!res.ok) {
         const data = await res.json()
         throw new Error(data?.error ?? 'Failed to create branch')
       }
-
       return res.json()
     },
     onSuccess: () => {
