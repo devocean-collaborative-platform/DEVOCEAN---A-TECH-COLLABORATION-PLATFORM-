@@ -17,7 +17,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ work
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    const context = await getRepoContext(workspaceId)
+    const { searchParams } = new URL(request.url)
+    const repo = searchParams.get('repo')
+
+    const context = await getRepoContext(workspaceId, repo || undefined)
     const base = `https://api.github.com/repos/${context.owner}/${context.repo}`
     const headers = ghHeaders(context.token)
 
@@ -99,6 +102,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
+    const { searchParams } = new URL(request.url)
+    const repo = searchParams.get('repo')
+
     const body = await request.json()
     const { branchName, baseBranch, assigneeId, taskType = 'feature' } = body
 
@@ -106,22 +112,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
       return NextResponse.json({ error: 'Branch name and base branch are required' }, { status: 400 })
     }
 
-    const context = await getRepoContext(workspaceId)
+    const context = await getRepoContext(workspaceId, repo || undefined)
     const base = `https://api.github.com/repos/${context.owner}/${context.repo}`
     const headers = ghHeaders(context.token)
 
-    // FIX: Use plural /git/refs/heads/ (not /git/ref/)
-    const baseBranchRes = await fetch(`${base}/git/refs/heads/${baseBranch}`, { headers })
+    // Using singular "ref" to fetch a specific branch reference
+    const baseBranchRes = await fetch(`${base}/git/ref/heads/${baseBranch}`, { headers })
     if (!baseBranchRes.ok) {
       return NextResponse.json({ error: `Base branch "${baseBranch}" not found` }, { status: 404 })
     }
     const baseBranchData = await baseBranchRes.json()
-    // refs/heads/{branch} returns an object or array — handle both
-    const sha = Array.isArray(baseBranchData) ? baseBranchData[0]?.object?.sha : baseBranchData?.object?.sha
+    const sha = baseBranchData?.object?.sha
     if (!sha) {
       return NextResponse.json({ error: 'Could not resolve base branch SHA' }, { status: 400 })
     }
 
+    // Creating a branch uses plural "refs"
     const createBranchRes = await fetch(`${base}/git/refs`, {
       method: 'POST',
       headers,
