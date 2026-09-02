@@ -119,3 +119,18 @@ export interface PRDiff {
   files: DiffFile[]
   stats: { additions: number; deletions: number; changed_files: number }
 }
+
+export interface GitHubBranch {
+  name: string
+  protected: boolean
+  last_commit_sha: string
+  last_commit_message: string
+  last_commit_author: string
+  last_commit_avatar?: string
+  last_commit_date: string
+  html_url: string
+  assignment?: {
+    assigned_user_name: string
+    assigned_user_avatar?: string
+  }
+}
