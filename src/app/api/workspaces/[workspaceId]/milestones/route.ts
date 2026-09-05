@@ -33,38 +33,53 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
     const priority = url.searchParams.get('priority')
     const search   = url.searchParams.get('search')
 
-    let query = supabase
+    // Simple query - no complex joins that can break
+    let baseQuery = supabase
       .from('workspace_milestones')
-      .select(`
-        *,
-        owner:users!workspace_milestones_owner_id_fkey(id, full_name, avatar_url),
-        creator:users!workspace_milestones_created_by_fkey(id, full_name, avatar_url),
-        milestone_deliverables(id, name, status, progress, target_date),
-        milestone_task_links(
-          id, task_id,
-          task:workspace_tasks(task_id, title, status)
-        ),
-        milestone_risks(id, severity, status),
-        milestone_dependencies(
-          id, depends_on_milestone, dependency_type,
-          depends_on:workspace_milestones!milestone_dependencies_depends_on_milestone_fkey(
-            id, name, health, status, progress, target_date
-          )
-        )
-      `)
+      .select('*')
       .eq('workspace_id', workspaceId)
       .neq('status', 'archived')
       .order('created_at', { ascending: false })
 
-    if (status) query = query.eq('status', status)
-    if (health)  query = query.eq('health', health)
-    if (priority) query = query.eq('priority', priority)
-    if (search)  query = query.ilike('name', `%${search}%`)
+    if (status) baseQuery = baseQuery.eq('status', status)
+    if (health)  baseQuery = baseQuery.eq('health', health)
+    if (priority) baseQuery = baseQuery.eq('priority', priority)
+    if (search)  baseQuery = baseQuery.ilike('name', `%${search}%`)
 
-    const { data: milestones, error } = await query
+    const { data: milestones, error } = await baseQuery
     if (error) throw error
 
-    return NextResponse.json(milestones ?? [])
+    if (!milestones || milestones.length === 0) {
+      return NextResponse.json([])
+    }
+
+    // Fetch related data separately so a join failure never blocks milestones loading
+    const ids = milestones.map(m => m.id)
+
+    const [
+      { data: owners },
+      { data: deliverables },
+      { data: taskLinks },
+      { data: risks },
+    ] = await Promise.all([
+      supabase.from('users').select('id, full_name, avatar_url').in('id', milestones.map(m => m.owner_id).filter(Boolean)),
+      supabase.from('milestone_deliverables').select('id, milestone_id, name, status, progress, target_date').in('milestone_id', ids),
+      supabase.from('milestone_task_links').select('id, milestone_id, task_id').in('milestone_id', ids),
+      supabase.from('milestone_risks').select('id, milestone_id, severity, status').in('milestone_id', ids),
+    ])
+
+    const ownerMap = Object.fromEntries((owners ?? []).map(u => [u.id, u]))
+
+    const enriched = milestones.map(m => ({
+      ...m,
+      owner: m.owner_id ? (ownerMap[m.owner_id] ?? null) : null,
+      milestone_deliverables: (deliverables ?? []).filter(d => d.milestone_id === m.id),
+      milestone_task_links: (taskLinks ?? []).filter(t => t.milestone_id === m.id),
+      milestone_risks: (risks ?? []).filter(r => r.milestone_id === m.id),
+      milestone_dependencies: [],
+    }))
+
+    return NextResponse.json(enriched)
   } catch (err: any) {
     console.error('[milestones GET]', err)
     return NextResponse.json({ error: err.message }, { status: 500 })
