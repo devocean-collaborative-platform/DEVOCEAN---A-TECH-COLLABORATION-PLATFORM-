@@ -593,6 +593,7 @@ export function WorkspaceLayout({
                     {[
                       { id: 'tasks', label: 'Tasks', icon: <CheckSquare className="w-4 h-4 shrink-0 text-[#4ade80]" /> },
                       { id: 'suggestions', label: 'Suggestions', icon: <Lightbulb className="w-4 h-4 shrink-0 text-[#facc15]" /> },
+                      { id: 'milestones', label: 'Milestones', icon: <Target className="w-4 h-4 shrink-0 text-[#60a5fa]" /> },
                       { id: 'reviews', label: 'Review Code', icon: <Code2 className="w-4 h-4 shrink-0 text-[#4ade80]" /> },
                       { id: 'github', label: 'GitHub Activity', icon: <Github className="w-4 h-4 shrink-0 text-[#4ade80]" /> },
                     ].map(item => (

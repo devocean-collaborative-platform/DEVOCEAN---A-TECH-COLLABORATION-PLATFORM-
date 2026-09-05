@@ -1,0 +1,170 @@
+'use client'
+
+import React, { useState, useEffect } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { X, LayoutTemplate, CheckSquare, AlertTriangle, Activity, Target, Clock } from 'lucide-react'
+import type { Milestone } from '@/types/milestone.types'
+
+import { MilestoneOverviewTab } from './MilestoneOverviewTab'
+import { MilestoneDeliverablesTab } from './MilestoneDeliverablesTab'
+import { MilestoneRisksTab } from './MilestoneRisksTab'
+import { MilestoneUpdatesTab } from './MilestoneUpdatesTab'
+import { MilestoneActivityTab } from './MilestoneActivityTab'
+import { MilestoneCommentPanel } from './MilestoneCommentPanel'
+import { MilestoneHealthBadge, MilestoneStatusBadge } from './MilestoneBadges'
+
+type TabType = 'overview' | 'deliverables' | 'risks' | 'updates' | 'activity'
+
+interface MilestoneDetailPanelProps {
+  milestoneId: string | null
+  workspaceId: string
+  myRole: string
+  currentUserId: string
+  members: Array<{ id: string; full_name: string | null; avatar_url: string | null }>
+  onClose: () => void
+  onRefreshList: () => void
+}
+
+export function MilestoneDetailPanel({ milestoneId, workspaceId, myRole, currentUserId, members, onClose, onRefreshList }: MilestoneDetailPanelProps) {
+  const [milestone, setMilestone] = useState<Milestone | null>(null)
+  const [activeTab, setActiveTab] = useState<TabType>('overview')
+  const [loading, setLoading] = useState(false)
+
+  const fetchMilestone = async (id: string) => {
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/milestones/${id}`)
+      if (res.ok) {
+        const data = await res.json()
+        setMilestone(data)
+      }
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (milestoneId) {
+      fetchMilestone(milestoneId)
+      setActiveTab('overview')
+    } else {
+      setMilestone(null)
+    }
+  }, [milestoneId, workspaceId])
+
+  const handleRefresh = () => {
+    if (milestoneId) {
+      fetchMilestone(milestoneId)
+      onRefreshList()
+    }
+  }
+
+  return (
+    <AnimatePresence>
+      {milestoneId && (
+        <>
+          <motion.div 
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="absolute inset-0 z-[60] bg-black/60 backdrop-blur-sm"
+          />
+          <motion.div 
+            initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
+            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+            className="absolute top-0 right-0 bottom-0 z-[70] w-[95%] lg:w-[85%] max-w-[1200px] bg-[#0A0A0A] border-l border-white/[0.08] shadow-2xl flex"
+          >
+            {/* Left Partition: Details & Tabs */}
+            <div className="flex-1 flex flex-col min-w-0 bg-[#0A0A0A]">
+              
+              {/* Header */}
+              <div className="px-6 py-5 border-b border-white/[0.04] shrink-0 bg-[#0D0D0D]">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center">
+                        <Target className="w-4 h-4 text-white" />
+                      </div>
+                      <h2 className="text-[20px] font-lexend font-bold text-white truncate">
+                        {loading ? 'Loading...' : milestone?.name}
+                      </h2>
+                    </div>
+                    {milestone && (
+                      <div className="flex items-center gap-2">
+                        <MilestoneStatusBadge status={milestone.status} />
+                        <MilestoneHealthBadge health={milestone.health} />
+                      </div>
+                    )}
+                  </div>
+                  <button onClick={onClose} className="p-2 text-white/30 hover:text-white transition-colors rounded-lg hover:bg-white/5 shrink-0">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Tabs */}
+                <div className="flex items-center gap-6 mt-6">
+                  {[
+                    { id: 'overview', label: 'Overview', icon: LayoutTemplate },
+                    { id: 'deliverables', label: 'Deliverables', icon: CheckSquare },
+                    { id: 'risks', label: 'Risks', icon: AlertTriangle },
+                    { id: 'updates', label: 'Updates', icon: Activity },
+                    { id: 'activity', label: 'Activity', icon: Clock },
+                  ].map(tab => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveTab(tab.id as TabType)}
+                      className={`flex items-center gap-2 pb-3 border-b-2 transition-colors text-[13px] font-lexend font-semibold ${
+                        activeTab === tab.id 
+                          ? 'border-[#7B2FFF] text-white' 
+                          : 'border-transparent text-white/40 hover:text-white/70'
+                      }`}
+                    >
+                      <tab.icon className="w-4 h-4" />
+                      {tab.label}
+                      {milestone && tab.id === 'risks' && (milestone.milestone_risks?.filter(r => r.status !== 'resolved').length ?? 0) > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-[#EF4444]/20 text-[#EF4444] text-[10px] ml-1">
+                          {milestone.milestone_risks?.filter(r => r.status !== 'resolved').length}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Tab Content */}
+              <div className="flex-1 overflow-hidden relative">
+                {loading || !milestone ? (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="w-6 h-6 border-2 border-[#7B2FFF] border-t-transparent rounded-full animate-spin" />
+                  </div>
+                ) : (
+                  <>
+                    {activeTab === 'overview' && <MilestoneOverviewTab milestone={milestone} members={members} />}
+                    {activeTab === 'deliverables' && <MilestoneDeliverablesTab milestone={milestone} workspaceId={workspaceId} myRole={myRole} onRefresh={handleRefresh} />}
+                    {activeTab === 'risks' && <MilestoneRisksTab milestone={milestone} workspaceId={workspaceId} myRole={myRole} onRefresh={handleRefresh} />}
+                    {activeTab === 'updates' && <MilestoneUpdatesTab milestone={milestone} workspaceId={workspaceId} myRole={myRole} onRefresh={handleRefresh} />}
+                    {activeTab === 'activity' && <MilestoneActivityTab milestone={milestone} />}
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Right Partition: Comments */}
+            <div className="w-[380px] shrink-0 hidden md:block border-l border-white/[0.04]">
+              {milestone && (
+                <MilestoneCommentPanel 
+                  milestone={milestone} 
+                  workspaceId={workspaceId} 
+                  myRole={myRole} 
+                  currentUserId={currentUserId} 
+                />
+              )}
+            </div>
+            
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  )
+}

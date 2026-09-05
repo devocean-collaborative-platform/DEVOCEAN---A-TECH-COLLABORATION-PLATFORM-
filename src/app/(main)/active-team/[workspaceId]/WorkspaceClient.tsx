@@ -17,6 +17,7 @@ import { ProjectUpdatePanel } from '@/components/active-team/ProjectUpdatePanel'
 import { GitHubActivityTab } from '@/features/github-activity/components/GitHubActivityTab'
 import { KanbanBoard } from '@/components/workspace/tasks/KanbanBoard'
 import { SuggestionBox } from '@/components/workspace/SuggestionBox'
+import { MilestoneDashboard } from '@/components/workspace/milestones/MilestoneDashboard'
 import WorkspaceBlockedBanner from '@/components/workspace/WorkspaceBlockedBanner'
 import WorkspaceWarningFlicker from '@/components/workspace/WorkspaceWarningFlicker'
 import WorkspacePlanModal from '@/components/subscription/WorkspacePlanModal'
@@ -662,6 +663,21 @@ export function WorkspaceClient({
                 } : undefined,
               }))}
               isBlocked={subLimits?.show_blocked_banner || isCompleted || false}
+            />
+          </div>
+        )}
+
+        {currentTab === 'milestones' && (
+          <div className="flex-1 flex flex-col overflow-hidden relative">
+            <MilestoneDashboard
+              workspaceId={workspace.id}
+              myRole={currentUserRole}
+              currentUserId={currentUserId}
+              members={liveMembers.map(m => ({
+                id: m.user_id,
+                full_name: m.user?.full_name ?? '',
+                avatar_url: m.user?.avatar_url ?? null
+              }))}
             />
           </div>
         )}
