@@ -35,6 +35,18 @@ export function CreateMilestoneModal({ isOpen, onClose, workspaceId, members, on
 
   if (!isOpen) return null
 
+  const defaultForm = {
+    name: '',
+    objective: '',
+    description: '',
+    owner_id: '',
+    supporting_member_ids: [] as string[],
+    start_date: '',
+    target_date: '',
+    priority: 'medium' as MilestonePriority,
+    health: 'on_track' as any,
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.name.trim()) {
@@ -57,13 +69,16 @@ export function CreateMilestoneModal({ isOpen, onClose, workspaceId, members, on
           deliverables: validDeliverables
         })
       })
-      
+
       if (!res.ok) {
         const data = await res.json()
         throw new Error(data.error || 'Failed to create')
       }
-      
-      toast.success('Milestone created successfully')
+
+      toast.success('✅ Milestone created successfully!')
+      // Reset form
+      setForm(defaultForm)
+      setDeliverables([{ name: '', id: Math.random().toString() }])
       onSuccess()
     } catch (err: any) {
       toast.error(err.message || 'Failed to create milestone')
@@ -73,23 +88,23 @@ export function CreateMilestoneModal({ isOpen, onClose, workspaceId, members, on
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => !saving && onClose()} />
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 font-[Manrope,sans-serif]">
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => !saving && onClose()} />
       
-      <div className="relative w-full max-w-2xl max-h-[90vh] bg-[#0A0A0A] border border-white/[0.08] shadow-2xl rounded-2xl flex flex-col overflow-hidden">
+      <div className="relative w-full max-w-2xl max-h-[92vh] bg-[#0A0A0A] border border-white/[0.08] shadow-2xl rounded-md flex flex-col overflow-hidden">
         
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-white/[0.04] bg-[#0D0D0D]">
+        <div className="flex items-center justify-between p-4 sm:p-5 border-b border-white/[0.05] bg-[#0D0D0D]">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-sm bg-white/[0.05] border border-white/10 flex items-center justify-center">
               <Target className="w-4 h-4 text-white" />
             </div>
             <div>
-              <h2 className="text-[15px] font-lexend font-bold text-white leading-tight">Create Milestone</h2>
-              <p className="text-[11px] font-mona text-white/40">Define a major project outcome</p>
+              <h2 className="text-[14px] font-bold text-white leading-tight">Create Milestone</h2>
+              <p className="text-[10px] text-white/40">Define a major project outcome</p>
             </div>
           </div>
-          <button onClick={onClose} disabled={saving} className="p-2 text-white/30 hover:text-white transition-colors rounded-lg hover:bg-white/5">
+          <button onClick={onClose} disabled={saving} className="p-2 text-white/30 hover:text-white transition-colors rounded-sm hover:bg-white/5">
             <X className="w-5 h-5" />
           </button>
         </div>

@@ -42,7 +42,7 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
         milestone_deliverables(id, name, status, progress, target_date),
         milestone_task_links(
           id, task_id,
-          task:workspace_tasks(id, title, status)
+          task:workspace_tasks!milestone_task_links_task_id_fkey(task_id, title, status)
         ),
         milestone_risks(id, severity, status),
         milestone_dependencies(
