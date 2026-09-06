@@ -24,11 +24,11 @@ function getDaysInfo(m: Milestone): { label: string; color: string } | null {
   return { label: `${days}d left`, color: 'text-white/40' }
 }
 
-const healthBorder: Record<string, string> = {
-  on_track:  'border-[#22C55E]/25',
-  at_risk:   'border-[#F59E0B]/25',
-  delayed:   'border-[#EF4444]/25',
-  completed: 'border-[#7B2FFF]/25',
+const priorityBorder: Record<string, string> = {
+  low:      'border-white/10 shadow-white/5',
+  medium:   'border-[#60A5FA]/30 shadow-[#60A5FA]/10',
+  high:     'border-[#F59E0B]/30 shadow-[#F59E0B]/10',
+  critical: 'border-[#EF4444]/30 shadow-[#EF4444]/10',
 }
 
 const healthBar: Record<string, string> = {
@@ -47,19 +47,16 @@ export function MilestoneCard({ milestone: m, onClick }: MilestoneCardProps) {
   const openRisks      = (m.milestone_risks ?? []).filter(r => r.status !== 'resolved').length
   const criticalRisks  = (m.milestone_risks ?? []).filter(r => r.status !== 'resolved' && r.severity === 'critical').length
 
+  const pStyle = priorityBorder[m.priority] ?? priorityBorder.medium
+
   return (
     <div
       onClick={onClick}
-      className={`relative group cursor-pointer rounded-sm border bg-[#0D0D0D] hover:bg-[#111] transition-all p-4 flex flex-col gap-3.5 font-[Manrope,sans-serif] ${healthBorder[m.health] ?? 'border-white/[0.07]'}`}
+      className={`relative group cursor-pointer rounded-md border bg-[#111111] hover:bg-[#151515] hover:-translate-y-0.5 transition-all p-4 flex flex-col gap-3.5 font-[Manrope,sans-serif] shadow-[0_4px_12px_rgba(0,0,0,0.5)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.6)] ${pStyle}`}
     >
-      {/* Left accent strip */}
-      <div
-        className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-sm"
-        style={{ background: healthBar[m.health] ?? '#fff' }}
-      />
 
       {/* Row 1: name + badges */}
-      <div className="flex items-start justify-between gap-2 pl-4">
+      <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           <h3 className="font-bold text-[14px] text-white truncate">{m.name}</h3>
           {m.objective && (
@@ -74,7 +71,7 @@ export function MilestoneCard({ milestone: m, onClick }: MilestoneCardProps) {
       </div>
 
       {/* Row 2: progress bar */}
-      <div className="pl-4">
+      <div>
         <div className="flex items-center justify-between mb-1">
           <span className="text-[10px] text-white/40">Progress</span>
           <span className="text-[12px] font-bold text-white">{m.progress}%</span>
@@ -88,7 +85,7 @@ export function MilestoneCard({ milestone: m, onClick }: MilestoneCardProps) {
       </div>
 
       {/* Row 3: stats grid */}
-      <div className="pl-4 grid grid-cols-2 gap-x-3 gap-y-1.5">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
         {/* Owner */}
         <div className="flex items-center gap-1.5 col-span-2">
           {m.owner?.avatar_url ? (
@@ -116,7 +113,7 @@ export function MilestoneCard({ milestone: m, onClick }: MilestoneCardProps) {
       </div>
 
       {/* Row 4: dates + risks */}
-      <div className="pl-4 flex items-center justify-between">
+      <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-white/30">
           <Calendar className="w-3 h-3" />
           <span className="text-[10px]">

@@ -73,7 +73,7 @@ export function MilestoneDetailPanel({ milestoneId, workspaceId, myRole, current
           <motion.div 
             initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="absolute top-0 right-0 bottom-0 z-[70] w-[95%] lg:w-[85%] max-w-[1200px] bg-[#0A0A0A] border-l border-white/[0.08] shadow-2xl flex"
+            className="absolute top-0 right-0 bottom-0 z-[70] w-[95%] lg:w-[85%] max-w-[1200px] bg-[#0A0A0A] border-l border-white/[0.08] shadow-2xl flex font-[Manrope,sans-serif]"
           >
             {/* Left Partition: Details & Tabs */}
             <div className="flex-1 flex flex-col min-w-0 bg-[#0A0A0A]">
@@ -83,10 +83,10 @@ export function MilestoneDetailPanel({ milestoneId, workspaceId, myRole, current
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-3 mb-2">
-                      <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center">
+                      <div className="w-8 h-8 rounded-sm bg-white/[0.05] border border-white/10 flex items-center justify-center">
                         <Target className="w-4 h-4 text-white" />
                       </div>
-                      <h2 className="text-[20px] font-lexend font-bold text-white truncate">
+                      <h2 className="text-[20px] font-bold text-white truncate">
                         {loading ? 'Loading...' : milestone?.name}
                       </h2>
                     </div>
@@ -97,9 +97,28 @@ export function MilestoneDetailPanel({ milestoneId, workspaceId, myRole, current
                       </div>
                     )}
                   </div>
-                  <button onClick={onClose} className="p-2 text-white/30 hover:text-white transition-colors rounded-lg hover:bg-white/5 shrink-0">
-                    <X className="w-5 h-5" />
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {(myRole === 'owner' || myRole === 'admin') && milestone && (
+                      <button 
+                        onClick={async () => {
+                          if (!confirm('Are you sure you want to delete this milestone?')) return;
+                          try {
+                            const res = await fetch(`/api/workspaces/${workspaceId}/milestones/${milestone.id}`, { method: 'DELETE' })
+                            if (res.ok) {
+                              onRefreshList()
+                              onClose()
+                            }
+                          } catch (err) {}
+                        }}
+                        className="px-3 py-1.5 text-[12px] font-bold text-[#EF4444] bg-[#EF4444]/10 hover:bg-[#EF4444]/20 rounded-sm transition-colors"
+                      >
+                        Delete
+                      </button>
+                    )}
+                    <button onClick={onClose} className="p-2 text-white/30 hover:text-white transition-colors rounded-sm hover:bg-white/5">
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Tabs */}

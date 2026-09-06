@@ -88,18 +88,18 @@ export function MilestoneCommentPanel({ milestone: m, workspaceId, myRole, curre
   }
 
   return (
-    <div className="flex flex-col h-full bg-[#0A0A0A] border-l border-white/[0.04]">
+    <div className="flex flex-col h-full bg-[#0A0A0A] border-l border-white/[0.04] font-[Manrope,sans-serif]">
       {/* Header */}
       <div className="px-5 py-4 border-b border-white/[0.04] shrink-0">
-        <h3 className="font-lexend font-bold text-[14px] text-white flex items-center gap-2">
+        <h3 className="font-bold text-[14px] text-white flex items-center gap-2">
           <MessageSquare className="w-4 h-4 text-white/40" />
           Discussion
         </h3>
-        <p className="text-[11px] font-mona text-white/30 mt-1">Discuss milestone progress, blockers, or requirements.</p>
+        <p className="text-[11px] text-white/40 mt-1">Discuss milestone progress. Type @ to mention someone.</p>
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-5">
+      <div className="flex-1 overflow-y-auto p-5 space-y-6">
         {loading ? (
           <div className="flex justify-center py-10">
             <Loader2 className="w-5 h-5 animate-spin text-white/20" />
@@ -109,39 +109,37 @@ export function MilestoneCommentPanel({ milestone: m, workspaceId, myRole, curre
             <div className="w-12 h-12 rounded-full bg-white/[0.02] border border-white/[0.05] flex items-center justify-center mb-3">
               <MessageSquare className="w-5 h-5 text-white/20" />
             </div>
-            <p className="text-[13px] font-mona text-white/40">No discussion yet</p>
-            <p className="text-[11px] font-mona text-white/20 mt-1 max-w-[200px]">Start the conversation about this milestone.</p>
+            <p className="text-[13px] font-bold text-white/50">No discussion yet</p>
+            <p className="text-[11px] text-white/30 mt-1 max-w-[200px]">Start the conversation about this milestone.</p>
           </div>
         ) : (
           comments.map(comment => {
             const isMe = comment.author_id === currentUserId
             
             return (
-              <div key={comment.id} className={`flex gap-3 ${isMe ? 'flex-row-reverse' : ''}`}>
+              <div key={comment.id} className="flex gap-3 items-start group">
                 {/* Avatar */}
-                <div className="shrink-0">
+                <div className="shrink-0 mt-0.5">
                   {comment.author?.avatar_url ? (
-                    <img src={comment.author.avatar_url} alt="" className="w-7 h-7 rounded-full object-cover border border-white/10" />
+                    <img src={comment.author.avatar_url} alt="" className="w-8 h-8 rounded-sm object-cover border border-white/10" />
                   ) : (
-                    <div className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-[10px] text-white">
+                    <div className="w-8 h-8 rounded-sm bg-white/10 flex items-center justify-center text-[11px] font-bold text-white">
                       {comment.author?.full_name?.[0] ?? '?'}
                     </div>
                   )}
                 </div>
                 
                 {/* Message Body */}
-                <div className={`flex flex-col gap-1 max-w-[85%] ${isMe ? 'items-end' : 'items-start'}`}>
-                  <div className={`flex items-baseline gap-2 ${isMe ? 'flex-row-reverse' : ''}`}>
-                    <span className="text-[11px] font-lexend font-semibold text-white/60">
-                      {isMe ? 'You' : comment.author?.full_name}
+                <div className="flex flex-col min-w-0">
+                  <div className="flex items-baseline gap-2 mb-0.5">
+                    <span className="text-[12px] font-bold text-white">
+                      {comment.author?.full_name ?? 'Unknown User'}
                     </span>
-                    <span className="text-[10px] font-mona text-white/30">{formatTimeAgo(comment.created_at)}</span>
+                    <span className="text-[10px] font-medium text-white/30 group-hover:text-white/50 transition-colors">
+                      {formatTimeAgo(comment.created_at)}
+                    </span>
                   </div>
-                  <div className={`px-3 py-2 rounded-xl text-[13px] font-mona leading-relaxed whitespace-pre-wrap ${
-                    isMe 
-                      ? 'bg-[#7B2FFF] text-white rounded-tr-sm' 
-                      : 'bg-white/[0.05] text-white/80 rounded-tl-sm border border-white/[0.05]'
-                  }`}>
+                  <div className="text-[13px] text-white/80 leading-relaxed whitespace-pre-wrap break-words">
                     {comment.content}
                   </div>
                 </div>
@@ -154,23 +152,27 @@ export function MilestoneCommentPanel({ milestone: m, workspaceId, myRole, curre
 
       {/* Input */}
       <div className="p-4 border-t border-white/[0.04] shrink-0 bg-[#0A0A0A]">
-        <div className="relative flex items-end gap-2 bg-white/[0.03] border border-white/[0.08] rounded-xl focus-within:border-[#7B2FFF]/50 transition-colors p-2">
+        <div className="relative flex flex-col gap-2">
           <textarea
             value={content}
             onChange={e => setContent(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Type a message... (Shift+Enter for new line)"
+            placeholder="Type a message or use @ to mention..."
             rows={Math.min(5, content.split('\n').length)}
-            className="flex-1 bg-transparent border-none outline-none text-[13px] font-mona text-white placeholder-white/30 resize-none py-1.5 px-2 max-h-[120px] custom-scrollbar"
-            style={{ minHeight: '36px' }}
+            className="w-full bg-transparent border-none outline-none text-[13px] text-white placeholder-white/30 resize-none py-1 custom-scrollbar"
+            style={{ minHeight: '40px' }}
           />
-          <button
-            onClick={handlePost}
-            disabled={!content.trim() || posting}
-            className="shrink-0 w-8 h-8 flex items-center justify-center rounded-lg bg-[#7B2FFF] text-white hover:bg-[#6920e0] transition-colors disabled:opacity-50 disabled:bg-white/10"
-          >
-            {posting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 ml-0.5" />}
-          </button>
+          <div className="flex items-center justify-between mt-1">
+            <span className="text-[10px] text-white/20">Shift + Enter for new line</span>
+            <button
+              onClick={handlePost}
+              disabled={!content.trim() || posting}
+              className="shrink-0 px-3 py-1.5 flex items-center gap-1.5 rounded-sm bg-[#7B2FFF] text-white hover:bg-[#6920e0] transition-colors disabled:opacity-50 disabled:bg-white/10 text-[11px] font-bold"
+            >
+              {posting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
+              Send
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -28,39 +28,7 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
 
     const { data: milestone, error } = await supabase
       .from('workspace_milestones')
-      .select(`
-        *,
-        owner:users!workspace_milestones_owner_id_fkey(id, full_name, avatar_url),
-        creator:users!workspace_milestones_created_by_fkey(id, full_name, avatar_url),
-        completer:users!workspace_milestones_completed_by_fkey(id, full_name, avatar_url),
-        milestone_deliverables(
-          *,
-          owner:users!milestone_deliverables_owner_id_fkey(id, full_name, avatar_url),
-          milestone_task_links(
-            id, task_id,
-            task:workspace_tasks(id, title, status, assignee_id)
-          )
-        ),
-        milestone_task_links(
-          id, task_id, deliverable_id, linked_at,
-          task:workspace_tasks(id, title, status, assignee_id)
-        ),
-        milestone_dependencies(
-          *,
-          depends_on:workspace_milestones!milestone_dependencies_depends_on_milestone_fkey(
-            id, name, health, status, progress, target_date
-          )
-        ),
-        milestone_risks(*,
-          owner:users!milestone_risks_owner_id_fkey(id, full_name, avatar_url)
-        ),
-        milestone_updates(*,
-          author:users!milestone_updates_author_id_fkey(id, full_name, avatar_url)
-        ),
-        milestone_activity(*,
-          actor:users!milestone_activity_actor_id_fkey(id, full_name, avatar_url)
-        )
-      `)
+      .select('*')
       .eq('id', milestoneId)
       .eq('workspace_id', workspaceId)
       .single()
@@ -69,7 +37,43 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
       return NextResponse.json({ error: 'Milestone not found' }, { status: 404 })
     }
 
-    return NextResponse.json(milestone)
+    // Fetch related data safely
+    const [
+      { data: owner },
+      { data: creator },
+      { data: completer },
+      { data: deliverables },
+      { data: taskLinks },
+      { data: deps },
+      { data: risks },
+      { data: updates },
+      { data: activity }
+    ] = await Promise.all([
+      milestone.owner_id ? supabase.from('users').select('id, full_name, avatar_url').eq('id', milestone.owner_id).single() : Promise.resolve({ data: null }),
+      milestone.created_by ? supabase.from('users').select('id, full_name, avatar_url').eq('id', milestone.created_by).single() : Promise.resolve({ data: null }),
+      milestone.completed_by ? supabase.from('users').select('id, full_name, avatar_url').eq('id', milestone.completed_by).single() : Promise.resolve({ data: null }),
+      supabase.from('milestone_deliverables').select('*').eq('milestone_id', milestoneId),
+      supabase.from('milestone_task_links').select('id, task_id, deliverable_id, linked_at').eq('milestone_id', milestoneId),
+      supabase.from('milestone_dependencies').select('*').eq('milestone_id', milestoneId),
+      supabase.from('milestone_risks').select('*').eq('milestone_id', milestoneId),
+      supabase.from('milestone_updates').select('*').eq('milestone_id', milestoneId).order('created_at', { ascending: false }),
+      supabase.from('milestone_activity').select('*').eq('milestone_id', milestoneId).order('created_at', { ascending: false })
+    ])
+
+    const enriched = {
+      ...milestone,
+      owner,
+      creator,
+      completer,
+      milestone_deliverables: deliverables ?? [],
+      milestone_task_links: taskLinks ?? [],
+      milestone_dependencies: deps ?? [],
+      milestone_risks: risks ?? [],
+      milestone_updates: updates ?? [],
+      milestone_activity: activity ?? []
+    }
+
+    return NextResponse.json(enriched)
   } catch (err: any) {
     console.error('[milestone GET]', err)
     return NextResponse.json({ error: err.message }, { status: 500 })

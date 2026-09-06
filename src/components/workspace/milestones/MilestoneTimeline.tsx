@@ -58,7 +58,7 @@ export function MilestoneTimeline({ milestones, onMilestoneClick }: MilestoneTim
         </div>
 
         {/* Rows */}
-        <div className="relative space-y-1.5">
+        <div className="relative space-y-3 font-[Manrope,sans-serif]">
           {/* Today line */}
           {todayOffset >= 0 && todayOffset <= 100 && (
             <div
@@ -76,15 +76,23 @@ export function MilestoneTimeline({ milestones, onMilestoneClick }: MilestoneTim
             const progressWidth = Math.min(width * (m.progress / 100), width)
 
             return (
-              <div key={m.id} className="relative h-9 flex items-center group">
+              <div key={m.id} className="relative h-14 flex items-end pb-1 group">
+                {/* Date labels on hover (Moved to top of the box) */}
+                <div
+                  className="absolute text-[10px] font-bold text-white/70 opacity-0 group-hover:opacity-100 transition-opacity top-0 pointer-events-none z-20 whitespace-nowrap bg-[#050505] px-1.5 py-0.5 rounded border border-white/10"
+                  style={{ left: `calc(${left}% + 4px)` }}
+                >
+                  {formatShortDate(m.start_date)} → {formatShortDate(m.target_date)}
+                </div>
+                
                 {/* Label */}
                 <div
-                  className="absolute left-0 right-0 z-0"
+                  className="absolute left-0 right-0 z-0 bottom-1"
                   style={{ left: 0, right: 0 }}
                 >
                   {/* Background bar (track) */}
                   <div
-                    className="absolute h-7 top-1 rounded-md cursor-pointer"
+                    className="absolute h-9 bottom-0 rounded-md cursor-pointer transition-transform hover:scale-[1.01] hover:brightness-110"
                     style={{
                       left: `${left}%`,
                       width: `${Math.max(width, 2)}%`,
@@ -92,7 +100,6 @@ export function MilestoneTimeline({ milestones, onMilestoneClick }: MilestoneTim
                       border: `1px solid ${barColor}30`,
                     }}
                     onClick={() => onMilestoneClick?.(m)}
-                    title={`${m.name} · ${m.progress}%`}
                   >
                     {/* Progress fill */}
                     <div
@@ -104,26 +111,18 @@ export function MilestoneTimeline({ milestones, onMilestoneClick }: MilestoneTim
                       }}
                     />
                     {/* Name label inside bar */}
-                    <div className="absolute inset-0 flex items-center px-2 overflow-hidden">
+                    <div className="absolute inset-0 flex items-center px-3 overflow-hidden">
                       <span
-                        className="text-[11px] font-lexend font-semibold truncate"
+                        className="text-[12px] font-bold truncate tracking-wide"
                         style={{ color: barColor }}
                       >
                         {m.name}
                       </span>
-                      <span className="ml-auto text-[10px] font-mona shrink-0 ml-1 opacity-70" style={{ color: barColor }}>
+                      <span className="ml-auto text-[11px] font-bold shrink-0 ml-2" style={{ color: barColor }}>
                         {m.progress}%
                       </span>
                     </div>
                   </div>
-                </div>
-
-                {/* Date labels on hover */}
-                <div
-                  className="absolute text-[9px] font-mona text-white/30 opacity-0 group-hover:opacity-100 transition-opacity -bottom-3 pointer-events-none"
-                  style={{ left: `${left}%` }}
-                >
-                  {formatShortDate(m.start_date)} → {formatShortDate(m.target_date)}
                 </div>
               </div>
             )
