@@ -1,8 +1,8 @@
 'use client'
 
 import React, { useState } from 'react'
-import { CheckCircle2, Circle, Plus, ChevronDown, ChevronRight, User, Calendar, ExternalLink, Loader2 } from 'lucide-react'
-import type { Milestone, MilestoneDeliverable } from '@/types/milestone.types'
+import { CheckCircle2, Circle, Plus, ChevronDown, ChevronRight, Loader2, Link2, X, Search } from 'lucide-react'
+import type { Milestone } from '@/types/milestone.types'
 import toast from 'react-hot-toast'
 
 interface MilestoneDeliverablesTabProps {
@@ -13,18 +13,16 @@ interface MilestoneDeliverablesTabProps {
 }
 
 function formatDate(d: string | null): string {
-  if (!d) return 'â€”'
+  if (!d) return '—'
   return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
 const STATUS_ICON: Record<string, React.ReactNode> = {
-  completed: <CheckCircle2 className="w-5 h-5 text-[#22C55E] shrink-0" />,
+  completed:   <CheckCircle2 className="w-5 h-5 text-[#22C55E] shrink-0" />,
   in_progress: <Circle className="w-5 h-5 text-[#60A5FA] shrink-0" />,
-  pending: <Circle className="w-5 h-5 text-white/20 shrink-0" />,
-  cancelled: <Circle className="w-5 h-5 text-white/10 shrink-0" />,
+  pending:     <Circle className="w-5 h-5 text-white/20 shrink-0" />,
+  cancelled:   <Circle className="w-5 h-5 text-white/10 shrink-0" />,
 }
-
-const STATUS_OPTIONS = ['pending', 'in_progress', 'completed', 'cancelled'] as const
 
 export function MilestoneDeliverablesTab({ milestone: m, workspaceId, myRole, onRefresh }: MilestoneDeliverablesTabProps) {
   const deliverables = m.milestone_deliverables ?? []
@@ -35,8 +33,41 @@ export function MilestoneDeliverablesTab({ milestone: m, workspaceId, myRole, on
   const [addDesc, setAddDesc] = useState('')
   const [addDate, setAddDate] = useState('')
   const [saving, setSaving] = useState(false)
+  const [linkingDeliverable, setLinkingDeliverable] = useState<string | null>(null)
+  const [workspaceTasks, setWorkspaceTasks] = useState<any[]>([])
+  const [taskSearch, setTaskSearch] = useState('')
+  const [linkingTask, setLinkingTask] = useState<string | null>(null)
 
   const canEdit = myRole === 'owner' || myRole === 'admin'
+
+  const fetchTasks = async () => {
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/tasks`)
+      if (res.ok) {
+        const data = await res.json()
+        setWorkspaceTasks(Array.isArray(data) ? data : (data.tasks ?? []))
+      }
+    } catch {}
+  }
+
+  const handleLinkTask = async (deliverableId: string, taskId: string) => {
+    setLinkingTask(taskId)
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/milestones/${m.id}/deliverables`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ linkTask: true, deliverableId, taskId }),
+      })
+      if (!res.ok) throw new Error()
+      toast.success('Task linked!')
+      setLinkingDeliverable(null)
+      onRefresh()
+    } catch {
+      toast.error('Failed to link task')
+    } finally {
+      setLinkingTask(null)
+    }
+  }
 
   const handleStatusChange = async (deliverableId: string, newStatus: string) => {
     setUpdating(deliverableId)
@@ -46,7 +77,7 @@ export function MilestoneDeliverablesTab({ milestone: m, workspaceId, myRole, on
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deliverableId, status: newStatus }),
       })
-      if (!res.ok) throw new Error('Failed to update')
+      if (!res.ok) throw new Error()
       toast.success('Deliverable updated')
       onRefresh()
     } catch {
@@ -66,7 +97,7 @@ export function MilestoneDeliverablesTab({ milestone: m, workspaceId, myRole, on
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: addName, description: addDesc, target_date: addDate || null }),
       })
-      if (!res.ok) throw new Error('Failed')
+      if (!res.ok) throw new Error()
       toast.success('Deliverable added')
       setAddName(''); setAddDesc(''); setAddDate(''); setShowAddForm(false)
       onRefresh()
@@ -78,157 +109,128 @@ export function MilestoneDeliverablesTab({ milestone: m, workspaceId, myRole, on
   }
 
   const completed = deliverables.filter(d => d.status === 'completed').length
+  const filteredTasks = workspaceTasks.filter(t => !taskSearch || t.title?.toLowerCase().includes(taskSearch.toLowerCase()))
 
   return (
-    <div className="p-5 space-y-4 overflow-y-auto h-full">
-      {/* Summary */}
+    <div className="p-5 space-y-4 overflow-y-auto h-full font-[Manrope,sans-serif] relative">
+      {linkingDeliverable && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setLinkingDeliverable(null)} />
+          <div className="relative w-full max-w-md bg-[#111] border border-white/10 rounded-md shadow-2xl flex flex-col max-h-[70vh]">
+            <div className="flex items-center justify-between p-4 border-b border-white/[0.06]">
+              <p className="text-[14px] font-bold text-white">Link a Task</p>
+              <button onClick={() => setLinkingDeliverable(null)} className="text-white/30 hover:text-white"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="p-3 border-b border-white/[0.06]">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/30" />
+                <input autoFocus value={taskSearch} onChange={e => setTaskSearch(e.target.value)} placeholder="Search tasks..."
+                  className="w-full pl-9 pr-3 py-2 bg-white/[0.04] border border-white/[0.08] rounded-sm text-[13px] text-white placeholder-white/30 outline-none" />
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-2 space-y-1">
+              {filteredTasks.length === 0
+                ? <p className="text-center text-[12px] text-white/30 py-8">No tasks found</p>
+                : filteredTasks.map(t => (
+                  <button key={t.task_id ?? t.id} onClick={() => handleLinkTask(linkingDeliverable, t.task_id ?? t.id)}
+                    disabled={linkingTask === (t.task_id ?? t.id)}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-sm hover:bg-white/[0.05] text-left transition-colors">
+                    <div className={`w-2 h-2 rounded-full shrink-0 ${t.status === 'done' ? 'bg-[#22C55E]' : t.status === 'in_progress' ? 'bg-[#60A5FA]' : 'bg-white/20'}`} />
+                    <span className="text-[13px] text-white flex-1 truncate">{t.title}</span>
+                    {linkingTask === (t.task_id ?? t.id) && <Loader2 className="w-3.5 h-3.5 animate-spin text-white/40" />}
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-[14px] font-lexend font-bold text-white">
-            {completed}/{deliverables.length} Completed
-          </p>
-          <p className="text-[11px] font-mona text-white/30">Required outcomes for milestone completion</p>
+          <p className="text-[14px] font-bold text-white">{completed}/{deliverables.length} Completed</p>
+          <p className="text-[11px] text-white/30">Required outcomes for milestone completion</p>
         </div>
         {canEdit && (
-          <button
-            onClick={() => setShowAddForm(!showAddForm)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#7B2FFF]/10 border border-[#7B2FFF]/30 text-[#a78bfa] text-[12px] font-lexend font-semibold hover:bg-[#7B2FFF]/20 transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Add
+          <button onClick={() => setShowAddForm(!showAddForm)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#7B2FFF]/10 border border-[#7B2FFF]/30 text-[#a78bfa] text-[12px] font-bold hover:bg-[#7B2FFF]/20 transition-colors">
+            <Plus className="w-3.5 h-3.5" /> Add
           </button>
         )}
       </div>
 
-      {/* Progress bar */}
       {deliverables.length > 0 && (
         <div className="h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
-          <div
-            className="h-full bg-[#7B2FFF] rounded-full transition-all"
-            style={{ width: `${Math.round((completed / deliverables.length) * 100)}%` }}
-          />
+          <div className="h-full bg-[#7B2FFF] rounded-full transition-all" style={{ width: `${Math.round((completed / deliverables.length) * 100)}%` }} />
         </div>
       )}
 
-      {/* Add form */}
       {showAddForm && (
-        <form onSubmit={handleAdd} className="p-4 rounded-xl bg-[#7B2FFF]/[0.05] border border-[#7B2FFF]/20 space-y-3">
-          <input
-            autoFocus
-            value={addName}
-            onChange={e => setAddName(e.target.value)}
-            placeholder="Deliverable name *"
-            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-[13px] font-mona text-white placeholder-white/20 outline-none focus:border-[#7B2FFF]/50"
-          />
-          <input
-            value={addDesc}
-            onChange={e => setAddDesc(e.target.value)}
-            placeholder="Description (optional)"
-            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-[13px] font-mona text-white placeholder-white/20 outline-none focus:border-[#7B2FFF]/50"
-          />
-          <input
-            type="date"
-            value={addDate}
-            onChange={e => setAddDate(e.target.value)}
-            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2 text-[13px] font-mona text-white/70 outline-none focus:border-[#7B2FFF]/50"
-          />
+        <form onSubmit={handleAdd} className="p-4 rounded-sm bg-[#7B2FFF]/[0.05] border border-[#7B2FFF]/20 space-y-3">
+          <input autoFocus value={addName} onChange={e => setAddName(e.target.value)} placeholder="Deliverable name *"
+            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-sm px-3 py-2 text-[13px] text-white placeholder-white/20 outline-none focus:border-[#7B2FFF]/50" />
+          <input value={addDesc} onChange={e => setAddDesc(e.target.value)} placeholder="Description (optional)"
+            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-sm px-3 py-2 text-[13px] text-white placeholder-white/20 outline-none focus:border-[#7B2FFF]/50" />
+          <input type="date" value={addDate} onChange={e => setAddDate(e.target.value)}
+            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-sm px-3 py-2 text-[13px] text-white/70 outline-none focus:border-[#7B2FFF]/50" />
           <div className="flex gap-2">
-            <button type="submit" disabled={saving} className="flex-1 py-2 rounded-lg bg-[#7B2FFF] text-white text-[13px] font-lexend font-semibold hover:bg-[#6920e0] transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
-              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              Add Deliverable
+            <button type="submit" disabled={saving} className="flex-1 py-2 rounded-sm bg-[#7B2FFF] text-white text-[13px] font-bold hover:bg-[#6920e0] disabled:opacity-50 flex items-center justify-center gap-2">
+              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Add Deliverable
             </button>
-            <button type="button" onClick={() => setShowAddForm(false)} className="px-4 py-2 rounded-lg border border-white/10 text-white/50 text-[13px] font-lexend hover:text-white transition-colors">
-              Cancel
-            </button>
+            <button type="button" onClick={() => setShowAddForm(false)} className="px-4 py-2 rounded-sm border border-white/10 text-white/50 text-[13px] hover:text-white transition-colors">Cancel</button>
           </div>
         </form>
       )}
 
-      {/* Deliverable list */}
       <div className="space-y-2">
         {deliverables.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="w-10 h-10 rounded-xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-center mb-3">
-              <CheckCircle2 className="w-5 h-5 text-white/20" />
-            </div>
-            <p className="text-[13px] font-mona text-white/30">No deliverables yet</p>
-            <p className="text-[11px] font-mona text-white/20 mt-1">Add the outcomes required for this milestone</p>
+            <CheckCircle2 className="w-8 h-8 text-white/10 mb-3" />
+            <p className="text-[13px] text-white/30">No deliverables yet</p>
+            <p className="text-[11px] text-white/20 mt-1">Add the outcomes required for this milestone</p>
           </div>
-        ) : (
-          deliverables.map(d => {
-            const tasks = d.milestone_task_links ?? []
-            const completedTasks = tasks.filter(t => t.task?.status === 'done').length
-            const isExpanded = expanded === d.id
-
-            return (
-              <div key={d.id} className={`rounded-xl border transition-all ${d.status === 'completed' ? 'border-[#22C55E]/20 bg-[#22C55E]/[0.03]' : 'border-white/[0.06] bg-white/[0.02]'}`}>
-                <div className="flex items-center gap-3 p-3">
-                  {/* Status toggle */}
-                  {canEdit && updating !== d.id ? (
-                    <select
-                      value={d.status}
-                      onChange={e => handleStatusChange(d.id, e.target.value)}
-                      className="w-0 h-0 opacity-0 absolute"
-                      id={`del-status-${d.id}`}
-                    />
-                  ) : null}
-                  <button
-                    onClick={() => canEdit && handleStatusChange(d.id, d.status === 'completed' ? 'in_progress' : 'completed')}
-                    disabled={!canEdit || updating === d.id}
-                    className="shrink-0 disabled:cursor-default"
-                  >
-                    {updating === d.id ? <Loader2 className="w-5 h-5 animate-spin text-white/30" /> : STATUS_ICON[d.status]}
-                  </button>
-
-                  <div className="flex-1 min-w-0">
-                    <p className={`text-[13px] font-lexend font-semibold ${d.status === 'completed' ? 'text-white/40 line-through' : 'text-white'}`}>
-                      {d.name}
-                    </p>
-                    <div className="flex items-center gap-3 mt-0.5">
-                      {d.owner && (
-                        <span className="text-[11px] font-mona text-white/30">{d.owner.full_name}</span>
-                      )}
-                      {d.target_date && (
-                        <span className="text-[11px] font-mona text-white/30">{formatDate(d.target_date)}</span>
-                      )}
-                      {tasks.length > 0 && (
-                        <span className="text-[11px] font-mona text-white/30">{completedTasks}/{tasks.length} tasks</span>
-                      )}
-                    </div>
+        ) : deliverables.map(d => {
+          const tasks = (d as any).milestone_task_links ?? []
+          const completedTasks = tasks.filter((t: any) => t.task?.status === 'done').length
+          const isExpanded = expanded === d.id
+          return (
+            <div key={d.id} className={`rounded-sm border transition-all ${d.status === 'completed' ? 'border-[#22C55E]/20 bg-[#22C55E]/[0.03]' : 'border-white/[0.06] bg-white/[0.02]'}`}>
+              <div className="flex items-center gap-3 p-3">
+                <button onClick={() => canEdit && handleStatusChange(d.id, d.status === 'completed' ? 'in_progress' : 'completed')}
+                  disabled={!canEdit || updating === d.id} className="shrink-0 disabled:cursor-default">
+                  {updating === d.id ? <Loader2 className="w-5 h-5 animate-spin text-white/30" /> : STATUS_ICON[d.status]}
+                </button>
+                <div className="flex-1 min-w-0">
+                  <p className={`text-[13px] font-bold ${d.status === 'completed' ? 'text-white/40 line-through' : 'text-white'}`}>{d.name}</p>
+                  <div className="flex items-center gap-3 mt-0.5">
+                    {(d as any).owner && <span className="text-[11px] text-white/30">{(d as any).owner.full_name}</span>}
+                    {d.target_date && <span className="text-[11px] text-white/30">{formatDate(d.target_date)}</span>}
+                    {tasks.length > 0 && <span className="text-[11px] text-white/30">{completedTasks}/{tasks.length} tasks</span>}
                   </div>
-
-                  {(d.description || tasks.length > 0) && (
-                    <button onClick={() => setExpanded(isExpanded ? null : d.id)} className="p-1 text-white/30 hover:text-white/60 transition-colors">
-                      {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                    </button>
-                  )}
                 </div>
-
-                {isExpanded && (
-                  <div className="px-4 pb-3 space-y-2 border-t border-white/[0.04] pt-3">
-                    {d.description && <p className="text-[12px] font-mona text-white/40">{d.description}</p>}
-                    {tasks.length > 0 && (
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-lexend uppercase tracking-wider text-white/20">Connected Tasks</p>
-                        {tasks.map(t => (
-                          <div key={t.id} className="flex items-center gap-2 py-1">
-                            {t.task?.status === 'done'
-                              ? <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E] shrink-0" />
-                              : <Circle className="w-3.5 h-3.5 text-white/20 shrink-0" />
-                            }
-                            <span className={`text-[12px] font-mona ${t.task?.status === 'done' ? 'text-white/30 line-through' : 'text-white/60'}`}>
-                              {t.task?.title ?? t.task_id}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                <button onClick={() => { setLinkingDeliverable(d.id); fetchTasks(); setTaskSearch('') }}
+                  className="shrink-0 flex items-center gap-1 px-2 py-1 rounded-sm border border-white/10 text-white/40 hover:text-[#60A5FA] hover:border-[#60A5FA]/30 transition-colors text-[10px] font-bold">
+                  <Link2 className="w-3 h-3" /> Link Task
+                </button>
+                {tasks.length > 0 && (
+                  <button onClick={() => setExpanded(isExpanded ? null : d.id)} className="p-1 text-white/30 hover:text-white/60 transition-colors">
+                    {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                  </button>
                 )}
               </div>
-            )
-          })
-        )}
+              {isExpanded && tasks.length > 0 && (
+                <div className="px-4 pb-3 border-t border-white/[0.04] pt-3 space-y-1">
+                  <p className="text-[10px] uppercase tracking-wider text-white/20 mb-1">Connected Tasks</p>
+                  {tasks.map((t: any) => (
+                    <div key={t.id} className="flex items-center gap-2 py-1">
+                      {t.task?.status === 'done' ? <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E] shrink-0" /> : <Circle className="w-3.5 h-3.5 text-white/20 shrink-0" />}
+                      <span className={`text-[12px] ${t.task?.status === 'done' ? 'text-white/30 line-through' : 'text-white/60'}`}>{t.task?.title ?? t.task_id}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })}
       </div>
     </div>
   )

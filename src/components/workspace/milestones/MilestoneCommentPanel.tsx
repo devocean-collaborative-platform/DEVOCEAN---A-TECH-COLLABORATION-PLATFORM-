@@ -130,7 +130,7 @@ export function MilestoneCommentPanel({ milestone: m, workspaceId, myRole, curre
                 </div>
                 
                 {/* Message Body */}
-                <div className="flex flex-col min-w-0">
+                <div className="flex flex-col min-w-0 flex-1">
                   <div className="flex items-baseline gap-2 mb-0.5">
                     <span className="text-[12px] font-bold text-white">
                       {comment.author?.full_name ?? 'Unknown User'}
@@ -143,6 +143,26 @@ export function MilestoneCommentPanel({ milestone: m, workspaceId, myRole, curre
                     {comment.content}
                   </div>
                 </div>
+
+                {/* Delete button — only for own comments */}
+                {isMe && (
+                  <button
+                    onClick={async () => {
+                      try {
+                        const res = await fetch(`/api/workspaces/${workspaceId}/milestones/${m.id}/comments`, {
+                          method: 'DELETE',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ commentId: comment.id }),
+                        })
+                        if (res.ok) fetchComments()
+                      } catch {}
+                    }}
+                    className="shrink-0 mt-1 opacity-0 group-hover:opacity-100 transition-opacity p-1 text-white/20 hover:text-[#EF4444] rounded"
+                    title="Delete comment"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+                  </button>
+                )}
               </div>
             )
           })

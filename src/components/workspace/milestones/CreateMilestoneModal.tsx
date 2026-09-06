@@ -133,11 +133,12 @@ export function CreateMilestoneModal({ isOpen, onClose, workspaceId, members, on
 
               <div>
                 <label className="text-[11px] font-mona text-white/50 mb-1.5 block">Objective / Expected Outcome</label>
-                <input
+                <textarea
                   value={form.objective}
                   onChange={e => setForm(p => ({ ...p, objective: e.target.value }))}
                   placeholder="What does success look like for this milestone?"
-                  className="w-full bg-white/[0.02] border border-white/[0.08] rounded-xl px-4 py-2.5 text-[14px] font-mona text-white outline-none focus:border-[#7B2FFF]/50 focus:bg-white/[0.04] transition-all"
+                  rows={3}
+                  className="w-full bg-white/[0.02] border border-white/[0.08] rounded-xl px-4 py-2.5 text-[14px] font-mona text-white outline-none focus:border-[#7B2FFF]/50 focus:bg-white/[0.04] transition-all resize-none"
                 />
               </div>
             </div>
