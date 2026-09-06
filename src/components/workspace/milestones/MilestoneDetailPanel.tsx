@@ -1,8 +1,8 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, LayoutTemplate, CheckSquare, AlertTriangle, Activity, Target, Clock } from 'lucide-react'
+import { X, LayoutTemplate, CheckSquare, AlertTriangle, Activity, Target, Clock, GripVertical } from 'lucide-react'
 import type { Milestone } from '@/types/milestone.types'
 
 import { MilestoneOverviewTab } from './MilestoneOverviewTab'
@@ -29,6 +29,8 @@ export function MilestoneDetailPanel({ milestoneId, workspaceId, myRole, current
   const [milestone, setMilestone] = useState<Milestone | null>(null)
   const [activeTab, setActiveTab] = useState<TabType>('overview')
   const [loading, setLoading] = useState(false)
+  const [rightWidth, setRightWidth] = useState(380)
+  const isDragging = useRef(false)
 
   const fetchMilestone = async (id: string) => {
     setLoading(true)
@@ -49,10 +51,35 @@ export function MilestoneDetailPanel({ milestoneId, workspaceId, myRole, current
     if (milestoneId) {
       fetchMilestone(milestoneId)
       setActiveTab('overview')
+      document.body.style.overflow = 'hidden'
     } else {
       setMilestone(null)
+      document.body.style.overflow = 'auto'
     }
+    return () => { document.body.style.overflow = 'auto' }
   }, [milestoneId, workspaceId])
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDragging.current) return
+      const newWidth = window.innerWidth - e.clientX
+      if (newWidth >= 300 && newWidth <= 800) {
+        setRightWidth(newWidth)
+      }
+    }
+    const handleMouseUp = () => {
+      if (isDragging.current) {
+        isDragging.current = false
+        document.body.style.cursor = 'default'
+      }
+    }
+    document.addEventListener('mousemove', handleMouseMove)
+    document.addEventListener('mouseup', handleMouseUp)
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove)
+      document.removeEventListener('mouseup', handleMouseUp)
+    }
+  }, [])
 
   const handleRefresh = () => {
     if (milestoneId) {
@@ -68,12 +95,12 @@ export function MilestoneDetailPanel({ milestoneId, workspaceId, myRole, current
           <motion.div 
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 z-[60] bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] bg-black/70 backdrop-blur-md"
           />
           <motion.div 
             initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="absolute top-0 right-0 bottom-0 z-[70] w-[95%] lg:w-[85%] max-w-[1200px] bg-[#0A0A0A] border-l border-white/[0.08] shadow-2xl flex font-[Manrope,sans-serif]"
+            className="fixed top-0 right-0 bottom-0 z-[70] w-full sm:w-[95%] lg:w-[85%] max-w-none 2xl:max-w-[1600px] bg-[#0A0A0A] border-l border-white/[0.08] shadow-2xl flex font-[Manrope,sans-serif]"
           >
             {/* Left Partition: Details & Tabs */}
             <div className="flex-1 flex flex-col min-w-0 bg-[#0A0A0A]">
@@ -169,8 +196,24 @@ export function MilestoneDetailPanel({ milestoneId, workspaceId, myRole, current
               </div>
             </div>
 
-            {/* Right Partition: Comments */}
-            <div className="w-[380px] shrink-0 hidden md:block border-l border-white/[0.04]">
+            {/* Right Partition: Comments with Resize Handle */}
+            <div 
+              className="relative shrink-0 hidden md:block bg-[#0A0A0A]"
+              style={{ width: `${rightWidth}px` }}
+            >
+              {/* Resize handle */}
+              <div 
+                className="absolute top-0 bottom-0 left-0 w-2 -ml-1 cursor-col-resize z-10 group flex items-center justify-center hover:bg-white/5 transition-colors"
+                onMouseDown={(e) => {
+                  isDragging.current = true
+                  document.body.style.cursor = 'col-resize'
+                  e.preventDefault()
+                }}
+              >
+                <div className="w-[1px] h-full bg-white/[0.04] group-hover:bg-[#7B2FFF]/50" />
+                <GripVertical className="absolute w-3 h-4 text-white/20 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+              </div>
+
               {milestone && (
                 <MilestoneCommentPanel 
                   milestone={milestone} 

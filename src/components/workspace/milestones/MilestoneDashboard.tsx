@@ -119,10 +119,12 @@ export function MilestoneDashboard({ workspaceId, myRole, currentUserId, members
               <Calendar className="w-3.5 h-3.5" />
               Project Timeline
             </h2>
-            <MilestoneTimeline
-              milestones={activeMilestones}
-              onMilestoneClick={(m) => setSelectedMilestoneId(m.id)}
-            />
+            <div className="min-h-[220px] overflow-x-auto">
+              <MilestoneTimeline
+                milestones={activeMilestones}
+                onMilestoneClick={(m) => setSelectedMilestoneId(m.id)}
+              />
+            </div>
           </section>
         )}
 
