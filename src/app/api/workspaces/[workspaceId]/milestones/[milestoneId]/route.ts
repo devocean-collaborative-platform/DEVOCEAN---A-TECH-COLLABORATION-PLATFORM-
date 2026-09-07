@@ -52,7 +52,11 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
       milestone.owner_id ? supabase.from('users').select('id, full_name, avatar_url').eq('id', milestone.owner_id).single() : Promise.resolve({ data: null }),
       milestone.created_by ? supabase.from('users').select('id, full_name, avatar_url').eq('id', milestone.created_by).single() : Promise.resolve({ data: null }),
       milestone.completed_by ? supabase.from('users').select('id, full_name, avatar_url').eq('id', milestone.completed_by).single() : Promise.resolve({ data: null }),
-      supabase.from('milestone_deliverables').select('*').eq('milestone_id', milestoneId),
+      supabase.from('milestone_deliverables').select(`
+        *,
+        owner:users!milestone_deliverables_owner_id_fkey(id, full_name, avatar_url),
+        milestone_task_links(id, task_id, deliverable_id, task:workspace_tasks(task_id, title, status, assignee_ids))
+      `).eq('milestone_id', milestoneId).order('created_at', { ascending: true }),
       supabase.from('milestone_task_links').select('id, task_id, deliverable_id, linked_at').eq('milestone_id', milestoneId),
       supabase.from('milestone_dependencies').select('*').eq('milestone_id', milestoneId),
       supabase.from('milestone_risks').select('*').eq('milestone_id', milestoneId),
