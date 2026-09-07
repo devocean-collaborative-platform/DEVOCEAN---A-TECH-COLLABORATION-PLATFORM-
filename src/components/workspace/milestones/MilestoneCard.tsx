@@ -38,7 +38,13 @@ const healthBar: Record<string, string> = {
   completed: '#7B2FFF',
 }
 
-export function MilestoneCard({ milestone: m, onClick }: MilestoneCardProps) {
+export function MilestoneCard({ milestone: mProp, onClick }: MilestoneCardProps) {
+  const m = { ...mProp }
+  if (m.status === 'upcoming' && m.start_date) {
+    const start = new Date(m.start_date.split('T')[0] + 'T00:00:00')
+    if (start <= new Date()) m.status = 'in_progress'
+  }
+
   const daysInfo = getDaysInfo(m)
   const deliverables   = m.milestone_deliverables ?? []
   const completedDel   = deliverables.filter(d => d.status === 'completed').length

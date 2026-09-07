@@ -107,6 +107,32 @@ export function MilestoneDeliverablesTab({ milestone: m, workspaceId, myRole, on
     }
   }
 
+  const handleToggleStatus = async (deliverableId: string, currentStatus: string, tasks: any[]) => {
+    if (!canEdit) return
+    const newStatus = currentStatus === 'completed' ? 'pending' : 'completed'
+    
+    if (newStatus === 'completed' && tasks.length > 0) {
+      const allDone = tasks.every(t => t.task?.status === 'done')
+      if (!allDone) {
+        toast.error('Cannot mark complete: linked tasks are not all done')
+        return
+      }
+    }
+
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/milestones/${m.id}/deliverables`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deliverableId, status: newStatus }),
+      })
+      if (!res.ok) throw new Error()
+      toast.success(newStatus === 'completed' ? 'Marked complete' : 'Marked pending')
+      onRefresh()
+    } catch {
+      toast.error('Failed to update status')
+    }
+  }
+
   const completed = deliverables.filter(d => d.status === 'completed').length
   const filteredTasks = workspaceTasks.filter(t => !taskSearch || t.title?.toLowerCase().includes(taskSearch.toLowerCase()))
 
@@ -206,7 +232,12 @@ export function MilestoneDeliverablesTab({ milestone: m, workspaceId, myRole, on
           return (
             <div key={d.id} className={`rounded-sm border transition-all ${d.status === 'completed' ? 'border-[#22C55E]/20 bg-[#22C55E]/[0.03]' : 'border-white/[0.06] bg-white/[0.02]'}`}>
               <div className="flex items-center gap-3 p-3">
-                <button disabled className="shrink-0 cursor-default" title="Status is automatically updated based on linked tasks">
+                <button 
+                  onClick={() => handleToggleStatus(d.id, d.status, tasks)}
+                  disabled={!canEdit}
+                  className={`shrink-0 ${canEdit ? 'cursor-pointer hover:scale-110 transition-transform' : 'cursor-default'}`} 
+                  title={canEdit ? "Click to toggle status" : "Status"}
+                >
                   {STATUS_ICON[d.status]}
                 </button>
                 <div className="flex-1 min-w-0">

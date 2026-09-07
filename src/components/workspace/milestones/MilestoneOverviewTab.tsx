@@ -31,7 +31,13 @@ function getDaysRemaining(target: string | null): { value: number; label: string
   return { value: days, label: `${days}d remaining`, color: days <= 7 ? '#F59E0B' : '#22C55E' }
 }
 
-export function MilestoneOverviewTab({ milestone: m, members }: MilestoneOverviewTabProps) {
+export function MilestoneOverviewTab({ milestone: mProp, members }: MilestoneOverviewTabProps) {
+  const m = { ...mProp }
+  if (m.status === 'upcoming' && m.start_date) {
+    const start = new Date(m.start_date.split('T')[0] + 'T00:00:00')
+    if (start <= new Date()) m.status = 'in_progress'
+  }
+
   const deliverables = m.milestone_deliverables ?? []
   const completedDeliverables = deliverables.filter(d => d.status === 'completed').length
   const taskLinks = m.milestone_task_links ?? []
