@@ -27,7 +27,6 @@ const STATUS_ICON: Record<string, React.ReactNode> = {
 export function MilestoneDeliverablesTab({ milestone: m, workspaceId, myRole, onRefresh }: MilestoneDeliverablesTabProps) {
   const deliverables = m.milestone_deliverables ?? []
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [updating, setUpdating] = useState<string | null>(null)
   const [showAddForm, setShowAddForm] = useState(false)
   const [addName, setAddName] = useState('')
   const [addDesc, setAddDesc] = useState('')
@@ -84,24 +83,6 @@ export function MilestoneDeliverablesTab({ milestone: m, workspaceId, myRole, on
       onRefresh()
     } catch {
       toast.error('Failed to unlink task')
-    }
-  }
-
-  const handleStatusChange = async (deliverableId: string, newStatus: string) => {
-    setUpdating(deliverableId)
-    try {
-      const res = await fetch(`/api/workspaces/${workspaceId}/milestones/${m.id}/deliverables`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ deliverableId, status: newStatus }),
-      })
-      if (!res.ok) throw new Error()
-      toast.success('Deliverable updated')
-      onRefresh()
-    } catch {
-      toast.error('Failed to update deliverable')
-    } finally {
-      setUpdating(null)
     }
   }
 
@@ -225,9 +206,8 @@ export function MilestoneDeliverablesTab({ milestone: m, workspaceId, myRole, on
           return (
             <div key={d.id} className={`rounded-sm border transition-all ${d.status === 'completed' ? 'border-[#22C55E]/20 bg-[#22C55E]/[0.03]' : 'border-white/[0.06] bg-white/[0.02]'}`}>
               <div className="flex items-center gap-3 p-3">
-                <button onClick={() => canEdit && handleStatusChange(d.id, d.status === 'completed' ? 'in_progress' : 'completed')}
-                  disabled={!canEdit || updating === d.id} className="shrink-0 disabled:cursor-default">
-                  {updating === d.id ? <Loader2 className="w-5 h-5 animate-spin text-white/30" /> : STATUS_ICON[d.status]}
+                <button disabled className="shrink-0 cursor-default" title="Status is automatically updated based on linked tasks">
+                  {STATUS_ICON[d.status]}
                 </button>
                 <div className="flex-1 min-w-0">
                   <p className={`text-[13px] font-bold ${d.status === 'completed' ? 'text-white/40 line-through' : 'text-white'}`}>{d.name}</p>
