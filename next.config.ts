@@ -3,6 +3,7 @@ import { withSentryConfig } from "@sentry/nextjs";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  // @ts-ignore
   eslint: {
     ignoreDuringBuilds: true,
   },
