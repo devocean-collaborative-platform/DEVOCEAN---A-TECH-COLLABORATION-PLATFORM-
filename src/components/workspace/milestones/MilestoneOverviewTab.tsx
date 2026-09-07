@@ -109,14 +109,14 @@ export function MilestoneOverviewTab({ milestone: m, members }: MilestoneOvervie
             <Target className="w-3.5 h-3.5" />
             Objective
           </h4>
-          <p className="text-[14px] font-mona text-white/70 leading-relaxed">{m.objective}</p>
+          <div className="text-[14px] font-mona text-white/70 leading-relaxed whitespace-pre-wrap break-words">{m.objective}</div>
         </div>
       )}
 
       {m.description && (
         <div className="space-y-2">
           <h4 className="text-[11px] font-lexend font-semibold text-white/30 uppercase tracking-widest">Description</h4>
-          <p className="text-[13px] font-mona text-white/50 leading-relaxed">{m.description}</p>
+          <div className="text-[13px] font-mona text-white/50 leading-relaxed whitespace-pre-wrap break-words">{m.description}</div>
         </div>
       )}
 

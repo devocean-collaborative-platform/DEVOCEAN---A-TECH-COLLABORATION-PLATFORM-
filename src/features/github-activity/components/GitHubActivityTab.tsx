@@ -144,7 +144,7 @@ export function GitHubActivityTab({ workspaceId, myRole, currentUserId, members 
 
       <div className="max-w-6xl mx-auto p-6 lg:p-10 space-y-12">
         <RepositoryHealth workspaceId={workspaceId} />
-        <BranchesSection workspaceId={workspaceId} selectedRepo={selectedRepo} members={members} isAdminOrOwner={isAdminOrOwner} />
+        <BranchesSection workspaceId={workspaceId} selectedRepo={selectedRepo ?? currentRepo} members={members} isAdminOrOwner={isAdminOrOwner} />
         <PRSection
           threads={prThreads}
           workspaceId={workspaceId}

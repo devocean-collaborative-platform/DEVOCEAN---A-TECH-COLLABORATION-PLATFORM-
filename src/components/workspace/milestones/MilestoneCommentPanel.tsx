@@ -28,6 +28,17 @@ function formatTimeAgo(dateString: string) {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
+function renderCommentContent(text: string) {
+  if (!text) return null
+  const parts = text.split(/(@[A-Za-z0-9_]+(?:\s[A-Za-z0-9_]+)?)/g)
+  return parts.map((part, i) => {
+    if (part.startsWith('@')) {
+      return <span key={i} className="text-[#22C55E] font-semibold">{part}</span>
+    }
+    return part
+  })
+}
+
 export function MilestoneCommentPanel({ milestone: m, workspaceId, myRole, currentUserId }: MilestoneCommentPanelProps) {
   const [comments, setComments] = useState<MilestoneComment[]>([])
   const [loading, setLoading] = useState(true)
@@ -140,7 +151,7 @@ export function MilestoneCommentPanel({ milestone: m, workspaceId, myRole, curre
                     </span>
                   </div>
                   <div className="text-[13px] text-white/80 leading-relaxed whitespace-pre-wrap break-words">
-                    {comment.content}
+                    {renderCommentContent(comment.content)}
                   </div>
                 </div>
 

@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { CheckCircle2, Circle, Plus, ChevronDown, ChevronRight, Loader2, Link2, X, Search } from 'lucide-react'
+import { CheckCircle2, Circle, Plus, ChevronDown, ChevronRight, Loader2, Link2, X, Search, Trash2 } from 'lucide-react'
 import type { Milestone } from '@/types/milestone.types'
 import toast from 'react-hot-toast'
 
@@ -13,7 +13,7 @@ interface MilestoneDeliverablesTabProps {
 }
 
 function formatDate(d: string | null): string {
-  if (!d) return '�'
+  if (!d) return '—'
   return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
@@ -58,14 +58,32 @@ export function MilestoneDeliverablesTab({ milestone: m, workspaceId, myRole, on
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ linkTask: true, deliverableId, taskId }),
       })
-      if (!res.ok) throw new Error()
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err.error ?? 'Failed to link task')
+      }
       toast.success('Task linked!')
       setLinkingDeliverable(null)
       onRefresh()
-    } catch {
-      toast.error('Failed to link task')
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Failed to link task')
     } finally {
       setLinkingTask(null)
+    }
+  }
+
+  const handleUnlinkTask = async (deliverableId: string, taskId: string) => {
+    try {
+      const res = await fetch(`/api/workspaces/${workspaceId}/milestones/${m.id}/deliverables`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ unlinkTask: true, deliverableId, taskId }),
+      })
+      if (!res.ok) throw new Error()
+      toast.success('Task unlinked')
+      onRefresh()
+    } catch {
+      toast.error('Failed to unlink task')
     }
   }
 
@@ -131,15 +149,27 @@ export function MilestoneDeliverablesTab({ milestone: m, workspaceId, myRole, on
             <div className="flex-1 overflow-y-auto p-2 space-y-1">
               {filteredTasks.length === 0
                 ? <p className="text-center text-[12px] text-white/30 py-8">No tasks found</p>
-                : filteredTasks.map(t => (
-                  <button key={t.task_id ?? t.id} onClick={() => handleLinkTask(linkingDeliverable, t.task_id ?? t.id)}
-                    disabled={linkingTask === (t.task_id ?? t.id)}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-sm hover:bg-white/[0.05] text-left transition-colors">
-                    <div className={`w-2 h-2 rounded-full shrink-0 ${t.status === 'done' ? 'bg-[#22C55E]' : t.status === 'in_progress' ? 'bg-[#60A5FA]' : 'bg-white/20'}`} />
-                    <span className="text-[13px] text-white flex-1 truncate">{t.title}</span>
-                    {linkingTask === (t.task_id ?? t.id) && <Loader2 className="w-3.5 h-3.5 animate-spin text-white/40" />}
-                  </button>
-                ))}
+                : filteredTasks.map(t => {
+                  const tid = t.task_id ?? t.id
+                  // Check if already linked to the deliverable being linked
+                  const currentDeliverable = deliverables.find(d => d.id === linkingDeliverable)
+                  const alreadyLinked = (currentDeliverable as any)?.milestone_task_links?.some(
+                    (link: any) => link.task_id === tid
+                  )
+                  return (
+                    <button key={tid}
+                      onClick={() => !alreadyLinked && handleLinkTask(linkingDeliverable!, tid)}
+                      disabled={linkingTask === tid || alreadyLinked}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-sm text-left transition-colors ${
+                        alreadyLinked ? 'opacity-50 cursor-not-allowed' : 'hover:bg-white/[0.05]'
+                      }`}>
+                      <div className={`w-2 h-2 rounded-full shrink-0 ${t.status === 'done' ? 'bg-[#22C55E]' : t.status === 'in_progress' ? 'bg-[#60A5FA]' : 'bg-white/20'}`} />
+                      <span className="text-[13px] text-white flex-1 truncate">{t.title}</span>
+                      {alreadyLinked && <span className="text-[10px] text-[#22C55E] font-semibold">Linked ✓</span>}
+                      {linkingTask === tid && <Loader2 className="w-3.5 h-3.5 animate-spin text-white/40" />}
+                    </button>
+                  )
+                })}
             </div>
           </div>
         </div>
@@ -221,9 +251,22 @@ export function MilestoneDeliverablesTab({ milestone: m, workspaceId, myRole, on
                 <div className="px-4 pb-3 border-t border-white/[0.04] pt-3 space-y-1">
                   <p className="text-[10px] uppercase tracking-wider text-white/20 mb-1">Connected Tasks</p>
                   {tasks.map((t: any) => (
-                    <div key={t.id} className="flex items-center gap-2 py-1">
-                      {t.task?.status === 'done' ? <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E] shrink-0" /> : <Circle className="w-3.5 h-3.5 text-white/20 shrink-0" />}
-                      <span className={`text-[12px] ${t.task?.status === 'done' ? 'text-white/30 line-through' : 'text-white/60'}`}>{t.task?.title ?? t.task_id}</span>
+                    <div key={t.id} className="flex items-center gap-2 py-1 group/task">
+                      {t.task?.status === 'done'
+                        ? <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E] shrink-0" />
+                        : <Circle className="w-3.5 h-3.5 text-white/20 shrink-0" />}
+                      <span className={`text-[12px] flex-1 min-w-0 truncate ${
+                        t.task?.status === 'done' ? 'text-white/30 line-through' : 'text-white/60'
+                      }`}>{t.task?.title ?? t.task_id}</span>
+                      {canEdit && (
+                        <button
+                          onClick={() => handleUnlinkTask(d.id, t.task_id ?? t.id)}
+                          title="Unlink task"
+                          className="opacity-0 group-hover/task:opacity-100 transition-opacity shrink-0 p-0.5 text-white/20 hover:text-[#EF4444] rounded"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>

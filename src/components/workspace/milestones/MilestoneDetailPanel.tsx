@@ -149,7 +149,7 @@ export function MilestoneDetailPanel({ milestoneId, workspaceId, myRole, current
                 </div>
 
                 {/* Tabs */}
-                <div className="flex items-center gap-6 mt-6">
+                <div className="flex items-center gap-6 mt-6 overflow-x-auto custom-scrollbar">
                   {[
                     { id: 'overview', label: 'Overview', icon: LayoutTemplate },
                     { id: 'deliverables', label: 'Deliverables', icon: CheckSquare },
@@ -160,7 +160,7 @@ export function MilestoneDetailPanel({ milestoneId, workspaceId, myRole, current
                     <button
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id as TabType)}
-                      className={`flex items-center gap-2 pb-3 border-b-2 transition-colors text-[13px] font-lexend font-semibold ${
+                      className={`flex items-center gap-2 pb-3 border-b-2 transition-colors text-[13px] font-lexend font-semibold shrink-0 whitespace-nowrap ${
                         activeTab === tab.id 
                           ? 'border-[#7B2FFF] text-white' 
                           : 'border-transparent text-white/40 hover:text-white/70'
