@@ -57,7 +57,7 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
         owner:users!milestone_deliverables_owner_id_fkey(id, full_name, avatar_url),
         milestone_task_links(id, task_id, deliverable_id, task:workspace_tasks(task_id, title, status, assignee_ids))
       `).eq('milestone_id', milestoneId).order('created_at', { ascending: true }),
-      supabase.from('milestone_task_links').select('id, task_id, deliverable_id, linked_at').eq('milestone_id', milestoneId),
+      supabase.from('milestone_task_links').select('id, task_id, deliverable_id, linked_at, task:workspace_tasks(status)').eq('milestone_id', milestoneId),
       supabase.from('milestone_dependencies').select('*').eq('milestone_id', milestoneId),
       supabase.from('milestone_risks').select('*').eq('milestone_id', milestoneId),
       supabase.from('milestone_updates').select('*').eq('milestone_id', milestoneId).order('created_at', { ascending: false }),
@@ -75,6 +75,11 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
       milestone_risks: risks ?? [],
       milestone_updates: updates ?? [],
       milestone_activity: activity ?? []
+    }
+
+    const now = new Date()
+    if (enriched.status === 'upcoming' && enriched.start_date && new Date(enriched.start_date) <= now) {
+      enriched.status = 'in_progress'
     }
 
     return NextResponse.json(enriched)

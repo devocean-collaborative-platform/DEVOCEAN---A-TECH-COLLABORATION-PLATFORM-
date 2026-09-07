@@ -64,20 +64,26 @@ export async function GET(req: NextRequest, ctx: RouteContext) {
     ] = await Promise.all([
       supabase.from('users').select('id, full_name, avatar_url').in('id', milestones.map(m => m.owner_id).filter(Boolean)),
       supabase.from('milestone_deliverables').select('id, milestone_id, name, status, progress, target_date').in('milestone_id', ids),
-      supabase.from('milestone_task_links').select('id, milestone_id, task_id').in('milestone_id', ids),
+      supabase.from('milestone_task_links').select('id, milestone_id, task_id, task:workspace_tasks(status)').in('milestone_id', ids),
       supabase.from('milestone_risks').select('id, milestone_id, severity, status').in('milestone_id', ids),
     ])
 
     const ownerMap = Object.fromEntries((owners ?? []).map(u => [u.id, u]))
 
-    const enriched = milestones.map(m => ({
-      ...m,
-      owner: m.owner_id ? (ownerMap[m.owner_id] ?? null) : null,
-      milestone_deliverables: (deliverables ?? []).filter(d => d.milestone_id === m.id),
-      milestone_task_links: (taskLinks ?? []).filter(t => t.milestone_id === m.id),
-      milestone_risks: (risks ?? []).filter(r => r.milestone_id === m.id),
-      milestone_dependencies: [],
-    }))
+    const now = new Date()
+    const enriched = milestones.map(m => {
+      if (m.status === 'upcoming' && m.start_date && new Date(m.start_date) <= now) {
+        m.status = 'in_progress'
+      }
+      return {
+        ...m,
+        owner: m.owner_id ? (ownerMap[m.owner_id] ?? null) : null,
+        milestone_deliverables: (deliverables ?? []).filter(d => d.milestone_id === m.id),
+        milestone_task_links: (taskLinks ?? []).filter(t => t.milestone_id === m.id),
+        milestone_risks: (risks ?? []).filter(r => r.milestone_id === m.id),
+        milestone_dependencies: [],
+      }
+    })
 
     return NextResponse.json(enriched)
   } catch (err: any) {
